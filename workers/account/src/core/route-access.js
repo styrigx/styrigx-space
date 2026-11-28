@@ -166,6 +166,33 @@ export const ROUTE_ACCESS = Object.freeze([
   R({ method: 'POST', path: '/games/api/cover', product: 'games', kind: 'manage', worker: 'atlas-core', why: '上传 / 换游戏封面' }),
   R({ method: 'DELETE', path: '/games/api/cover', product: 'games', kind: 'manage', worker: 'atlas-core', why: '删一张游戏封面', del: 'item' }),
 
+  /* 书库（设计稿 space-tasks「2026-11-28 书库并入 space 设计稿-v1.0」）：styrigx.com/book/api/*，同一个 Worker（atlas-core；workers/atlas-core/src/book/routes.js）；product 'book'
+     （组 book-use / book-manage 由 product 推出）。书目 / 文件 / 封面 / 书单公开读，私密书给 book-use（看不到 = 404）；/private/* 读私密书与阅读进度 = book-use；
+     /admin/*（上传、编辑、删除、改可见性、补封面）= book-manage */
+  R({ method: 'GET', path: '/book/api/status', product: 'book', level: 'public', worker: 'atlas-core', why: '存储是否可用（前端据此显示上传入口）' }),
+  R({ method: 'GET', path: '/book/api/books', product: 'book', kind: 'read', worker: 'atlas-core', why: '书目列表（私密书给 book-use）' }),
+  R({ method: 'GET', path: '/book/api/file', product: 'book', kind: 'read', worker: 'atlas-core', why: '书文件（Range；私密书只给 book-use，看不到 = 404）' }),
+  R({ method: 'GET', path: '/book/api/cover', product: 'book', kind: 'read', worker: 'atlas-core', why: '封面（私密书的封面只给 book-use，看不到 = 404）' }),
+  R({ method: 'GET', path: '/book/api/shelf', product: 'book', kind: 'read', worker: 'atlas-core', why: '书单（in_shelf 的书；私密书给 book-use）' }),
+  R({ method: 'OPTIONS', path: '/book/api/shelf', product: 'book', level: 'public', worker: 'atlas-core', why: 'CORS 预检' }),
+  R({ method: 'GET', path: '/book/api/shelf/cover', product: 'book', kind: 'read', worker: 'atlas-core', why: '书单封面（私密书只给 book-use，看不到 = 404）' }),
+  R({ method: 'OPTIONS', path: '/book/api/shelf/cover', product: 'book', level: 'public', worker: 'atlas-core', why: 'CORS 预检' }),
+  R({ method: 'GET', path: '/book/api/private/books', product: 'book', kind: 'use', worker: 'atlas-core', why: '全部书（含私密）+ 阅读进度' }),
+  R({ method: 'GET', path: '/book/api/private/file', product: 'book', kind: 'use', worker: 'atlas-core', why: '按 id 取书文件（不看可见性）' }),
+  R({ method: 'GET', path: '/book/api/private/cover', product: 'book', kind: 'use', worker: 'atlas-core', why: '按 key 取封面（不看可见性）' }),
+  R({ method: 'GET', path: '/book/api/private/me', product: 'book', kind: 'use', worker: 'atlas-core', why: '能不能读私密书、记进度' }),
+  R({ method: 'GET', path: '/book/api/private/progress', product: 'book', kind: 'use', worker: 'atlas-core', why: '读阅读进度' }),
+  R({ method: 'PUT', path: '/book/api/private/progress', product: 'book', kind: 'use', worker: 'atlas-core', why: '记阅读进度（读书本身的一部分，归 use）' }),
+  R({ method: 'GET', path: '/book/api/admin/books', product: 'book', kind: 'manage', worker: 'atlas-core', why: '管理列表 + 统计' }),
+  R({ method: 'PUT', path: '/book/api/admin/book', product: 'book', kind: 'manage', worker: 'atlas-core', why: '改书目信息 / 可见性 / 书单 / 封面' }),
+  R({ method: 'DELETE', path: '/book/api/admin/book', product: 'book', kind: 'manage', worker: 'atlas-core', why: '删一本书（文件、封面、进度一起）', del: 'item' }),
+  R({ method: 'POST', path: '/book/api/admin/books/backfill-covers', product: 'book', kind: 'manage', worker: 'atlas-core', why: '补封面（只写回 cover_key）' }),
+  R({ method: 'POST', path: '/book/api/admin/cover', product: 'book', kind: 'manage', worker: 'atlas-core', why: '上传封面' }),
+  R({ method: 'POST', path: '/book/api/admin/upload/init', product: 'book', kind: 'manage', worker: 'atlas-core', why: '开分片上传（≤ 500 MB）' }),
+  R({ method: 'POST', path: '/book/api/admin/upload/part', product: 'book', kind: 'manage', worker: 'atlas-core', why: '传一个分片（可续传）' }),
+  R({ method: 'POST', path: '/book/api/admin/upload/complete', product: 'book', kind: 'manage', worker: 'atlas-core', why: '合并分片、写书目' }),
+  R({ method: 'POST', path: '/book/api/admin/upload/abort', product: 'book', kind: 'manage', worker: 'atlas-core', why: '取消分片上传' }),
+
   /* ---------- 日刻接口 styrigx-atlas-core（styrigx.com/daymark/api/*，不经网关；workers/atlas-core/src/daymark/routes.js；2026-11-14 由 daymark-core 合并进 atlas-core） ---------- */
   R({ method: 'GET', path: '/daymark/api/today', product: 'daymark', level: 'public', worker: 'atlas-core', why: '今日一句（首页 / 锁屏跨站读）' }),
   R({ method: 'HEAD', path: '/daymark/api/today', product: 'daymark', level: 'public', worker: 'atlas-core', why: '同上' }),

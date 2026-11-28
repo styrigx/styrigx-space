@@ -9,12 +9,14 @@
  *                    第 4 步删掉了旧 /curio/api/music*，不留别名）
  *   /games/api/*   → 同样交给 src/curio/app.js（奇趣重组设计稿 v1.0 第三节 PR 1：路由表 src/games/routes.js，handler 复用奇趣的数据层与照片规则；
  *                    奇趣重组 PR 3 删掉了旧 /curio/api/items、/curio/api/photo 和 /curio/api/movies）
+ *   /book/api/*    → src/book/app.js（X-Book-Runtime；书库，设计稿 space-tasks「2026-11-28 书库并入 space 设计稿-v1.0」：路由表 src/book/routes.js）
  *   其他           → 404
  * 所有响应另打 X-Atlas-Runtime: worker（从外部确认接口走了本 Worker；产品头 X-Curio-Runtime / X-Daymark-Runtime 照旧）。
  * 公开路径不变，前端无感。旧 Worker 已下线、旧目录已删，两份代码只在这里改。
  */
 import curio, { runHourly as runCurioHourly } from './curio/app.js';
 import daymark from './daymark/index.js';
+import book from './book/app.js';
 import { rebuildSearchIndex as rebuildDaymarkIndex } from './daymark/search-index.js';
 
 const NO_STORE = 'private, no-store';
@@ -27,6 +29,7 @@ export function productOf(pathname) {
   if (p.startsWith('/daymark/api/')) return 'daymark';
   if (p.startsWith('/music/api/')) return 'music';
   if (p.startsWith('/games/api/')) return 'games';
+  if (p.startsWith('/book/api/')) return 'book';
   return '';
 }
 
@@ -79,6 +82,7 @@ export default {
       const product = productOf(new URL(request.url).pathname);
       if (product === 'curio' || product === 'music' || product === 'games') return tag(await curio.fetch(request, env, ctx));
       if (product === 'daymark') return tag(await daymark.fetch(request, env, ctx));
+      if (product === 'book') return tag(await book.fetch(request, env, ctx));
       return notFound();
     } catch (e) {
       console.error('[atlas] fetch failed', e && /** @type {any} */ (e).name);

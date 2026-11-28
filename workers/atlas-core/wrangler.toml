@@ -32,6 +32,11 @@ zone_name = "styrigx.com"
 pattern = "styrigx.com/games/api/*"
 zone_name = "styrigx.com"
 
+# 书库接口（设计稿 space-tasks「2026-11-28 书库并入 space 设计稿-v1.0」）。部署时 wrangler 按这里在 CF 上建这条路由：Gray 单独批
+[[routes]]
+pattern = "styrigx.com/book/api/*"
+zone_name = "styrigx.com"
+
 [observability]
 enabled = true
 head_sampling_rate = 1
@@ -59,12 +64,23 @@ binding = "D1_QUOTES"
 database_name = "styrigx-atlas-core"
 database_id = "0137776d-f8d5-4726-a66c-49cf5778d970"
 
+# 书库（book_items / book_progress / book_upload_sessions，迁移 migrations/0003_book.sql）
+[[d1_databases]]
+binding = "D1_BOOKS"
+database_name = "styrigx-atlas-core"
+database_id = "0137776d-f8d5-4726-a66c-49cf5778d970"
+
 [[r2_buckets]]
 binding = "R2_PHOTOS"
 bucket_name = "styrigx-atlas-core"
 
 [[r2_buckets]]
 binding = "R2_MUSIC"
+bucket_name = "styrigx-atlas-core"
+
+# 书库：书文件 book/files/、封面 book/covers/
+[[r2_buckets]]
+binding = "R2_BOOKS"
 bucket_name = "styrigx-atlas-core"
 
 [[services]]

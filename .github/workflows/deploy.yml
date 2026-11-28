@@ -1566,7 +1566,7 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
 
       - name: Apply D1 migrations (styrigx-atlas-core)
-        # 0001_curio / 0002_daymark 在 2026-11-14 建库时已执行并记在 d1_migrations，这一步应是 No migrations to apply
+        # 按 migrations/ 目录全量应用，已记在 d1_migrations 的跳过（只有新增的编号会执行）
         uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3.15.0
         with:
           apiToken: ${{ secrets.STYRIGX_ATLAS_CORE_DEPLOY }}

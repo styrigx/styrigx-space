@@ -1,8 +1,8 @@
 // styrigx-atlas-core（workers/atlas-core，Atlas 后端合并 PR1，2026-11-14）：
 // - 旧 workers/curio-core、workers/daymark-core 2026-11-14 下线后删目录；两边业务用例迁到本目录 curio*.test.mjs / daymark*.test.mjs
 // - 分流：/curio/api/* 交奇趣、/daymark/api/* 交日刻、其他 404；两边真跑在同一个 SQLite 库上（同一个 D1）
-// - 迁移 0001_curio + 0002_daymark，再跑奇趣重组 PR 3 的手动 SQL docs/ops/2026-11-23-drop-devices-movies.sql（删 devices、movies），
-//   结构 = 代码里的建表语句（SCHEMA / ITEM_SCHEMA / MUSIC_SCHEMA、日刻 SCHEMA），不含种子数据；那份 SQL 不在 migrations/ 里（deploy.yml 会自动跑 migrations/）
+// - 迁移 0001_curio + 0002_daymark + 0003_book，再跑奇趣重组 PR 3 的手动 SQL docs/ops/2026-11-23-drop-devices-movies.sql（删 devices、movies），
+//   结构 = 代码里的建表语句（SCHEMA / ITEM_SCHEMA / MUSIC_SCHEMA、日刻 SCHEMA、书库 BOOK_SCHEMA），不含种子数据；那份 SQL 不在 migrations/ 里（deploy.yml 会自动跑 migrations/）
 // - HourlyJob：先奇趣后日刻，一边失败不拖另一边
 // - wrangler.toml：挂 /curio/api/*、/daymark/api/*，不开 workers.dev、无 Cron；绑定名沿用旧两个 Worker 的，D1 / R2 各只一个
 // 运行：node --test tests/workers/atlas-core/*.test.mjs（CI 用 Node 22，node:sqlite）
@@ -34,15 +34,16 @@ const mig = (w) => readdirSync(REPO + '/workers/' + w + '/migrations').filter((n
 /* 奇趣重组 PR 3：删设备、电影两张表的 SQL（手动执行，Gray 批了才跑；见文件注释） */
 const DROP_SQL = REPO + '/docs/ops/2026-11-23-drop-devices-movies.sql';
 
-test('迁移：只有 0001_curio + 0002_daymark；再跑 docs/ops 删表 SQL 后结构 = 代码里的建表语句（不含种子）', async () => {
+test('迁移：只有 0001_curio + 0002_daymark + 0003_book（书库）；再跑 docs/ops 删表 SQL 后结构 = 代码里的建表语句（不含种子）', async () => {
   const atlas = mig('atlas-core');
-  assert.deepEqual(atlas.map((f) => path.basename(f)), ['0001_curio.sql', '0002_daymark.sql']);
+  assert.deepEqual(atlas.map((f) => path.basename(f)), ['0001_curio.sql', '0002_daymark.sql', '0003_book.sql']);
   for (const f of atlas) assert.doesNotMatch(readFileSync(f, 'utf8'), /\bDROP\s+TABLE\b/i, path.basename(f) + '：删表不放 migrations/');
   const C = A + '/src/curio/api/';
   const code = [
     ...(await import(C + '_store.js')).SCHEMA, ...(await import(C + '_items.js')).ITEM_SCHEMA,
     ...(await import(C + '_music.js')).MUSIC_SCHEMA,
     ...(await import(A + '/src/daymark/api/_quotes.js')).SCHEMA,
+    ...(await import(A + '/src/book/api/_lib.js')).BOOK_SCHEMA,
   ];
   const db = new DatabaseSync(':memory:');
   for (const s of code) db.exec(s);
@@ -52,6 +53,7 @@ test('迁移：只有 0001_curio + 0002_daymark；再跑 docs/ops 删表 SQL 后
   /* 删表 SQL 只做三件事：DROP devices、DROP movies、games.device_id 清零（列留着） */
   const drop = readFileSync(DROP_SQL, 'utf8').split('\n').filter((l) => l.trim() && !l.trim().startsWith('--'));
   assert.deepEqual(drop, ['DROP TABLE IF EXISTS devices;', 'DROP TABLE IF EXISTS movies;', 'UPDATE games SET device_id = 0;']);
+  for (const t of ['table book_items', 'table book_progress', 'table book_upload_sessions']) assert.ok(t in fromCode, t + '：书库三张表都带 book_ 前缀');
   assert.ok('table games' in fromCode && /device_id/.test(fromCode['table games']), 'games.device_id 列留着');
   for (const t of ['table devices', 'table movies']) assert.equal(t in fromCode, false, t);
   /* 只有结构：新库建出来是空的，数据 2026-11-14 从旧库拷入 */
@@ -88,7 +90,7 @@ function atlasEnv(who = null) {
     db,
     env: {
       SPACE: whoAuth(who),
-      D1_FINDS: d1, D1_GAMES: d1, D1_MUSIC: d1, D1_QUOTES: d1,
+      D1_FINDS: d1, D1_GAMES: d1, D1_MUSIC: d1, D1_QUOTES: d1, D1_BOOKS: d1,
       R2_PHOTOS: { async get() { return null; }, async put() {}, async delete() {}, async list() { return { objects: [], truncated: false }; } },
       R2_MUSIC: { async get() { return null; }, async put() {}, async delete() {}, async list() { return { objects: [], truncated: false }; } },
       KV_SEARCH_INDEX: { async get(k) { return kv.has(k) ? kv.get(k) : null; }, async put(k, v) { kv.set(k, v); } },
@@ -104,7 +106,8 @@ test('分流：前缀定产品；奇趣、日刻读在同一个库上照常工�
   assert.equal(app.productOf('/daymark/api/today'), 'daymark');
   assert.equal(app.productOf('/music/api/music'), 'music');
   assert.equal(app.productOf('/games/api/games'), 'games', '奇趣重组 PR 1');
-  for (const p of ['/', '/curio', '/curio/api', '/daymark/x', '/blog/api/x', '/atlas/api/x']) assert.equal(app.productOf(p), '', p);
+  assert.equal(app.productOf('/book/api/books'), 'book', '书库');
+  for (const p of ['/', '/curio', '/curio/api', '/daymark/x', '/blog/api/x', '/atlas/api/x', '/book', '/book/api', '/book/read/']) assert.equal(app.productOf(p), '', p);
 
   const { env } = atlasEnv();
   const c = await worker.fetch(req('/curio/api/links'), env, CTX);
@@ -123,6 +126,11 @@ test('分流：前缀定产品；奇趣、日刻读在同一个库上照常工�
   assert.equal(g.status, 200, '奇趣重组 PR 1：/games/api/games 交给 curio/app.js');
   assert.equal(g.headers.get('X-Atlas-Runtime'), 'worker');
   assert.deepEqual(Object.keys(await g.json()).sort(), ['canManage', 'games', 'ok', 'showPrivate'], '只回游戏，不回设备');
+  const b = await worker.fetch(req('/book/api/books'), env, CTX);
+  assert.equal(b.status, 200, '书库：/book/api/books 交给 book/app.js，和别的产品同一个库');
+  assert.equal(b.headers.get('X-Book-Runtime'), 'worker');
+  assert.equal(b.headers.get('X-Atlas-Runtime'), 'worker');
+  assert.deepEqual(await b.json(), { books: [] }, '上线时书架为空');
 });
 
 test('分流：不是两个产品的路径 404，带 Atlas 运行标记和安全头，不问网关', async () => {
@@ -141,7 +149,7 @@ test('分流：不是两个产品的路径 404，带 Atlas 运行标记和安全
 
 test('分流：守卫照旧——写接口访客 401（奇趣、日刻都一样）', async () => {
   const { env } = atlasEnv();
-  for (const p of ['/curio/api/links', '/daymark/api/quotes']) {
+  for (const p of ['/curio/api/links', '/daymark/api/quotes', '/book/api/admin/upload/init']) {
     const r = await worker.fetch(req(p, { method: 'POST', headers: { Origin: 'https://styrigx.com', 'Content-Type': 'application/json' }, body: '{}' }), env, CTX);
     assert.equal(r.status, 401, p);
   }
@@ -184,20 +192,20 @@ function bindings(toml, block) {
   return out;
 }
 
-test('wrangler.toml：挂 /curio/api/*、/daymark/api/*、/music/api/*（music 搬家第 2 步）、/games/api/*（奇趣重组 PR 1）四条路由 / 不开 workers.dev / 无 Cron；绑定名沿用旧两个 Worker 的，D1、R2 各一个叫 styrigx-atlas-core', () => {
+test('wrangler.toml：挂 /curio/api/*、/daymark/api/*、/music/api/*（music 搬家第 2 步）、/games/api/*（奇趣重组 PR 1）、/book/api/*（书库）五条路由 / 不开 workers.dev / 无 Cron；绑定名沿用旧两个 Worker 的，D1、R2 各一个叫 styrigx-atlas-core', () => {
   const t = readFileSync(A + '/wrangler.toml', 'utf8');
   assert.match(t, /^name = "styrigx-atlas-core"$/m);
   assert.match(t, /^main = "src\/index.js"$/m);
   assert.match(t, /^workers_dev = false$/m);
   assert.match(t, /^preview_urls = false$/m);
-  assert.deepEqual([...t.matchAll(/^pattern = "([^"]+)"$/gm)].map((m) => m[1]), ['styrigx.com/curio/api/*', 'styrigx.com/daymark/api/*', 'styrigx.com/music/api/*', 'styrigx.com/games/api/*']);
-  assert.equal([...t.matchAll(/^zone_name = "styrigx\.com"$/gm)].length, 4);
+  assert.deepEqual([...t.matchAll(/^pattern = "([^"]+)"$/gm)].map((m) => m[1]), ['styrigx.com/curio/api/*', 'styrigx.com/daymark/api/*', 'styrigx.com/music/api/*', 'styrigx.com/games/api/*', 'styrigx.com/book/api/*']);
+  assert.equal([...t.matchAll(/^zone_name = "styrigx\.com"$/gm)].length, 5);
   assert.match(t, /^crons = \[\]$/m);
 
   /* 绑定名沿用旧两个 Worker 的（业务代码按这些名字取） */
   const want = {
-    d1_databases: ['D1_FINDS', 'D1_GAMES', 'D1_MUSIC', 'D1_QUOTES'], /* D1_DEVICES、D1_MOVIES 奇趣重组 PR 3 删 */
-    r2_buckets: ['R2_MUSIC', 'R2_PHOTOS'], services: ['SPACE'], kv_namespaces: ['KV_SEARCH_INDEX'],
+    d1_databases: ['D1_BOOKS', 'D1_FINDS', 'D1_GAMES', 'D1_MUSIC', 'D1_QUOTES'], /* D1_DEVICES、D1_MOVIES 奇趣重组 PR 3 删；D1_BOOKS 书库 */
+    r2_buckets: ['R2_BOOKS', 'R2_MUSIC', 'R2_PHOTOS'], services: ['SPACE'], kv_namespaces: ['KV_SEARCH_INDEX'],
   };
   for (const [block, names] of Object.entries(want)) assert.deepEqual(bindings(t, block).map((b) => b.binding).sort(), names, block);
   assert.equal(bindings(t, 'd1_databases').filter((b) => b.migrations_dir).length, 1, 'migrations_dir 只配一次');

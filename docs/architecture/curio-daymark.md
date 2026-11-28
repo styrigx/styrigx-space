@@ -61,11 +61,22 @@
 
 3.5 奇趣图片响应 `private, no-cache` + ETag + `Vary: Cookie`，304 排在会话与可见性检查之后。
 
+3.6 书库接口 `/book/api/*`（设计稿 space-tasks「2026-11-28 书库并入 space 设计稿-v1.0」第 1 个 PR：只有接口与数据，页面 `/book/` 还没有、仍 404，导航不加入口）。同一个 Worker `styrigx-atlas-core`：代码 `workers/atlas-core/src/book/`（`app.js` 分流、`routes.js` 路由表与访问表、`api/` 一一对应），由 `src/app.js` 按前缀 `/book/api/` 交给 `book/app.js`（响应头 `X-Book-Runtime: worker`）。product `book`，组 `book-use` / `book-manage` 由账号 Worker 路由表按 product 推出。
+
+| 书库 `/book/api/*` | 鉴权 |
+|---|---|
+| `status` | GET 公开：`{storage_enabled}`（R2_BOOKS 绑没绑） |
+| `books`、`file`、`cover`、`shelf`、`shelf/cover` | GET 公开：公开书谁都能读；私密书要 `book-use`（公用 `canSeePrivate` / `privateNotFound`），看不到的列表里没有、文件 / 封面 / 书单封面 404，和不存在一样；`file` 支持 Range（206 / 416）；`shelf` 只列 `in_shelf` 的书，`read_url` 只给公开书；`shelf`、`shelf/cover` 另有 OPTIONS（CORS 只给 `https://styrigx.com`） |
+| `private/books`、`private/file`、`private/cover`、`private/me`、`private/progress`（GET / PUT） | `book-use`：全部书 + 阅读进度、按 id / key 取文件和封面、读写进度（PUT 另要同源） |
+| `admin/books`、`admin/book`（PUT / DELETE）、`admin/books/backfill-covers`、`admin/cover`、`admin/upload/init`、`part`、`complete`、`abort` | `book-manage` + 同源：管理列表、改信息 / 可见性 / 书单 / 封面、删一本（R2 文件和封面、进度一起）、补封面、上传封面、分片上传（单本 ≤ 500 MB；上传会话 `book_upload_sessions` 2 小时内有效，同一个 uploadId 可续传） |
+
+数据：D1 绑定 `D1_BOOKS`（库 `styrigx-atlas-core`，表 `book_items`、`book_progress`、`book_upload_sessions`，迁移 `0003_book`）；R2 绑定 `R2_BOOKS`（桶 `styrigx-atlas-core`，书文件 `book/files/<uuid>.epub|pdf`、封面 `book/covers/<uuid>.webp`）。书库不进全站搜索索引，没有每小时任务。测试：`tests/workers/atlas-core/book.test.mjs`（路由表、权限两档、私密 404、读接口、进度、管理）、`book-upload.test.mjs`（分片上传、续传、会话、补封面）。
+
 ## 4. 迁移
 
 4.1 迁移文件 `NNNN_snake_case.sql`，已上线的文件 MUST NOT 改名、重新编号或修改；只进不退，新迁移 MUST 兼容旧代码（部署回滚不回滚 D1）。
 
-4.2 现有迁移（`workers/atlas-core/migrations/`）：`0001_curio`、`0002_daymark`，只有结构，等于原两个 Worker 各自旧迁移跑完的结果（数据 2026-11-14 从旧库拷入；`daily_pick.set_by` 取 `'auto'` 或 `'grant'`）。旧迁移随旧目录删除（见 git 历史）；首批种子留在 `docs/ops/curio-seed.sql`、`docs/ops/daymark-seed.sql`，只给空库用，MUST NOT 放进 `migrations/`。
+4.2 现有迁移（`workers/atlas-core/migrations/`）：`0001_curio`、`0002_daymark`、`0003_book`（书库三张表，见 3.6），只有结构，等于原两个 Worker 各自旧迁移跑完的结果（数据 2026-11-14 从旧库拷入；`daily_pick.set_by` 取 `'auto'` 或 `'grant'`）。旧迁移随旧目录删除（见 git 历史）；首批种子留在 `docs/ops/curio-seed.sql`、`docs/ops/daymark-seed.sql`，只给空库用，MUST NOT 放进 `migrations/`。
 
 ## 5. 部署
 

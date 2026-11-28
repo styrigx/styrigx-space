@@ -142,6 +142,7 @@ test('AccountVerifier.admit 带 action：按 action 的档、回答带回 action
 test('路由表：action private 挂在奇趣 / 日刻 / 音乐公开 GET 上（= <产品>-use，另有 manage = <产品>-manage，组权限 v1.1 §七、§八）和 POST /api/ai 上（2c：= webmaster）', () => {
   const withPrivate = RA.ROUTE_ACCESS.filter((r) => r.actions && Object.prototype.hasOwnProperty.call(r.actions, 'private'));
   assert.deepEqual(withPrivate.map((r) => r.method + ' ' + r.path).sort(), [
+    'GET /book/api/books', 'GET /book/api/cover', 'GET /book/api/file', 'GET /book/api/shelf', 'GET /book/api/shelf/cover',
     'GET /curio/api/icon', 'GET /curio/api/links',
     'GET /daymark/api/collections', 'GET /daymark/api/quotes', 'GET /games/api/cover', 'GET /games/api/games', 'GET /music/api/music', 'POST /api/ai',
   ]);
@@ -156,7 +157,7 @@ test('路由表：action private 挂在奇趣 / 日刻 / 音乐公开 GET 上（
     }
     assert.deepEqual(Object.keys(r.actions).sort(), ['manage', 'private'], r.path);
     assert.equal(r.level, 'public', r.path);
-    const product = r.path.startsWith('/music/') ? 'music' : r.path.startsWith('/games/') ? 'games' : r.path.startsWith('/curio/') ? 'curio' : 'daymark';
+    const product = r.path.startsWith('/book/') ? 'book' : r.path.startsWith('/music/') ? 'music' : r.path.startsWith('/games/') ? 'games' : r.path.startsWith('/curio/') ? 'curio' : 'daymark';
     assert.equal(r.product, product, r.path);
     assert.equal(r.actions.private, product + '-use', r.path);
     assert.equal(r.actions.manage, product + '-manage', r.path);
