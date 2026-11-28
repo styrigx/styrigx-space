@@ -32,7 +32,7 @@
 | `styrigx-account` | 无路由；命名入口 `AccountService`、`AccountVerifier` | — |
 | `styrigx-ai` | 无路由；placement `gcp:us-east4` | `41 * * * *`（语义索引同步） |
 | `styrigx-status` | 无路由 | `* * * * *`（监测）、`41 * * * *`（用量） |
-| `styrigx-atlas-core` | 路由 `styrigx.com/curio/api/*`、`styrigx.com/daymark/api/*`；命名入口 `CurioReader`、`DaymarkReader`、`HourlyJob` | —（每小时由 status 经 `JOB_ATLAS` 调） |
+| `styrigx-atlas-core` | 路由 `styrigx.com/curio/api/*`、`styrigx.com/daymark/api/*`、`styrigx.com/book/api/*`（书库）；命名入口 `CurioReader`、`DaymarkReader`、`HourlyJob` | —（每小时由 status 经 `JOB_ATLAS` 调） |
 | `styrigx-proxy` | 自定义域名 `proxy.styrigx.com` | D1 `styrigx-proxy`、Secrets Store `SGX_PROXY_DB_KEY`、Rate Limiting `RL_SUB`、自绑 `SELF`；cron 每 6 小时 |
 
 全部 Worker：`workers_dev = false`、`preview_urls = false`，开启 observability。
@@ -46,7 +46,7 @@
 | `styrigx-space-core` | `D1_SPACE`（space-core） | 进站：纪元、解锁密码、通行密钥、user handle、challenge、输错计数、恢复钥匙审计；分享链接 `share_*`；AI 全站限流计数。迁移表 `d1_migrations_core` |
 | `styrigx-account` | `D1_ACCOUNT`（account） | `account_*` 表、`settings_sync`（`wb_daily` v6 P4 删除，见 `docs/architecture/archive/ops/v6-p4-drop-wellbeing.sql`） |
 | `styrigx-status` | `D1_UPTIME_MONITOR`、`D1_CLOUDFLARE_USAGE`（status） | `status_*` 表。迁移表 `d1_migrations_status` |
-| `styrigx-atlas-core` | `D1_FINDS`、`D1_GAMES`、`D1_MUSIC`、`D1_QUOTES`（atlas-core，同一个库；设备、电影的绑定奇趣重组 PR 3 删了） | 收藏、游戏、音乐；句子、专题、`daily_pick` |
+| `styrigx-atlas-core` | `D1_FINDS`、`D1_GAMES`、`D1_MUSIC`、`D1_QUOTES`、`D1_BOOKS`（atlas-core，同一个库；设备、电影的绑定奇趣重组 PR 3 删了） | 收藏、游戏、音乐；句子、专题、`daily_pick`；书库 `book_items`、`book_progress`、`book_upload_sessions` |
 | `styrigx-proxy` | `D1_PROXY`（proxy-rules） | 代理订阅：`meta`（公钥、令牌哈希与封存的令牌、UA）、`sources`（机场链接与节点密文、成品 age 密文）、`lock` |
 | `styrigx-test-preview` | 各 Worker 的 `env.preview` | 预览 / 测试共用（在测试空间 Styrigx-Test） |
 
@@ -61,7 +61,7 @@
 
 | 桶 | 绑定（Worker） | 内容 |
 |---|---|---|
-| `styrigx-atlas-core` | `R2_PHOTOS`、`R2_MUSIC`（atlas-core，同一个桶） | 照片 `photos/`、音乐 `music/`、书签导入备份 |
+| `styrigx-atlas-core` | `R2_PHOTOS`、`R2_MUSIC`、`R2_BOOKS`（atlas-core，同一个桶） | 照片 `photos/`、音乐 `music/`、书库 `book/`（书文件 `book/files/`、封面 `book/covers/`）、书签导入备份 |
 
 ### 4.4 其他
 

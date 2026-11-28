@@ -29,7 +29,7 @@
 
 | 档 | 路由数 |
 |---|---|
-| public | 23 |
+| public | 31 |
 | user | 1 |
 | ai-use | 2 |
 | status-use | 1 |
@@ -38,11 +38,13 @@
 | curio-manage | 2 |
 | daymark-manage | 6 |
 | games-manage | 3 |
+| book-use | 6 |
+| book-manage | 9 |
 | webmaster | 5 |
 | root | 5 |
-| **合计** | **53**（另有 11 个只经服务绑定 / RPC 的入口；P2c 加 AccountJanitor，P4 删 ShareJanitor） |
+| **合计** | **76**（另有 11 个只经服务绑定 / RPC 的入口；P2c 加 AccountJanitor，P4 删 ShareJanitor） |
 
-按 Worker：站点核心 6、账号 11、奇趣 6、音乐 7（奇趣、音乐、日刻、游戏都在 atlas-core）、日刻 13、游戏 5、代理 6（P4 删旧入口 20 条、应用授权与数字健康之后；music 搬家第 4 步后；奇趣重组 PR 1 加游戏 5、PR 3 奇趣删 7）。有 action 另定档的接口 10 个（`POST /music/api/music`、identity；割接加的 `private`：curio links / icon、music、daymark quotes / collections、games games / cover 的 GET，这些 GET 另有 `manage`；2c 加 `POST /api/ai` 的 `private`）。
+按 Worker：站点核心 6、账号 11、奇趣 6、音乐 7（奇趣、音乐、日刻、游戏都在 atlas-core）、日刻 13、游戏 5、书库 23、代理 6（P4 删旧入口 20 条、应用授权与数字健康之后；music 搬家第 4 步后；奇趣重组 PR 1 加游戏 5、PR 3 奇趣删 7；书库加 23）。有 action 另定档的接口 15 个（`POST /music/api/music`、identity；割接加的 `private`：curio links / icon、music、daymark quotes / collections、games games / cover、book books / file / cover / shelf / shelf/cover 的 GET，这些 GET 另有 `manage`；2c 加 `POST /api/ai` 的 `private`）。
 
 组权限 v1.1 变更（2026-11-21，《v6 组权限重设计 v1.1》定稿 + 《music 搬家设计稿 v1.0》第 1 步；ADR-0007）：
 - 组改名：`listen` → `music-use`、`ai` → `ai-use`、`status` → `status-use`、`curio-write` → `curio-manage`、`daymark-write` → `daymark-manage`；新增 `curio-use`、`daymark-use`、`music-manage`（音乐的写权限从 `curio-write` 拆出）。路由数不变（55）。
@@ -51,6 +53,7 @@
 - 搬家第 4 步（2026-11-21，《music 搬家设计稿 v1.1》§三 第 4 步）：删旧 `/curio/api/music*` 7 行，不留别名（62 → 55 条；public 26 → 24、music-manage 4 → 2、music-use 6 → 3）。atlas-core 的音乐路由表拆成 `workers/atlas-core/src/music/routes.js`（handler 仍在 `src/curio/api/music*.js`），奇趣表只剩 product `curio` 的行；旧地址仍落在 `styrigx.com/curio/api/*` 这条 Worker 路由上，按表外路径处理：账号 Worker admit 回 not-listed，atlas-core 一律 401 `unauthorized`（不分有没有登录）。页面地址的 301（`static/_redirects`）不动。
 - 奇趣重组 PR 1（2026-11-22，《奇趣重组设计稿 v1.0》第三节）：加 `/games/api/*` 5 行（55 → 60 条；public 24 → 26、新 `games-manage` 3），product `games`，组 `games-use` / `games-manage` 由 product 推出（`USE_GROUPS` / `MANAGE_GROUPS` 各缀一个）；同一个 Worker（atlas-core），数据与旧 `/curio/api/items`、`/curio/api/photo` 的游戏同一张表、同一份封面，旧行照常（PR 3 再删）。
 - 奇趣重组 PR 3（2026-11-23，《奇趣重组设计稿 v1.0》第三节 PR 3）：删 `/curio/api/items`（GET / POST，设备 + 游戏）、`/curio/api/movies`（GET / POST）、`/curio/api/photo`（GET / POST / DELETE）7 行，不留别名（60 → 53 条；public 26 → 23、curio-manage 6 → 2；带 `decided` 的 14 → 12）。游戏只走 `/games/api/*`，设备、电影整块删；旧地址仍落在 `styrigx.com/curio/api/*` 这条 Worker 路由上，按表外路径处理（同 music 第 4 步：admit 回 not-listed，atlas-core 一律 401）。页面 `/curio/movies/`、`/curio/devices/`（含中文）不跳转，直接 404。
+- 书库（2026-11-28，设计稿 space-tasks「2026-11-28 书库并入 space 设计稿-v1.0」）：加 `/book/api/*` 23 行（53 → 76 条；public 23 → 31、新 `book-use` 6、新 `book-manage` 9），product `book`，组 `book-use` / `book-manage` 由 product 推出（`USE_GROUPS` / `MANAGE_GROUPS` 各缀一个）；同一个 Worker（atlas-core），表 `book_*`、R2 键 `book/`。
 - 奇趣 / 日刻公开读的 8 个 GET：`private` 由写组改为 `<产品>-use`，另加 `manage` = `<产品>-manage`；atlas-core 的 `visibility()` 两档分开问。
 - 部署后旧组名在会话读组时被过滤掉（`identity-session.js` 只认 `GROUPS`）；站长 `sudo usermod -aG …` 重新授组并重新登录；旧名的库行用 `usermod -rG` 清理（`-rG` 允许删不在 `GROUPS` 里的名字，不允许加）。
 
@@ -179,6 +182,34 @@ user 档的硬要求（ADR-0006 · P2）：所有 user 档 handler 的 uid 只�
 | GET | `/games/api/cover` | **public** | `private` → games-use、`manage` → games-manage |  | 新增（奇趣重组 PR 1） | 游戏封面（私密游戏的封面只给 games-use，看不到 = 404） |  |
 | POST | `/games/api/cover` | **games-manage** |  |  | 新增（奇趣重组 PR 1） | 上传 / 换游戏封面 |  |
 | DELETE | `/games/api/cover` | **games-manage** |  | 单条 → manage 组 | 新增（奇趣重组 PR 1） | 删一张游戏封面 |  |
+
+### 书库接口 styrigx-atlas-core（styrigx.com/book/api/*，不经网关；路由表 workers/atlas-core/src/book/routes.js，handler 在 src/book/api/）
+
+| 方法 | 路径 | 档 | action 另定 | 删除 | 去向 | 说明 | 已定 |
+|---|---|---|---|---|---|---|---|
+| GET | `/book/api/status` | **public** |  |  | 新增（书库） | 存储是否可用 |  |
+| GET | `/book/api/books` | **public** | `private` → book-use、`manage` → book-manage |  | 新增（书库） | 书目列表（私密书给 book-use） |  |
+| GET | `/book/api/file` | **public** | `private` → book-use、`manage` → book-manage |  | 新增（书库） | 书文件（Range；私密书只给 book-use，看不到 = 404） |  |
+| GET | `/book/api/cover` | **public** | `private` → book-use、`manage` → book-manage |  | 新增（书库） | 封面（私密书只给 book-use，看不到 = 404） |  |
+| GET | `/book/api/shelf` | **public** | `private` → book-use、`manage` → book-manage |  | 新增（书库） | 书单（in_shelf 的书；私密书给 book-use） |  |
+| OPTIONS | `/book/api/shelf` | **public** |  |  | 新增（书库） | CORS 预检 |  |
+| GET | `/book/api/shelf/cover` | **public** | `private` → book-use、`manage` → book-manage |  | 新增（书库） | 书单封面（私密书只给 book-use，看不到 = 404） |  |
+| OPTIONS | `/book/api/shelf/cover` | **public** |  |  | 新增（书库） | CORS 预检 |  |
+| GET | `/book/api/private/books` | **book-use** |  |  | 新增（书库） | 全部书（含私密）+ 阅读进度 |  |
+| GET | `/book/api/private/file` | **book-use** |  |  | 新增（书库） | 按 id 取书文件 |  |
+| GET | `/book/api/private/cover` | **book-use** |  |  | 新增（书库） | 按 key 取封面 |  |
+| GET | `/book/api/private/me` | **book-use** |  |  | 新增（书库） | 能不能读私密书、记进度 |  |
+| GET | `/book/api/private/progress` | **book-use** |  |  | 新增（书库） | 读阅读进度 |  |
+| PUT | `/book/api/private/progress` | **book-use** |  |  | 新增（书库） | 记阅读进度 |  |
+| GET | `/book/api/admin/books` | **book-manage** |  |  | 新增（书库） | 管理列表 + 统计 |  |
+| PUT | `/book/api/admin/book` | **book-manage** |  |  | 新增（书库） | 改书目信息 / 可见性 / 书单 / 封面 |  |
+| DELETE | `/book/api/admin/book` | **book-manage** |  | 单条 → manage 组 | 新增（书库） | 删一本书（文件、封面、进度一起） |  |
+| POST | `/book/api/admin/books/backfill-covers` | **book-manage** |  |  | 新增（书库） | 补封面 |  |
+| POST | `/book/api/admin/cover` | **book-manage** |  |  | 新增（书库） | 上传封面 |  |
+| POST | `/book/api/admin/upload/init` | **book-manage** |  |  | 新增（书库） | 开分片上传（≤ 500 MB） |  |
+| POST | `/book/api/admin/upload/part` | **book-manage** |  |  | 新增（书库） | 传一个分片（可续传） |  |
+| POST | `/book/api/admin/upload/complete` | **book-manage** |  |  | 新增（书库） | 合并分片、写书目 |  |
+| POST | `/book/api/admin/upload/abort` | **book-manage** |  |  | 新增（书库） | 取消分片上传 |  |
 
 ### 日刻接口 styrigx-atlas-core（styrigx.com/daymark/api/*，不经网关）
 
