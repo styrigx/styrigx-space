@@ -13,7 +13,7 @@
 
 1.2 命名约定：站点 = Pages 项目 + `<站>-core` Worker + 同名 D1（`styrigx-space` / `styrigx-space-core`；奇趣、日刻共用 `styrigx-atlas-core`）。绑定名 = `<类型前缀>_<存放的内容>`（`D1_QUOTES`、`R2_PHOTOS`、`KV_SEARCH_INDEX`）。
 
-1.3 预览 / 测试资源所有 Worker 只用一个 `styrigx-test-preview`（`tests/workers/space-core/preview-resources.test.mjs` 守卫）。2026-11-28 起它和预览 Pages 项目 `styrigx-space-test` 都在测试空间 Styrigx-Test，主空间 Styrigx 只放生产资源；测试跑满免费额度只影响测试空间。
+1.3 预览 / 测试资源所有 Worker 只用一个 `styrigx-test-preview`（`tests/workers/space-core/preview-resources.test.mjs` 守卫）。2026-11-28 起它和预览 Pages 项目 `styrigx-space-test` 都在测试空间 Styrigx-Test，主空间 Styrigx 只放生产资源；测试跑满免费额度只影响测试空间。CI 预览侧只用测试空间的账号级 token `styrigx-test-ci-deploy`（GitHub secret `STYRIGX_TEST_CI_DEPLOY`）。
 
 1.4 Cloudflare 后台的账单 / 付款页面不在自动化操作范围内。
 

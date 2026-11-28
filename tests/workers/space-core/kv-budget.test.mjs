@@ -60,11 +60,13 @@ function passkeyJob() {
 }
 
 const NOT_PR = "github.event_name != 'pull_request'";
-const ONLY_PR = "github.event_name == 'pull_request'";
+/* 2026-11-28 PR 真实预览：步骤按仓库变量 PASSKEY_E2E_MODE 分路，不按事件分（生产守卫仍按事件：PR 不跑） */
+const REAL = "env.PASSKEY_E2E_REAL == 'true'";
+const EMU = "env.PASSKEY_E2E_REAL != 'true'";
 const GATE = "steps.gate.outputs.run == 'true'";
 const PREVIEW_RUN = 'Run WebAuthn E2E (SGX_TEST_SUITE=passkey)';
-const EMU_START = 'Start local preview emulator (pull_request only)';
-const EMU_RUN = 'Run WebAuthn E2E on local emulator (SGX_TEST_SUITE=passkey, pull_request only)';
+const EMU_START = 'Start local preview emulator (PASSKEY_E2E_MODE=emulator only, manual)';
+const EMU_RUN = 'Run WebAuthn E2E on local emulator (SGX_TEST_SUITE=passkey, PASSKEY_E2E_MODE=emulator only, manual)';
 
 test('deploy.yml：没有 KV 预算闸、不清 KV；清预览 D1 用 kv-budget.mjs，只在真实预览路上、且在部署预览 / 跑用例之前', () => {
   const job = passkeyJob();
@@ -75,7 +77,7 @@ test('deploy.yml：没有 KV 预算闸、不清 KV；清预览 D1 用 kv-budget.
   assert.ok(!job.steps.some((s) => s.run && /kv-budget\.mjs guard/.test(s.run)));
   const reset = idx('Reset preview D1');
   assert.ok(reset > 0);
-  assert.equal(job.steps[reset].if, GATE + ' && ' + NOT_PR, 'PR 不清预览 D1');
+  assert.equal(job.steps[reset].if, GATE + ' && ' + REAL, '只在真实预览路上清预览 D1');
   assert.ok(idx('Setup Node') < reset, 'node 要先装好');
   for (const later of ['Deploy to preview', PREVIEW_RUN]) {
     assert.ok(idx(later) > reset, later + ' 必须在清预览 D1 之后');
@@ -83,7 +85,7 @@ test('deploy.yml：没有 KV 预算闸、不清 KV；清预览 D1 用 kv-budget.
   assert.match(job.steps[reset].run, /^node space\/scripts\/check\/kv-budget\.mjs reset-preview\s*$/);
 });
 
-test('deploy.yml：只改文档 / 样式才跳过；不再复用 PR 运行的结果（PR 测的是模拟器，不能顶替 main 上的真实预览）', () => {
+test('deploy.yml：只改文档 / 样式才跳过；不复用 PR 运行的结果（main 每次照跑真实预览）', () => {
   const job = passkeyJob();
   assert.deepEqual(job.permissions, { contents: 'read' }, '不再查 artifact / 别的运行，不要 actions: read');
   const scope = job.steps.find((s) => s.id === 'scope');
@@ -111,7 +113,7 @@ test('deploy.yml：只改文档 / 样式才跳过；不再复用 PR 运行的结
   assert.ok(job.steps.indexOf(prodGuard) > last);
 });
 
-test('deploy.yml：PR → 本地模拟器（不用 Cloudflare secret、不部署预览、不清预览 D1）；main / 手动 → 真实预览', () => {
+test('deploy.yml：PR 与 main 都走测试空间的真实预览；模拟器只由 PASSKEY_E2E_MODE=emulator 手动切换，不自动回退', () => {
   const wf = yaml.load(readFileSync(path.join(REPO, '.github/workflows/deploy.yml'), 'utf8'));
   const job = wf.jobs['passkey-e2e'];
   /* 必需检查：job 名、触发条件、上游不变 */
@@ -131,19 +133,41 @@ test('deploy.yml：PR → 本地模拟器（不用 Cloudflare secret、不部署
   };
   const pos = (name) => job.steps.indexOf(step(name));
 
-  /* 任何用到 Cloudflare secret 的步骤都不在 PR 上跑 */
-  const usesSecrets = job.steps.filter((s) => /secrets\./.test(JSON.stringify(s)));
-  assert.ok(usesSecrets.length >= 6);
-  for (const s of usesSecrets) assert.ok(String(s.if).includes(NOT_PR), s.name + ': ' + s.if);
-  /* 真实预览那条路的步骤：只在 main / 手动运行 */
+  /* 模式开关：只认仓库变量，缺省 = 真实预览；共享预览一队、不取消（定规一） */
+  assert.equal(job.env.PASSKEY_E2E_REAL, "${{ vars.PASSKEY_E2E_MODE != 'emulator' }}");
+  assert.equal(job.concurrency.group, "${{ vars.PASSKEY_E2E_MODE == 'emulator' && format('passkey-e2e-emulator-{0}', github.ref) || 'passkey-e2e-preview' }}");
+  assert.doesNotMatch(job.concurrency.group, /event_name/, 'PR 与 main 同一队，不按事件分');
+  assert.equal(job.concurrency['cancel-in-progress'], false);
+  /* 真实预览那条路的步骤：按模式跑，不按事件（PR 也跑） */
+  const guard = step('Guard - no private vars on Pages production');
   for (const n of ['Require Cloudflare secrets', 'Reset preview D1', 'Bundle preview _worker.js',
-    'Set preview test secrets', 'Apply D1 migrations to preview',
-    'Deploy to preview', PREVIEW_RUN, 'Guard - no private vars on Pages production']) {
-    assert.ok(String(step(n).if).includes(NOT_PR), n);
+    'Ensure preview Pages project', 'Set preview test secrets', 'Apply D1 migrations to preview',
+    'Write preview deploy marker', 'Deploy to preview', 'Wait until preview alias', PREVIEW_RUN]) {
+    assert.ok(String(step(n).if).includes(REAL), n + ': ' + step(n).if);
+    assert.doesNotMatch(String(step(n).if), /event_name/, n + ' 不按事件分');
   }
-  /* 真实预览的用例步骤原样：读 space/web/wrangler.toml 的预览地址，用 Pages 部署 token */
+  /* token：预览各步只用测试空间账号级 token STYRIGX_TEST_CI_DEPLOY；主空间的 STYRIGX_SPACE_PAGES_DEPLOY 只给生产守卫，PR 上不跑 */
+  const usesSecrets = job.steps.filter((s) => /secrets\./.test(JSON.stringify(s)));
+  assert.ok(usesSecrets.length >= 7);
+  for (const s of usesSecrets) {
+    const txt = JSON.stringify(s);
+    if (s === guard) {
+      assert.equal(s.if, NOT_PR);
+      assert.doesNotMatch(txt, /STYRIGX_TEST_CI_DEPLOY/, '生产守卫不许用测试 token');
+      continue;
+    }
+    assert.ok(String(s.if).includes(REAL), s.name + ': ' + s.if);
+    assert.doesNotMatch(txt, /STYRIGX_SPACE_PAGES_DEPLOY/, s.name + ' 不许用主空间 token');
+    assert.doesNotMatch(txt, /CLOUDFLARE_STYRIGX_ACCOUNT_ID/, s.name + ' 不许用主空间 id');
+  }
+  assert.equal(step('Require Cloudflare secrets').env.HAS_PAGES_TOKEN, "${{ secrets.STYRIGX_TEST_CI_DEPLOY != '' }}");
+  /* 定规二：不自动回退——模拟器步骤只认模式开关，不挂在失败 / 结论上 */
+  const gate = job.steps.find((s) => s.id === 'gate');
+  assert.match(gate.run, /PASSKEY_E2E_MODE=emulator/);
+  assert.match(gate.run, /GITHUB_STEP_SUMMARY/, '走模拟器时 summary 写明未测真实平台');
+  /* 真实预览的用例步骤：读 space/web/wrangler.toml 的预览地址，用测试空间 token */
   const pv = step(PREVIEW_RUN);
-  assert.equal(pv.env.SGX_TEST_CF_TOKEN, '${{ secrets.STYRIGX_SPACE_PAGES_DEPLOY }}');
+  assert.equal(pv.env.SGX_TEST_CF_TOKEN, '${{ secrets.STYRIGX_TEST_CI_DEPLOY }}');
   assert.match(pv.run, /export SGX_TEST_BASE=/);
   assert.match(pv.run, /npx playwright test --config=tests\/config\/playwright\.config\.js/);
   assert.ok(pos('Deploy to preview') < pos(PREVIEW_RUN));
@@ -158,7 +182,7 @@ test('deploy.yml：PR → 本地模拟器（不用 Cloudflare secret、不部署
   const start = step(EMU_START);
   const emu = step(EMU_RUN);
   for (const s of [start, emu]) {
-    assert.equal(s.if, GATE + ' && ' + ONLY_PR, s.name);
+    assert.equal(s.if, GATE + ' && ' + EMU, s.name + '：只由模式开关触发，不看失败 / 结论');
     const txt = JSON.stringify(s);
     assert.doesNotMatch(txt, /secrets\./, s.name + ' 不许用 secret');
     assert.doesNotMatch(txt, /api\.cloudflare\.com|wrangler|kv-budget/, s.name + ' 不许碰 Cloudflare');
@@ -187,9 +211,6 @@ test('deploy.yml：PR → 本地模拟器（不用 Cloudflare secret、不部署
     assert.ok(header.includes(v), '模拟器文件头写的运行方式：' + v);
   }
 
-  /* 真实预览排队用的共享并发组只给 main / 手动运行；PR 不排进去 */
-  assert.match(job.concurrency.group, /github\.event_name == 'pull_request' && format\('passkey-e2e-emulator-\{0\}', github\.ref\) \|\| 'passkey-e2e-preview'/);
-  assert.equal(job.concurrency['cancel-in-progress'], false);
   /* 失败时上传的东西：原来的测试结果 + 模拟器日志 */
   const up = step('Upload test artifacts on failure');
   assert.equal(up.if, 'failure()');

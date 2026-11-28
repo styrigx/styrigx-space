@@ -324,9 +324,9 @@ test('预览（作为 Pages 的 _worker.js 运行，有 env.ASSETS）：页面�
     ACCOUNT: { fetch: async (req) => { acct.push(new URL(req.url).pathname); return new Response('IMG', { headers: { 'X-SGX-Runtime': 'account' } }); } },
   };
   await withOrigin('X', async (calls) => {
-    const page = await worker.fetch(new Request('https://passkey-e2e.styrigx-space.pages.dev/display/'), env, CTX);
+    const page = await worker.fetch(new Request('https://passkey-e2e.styrigx-space-test.pages.dev/display/'), env, CTX);
     assert.equal(page.status, 200);
-    const av = await worker.fetch(new Request('https://passkey-e2e.styrigx-space.pages.dev/avatar/32.webp'), env, CTX);
+    const av = await worker.fetch(new Request('https://passkey-e2e.styrigx-space-test.pages.dev/avatar/32.webp'), env, CTX);
     assert.equal(av.status, 200);
     assert.equal(av.headers.get('X-SGX-Runtime'), 'account');
     assert.deepEqual(seen, ['/display/']);

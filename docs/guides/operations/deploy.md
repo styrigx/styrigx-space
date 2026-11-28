@@ -17,6 +17,8 @@
 
 2.2 同一分支推新提交时取消旧的 PR 运行；`main` 的生产部署 MUST NOT 被取消。
 
+2.2a `passkey-e2e` 的真实预览：PR 与 `main` 共用一个预览别名和一个预览库，MUST 进同一并发组 `passkey-e2e-preview` 串行排队（`cancel-in-progress: false`）。
+
 2.3 `GITHUB_TOKEN` 只读（`permissions: contents: read`）。Node 版本 `NODE_VERSION`、wrangler 版本 `WRANGLER_VERSION` 在工作流顶层各定义一次；Hugo 版本只在 `.github/actions/setup-hugo/action.yml` 定义。
 
 ## 3. 检查作业
@@ -30,7 +32,7 @@
 | `visual` | 视觉回归，两片并行（`--shard=N/2`）；失败上传 `visual-diff-N` |
 | `lighthouse` | Lighthouse CI（`tests/config/lighthouserc.json`） |
 | `quality` | 汇总：needs 以上全部 |
-| `passkey-e2e` | 通行密钥端到端；PR 上跑本地模拟器，`main` 上跑真实预览；改动只涉及文档 / 样式 / 基线 / 图片时跳过（§6） |
+| `passkey-e2e` | 通行密钥端到端；PR 与 `main` 都跑测试空间 Styrigx-Test 的真实预览，仓库变量 `PASSKEY_E2E_MODE=emulator` 时改跑本地模拟器（§6.1）；改动只涉及文档 / 样式 / 基线 / 图片时跳过（§6） |
 
 3.1 分支保护的必需检查是 `quality` 与 `passkey-e2e`，且要求分支与 `main` 同步（strict）。
 
@@ -70,6 +72,8 @@ quality + passkey-e2e
 - `tests/**/*-snapshots/*.png`
 - 图片（png / jpg / jpeg / webp / gif / avif / svg / ico）
 
+6.1 两种模式（仓库变量 `PASSKEY_E2E_MODE`）：缺省或 `real` 走真实预览；`emulator` 走本地模拟器（`tests/space/e2e/helpers/preview-emulator.cjs`）。模拟器 MUST 只由人手动切换；真实预览任何一步失败（含额度耗尽）MUST 让作业失败，MUST NOT 自动回退到模拟器。走模拟器时作业在 summary 与 warning 里写明「未测真实平台」。测试空间额度由 PR 与 `main` 共用，用完即红，由人决定等次日重置还是手动切模拟器。
+
 ## 7. 凭据
 
 7.1 每个部署作业使用自己的 GitHub environment 与同名 secret，权限只覆盖该资源：
@@ -82,11 +86,12 @@ quality + passkey-e2e
 | `deploy-status-worker` | `STYRIGX_STATUS_DEPLOY` |
 | `deploy-atlas-core` | `STYRIGX_ATLAS_CORE_DEPLOY` |
 | `deploy-proxy-worker` | `STYRIGX_PROXY_DEPLOY` |
-| `build-and-deploy`（及 passkey 预览） | `STYRIGX_SPACE_PAGES_DEPLOY` |
+| `build-and-deploy`、passkey 作业里的「Pages 生产无私密变量」守卫 | `STYRIGX_SPACE_PAGES_DEPLOY` |
+| passkey 真实预览（预览项目、预览 secret、预览 D1、部署预览、用例） | `STYRIGX_TEST_CI_DEPLOY`（Styrigx-Test 的账号级 token `styrigx-test-ci-deploy`） |
 | 全部生产作业、passkey 作业里的「Pages 生产无私密变量」守卫 | `CLOUDFLARE_STYRIGX_ACCOUNT_ID`（主空间 Styrigx） |
 | passkey 真实预览（预览项目、预览 D1） | `CLOUDFLARE_STYRIGX_TEST_ACCOUNT_ID`（测试空间 Styrigx-Test） |
 
-7.1a 账号 id 的 secret 按平台命名（`CLOUDFLARE_<空间>_ACCOUNT_ID`），部署 token 按产品命名（`STYRIGX_<产品>_DEPLOY`），两类故意不同。`STYRIGX_SPACE_PAGES_DEPLOY` 的账号范围同时覆盖两个空间。
+7.1a 账号 id 的 secret 按平台命名（`CLOUDFLARE_<空间>_ACCOUNT_ID`），部署 token 按产品命名（`STYRIGX_<产品>_DEPLOY`），两类故意不同。`STYRIGX_TEST_CI_DEPLOY` 是测试空间的账号级 token，结构上管不到主空间；预览步骤 MUST NOT 用主空间的 token 或账号 id，生产步骤 MUST NOT 用它（`tests/workers/space-core/kv-budget.test.mjs` 守卫）。
 
 7.2 token 的值由拥有者在 Cloudflare 创建 / 轮换并填入 GitHub；自动化流程 MUST NOT 读取或打印 token 值。
 
