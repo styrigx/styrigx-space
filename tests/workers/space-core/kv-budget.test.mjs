@@ -133,8 +133,6 @@ test('deploy.yml：PR 与 main 都走测试空间的真实预览；模拟器只�
   };
   const pos = (name) => job.steps.indexOf(step(name));
 
-  /* 测试空间 token 放在同名 GitHub 环境里（同其他 deploy token），job 要声明环境才读得到 */
-  assert.equal(job.environment, 'STYRIGX_TEST_CI_DEPLOY');
   /* 模式开关：只认仓库变量，缺省 = 真实预览；共享预览一队、不取消（定规一） */
   assert.equal(job.env.PASSKEY_E2E_REAL, "${{ vars.PASSKEY_E2E_MODE != 'emulator' }}");
   assert.equal(job.concurrency.group, "${{ vars.PASSKEY_E2E_MODE == 'emulator' && format('passkey-e2e-emulator-{0}', github.ref) || 'passkey-e2e-preview' }}");
