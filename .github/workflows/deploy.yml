@@ -585,6 +585,9 @@ jobs:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # 测试空间 token STYRIGX_TEST_CI_DEPLOY 是 GitHub 环境 STYRIGX_TEST_CI_DEPLOY 里的同名密钥（同其他 deploy token 的放法）。
+    # 这个环境 MUST NOT 限制分支：PR 也要读到它（其他部署环境只允许 main）。主空间的 STYRIGX_SPACE_PAGES_DEPLOY 仍是仓库级，只给生产守卫。
+    environment: STYRIGX_TEST_CI_DEPLOY
     permissions:
       contents: read
     env:

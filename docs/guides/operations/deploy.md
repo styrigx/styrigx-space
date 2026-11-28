@@ -87,7 +87,7 @@ quality + passkey-e2e
 | `deploy-atlas-core` | `STYRIGX_ATLAS_CORE_DEPLOY` |
 | `deploy-proxy-worker` | `STYRIGX_PROXY_DEPLOY` |
 | `build-and-deploy`、passkey 作业里的「Pages 生产无私密变量」守卫 | `STYRIGX_SPACE_PAGES_DEPLOY` |
-| passkey 真实预览（预览项目、预览 secret、预览 D1、部署预览、用例） | `STYRIGX_TEST_CI_DEPLOY`（Styrigx-Test 的账号级 token `styrigx-test-ci-deploy`） |
+| passkey 真实预览（预览项目、预览 secret、预览 D1、部署预览、用例） | `STYRIGX_TEST_CI_DEPLOY`（Styrigx-Test 的账号级 token `styrigx-test-ci-deploy`；在同名 GitHub 环境里，环境不限分支，PR 也要读） |
 | 全部生产作业、passkey 作业里的「Pages 生产无私密变量」守卫 | `CLOUDFLARE_STYRIGX_ACCOUNT_ID`（主空间 Styrigx） |
 | passkey 真实预览（预览项目、预览 D1） | `CLOUDFLARE_STYRIGX_TEST_ACCOUNT_ID`（测试空间 Styrigx-Test） |
 
