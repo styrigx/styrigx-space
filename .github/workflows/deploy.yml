@@ -565,16 +565,18 @@ jobs:
 
   passkey-e2e:
     # WebAuthn 虚拟认证器 + 真实网关代码的 E2E（tests/space/e2e/passkey/passkey.spec.js、account-passkey.spec.js）。生产部署的所有 job 都等它通过。
-    # 按事件分两条路（job 名不变：passkey-e2e 是分支保护的必需检查，结论就是这个 job 的结论）：
-    # - pull_request：本地模拟器 tests/space/e2e/helpers/preview-emulator.cjs——同一个组合入口 tests/space/e2e/helpers/preview-worker.js
+    # 两条路由仓库变量 PASSKEY_E2E_MODE 决定，不按事件分（2026-11-28 PR 真实预览设计稿；job 名不变：passkey-e2e 是分支保护的必需检查）：
+    # 定规一：缺省或 real 时 PR 与 main 一律走测试空间的真实预览，共用一个别名和一个库，必须串行排队（同一队、不取消）。
+    # 定规二：模拟器只许人手动把变量改成 emulator 才走；真实预览任何一步失败都让 job 红，绝不自动回退到模拟器报绿。
+    # - emulator（手动）：本地模拟器 tests/space/e2e/helpers/preview-emulator.cjs——同一个组合入口 tests/space/e2e/helpers/preview-worker.js
     #   （网关 workers/space-core/src/app.js + 账号 Worker 命名入口的实现，账号拆分 PR3；SGX_ENV=preview），
     #   D1 是 node:sqlite 内存库（网关 2026-10-27 起不绑 KV）、Cloudflare D1 / KV REST 也由它在本机模拟；env.ASSETS 读本步骤构建的 space/web/public。
     #   不用任何 Cloudflare secret、不部署预览、不清预览 D1 / 不跑 D1 迁移。
-    # - push 到 main、workflow_dispatch：真实预览部署 passkey-e2e.styrigx-space.pages.dev + 预览 D1（下面带
-    #   github.event_name != 'pull_request' 的步骤，和改动前一样）。模拟器测不到真实 D1、Pages 打包和真实绑定，
-    #   所以 PR 的通过不顶替真实预览：main 的每次 push（只改文档 / 样式的除外）照跑真实预览，不再复用 PR 运行的结果。
+    # - real（缺省）：PR（同仓库分支）、push 到 main、workflow_dispatch 都走真实预览 passkey-e2e.styrigx-space-test.pages.dev + 预览 D1
+    #   （下面带 env.PASSKEY_E2E_REAL == 'true' 的步骤）。main 的每次 push（只改文档 / 样式的除外）照跑，不复用 PR 运行的结果。
     # 两条路都只用每次运行在 runner 上现生成的测试凭证（进站凭证、账号根密钥、pepper；真实预览另加 Ed25519 钥匙对），绝不用生产 secret，也不存 GitHub Secrets。
-    # 真实预览只用仓库级的 CLOUDFLARE_STYRIGX_TEST_ACCOUNT_ID（测试空间 Styrigx-Test）与 STYRIGX_SPACE_PAGES_DEPLOY（部署预览、写预览 D1）。
+    # 真实预览只用仓库级的 CLOUDFLARE_STYRIGX_TEST_ACCOUNT_ID（测试空间 Styrigx-Test）与 STYRIGX_TEST_CI_DEPLOY
+    # （Styrigx-Test 的账号级 token styrigx-test-ci-deploy，结构上管不到主空间）；主空间的 STYRIGX_SPACE_PAGES_DEPLOY 只给最后的生产守卫，PR 上不跑那一步。
     # 2026-11-28 测试资源迁出主空间：预览 Pages 项目 styrigx-space-test、预览 D1 / KV 都在 Styrigx-Test，主空间 Styrigx 只放生产；
     # 本 job 里只有最后的「Pages 生产无私密变量」守卫读主空间（CLOUDFLARE_STYRIGX_ACCOUNT_ID）。
     # 外部 fork 的 PR 不跑（同仓库分支的 PR 照跑）。
@@ -585,14 +587,17 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
-    # 真实预览共用一个预览别名、一个预览 D1：main / 手动运行全仓库同时只跑一个，排队不取消。
-    # PR 走本地模拟器，不碰共享预览，不用排进这个队（按 PR 的 ref 分组；同一 PR 的新提交由 workflow 级 concurrency 取消旧运行）。
+    env:
+      # 'true' = 真实预览（变量缺省或 real）；'false' = 本地模拟器（变量为 emulator，只许手动设）。步骤只认这一个值，不按事件分。
+      PASSKEY_E2E_REAL: ${{ vars.PASSKEY_E2E_MODE != 'emulator' }}
+    # 定规一：真实预览共用一个预览别名、一个预览 D1，PR 与 main / 手动运行全仓库同时只跑一个，同一队、排队不取消。
+    # 模拟器（手动切）不碰共享预览，按 ref 分组。同一 PR 的新提交仍由 workflow 级 concurrency 取消旧运行；真实预览每次开头清预览 D1、重跑迁移，被取消不留脏状态。
     concurrency:
-      group: ${{ github.event_name == 'pull_request' && format('passkey-e2e-emulator-{0}', github.ref) || 'passkey-e2e-preview' }}
+      group: ${{ vars.PASSKEY_E2E_MODE == 'emulator' && format('passkey-e2e-emulator-{0}', github.ref) || 'passkey-e2e-preview' }}
       cancel-in-progress: false
     # 配额：2026-10-27 起网关和这组用例都不再用 KV（免费计划 KV 写 / 删 / 列各 1000 次 / 天、全账号共用，以前一次运行要花 ~90 写 ~50 删）；
     # D1 按行计、额度大得多（tests/space/e2e/helpers/preview-emulator.cjs 的 /__kv/stats d1 一栏可量）。仍然：
-    # - PR 运行全部走本地模拟器，不碰 Cloudflare；
+    # - PR 与 main 共用测试空间 Styrigx-Test 的免费额度；用完即红，由人决定等次日重置还是手动切 PASSKEY_E2E_MODE=emulator，不自动回退；
     # - 本次改动全部是文档 / 内容文字 / CSS / 视觉基线 / 图片，就不跑用例（也不部署预览），job 以成功结束（steps.scope）。
     steps:
       - name: Checkout
@@ -685,17 +690,20 @@ jobs:
           EVENT: ${{ github.event_name }}
         run: |
           if [ "$DOCS_ONLY" = true ]; then echo "run=false" >> "$GITHUB_OUTPUT"; echo "skip: docs / content text / CSS / baselines only"
-          elif [ "$EVENT" = pull_request ]; then echo "run=true" >> "$GITHUB_OUTPUT"; echo "run passkey-e2e on the local emulator (pull_request)"
-          else echo "run=true" >> "$GITHUB_OUTPUT"; echo "run passkey-e2e on the real preview ($EVENT)"; fi
+          elif [ "$PASSKEY_E2E_REAL" != true ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"; echo "run passkey-e2e on the local emulator (PASSKEY_E2E_MODE=emulator, set by hand)"
+            echo "::warning::passkey-e2e ran on the LOCAL EMULATOR (PASSKEY_E2E_MODE=emulator): the real Cloudflare platform was NOT tested"
+            echo "### passkey-e2e：本次为本地模拟器（PASSKEY_E2E_MODE=emulator，手动切换），未测真实平台" >> "$GITHUB_STEP_SUMMARY"
+          else echo "run=true" >> "$GITHUB_OUTPUT"; echo "run passkey-e2e on the real preview ($EVENT, Styrigx-Test)"; fi
 
       - name: Require Cloudflare secrets
         # 只检查仓库级的 Cloudflare 账号 id 和 Pages 部署 token；缺了直接红，不许 e2e 整组静默跳过还算通过。
         # 预览测试凭证不是 secret，下面「Generate preview test credentials」每次现生成。
-        # PR 走本地模拟器，不用 Cloudflare secret，不检查。
-        if: github.event_name != 'pull_request'
+        # 模拟器（PASSKEY_E2E_MODE=emulator，手动切）不用 Cloudflare secret，不检查。
+        if: env.PASSKEY_E2E_REAL == 'true'
         env:
           HAS_ACCOUNT: ${{ secrets.CLOUDFLARE_STYRIGX_TEST_ACCOUNT_ID != '' }}
-          HAS_PAGES_TOKEN: ${{ secrets.STYRIGX_SPACE_PAGES_DEPLOY != '' }}
+          HAS_PAGES_TOKEN: ${{ secrets.STYRIGX_TEST_CI_DEPLOY != '' }}
         run: |
           ok=0
           for v in HAS_ACCOUNT HAS_PAGES_TOKEN; do
@@ -714,7 +722,7 @@ jobs:
 
       - name: Generate preview test credentials (CI only)
         if: steps.gate.outputs.run == 'true'
-        # 预览站的账号密码 pepper（账号 Worker SGX_ACCOUNT_PASSWORD_PEPPER）：每次运行新生成，只给这次的预览（PR：本地模拟器）用，
+        # 预览站的账号密码 pepper（账号 Worker SGX_ACCOUNT_PASSWORD_PEPPER）：每次运行新生成，只给这次的预览（真实预览或手动切的本地模拟器）用，
         # 和下面的 Ed25519 测试钥匙对一样不进仓库、不存 GitHub Secrets。32 字节随机数的 hex（64 个字符）。
         # v6 P4（定稿 v5.3 §十三）：网关的 SGX_SPACE_*（进站钥匙对、进站凭证、锁屏密码 pepper）与两把旧恢复钥匙删除，这里不再生成。
         # 先 ::add-mask:: 再写进 $GITHUB_ENV，后面各步骤的日志里都打码。
@@ -731,10 +739,10 @@ jobs:
         # 账号的密码、通行密钥（「账号未设置」）和输错计数（attempt_limit / account_attempt_limit：会 429）。
         # 审计不清：只是过期就不认的行。网关旧进站表（passkey / password 等）v6 P4 收尾起不再清（运行时 0 读写，逐条理由见 space/scripts/check/kv-budget.mjs）。
         # 库 id 只认 space/web/wrangler.toml [env.preview] 的 D1_SPACE，且断言它不是正式网关的库。D1 REST 要这个 token 有 D1 编辑。
-        if: steps.gate.outputs.run == 'true' && github.event_name != 'pull_request'
+        if: steps.gate.outputs.run == 'true' && env.PASSKEY_E2E_REAL == 'true'
         env:
           CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_STYRIGX_TEST_ACCOUNT_ID }}
-          CF_API_TOKEN: ${{ secrets.STYRIGX_SPACE_PAGES_DEPLOY }}
+          CF_API_TOKEN: ${{ secrets.STYRIGX_TEST_CI_DEPLOY }}
         run: node space/scripts/check/kv-budget.mjs reset-preview
 
       - name: Setup Hugo (shared action; version defined only in .github/actions/setup-hugo)
@@ -757,8 +765,8 @@ jobs:
         if: steps.gate.outputs.run == 'true'
         run: hugo --minify -s space/web
 
-      - name: Start local preview emulator (pull_request only)
-        if: steps.gate.outputs.run == 'true' && github.event_name == 'pull_request'
+      - name: Start local preview emulator (PASSKEY_E2E_MODE=emulator only, manual)
+        if: steps.gate.outputs.run == 'true' && env.PASSKEY_E2E_REAL != 'true'
         # tests/space/e2e/helpers/preview-emulator.cjs：仓库里的组合入口（不打包，直接 import tests/space/e2e/helpers/preview-worker.js：网关 + 账号 Worker）+
         # node:sqlite 的 D1 + 本机的 Cloudflare D1 / KV REST；env.ASSETS 读上面构建的 space/web/public。Ed25519 钥匙对由它自己现生成。
         # 账号密码 pepper 用本次生成的 PREVIEW_TEST_ACCOUNT_PEPPER（已打码）。固定端口 8788，和下一步的 SGX_TEST_BASE 一致。
@@ -778,8 +786,8 @@ jobs:
           echo "::error::preview emulator not ready after 60s"
           exit 1
 
-      - name: Run WebAuthn E2E on local emulator (SGX_TEST_SUITE=passkey, pull_request only)
-        if: steps.gate.outputs.run == 'true' && github.event_name == 'pull_request'
+      - name: Run WebAuthn E2E on local emulator (SGX_TEST_SUITE=passkey, PASSKEY_E2E_MODE=emulator only, manual)
+        if: steps.gate.outputs.run == 'true' && env.PASSKEY_E2E_REAL != 'true'
         # 和真实预览同一组用例、同一个 playwright 配置；变量按 preview-emulator.cjs 文件头。
         # SGX_TEST_CF_API 把测试进程的 Cloudflare D1 REST 指到模拟器；CF token / account / D1 id 是占位值，不是 secret。
         env:
@@ -796,8 +804,8 @@ jobs:
           curl -fsS http://127.0.0.1:8788/__kv/stats | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const j=JSON.parse(s);for(const k of ['app','rest','d1'])console.log(k,JSON.stringify(Object.fromEntries(Object.entries(j[k]).filter(([n])=>n!=='byPrefix'))))})" || true
 
       - name: Bundle preview _worker.js (combined entry tests/space/e2e/helpers/preview-worker.js)
-        if: steps.gate.outputs.run == 'true' && github.event_name != 'pull_request'
-        # Pages 上已经没有后端代码。预览把组合入口打包成 Pages 的 _worker.js（覆盖静态的那个），在 passkey-e2e.styrigx-space.pages.dev 上跑：
+        if: steps.gate.outputs.run == 'true' && env.PASSKEY_E2E_REAL == 'true'
+        # Pages 上已经没有后端代码。预览把组合入口打包成 Pages 的 _worker.js（覆盖静态的那个），在 passkey-e2e.styrigx-space-test.pages.dev 上跑：
         # 网关和账号 Worker 两边仓库里的真实代码，网关的服务绑定 ACCOUNT / ACCOUNT_VERIFIER 换成进程内适配器，env 按正式绑定拆给两半
         # （账号拆分 PR3；见 preview-worker.js 文件头）。页面和默认头像读 env.ASSETS，接口连预览的 D1（D1_SPACE / D1_ACCOUNT 同一个测试库）。
         # 只打包不部署 Worker，不需要 Worker 权限。
@@ -809,12 +817,12 @@ jobs:
           grep -q "sgx-session" space/web/public/_worker.js
 
       - name: Ensure preview Pages project (test account)
-        if: steps.gate.outputs.run == 'true' && github.event_name != 'pull_request'
+        if: steps.gate.outputs.run == 'true' && env.PASSKEY_E2E_REAL == 'true'
         # 预览 Pages 项目 styrigx-space-test 在测试空间 Styrigx-Test：没有就建（直传项目，不连 Git；production_branch 只是占位，预览只部署 passkey-e2e 分支），
         # 有就跳过。建完核对它的 pages.dev 子域就是 space/web/wrangler.toml [env.preview] SGX_RP_ID 的上级（通行密钥绑 origin），对不上让 CI 红。
         env:
           CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_STYRIGX_TEST_ACCOUNT_ID }}
-          CF_PAGES_TOKEN: ${{ secrets.STYRIGX_SPACE_PAGES_DEPLOY }}
+          CF_PAGES_TOKEN: ${{ secrets.STYRIGX_TEST_CI_DEPLOY }}
         run: |
           python3 - <<'PYEOF'
           import json, os, sys, tomllib, urllib.request, urllib.error
@@ -840,7 +848,7 @@ jobs:
           PYEOF
 
       - name: Set preview test secrets (preview only)
-        if: steps.gate.outputs.run == 'true' && github.event_name != 'pull_request'
+        if: steps.gate.outputs.run == 'true' && env.PASSKEY_E2E_REAL == 'true'
         # 只写 preview 环境（PATCH deployment_configs.preview），绝不碰 production。
         # 必须在部署之前写，否则新值要到下一次部署才生效。secret 都经 env 传进来，不拼进脚本；
         # SGX_ACCOUNT_PASSWORD_PEPPER（账号密码）用上面本次生成的值（已打码）。v6 P4（定稿 v5.3 §十三）起不再写网关的 SGX_SPACE_*
@@ -848,7 +856,7 @@ jobs:
         # 账号拆分 PR3 起预览不再写 SGX_ROOT_KEY（网关代码不读它）；预览环境里以前写过的旧值是以前某次运行的测试值，不删也不被读。
         env:
           CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_STYRIGX_TEST_ACCOUNT_ID }}
-          CF_PAGES_TOKEN: ${{ secrets.STYRIGX_SPACE_PAGES_DEPLOY }}
+          CF_PAGES_TOKEN: ${{ secrets.STYRIGX_TEST_CI_DEPLOY }}
         run: |
           python3 - <<'PYEOF'
           import json, os, sys, tomllib, urllib.request, urllib.error
@@ -880,7 +888,7 @@ jobs:
           PYEOF
 
       - name: Apply D1 migrations to preview
-        if: steps.gate.outputs.run == 'true' && github.event_name != 'pull_request'
+        if: steps.gate.outputs.run == 'true' && env.PASSKEY_E2E_REAL == 'true'
         # 部署 preview 前对测试专用库 styrigx-test-preview 跑迁移（--env preview），绝不碰 production；失败要让 CI 红。
         # 2026-10-29 起所有 Worker 的预览共用这一个库：站点核心（space/web/wrangler.toml [env.preview]：D1_SPACE 迁移目录 workers/space-core/migrations，
         # 进站 v3 L2b 起进站 + 分享链接一份基线 0001_baseline.sql）、账号 Worker（workers/account [env.preview]）两套迁移都在这里跑。
@@ -893,11 +901,11 @@ jobs:
           (cd ../../workers/account && npx --yes "wrangler@$WRANGLER_VERSION" d1 migrations apply styrigx-test-preview --remote --env preview)
           npx --yes "wrangler@$WRANGLER_VERSION" d1 execute styrigx-test-preview --remote --env preview --command "SELECT 'space-core' AS worker, name, applied_at FROM d1_migrations_core UNION ALL SELECT 'account', name, applied_at FROM d1_migrations_account ORDER BY 1, 2"
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.STYRIGX_SPACE_PAGES_DEPLOY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.STYRIGX_TEST_CI_DEPLOY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_STYRIGX_TEST_ACCOUNT_ID }}
 
       - name: Write preview deploy marker
-        if: steps.gate.outputs.run == 'true' && github.event_name != 'pull_request'
+        if: steps.gate.outputs.run == 'true' && env.PASSKEY_E2E_REAL == 'true'
         # 本次部署的标记（run id + attempt），部署后轮询别名直到稳定返回它（下一个 Wait 步骤）。
         # 放 /images/ 下：网关对 MAIN_STATIC_PREFIXES 原样回源、不验会话；只进这个 job 的预览 public/，不进生产构建。
         run: |
@@ -906,17 +914,17 @@ jobs:
           cat space/web/public/images/e2e-deploy.txt
 
       - name: Deploy to preview
-        if: steps.gate.outputs.run == 'true' && github.event_name != 'pull_request'
+        if: steps.gate.outputs.run == 'true' && env.PASSKEY_E2E_REAL == 'true'
         uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3.15.0
         with:
-          apiToken: ${{ secrets.STYRIGX_SPACE_PAGES_DEPLOY }}
+          apiToken: ${{ secrets.STYRIGX_TEST_CI_DEPLOY }}
           accountId: ${{ secrets.CLOUDFLARE_STYRIGX_TEST_ACCOUNT_ID }}
           wranglerVersion: ${{ env.WRANGLER_VERSION }}
           workingDirectory: space/web
           command: pages deploy public --project-name=styrigx-space-test --branch=passkey-e2e --commit-dirty=true
 
       - name: Wait until preview alias serves this deployment
-        if: steps.gate.outputs.run == 'true' && github.event_name != 'pull_request'
+        if: steps.gate.outputs.run == 'true' && env.PASSKEY_E2E_REAL == 'true'
         # 别名（space/web/wrangler.toml [env.preview] SGX_ORIGIN，passkey-e2e.styrigx-space-test.pages.dev）刚部署后有一段时间仍会把部分请求路由到上一次部署。
         # 上一次部署是上一次运行生成的 Ed25519 钥匙 / SpaceKey（PR1.5 首跑时还连着旧预览库），
         # 请求混着打到两次部署就会出现 {"error":"session"}、轮询变慢、限速计数分散（2026-10-29 run 40904956665 两次 attempt）。
@@ -936,14 +944,14 @@ jobs:
           exit 1
 
       - name: Run WebAuthn E2E (SGX_TEST_SUITE=passkey)
-        if: steps.gate.outputs.run == 'true' && github.event_name != 'pull_request'
+        if: steps.gate.outputs.run == 'true' && env.PASSKEY_E2E_REAL == 'true'
         # 跑 passkey 组的全部 describe（testMatch 已限定文件，不再 --grep）。
         # 预览地址和预览 D1 id 从 space/web/wrangler.toml 读，不在这里重复写。
         # 测试进程写预览 D1（打开重置开关、清进站凭证限速计数）用 Pages 部署 token（和上面清 D1 同一个）。
         # 测试 helper 尽量少写：缓存会话 / 进门票并用只读接口确认（tests/space/e2e/helpers/preview-helpers.cjs 文件头）。
         env:
           SGX_TEST_SUITE: passkey
-          SGX_TEST_CF_TOKEN: ${{ secrets.STYRIGX_SPACE_PAGES_DEPLOY }}
+          SGX_TEST_CF_TOKEN: ${{ secrets.STYRIGX_TEST_CI_DEPLOY }}
           SGX_TEST_CF_ACCOUNT: ${{ secrets.CLOUDFLARE_STYRIGX_TEST_ACCOUNT_ID }}
         run: |
           eval "$(python3 - <<'PYEOF'

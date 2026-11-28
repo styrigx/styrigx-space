@@ -285,7 +285,7 @@ test('网关·预览（Pages 的 _worker.js，env.ASSETS）：锁屏首页同样
     SGX_ENV: 'preview',
     ASSETS: { fetch: async () => new Response(PAGE, { headers: { 'Content-Type': 'text/html' } }) },
   });
-  const res = await worker.fetch(new Request('https://passkey-e2e.styrigx-space.pages.dev/'), env, CTX);
+  const res = await worker.fetch(new Request('https://passkey-e2e.styrigx-space-test.pages.dev/'), env, CTX);
   assert.equal(res.status, 200);
   assertMainHeaders(res, 'preview');
 });
