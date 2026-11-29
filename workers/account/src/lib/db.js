@@ -46,7 +46,7 @@ export function onDb(env, fn) {
 }
 
 /** 带 expires_at、可以顺手清过期行的表 */
-const SWEEPABLE = /^account_(challenge|attempt_limit|device|audit|sessions|user_audit)$/;
+const SWEEPABLE = /^account_(challenge|attempt_limit|device|audit|sessions|user_audit|alert_state)$/;
 
 /**
  * 顺手清掉某表已过期的行（尽力而为，出错吞掉；读路径本来就不认过期行）。
