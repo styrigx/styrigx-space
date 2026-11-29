@@ -384,7 +384,8 @@ function wire() {
 async function boot() {
   const main = $('bo-main');
   if (!main) return;
-  readBase = main.getAttribute('data-bo-read') || '';
+  /* 阅读器地址只取两个固定值之一，不把页面属性原样拼进链接 */
+  readBase = main.getAttribute('data-bo-read') === '/book/zh/read/' ? '/book/zh/read/' : '/book/read/';
   lang = document.documentElement.lang || 'en';
   setVendorBase(main.getAttribute('data-bo-vendor') || '');
   installCoverFallback(document);

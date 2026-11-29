@@ -88,7 +88,7 @@ test('内容：中文页地址写在 front matter（/book/zh/…）；阅读器 
   const fm = (/** @type {string} */ f) => rd(W + 'content/book/' + f).split('---')[1];
   assert.match(fm('_index.md'), /^outputs: \[HTML, booksitemap\]$/m);
   for (const [f, url] of [['_index.zh.md', '/book/zh/'], ['read.md', '/book/read/'], ['read.zh.md', '/book/zh/read/'], ['admin.md', '/book/admin/'], ['admin.zh.md', '/book/zh/admin/']]) {
-    assert.match(fm(f), new RegExp(`^url: ${url.replace(/\//g, '\\/')}$`, 'm'), f);
+    assert.match(fm(f), new RegExp(`^url: ${url.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}$`, 'm'), f);
   }
   for (const f of ['read.md', 'read.zh.md', 'admin.md', 'admin.zh.md']) assert.match(fm(f), /build:\n {2}list: never/, f);
   for (const f of readdirSync(path.join(REPO, W + 'content/book'))) assert.match(fm(f), /^description: '.+'$/m, f + ' 有说明（页头第三行）');
