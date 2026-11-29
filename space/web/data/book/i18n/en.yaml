@@ -2,8 +2,8 @@
 # 键按模板分组（<模板名>.<键>）；js.<表> 是页面 JS 读的文案表（baseof 输出成 <script id="sgx-i18n-<表>">，脚本经 common/js/i18n/i18n.js i18nTable 读）。
 # {名} 是占位符（脚本里 tx(键, {名: 值}) 替换）。
 site:
-  name: Library
-  description: "Sloan Gray's Library: books on the shelf, read right in the browser"
+  name: Book
+  description: "Sloan Gray's books: on the shelf, read right in the browser"
 shelf:
   all: all
   reading: reading
