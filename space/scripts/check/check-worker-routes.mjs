@@ -49,8 +49,8 @@ const ACCOUNT_MUST = ['/api/account/devices', '/api/account/devices?x=1', '/api/
   '/avatar/32.webp', '/avatar/96.webp', '/avatar/192.webp?v=abc', '/avatar/512.webp'];
 /* 转发表允许的绑定 */
 const FORWARD_BINDINGS = new Set(['ACCOUNT']);
-/* 子站（合并 PR3）：主域名下的前缀，各站产物都按 /<站>/ 登记（music 搬家第 3 步加 music） */
-export const SUBSITES = ['blog', 'curio', 'daymark', 'music', 'games'];
+/* 子站（合并 PR3）：主域名下的前缀，各站产物都按 /<站>/ 登记（music 搬家第 3 步加 music；书库第 2 个 PR 加 book） */
+export const SUBSITES = ['blog', 'curio', 'daymark', 'music', 'games', 'book'];
 /* 子站在主域名上必须归网关的路径（页面、RSS、站点地图；v5 S3 起都公开，但要经网关注入会话标记） */
 const SUBSITE_MUST = ['/blog/', '/blog/?utm=1', '/blog/post/x/', '/blog/post/x/?a', '/blog/tags/x/', '/blog/zh/', '/blog/zh/?a', '/blog/zh/post/x/', '/blog/rss.xml', '/blog/rss.xml?a',
   '/curio/', '/curio/?x=1', '/curio/zh/', '/curio/sitemap.xml', '/curio/sitemap.xml?a',
@@ -60,7 +60,9 @@ const SUBSITE_MUST = ['/blog/', '/blog/?utm=1', '/blog/post/x/', '/blog/post/x/?
   /* music 搬家第 3 步：新页面地址；旧 /curio/music/… 留在上面（301 由 Pages _redirects 回，也要过网关） */
   '/music/', '/music/?artist=1', '/music/zh/', '/music/player/', '/music/player/?album=1&t=0', '/music/zh/player/', '/music/sitemap.xml', '/music/sitemap.xml?a',
   /* 奇趣重组 PR 2：游戏子站页面；旧 /curio/games/、/curio/finds/ 留在上面（301 由 Pages _redirects 回，也要过网关） */
-  '/games/', '/games/?game=1', '/games/zh/', '/games/zh/?game=1', '/games/sitemap.xml'];
+  '/games/', '/games/?game=1', '/games/zh/', '/games/zh/?game=1', '/games/sitemap.xml',
+  /* 书库页面（设计稿 space-tasks「2026-11-28 书库并入 space 设计稿-v1.0」第 2 个 PR）：书架、阅读器、上传；接口 /book/api/* 归 atlas-core（见 CORE_WORKERS） */
+  '/book/', '/book/zh/', '/book/read/?id=x', '/book/zh/read/?id=x', '/book/admin/', '/book/zh/admin/', '/book/sitemap.xml'];
 /* 子站接口 Worker：必须登记的路由（每个站一条 /<站>/api/*）和归它的样例路径（主域名） */
 export const CORE_WORKERS = [
   { name: 'atlas-core', label: '内容层接口 Worker（styrigx-atlas-core）', dir: 'workers/atlas-core', sites: ['curio', 'daymark', 'music', 'games', 'book'],

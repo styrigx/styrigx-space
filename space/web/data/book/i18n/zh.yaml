@@ -1,0 +1,157 @@
+# 书库字符串表 · 中文（汉化层）：键和 en.yaml 一一对应；缺的键显示英文。
+site:
+  name: 书库
+  description: Sloan Gray 的书库：书架上的书，在浏览器里直接读
+shelf:
+  all: 全部
+  reading: 在读
+  shelf: 书单
+  tabs: 书架分组
+  grep: 搜索书名或作者
+  sort: 排序
+  sortTitle: 书名
+  sortAuthor: 作者
+  sortAdded: 添加时间
+  sortRecent: 最近阅读
+  layout: 布局
+  layoutList: 列表
+  layoutGrid: 网格
+  layoutLarge: 大封面
+  filters: 筛选
+  unread: 未读
+  read: 已读
+  random: 随机打开一本
+  upload: 上传书籍
+  backfill: 为无封面的书提取封面
+  recentRead: 最近阅读
+  recentlyAdded: 最近添加
+  loading: 加载中…
+  books: 书
+read:
+  back: 返回书库
+  contents: 目录
+  search: 书内搜索
+  settings: 设置
+  zoomOut: 缩小
+  zoomIn: 放大
+  fit: 适应
+  fitWidthLabel: 适应宽度
+  page: 页码
+  prev: 上一页
+  next: 下一页
+  progress: 进度
+  loading: 正在加载…
+  backToLibrary: 返回书库
+  close: 关闭
+  readerSettings: 阅读设置
+  settingsTabs: 设置分类
+  fontSize: 字号
+  lineHeight: 行距
+  readingMode: 阅读模式
+  paginated: 翻页
+  scrolled: 滚动
+  margins: 页边距
+  zoom: 缩放
+  pdfZoomNote: 字号、行距对 PDF 无效，请用缩放调整。
+  fitWidth: 适应宽度
+  fitPage: 适应整页
+  custom: 自定义
+  customZoom: 自定义缩放
+  lineHeightPdf: 行距对 PDF 无效。
+  searchPh: 在书中搜索…
+admin:
+  needManage: 没有上传权限
+  needManageSub: 上传要 book-manage 组。用有这个组的账号登录后再来。
+  closed: 上传暂未开放
+  closedSub: 书库存储还没接上，稍后再来。
+  addBooks: 上传新书
+  addDesc: 文件先在本地解析，填好信息后再上传。
+  dropTitle: 拖放文件到这里，或点击选择
+  dropSub: 仅接受 .epub / .pdf，单本上限 500 MB
+  choose: 选择文件
+  selectFiles: 选择文件
+  footNote: 大文件分片上传，单片失败自动重试；上传中断后点「续传」从断开的分片接着传。传完封面和页数随书入库。
+js:
+  book:
+    loading: 加载中…
+    failed: 出了点问题，请再试一次。
+    empty: 书架还是空的。
+    emptyManage: 书架还是空的。上传第一本书，开始阅读。
+    noResults: 没有符合条件的书。
+    uploadFirst: 上传第一本书
+    readingPct: 在读 {n}%
+    readDone: 已读
+    unread: 未读
+    pages: '{n} 页'
+    continueReading: 继续阅读
+    startReading: 开始阅读
+    details: 书籍详情
+    publicToVisitors: 公开给访客
+    inShelf: 放进主站书单
+    changeCover: 换封面
+    uploadImage: 上传图片
+    reextract: 从书里重新提取
+    edit: 编辑
+    save: 保存
+    cancel: 取消
+    close: 关闭
+    title: 书名
+    author: 作者
+    deleteBook: 删除这本书
+    deleteConfirm: 确定删除这本书吗？文件、封面和阅读进度一起删除，无法恢复。
+    delete: 删除
+    deleted: 已删除。
+    saved: 已保存。
+    coverUpdated: 封面已更新。
+    coverNotFound: 书里没有找到封面。
+    backfillDone: 检查了 {checked} 本，补齐 {fixed} 本的封面。
+    backfillNone: 没有需要补齐封面的书。
+  bookReader:
+    errNoId: 缺少书目参数（?id=）
+    errNotFound: 找不到这本书
+    errFile: 文件加载失败
+    errFormat: 不支持的文件格式
+    searching: 搜索中…
+    noResult: 没有找到匹配结果
+    noContents: 暂无目录
+    read: 阅读
+  bookUpload:
+    title: 书名
+    author: 作者
+    lang: 语言
+    tags: 标签
+    tagsPh: 逗号分隔
+    pub: 公开
+    priv: 私密
+    inShelf: 放进书单
+    upload: 上传
+    cancel: 取消
+    retry: 重试
+    resume: 续传
+    remove: 移除
+    editMeta: 改书名
+    replaceCover: 换封面
+    save: 保存
+    saveFail: 保存失败：{msg}
+    failed: 失败
+    parsing: 解析中…
+    ready: 就绪，可上传
+    uploading: 上传中 {n}%
+    paused: 停在第 {done} / {total} 片
+    done: 已完成
+    exists: 书库里已有，已跳过
+    cancelled: 已取消
+    errMagic: 文件头校验失败（不是有效的 EPUB/PDF）
+    errMime: 不是有效的 EPUB（缺少 mimetype）
+    errExt: 仅接受 .epub / .pdf
+    errSize: 文件过大（上限 500 MB）
+    errUpload: 上传失败：{msg}
+    retried: '{msg}（已重试 {n} 次）'
+    errNoManage: 无权限（要 book-manage）
+    errSession: 上传会话已失效
+    errBadMagic: 文件头校验失败
+    errEmptyPart: 分片数据为空
+    errStorage: 存储服务异常
+    errPart: 分片上传失败
+    errNetwork: 网络错误
+    stats: 共 {n} 本 · 已用 {size}

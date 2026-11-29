@@ -248,7 +248,7 @@ test('真实构建：根文件归主站、三站各在前缀下（中文 /<站>/
       else if (IMG.test(e.name)) imgs.push(rel + e.name);
     }
   };
-  for (const s of ['curio', 'daymark', 'music', 'games']) walk(path.join(out, s), s + '/');
+  for (const s of ['curio', 'daymark', 'music', 'games', 'book']) walk(path.join(out, s), s + '/');
   assert.deepEqual(imgs, []);
 });
 
@@ -272,4 +272,20 @@ test('真实构建：游戏（奇趣重组 PR 2，第五个子站）在 /games/�
   const canon = html.match(/<link rel="?canonical"? href="?([^"\s>]+)/);
   assert.equal(canon && canon[1], 'https://styrigx.com/games/');
   assert.match(readFileSync(path.join(PUB, 'games', 'zh', 'index.html'), 'utf8'), /<link rel="?canonical"? href="?https:\/\/styrigx\.com\/games\/zh\/"?/);
+});
+
+test('真实构建：书库（第六个子站）在 /book/、/book/zh/，阅读器 /book/read/、上传 /book/admin/（各有中文版）；阅读器第三方库在 /book/vendor/；没有 /book/en/、/zh/book/、根文件', (t) => {
+  if (!existsSync(path.join(PUB, 'book', 'index.html'))) { t.skip('还没构建（先 npm run build）'); return; }
+  for (const f of ['index.html', 'zh/index.html', 'read/index.html', 'zh/read/index.html', 'admin/index.html', 'zh/admin/index.html', 'sitemap.xml',
+    'vendor/pdfjs/pdf.min.mjs', 'vendor/pdfjs/pdf.worker.min.mjs', 'vendor/foliate-js/view.js']) assert.ok(existsSync(path.join(PUB, 'book', f)), 'book/' + f);
+  for (const d of ['zh/book', 'book/en']) assert.equal(existsSync(path.join(PUB, d)), false, d + ' 不该存在');
+  for (const n of ROOT_ONLY) assert.equal(existsSync(path.join(PUB, 'book', n)), false, 'book/' + n);
+  const html = readFileSync(path.join(PUB, 'book', 'index.html'), 'utf8');
+  const canon = html.match(/<link rel="?canonical"? href="?([^"\s>]+)/);
+  assert.equal(canon && canon[1], 'https://styrigx.com/book/');
+  assert.match(readFileSync(path.join(PUB, 'book', 'zh', 'index.html'), 'utf8'), /<link rel="?canonical"? href="?https:\/\/styrigx\.com\/book\/zh\/"?/);
+  /* 阅读器、上传页不收录；站点地图只列书架首页的两种语言 */
+  for (const f of ['read/index.html', 'zh/admin/index.html']) assert.match(readFileSync(path.join(PUB, 'book', f), 'utf8'), /<meta name="?robots"? content="?noindex"?/, f);
+  const map = readFileSync(path.join(PUB, 'book', 'sitemap.xml'), 'utf8');
+  assert.deepEqual([...map.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]), ['https://styrigx.com/book/', 'https://styrigx.com/book/zh/']);
 });

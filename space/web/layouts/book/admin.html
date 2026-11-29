@@ -1,0 +1,37 @@
+{{ define "main" }}
+{{ $tr := partialCached "common/tr.html" (dict "lang" .Lang "ns" "book") (printf "book-%s" .Lang) }}
+{{/* 上传页 /book/admin/（assets/book/js/admin.js）：存储没接上 → #bo-closed；没有 book-manage → #bo-auth（页面上没有任何上传入口）；
+   都行 → #bo-up：拖放 / 选择文件区 + 上传队列（upload-queue.js：本地解析、填信息、分片上传、断了续传）。书的管理（改信息、换封面、公开、删）在书架的详情弹层。 */}}
+<main id="bo-main" class="bo-main bo-admin" data-bo-vendor="{{ "book/vendor/" | relURL }}">
+  {{ partial "common/frame/page-head.html" (dict "cmd" "put book/" "title" .Title "desc" .Description "path" .File.Path) }}
+  <div class="sgx-cmds">
+    <a class="sgx-cmd" href="{{ (site.GetPage "/book").RelPermalink }}"><span class="sgx-cmd-k" translate="no">cd ..</span><i>{{ $tr.read.backToLibrary }}</i></a>
+  </div>
+  <p id="bo-loading" class="bo-note">{{ $tr.shelf.loading }}</p>
+  <section id="bo-auth" class="bo-empty" hidden>
+    <p class="bo-empty-h">{{ $tr.admin.needManage }}</p>
+    <p class="bo-note">{{ $tr.admin.needManageSub }}</p>
+  </section>
+  <section id="bo-closed" class="bo-empty" hidden>
+    <p class="bo-empty-h">{{ $tr.admin.closed }}</p>
+    <p class="bo-note">{{ $tr.admin.closedSub }}</p>
+  </section>
+  <section id="bo-up" class="bo-up" aria-labelledby="bo-up-h" hidden>
+    <h2 id="bo-up-h" class="sgx-yr">{{ $tr.admin.addBooks }}</h2>
+    <p class="bo-note">{{ $tr.admin.addDesc }}</p>
+    <p id="bo-stats" class="bo-note" hidden></p>
+    <div class="bo-drop" data-bo-drop role="button" tabindex="0" aria-label="{{ $tr.admin.selectFiles }}">
+      <input type="file" data-bo-file multiple accept=".epub,.pdf" hidden>
+      <p class="bo-drop-h">{{ $tr.admin.dropTitle }}</p>
+      <p class="bo-drop-sub">{{ $tr.admin.dropSub }}</p>
+      <span class="sgx-cmd bo-drop-btn"><span class="sgx-cmd-k" translate="no">ls ~/</span><i>{{ $tr.admin.choose }}</i></span>
+    </div>
+    <div class="bo-queue" data-bo-queue aria-live="polite"></div>
+    <p class="bo-note bo-foot">{{ $tr.admin.footNote }}</p>
+  </section>
+</main>
+{{ end }}
+
+{{ define "pagejs" }}
+<script src="{{ (resources.Get "book/js/admin.js" | js.Build (dict "format" "iife" "minify" true "target" "es2020") | fingerprint).RelPermalink }}"></script>
+{{ end }}

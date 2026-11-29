@@ -1,0 +1,78 @@
+{{ define "main" }}
+{{ $tr := partialCached "common/tr.html" (dict "lang" .Lang "ns" "book") (printf "book-%s" .Lang) }}
+{{/* 书架 /book/（assets/book/js/shelf.js）：
+   - 分组 tab：全部 / 在读（有 book-use 才有）/ 书单（in_shelf）+ 右侧 grep 按书名或作者就地过滤；
+   - 命令链：排序、布局（列表 / 网格 / 大封面）、shuf -n1 随机打开一本；有 book-manage 才多出「上传书籍」「补封面」；
+   - 筛选 chips：格式 EPUB / PDF；有 book-use 才有阅读状态（未读 / 在读 / 已读）；
+   - 最近阅读条（book-use，有进度的前 5 本）/ 最近添加条（访客，公开书 ≥ 8 本才有）；书架网格；空书架提示（能管理的多一条去上传）；
+   - 详情弹层 #bo-detail：封面、信息、进度；开始 / 继续阅读；能管理的多出公开、放进书单、换封面、改书名作者、删除（二次确认 #bo-confirm）。
+   数据全走 /book/api/*（styrigx-atlas-core，workers/atlas-core/src/book/）；访客只看得到公开书。 */}}
+<main id="bo-main" class="bo-main bo-shelf" data-bo-read="{{ (site.GetPage "/book/read").RelPermalink }}" data-bo-admin="{{ (site.GetPage "/book/admin").RelPermalink }}" data-bo-vendor="{{ "book/vendor/" | relURL }}">
+  {{ partial "common/frame/page-head.html" (dict "cmd" "ls -lt book/" "title" $tr.site.name "desc" .Description "path" .File.Path) }}
+  <nav class="sgx-ctab" aria-label="{{ $tr.shelf.tabs }}">
+    <div class="sgx-ctab-tabs">
+      <a class="sgx-ctab-a" href="#" data-bo-group="all" aria-current="page">{{ $tr.shelf.all }}/<i data-bo-n="all"></i></a>
+      <a class="sgx-ctab-a" href="#reading" data-bo-group="reading" hidden>{{ $tr.shelf.reading }}/<i data-bo-n="reading"></i></a>
+      <a class="sgx-ctab-a" href="#shelf" data-bo-group="shelf">{{ $tr.shelf.shelf }}/<i data-bo-n="shelf"></i></a>
+    </div>
+    <button type="button" id="bo-grep" class="sgx-grep" aria-label="{{ $tr.shelf.grep }}"><span class="sgx-pr" translate="no">grep</span> _</button>
+    <label id="bo-grep-box" class="sgx-grep-box" hidden><span class="sgx-pr" translate="no">grep -i</span><input id="bo-q" class="sgx-grep-in" type="search" autocomplete="off" enterkeyhint="search" placeholder="{{ $tr.shelf.grep }}" aria-label="{{ $tr.shelf.grep }}"></label>
+  </nav>
+  <div class="sgx-cmds bo-tools">
+    <label class="sgx-cmd sgx-sort"><span class="sgx-cmd-k" translate="no">sort</span><select id="bo-sort" aria-label="{{ $tr.shelf.sort }}">
+      <option value="added">{{ $tr.shelf.sortAdded }}</option>
+      <option value="title">{{ $tr.shelf.sortTitle }}</option>
+      <option value="author">{{ $tr.shelf.sortAuthor }}</option>
+      <option value="recent" data-bo-use hidden disabled>{{ $tr.shelf.sortRecent }}</option>
+    </select></label>
+    <span class="sgx-seg2 bo-layout" role="group" aria-label="{{ $tr.shelf.layout }}">
+      <button type="button" data-bo-layout="list" aria-pressed="false">{{ $tr.shelf.layoutList }}</button>
+      <button type="button" data-bo-layout="grid" aria-pressed="true">{{ $tr.shelf.layoutGrid }}</button>
+      <button type="button" data-bo-layout="large" aria-pressed="false">{{ $tr.shelf.layoutLarge }}</button>
+    </span>
+    <button type="button" id="bo-random" class="sgx-cmd"><span class="sgx-cmd-k" translate="no">shuf -n1</span><i>{{ $tr.shelf.random }}</i></button>
+    <a id="bo-upload" class="sgx-cmd" href="{{ (site.GetPage "/book/admin").RelPermalink }}" hidden><span class="sgx-cmd-k" translate="no">put +</span><i>{{ $tr.shelf.upload }}</i></a>
+    <button type="button" id="bo-backfill" class="sgx-cmd" hidden><span class="sgx-cmd-k" translate="no">cover --fill</span><i>{{ $tr.shelf.backfill }}</i></button>
+  </div>
+  <div class="sgx-chips bo-chips" role="group" aria-label="{{ $tr.shelf.filters }}">
+    <button type="button" class="sgx-chip" data-bo-status="unread" aria-current="false" hidden>{{ $tr.shelf.unread }}</button>
+    <button type="button" class="sgx-chip" data-bo-status="reading" aria-current="false" hidden>{{ $tr.shelf.reading }}</button>
+    <button type="button" class="sgx-chip" data-bo-status="read" aria-current="false" hidden>{{ $tr.shelf.read }}</button>
+    <button type="button" class="sgx-chip" data-bo-format="epub" aria-current="false" translate="no">EPUB</button>
+    <button type="button" class="sgx-chip" data-bo-format="pdf" aria-current="false" translate="no">PDF</button>
+  </div>
+  <section id="bo-strip" class="bo-strip" aria-labelledby="bo-strip-h" hidden>
+    <h2 id="bo-strip-h" class="sgx-yr" data-recent="{{ $tr.shelf.recentRead }}" data-added="{{ $tr.shelf.recentlyAdded }}">{{ $tr.shelf.recentRead }}</h2>
+    <div id="bo-strip-list" class="bo-strip-list"></div>
+  </section>
+  <h2 class="sr-only">{{ $tr.shelf.books }}</h2>
+  <div id="bo-grid" class="bo-grid" data-layout="grid" hidden></div>
+  <p id="bo-loading" class="bo-note">{{ $tr.shelf.loading }}</p>
+  <p id="bo-noresult" class="bo-note" hidden></p>
+  <section id="bo-empty" class="bo-empty" hidden>
+    <p id="bo-empty-text" class="bo-empty-h"></p>
+    <div class="sgx-cmds"><a id="bo-empty-cta" class="sgx-cmd" href="{{ (site.GetPage "/book/admin").RelPermalink }}" hidden><span class="sgx-cmd-k" translate="no">put +</span><i></i></a></div>
+  </section>
+</main>
+
+{{/* 详情弹层（原生 <dialog>：Esc 关、焦点留在里面）：内容由 shelf.js 填 */}}
+<dialog id="bo-detail" class="bo-dlg" aria-labelledby="bo-detail-h">
+  <div class="bo-dlg-bar"><span class="sgx-term-dots" aria-hidden="true"><i></i><i></i><i></i></span><h2 id="bo-detail-h" class="bo-dlg-t" translate="no">stat book</h2>
+    <button type="button" class="bo-x" data-bo-close aria-label="{{ (index $tr.js "book").close }}">×</button></div>
+  <div class="bo-dlg-body" id="bo-detail-body"></div>
+  <div class="bo-dlg-foot" id="bo-detail-acts"></div>
+</dialog>
+<dialog id="bo-confirm" class="bo-dlg bo-dlg-sm" aria-labelledby="bo-confirm-msg">
+  <div class="bo-dlg-body"><p id="bo-confirm-msg" class="bo-confirm-msg"></p></div>
+  <div class="bo-dlg-foot sgx-cmds">
+    <button type="button" class="sgx-cmd" data-bo-close><span class="sgx-cmd-k" translate="no">:q</span><i>{{ (index $tr.js "book").cancel }}</i></button>
+    <button type="button" id="bo-confirm-ok" class="sgx-cmd bo-danger"><span class="sgx-cmd-k" translate="no">rm</span><i>{{ (index $tr.js "book").delete }}</i></button>
+  </div>
+</dialog>
+<input type="file" id="bo-cover-input" accept="image/*" hidden>
+<div id="bo-toast" class="bo-toast" role="status" aria-live="polite" hidden></div>
+{{ end }}
+
+{{ define "pagejs" }}
+<script src="{{ (resources.Get "book/js/shelf.js" | js.Build (dict "format" "iife" "minify" true "target" "es2020") | fingerprint).RelPermalink }}"></script>
+{{ end }}

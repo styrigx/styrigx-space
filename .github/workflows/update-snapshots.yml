@@ -60,6 +60,13 @@ jobs:
         # 2026-11 合站：博客和主站同一个 Hugo 站，上一步的测试构建 space/web/public 里就有 /blog/（测试开关只影响主站模板），直接对着它生成
         run: |
           npx playwright test --config=tests/blog/config/playwright.config.js blog-visual.spec.js --update-snapshots
+      - name: Update book snapshots (书库视觉基线；同 deploy.yml 的 e2e-sites (book))
+        # 书库和主站同一个 Hugo 站，上一步的测试构建里就有 /book/；接口由 spec 用 page.route 转给真的 atlas-core 书库代码（内存 D1 / R2）。
+        # SGX_SHOTS=1：基线目录还不存在时也截图（平时 e2e-sites 只在有基线目录时比对截图）
+        run: |
+          npx playwright test --config=tests/book/config/playwright.e2e.config.js book-visual.spec.mjs --update-snapshots
+        env:
+          SGX_SHOTS: "1"
       - name: Commit snapshots only
         id: commit
         run: |
@@ -69,7 +76,7 @@ jobs:
           # 只 add 存在的（或仓库里还跟踪着的）基线目录：截图开关 SHOTS=false / 某组还没生成基线时目录不存在，
           # 直接 git add 会 "pathspec did not match" 退出 128（run 42478955025）。-A 让整组被删的基线也记成删除。
           paths=()
-          for p in tests/space/e2e/visual/visual.spec.js-snapshots tests/space/e2e/visual/lock.spec.js-snapshots tests/blog/e2e/blog-visual.spec.js-snapshots; do
+          for p in tests/space/e2e/visual/visual.spec.js-snapshots tests/space/e2e/visual/lock.spec.js-snapshots tests/blog/e2e/blog-visual.spec.js-snapshots tests/book/e2e/book-visual.spec.mjs-snapshots; do
             if [ -e "$p" ] || [ -n "$(git ls-files -- "$p")" ]; then paths+=("$p"); else echo "跳过 $p（没有生成、仓库里也没有）"; fi
           done
           if [ "${#paths[@]}" -eq 0 ]; then echo "没有任何基线目录（截图开关都关着？），不提交"; exit 0; fi

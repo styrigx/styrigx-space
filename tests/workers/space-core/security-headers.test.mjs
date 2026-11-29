@@ -370,6 +370,12 @@ test('_headers：每个路径最多一条 Cache-Control（不再逗号拼接）�
     '/og.png': 'public, max-age=300',
     '/robots.txt': 'public, max-age=300',
     '/sitemap.xml': 'public, max-age=300',
+    /* 书库（第六个子站）：带指纹的 css / js 长期缓存；阅读器第三方库文件名不带哈希，每次重新验证；页面不写 */
+    '/book/css/main.min.abc.css': 'public, max-age=31536000, immutable',
+    '/book/js/reader.abc.js': 'public, max-age=31536000, immutable',
+    '/book/vendor/pdfjs/pdf.worker.min.mjs': 'no-cache',
+    '/book/vendor/foliate-js/view.js': 'no-cache',
+    '/book/read/': undefined,
     /* 页面和要先解锁的数据：不写 Cache-Control（Pages 默认 max-age=0, must-revalidate；页面网关再改成 private, no-store） */
     '/': undefined,
     '/display/': undefined,
@@ -430,7 +436,7 @@ test('模板：会执行的内联脚本只在 baseof（6 段：P4-3 PR-4c 加了
     const n = gen.inlineScripts(src).length;
     const rel = path.relative(REPO + '/space/web/layouts', f).split(path.sep).join('/');
     /* 2026-11 合站：子站模板（layouts/<站>/、layouts/partials/<站>/）也在这里，子站页面不发主站 CSP（gen-csp 的 SUBSITE_DIRS），不计 */
-    if (n && !/^(partials\/)?(blog|curio|daymark|music|games)\//.test(rel)) where[rel] = n; /* 奇趣重组 PR 2：games 是第五个子站 */
+    if (n && !/^(partials\/)?(blog|curio|daymark|music|games|book)\//.test(rel)) where[rel] = n; /* 奇趣重组 PR 2：games 是第五个子站；书库第 2 个 PR：book 是第六个 */
     assert.deepEqual(gen.unhashable(src.replace(/\{\{[\s\S]*?\}\}/g, '')), [], f);
   }
   assert.deepEqual(where, { '_default/baseof.html': 6, 'alias.html': 1 });
