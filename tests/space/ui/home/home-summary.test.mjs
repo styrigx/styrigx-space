@@ -2,7 +2,7 @@
  * 2026-11 对齐 PR-B（设计稿 tb4.html）：主页的纯函数（[04] 旷野小卡 2026-11-12 删除，statusSummary 只给首屏状态胶囊用）。
  * （lib/wb-view.js 的 fmtShort / charBar / termRows / renderWbTerm 用例 v6 P4 随数字健康整套删除，定稿 v5.5 §四）
  * - apps/index.js：musicLatest（[03] 音乐 最新 4 张专辑，2026-11-21）、curioLatest（[04] 奇趣 最新 4 条收藏；奇趣重组 PR 2 前是三个目录卡的 curioSummary）、
- *   gamesLatest（[05] 游戏 最新 4 个，奇趣重组 PR 2）、statusSummary（外壳六格状态的摘要：up/n、平均延迟、检查时间；首屏胶囊用 up/n）
+ *   gamesLatest（[05] 游戏 最新 4 个，奇趣重组 PR 2）、bookLatest（[06] 书库 最新 4 本）、statusSummary（外壳六格状态的摘要：up/n、平均延迟、检查时间；首屏胶囊用 up/n）
  * 运行：node --test tests/space/ui/home/home-summary.test.mjs
  */
 import { test } from 'node:test';
@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { installI18nDom } from '../../../fixtures/i18n-dom.mjs';
 
 installI18nDom('zh');
-const { curioLatest, CURIO_LATEST_N, gamesLatest, GAMES_LATEST_N, statusSummary, musicLatest, MUSIC_LATEST_N } = await import('../../../../space/web/assets/common/js/frame/apps/index.js');
+const { curioLatest, CURIO_LATEST_N, gamesLatest, GAMES_LATEST_N, bookLatest, BOOK_LATEST_N, statusSummary, musicLatest, MUSIC_LATEST_N } = await import('../../../../space/web/assets/common/js/frame/apps/index.js');
 
 test('curioLatest：所有分类的收藏按 id 从新到旧取前 4 条；名字 / 分类名按语言取（缺了回退另一种，收藏名再缺用域名）；链接 = 奇趣首页这个分类 #c/<分类 id>', () => {
   assert.equal(CURIO_LATEST_N, 4);
@@ -62,6 +62,33 @@ test('gamesLatest：取不到 / ok:false / 没有列表 → null；空列表 →
   assert.equal(gamesLatest({ ok: false }, '/games/'), null);
   assert.equal(gamesLatest({ ok: true }, '/games/'), null);
   assert.deepEqual(gamesLatest({ ok: true, games: [] }, '/games/'), []);
+});
+
+test('bookLatest：按添加时间从新到旧取前 4 本；有封面才给 /book/api/cover?key=（带 &v=updated_at）；链接 = 阅读器 ?id=<id>', () => {
+  assert.equal(BOOK_LATEST_N, 4);
+  const j = { books: [
+    { id: 'a1', title: 'Old', author: 'X', cover_key: null, created_at: 100, updated_at: 100 },
+    { id: 'b2', title: '三体', author: '刘慈欣', cover_key: 'book/covers/b2.webp', created_at: 500, updated_at: 600 },
+    { id: 'c3', title: 'Dune', author: '', cover_key: 'book/covers/c3.webp', created_at: 400 },
+    { id: 'd4', title: '', author: 'Y', cover_key: null, created_at: 300, updated_at: 300 },
+    { id: 'e 5', title: 'Spaced', author: 'Z', cover_key: null, created_at: 200, updated_at: 200 },
+    null,
+    { id: '', title: 'bad', created_at: 999 },
+  ] };
+  const r = bookLatest(j, '/book/zh/read/');
+  assert.deepEqual(r.map((x) => x.id), ['b2', 'c3', 'd4', 'e 5'], '最旧的 a1 挤掉；空 id 不进');
+  assert.deepEqual(r[0], { id: 'b2', title: '三体', author: '刘慈欣', cover: '/book/api/cover?key=book%2Fcovers%2Fb2.webp&v=600', href: '/book/zh/read/?id=b2' });
+  assert.equal(r[1].cover, '/book/api/cover?key=book%2Fcovers%2Fc3.webp', '没有 updated_at 不带 v');
+  assert.equal(r[2].cover, '', '没封面给空串');
+  assert.equal(r[3].href, '/book/zh/read/?id=e%205');
+  assert.deepEqual(bookLatest(j, '/book/read/', 2).map((x) => x.href), ['/book/read/?id=b2', '/book/read/?id=c3']);
+});
+
+test('bookLatest：取不到 / ok:false / 没有列表 → null；空列表 → []', () => {
+  assert.equal(bookLatest(null, '/book/read/'), null);
+  assert.equal(bookLatest({ ok: false, error: 'server' }, '/book/read/'), null);
+  assert.equal(bookLatest({}, '/book/read/'), null);
+  assert.deepEqual(bookLatest({ books: [] }, '/book/read/'), []);
 });
 
 test('statusSummary：up / n、有数格子的平均延迟（四舍五入）、检查时间按北京时间 HH:MM', () => {

@@ -1,9 +1,10 @@
 /**
- * @fileoverview 主页（/，中文 /zh/）五节和首屏里要运行时取数的部分（2026-11 对齐 PR-B，设计稿 tb4.html；2026-11-21 重排 博客 / 日刻 / 音乐 / 奇趣；奇趣重组 PR 2 加 [05] 游戏）：
+ * @fileoverview 主页（/，中文 /zh/）六节和首屏里要运行时取数的部分（2026-11 对齐 PR-B，设计稿 tb4.html；2026-11-21 重排 博客 / 日刻 / 音乐 / 奇趣；奇趣重组 PR 2 加 [05] 游戏；[06] 书库接在最后）：
  * - [02] 日刻 今日一句（apps/daymark-today.js，/daymark/api/today 公开只读）
  * - [03] 音乐 最新 4 张专辑（/music/api/music，只有元数据；封面 /music/api/music-cover 公开）
  * - [04] 奇趣 最新 4 条收藏（/curio/api/links，进门即可读，私密的服务端不给；奇趣重组 PR 2 起奇趣 = 发现，原 finds / devices / games 三个目录卡删了）
  * - [05] 游戏 最新 4 个游戏（/games/api/games，同上；封面 /games/api/cover?id= 公开）
+ * - [06] 书库 最新 4 本书（/book/api/books，公开只读，私密的服务端不给；封面 /book/api/cover?key= 公开）
  * - 首屏状态胶囊：接外壳 topbar/panel.js mountStatus 发的 sgx:status-cells（同一份 /api/status，不另取）
  * - hero：$ 行标语打字轮播（apps/home-typer.js）；# 行签名 motto 空值时整行隐藏（跟 sgx-profile-changed）
  * mountHome() 由 apps/entries/entry-space.js 在加载时调一次（先于 initCore，事件监听在外壳取数之前挂好）。
@@ -79,6 +80,34 @@ export function gamesLatest(j, gamesHref, n) {
         status: GAME_STATUS.indexOf(g.status) >= 0 ? String(g.status) : '',
         cover: g.cover ? '/games/api/cover?id=' + Number(g.id) : '',
         href: base + '?game=' + Number(g.id),
+      };
+    });
+}
+
+/** 主页 [06] 书库放几本 */
+export const BOOK_LATEST_N = 4;
+/**
+ * 最新几本书（纯函数，单测看它）：/book/api/books 的结果 → 按添加时间（created_at）从新到旧的前 n 本。
+ * 链接 = 阅读器直接打开这本（?id=<id>，同书架「less」）；封面有才给 /book/api/cover?key=<cover_key>（带 &v=updated_at，换封面后取新图，同书架 coverUrl）。
+ * @param {any} j GET /book/api/books 的回答（{books:[{id, title, author, cover_key, created_at, updated_at}]}）或 null
+ * @param {string} readHref 当前语言的阅读器地址（/book/read/、/book/zh/read/）
+ * @param {number} [n]
+ * @returns {Array<{id:string, title:string, author:string, cover:string, href:string}>|null} 拿不到（ok:false / 没列表；成功的回答不带 ok）给 null
+ */
+export function bookLatest(j, readHref, n) {
+  if (!j || j.ok === false || !Array.isArray(j.books)) return null;
+  const base = String(readHref || '/book/read/');
+  return j.books
+    .filter(function (/** @type {any} */ b) { return b && typeof b.id === 'string' && b.id; })
+    .sort(function (/** @type {any} */ a, /** @type {any} */ b) { return Number(b.created_at || 0) - Number(a.created_at || 0); })
+    .slice(0, n || BOOK_LATEST_N)
+    .map(function (/** @type {any} */ b) {
+      return {
+        id: String(b.id),
+        title: String(b.title || ''),
+        author: String(b.author || ''),
+        cover: b.cover_key ? '/book/api/cover?key=' + encodeURIComponent(String(b.cover_key)) + (b.updated_at ? '&v=' + encodeURIComponent(String(b.updated_at)) : '') : '',
+        href: base + '?id=' + encodeURIComponent(String(b.id)),
       };
     });
 }
@@ -283,6 +312,39 @@ export function mountHome(o) {
       });
     });
   } else if (gmWait) gmWait.hidden = true;
+
+  /* [06] 书库：最新几本书（仿 [05] 游戏）。测试构建同样不问接口（e2e 要测时先设 window.__sgxBookApi = true）；
+     等的时候「› fetching book…」，有结论就收起；拿不到 / 没书保持「—」占位 */
+  const bk = /** @type {HTMLElement|null} */ (document.querySelector('[data-home-book]'));
+  const bkWait = /** @type {HTMLElement|null} */ (document.querySelector('[data-bk-wait]'));
+  const noBkApi = typeof SGX_TEST_NO_WB !== 'undefined' && SGX_TEST_NO_WB && !(/** @type {any} */ (window).__sgxBookApi);
+  if (bk && !noBkApi && typeof fetch === 'function') {
+    getJSON('/book/api/books').then(function (j) {
+      if (bkWait) bkWait.hidden = true;
+      const list = bookLatest(j, bk.getAttribute('data-book-read') || '/book/read/');
+      if (!list || !list.length) return;
+      Array.from(bk.querySelectorAll('[data-bk-slot]')).forEach(function (el, i) {
+        const a = /** @type {HTMLAnchorElement} */ (el);
+        const it = list[i];
+        if (!it) { const li = a.closest('li'); if (li) li.remove(); return; }
+        a.href = it.href;
+        const t = a.querySelector('[data-bk-title]');
+        const au = a.querySelector('[data-bk-author]');
+        if (t) t.textContent = it.title || '—';
+        if (au) au.textContent = it.author;
+        if (it.cover) {
+          const c = a.querySelector('.home-alb-c');
+          const img = document.createElement('img');
+          img.alt = '';
+          img.decoding = 'async';
+          img.loading = 'lazy';
+          img.addEventListener('error', function () { img.remove(); });
+          img.src = it.cover;
+          if (c) c.appendChild(img);
+        }
+      });
+    });
+  } else if (bkWait) bkWait.hidden = true;
   return {
     activate() {},
     deactivate() {},

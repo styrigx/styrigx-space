@@ -87,13 +87,13 @@ function files(dir) {
   return out;
 }
 
-test('构建产物：中英主页五节 [01] 博客 [02] 日刻 [03] 音乐 [04] 奇趣 [05] 游戏（Gray 2026-11-21 重排；奇趣重组 PR 2 加 [05] 游戏、[04] 奇趣改成最新收藏）、没有分类入口；旧 [04] 旷野一节 2026-11-12 删除（about 只在首屏 #about）；状态页 /status/ 一个窗', { skip: !BUILT && '没构建 space/web/public' }, () => {
+test('构建产物：中英主页六节 [01] 博客 [02] 日刻 [03] 音乐 [04] 奇趣 [05] 游戏 [06] 书库（Gray 2026-11-21 重排；奇趣重组 PR 2 加 [05] 游戏、[04] 奇趣改成最新收藏；[06] 书库接在最后）、没有分类入口；旧 [04] 旷野一节 2026-11-12 删除（about 只在首屏 #about）；状态页 /status/ 一个窗', { skip: !BUILT && '没构建 space/web/public' }, () => {
   for (const [lang, file, pre] of [['en', 'index.html', '/'], ['zh', 'zh/index.html', '/zh/']]) {
     const html = readFileSync(path.join(REPO, 'space/web/public', file), 'utf8');
     assert.doesNotMatch(html, /class="?sgx-ents/, lang + '：主页没有入口区块');
     const ks = [...html.matchAll(/home-sec-k"? aria-hidden="?true"? translate="?no"?>([^<]+)</g)].map((m) => m[1]);
-    assert.deepEqual(ks, ['[01] // BLOG', '[02] // DAYMARK', '[03] // MUSIC', '[04] // CURIO', '[05] // GAMES'], lang + '：五节顺序');
-    assert.deepEqual([...html.matchAll(/<section class="?home-sec"? id="?(\w+)"?/g)].map((m) => m[1]), ['blog', 'daymark', 'music', 'curio', 'games'], lang + '：分节 id 同序');
+    assert.deepEqual(ks, ['[01] // BLOG', '[02] // DAYMARK', '[03] // MUSIC', '[04] // CURIO', '[05] // GAMES', '[06] // BOOK'], lang + '：六节顺序');
+    assert.deepEqual([...html.matchAll(/<section class="?home-sec"? id="?(\w+)"?/g)].map((m) => m[1]), ['blog', 'daymark', 'music', 'curio', 'games', 'book'], lang + '：分节 id 同序');
     /* [03] 音乐：cd music/ → 当前语言的音乐页；4 个「—」占位（运行时由 /music/api/music 填）；等待提示 › fetching music… */
     const mu = lang === 'zh' ? '/music/zh/' : '/music/';
     assert.match(html, new RegExp(`class="?home-sec-more"? href="?${mu}"? translate="?no"?>cd music/ →`), `${lang}：cd music/ →`);
@@ -121,6 +121,14 @@ test('构建产物：中英主页五节 [01] 博客 [02] 日刻 [03] 音乐 [04]
     assert.equal([...html.matchAll(/data-gm-slot/g)].length, 4, `${lang}：游戏 4 个占位`);
     assert.match(html, /data-gm-wait[^>]*>.*games…/, `${lang}：游戏等待提示`);
     assert.match(html, /data-term-dir="?games"?/, `${lang}：终端 cd games 落点`);
+    /* [06] 书库：cd book/ → 当前语言的书架；4 个「—」占位（运行时由 /book/api/books 填），点一本去当前语言的阅读器；等待提示 › fetching book… */
+    const bk = lang === 'zh' ? '/book/zh/' : '/book/';
+    assert.match(html, new RegExp(`class="?home-sec-more"? href="?${bk}"? translate="?no"?>cd book/ →`), `${lang}：cd book/ →`);
+    assert.match(html, /\$<\/span> ls book\//, `${lang}：$ ls book/`);
+    assert.match(html, new RegExp(`data-home-book data-book-read="?${bk}read/"?`), `${lang}：书库行带阅读器地址`);
+    assert.equal([...html.matchAll(/data-bk-slot/g)].length, 4, `${lang}：书库 4 个占位`);
+    assert.match(html, /data-bk-wait[^>]*>.*book…/, `${lang}：书库等待提示`);
+    assert.match(html, /data-term-dir="?book"?/, `${lang}：终端 cd book 落点`);
     /* 名字保留；屏幕时间小卡 v6 P4 删除 */
     assert.match(html, /id="?w-profile"?/);
     assert.doesNotMatch(html, /id="?w-screen"?/);

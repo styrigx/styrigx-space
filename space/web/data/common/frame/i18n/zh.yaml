@@ -101,6 +101,9 @@ nav:
   games:
     title: "游戏"
     sub: "在玩与玩过"
+  book:
+    title: "书库"
+    sub: "书架与阅读"
   title: "NAVIGATE"
   status: "STATUS"
   statusPending: "待接入"
@@ -121,6 +124,7 @@ foot:
     daymark: "daymark"
     music: "music"
     games: "games"
+    book: "book"
   status: "服务状态"
   clock: "北京时间"
   langs: "语言"

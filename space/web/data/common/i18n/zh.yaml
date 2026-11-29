@@ -18,6 +18,8 @@ home:
   musicLabel: "[03] 音乐 · 最新专辑"
   games: 游戏
   gamesLabel: "[05] 游戏 · 最新"
+  book: 书库
+  bookLabel: "[06] 书库 · 最新"
 index:
   dmWindow: 余响
   noLineForToday: 今天还没有句子

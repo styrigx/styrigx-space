@@ -5196,7 +5196,7 @@ body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-even
 /* 音乐图标的播放态：正在出声 = 右上角一个主题色小点（不占宽度，方案 §九）；用 ::before，::after 是触屏 44×44 点击区 */
 .sgx-tb-music { position: relative; }
 .sgx-tb-music.is-playing::before { content: ""; position: absolute; top: 7px; right: 7px; width: 6px; height: 6px; border-radius: 50%; background: var(--sgx-primary); box-shadow: 0 0 0 2px var(--sgx-surface); pointer-events: none; }
-/* NAVIGATE 头：$ NAVIGATE · 01/05（字距 3px、次要色）；下面一条线 */
+/* NAVIGATE 头：$ NAVIGATE · 01/06（字距 3px、次要色）；下面一条线 */
 .sgx-nav-h, .sgx-nav-f { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 20px; font-size: 12px; letter-spacing: var(--sgx-track-label); color: var(--sgx-text-secondary); }
 .sgx-nav-h { border-bottom: 1px solid var(--sgx-term-line); }
 .sgx-nav-h b { font-weight: 400; color: var(--sgx-primary); }
@@ -6065,6 +6065,10 @@ html.mu-view-only :is(#mp-prev, #mp-next, #mp-d-prev, #mp-d-next, #mp-speed, #mp
 .home-alb-a[data-st="playing"] { color: var(--sgx-success); }
 .home-alb-a[data-st="done"] { color: var(--sgx-warning); }
 .home-alb-a[data-st="shelved"] { color: var(--sgx-text-secondary); }
+/* [06] 书库：排法同 [05] 游戏（桌面四栏铺满、手机两栏）；封面竖版 2:3（同书架 .bo-cover），第二行是作者 */
+.home-albs--book { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+:root:not([data-sgx-layout="desktop"]) .home-albs--book { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.home-albs--book .home-alb-c { aspect-ratio: 2 / 3; }
 /* [02] 日刻：左 2px 强调线 + 大字引句 + 一行小字（稿 .qt；无卡片） */
 .home-qt { display: block; padding: 6px 0 6px 20px; border-left: 2px solid var(--sgx-primary); color: var(--sgx-text-primary); text-decoration: none; border-radius: 0; }
 .home-qt.hidden, .home-qt .hidden { display: none; }

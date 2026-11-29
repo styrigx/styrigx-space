@@ -54,7 +54,7 @@ __sgxLayoutWatch(__applyLayout);
 </head>
 <body class="bo-body{{ with .Layout }} bo-page-{{ . }}{{ end }}">
 {{/* 顶栏（共享外壳 partials/common/frame/topbar.html，四站同一个）：这里只准备本站参数。中间页名胶囊 = 页名（首页 = 站名）。
-   书库还不在导航面板里（入口另开 PR），所以 "site" 传 book 时九宫格里没有当前项、头部计数是 --。
+   "site" 传 book：NAVIGATE 06 书库是当前项（计数 06/06），页脚当前窗口 6:book。
    JS：js/sgx/topbar-host.js（共享外壳 topbar.js + modal-sheet.js + ai.js + prefs-write.js）。外观和语言跟主站（sgx-ui cookie，见 ui-inherit-run.js）。 */}}
 {{ $pageName := .Title }}{{ if $isHome }}{{ $pageName = $tr.site.name }}{{ end }}
 {{ $frameNav := site.Data.common.frame.nav }}

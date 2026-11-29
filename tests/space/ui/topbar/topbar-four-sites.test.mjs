@@ -17,7 +17,7 @@ import { frameFiles } from '../../../../space/scripts/gen/gen-common.mjs';
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
 const rd = (p) => readFileSync(path.join(REPO, p), 'utf8');
 const SRC = rd('space/web/layouts/partials/common/frame/topbar.html');
-const SUBS = ['blog', 'curio', 'daymark', 'games'];
+const SUBS = ['blog', 'curio', 'daymark', 'games', 'book'];
 /** 每站调用 shell-topbar 的模板 */
 const CALLERS = {
   atlas: 'space/web/layouts/_default/baseof.html',
@@ -26,6 +26,8 @@ const CALLERS = {
   daymark: 'space/web/layouts/daymark/baseof.html',
   /* 奇趣重组 PR 2：游戏子站 /games/ 自己的 baseof（同 curio / daymark） */
   games: 'space/web/layouts/games/baseof.html',
+  /* 书库 /book/ 自己的 baseof（同 games） */
+  book: 'space/web/layouts/book/baseof.html',
 };
 const REQUIRED = ['lang', 'tr', 'langs', 'home', 'center', 'nav', 'site', 'icons', 'wordmark', 'acct', 'avatar', 'pal', 'security', 'status'];
 
@@ -76,7 +78,7 @@ test('子站地址：主站项 / 账号 / 头像走 https://styrigx.com，中文
 
 /* ---------------- 真实构建 ---------------- */
 
-const PUB = { atlas: 'space/web/public', blog: 'space/web/public/blog', curio: 'space/web/public/curio', daymark: 'space/web/public/daymark', music: 'space/web/public/music', games: 'space/web/public/games' };
+const PUB = { atlas: 'space/web/public', blog: 'space/web/public/blog', curio: 'space/web/public/curio', daymark: 'space/web/public/daymark', music: 'space/web/public/music', games: 'space/web/public/games', book: 'space/web/public/book' };
 const built = Object.values(PUB).every((d) => existsSync(path.join(REPO, d, 'index.html')));
 
 /** 顶栏骨架（顶栏 v3）：去掉中间内容，只留结构上的 class / id / data-*，按出现顺序 */
@@ -117,28 +119,28 @@ function skeleton(html) {
   };
 }
 
-test('真实构建：四站首页（中英）顶栏 v3 骨架一致 —— 字标 · 调色盘 · 九宫格 · 音乐 · 盾牌 · | · >_ · 头像 · 进度条 · AI 浮钮；NAVIGATE 六项同序（00 主页 01 博客 02 日刻 03 音乐 04 奇趣 05 游戏；奇趣重组 PR 2 加游戏子站）、logo 回主站首页、STATUS 有跳转按钮且当前项「开」态；外观面板同一套；tmux 页脚当前窗口', (t) => {
+test('真实构建：四站首页（中英）顶栏 v3 骨架一致 —— 字标 · 调色盘 · 九宫格 · 音乐 · 盾牌 · | · >_ · 头像 · 进度条 · AI 浮钮；NAVIGATE 七项同序（00 主页 01 博客 02 日刻 03 音乐 04 奇趣 05 游戏 06 书库；奇趣重组 PR 2 加游戏子站，书库接在最后）、logo 回主站首页、STATUS 有跳转按钮且当前项「开」态；外观面板同一套；tmux 页脚当前窗口', (t) => {
   if (!built) { t.skip('还没构建（先 npm run build）'); return; }
-  const CUR = { atlas: 'home', blog: 'blog', curio: 'curio', daymark: 'daymark', music: 'music', games: 'games' };
-  /* Gray 2026-11-21：编号从 00 起，= 主页分节 [01]–[05] = 页脚窗口 0–5（奇趣重组 PR 2 追加 05 游戏） */
-  const NO = { home: '00', blog: '01', daymark: '02', music: '03', curio: '04', games: '05' };
+  const CUR = { atlas: 'home', blog: 'blog', curio: 'curio', daymark: 'daymark', music: 'music', games: 'games', book: 'book' };
+  /* Gray 2026-11-21：编号从 00 起，= 主页分节 [01]–[06] = 页脚窗口 0–6（奇趣重组 PR 2 追加 05 游戏，06 书库接在最后） */
+  const NO = { home: '00', blog: '01', daymark: '02', music: '03', curio: '04', games: '05', book: '06' };
   for (const site of Object.keys(PUB)) {
     for (const f of ['index.html', 'zh/index.html']) {
       const sk = skeleton(readFileSync(path.join(REPO, PUB[site], f), 'utf8'));
       const at = `${site}/${f}`;
       assert.ok(sk.sorted, at + '：顶栏顺序');
       assert.ok(sk.me, at + '：头像在顶栏最右、账号下拉在（AI 窗口头部没有头像）');
-      assert.deepEqual(sk.nav, ['home', 'blog', 'daymark', 'music', 'curio', 'games'], at);
-      assert.deepEqual(sk.nos, ['00', '01', '02', '03', '04', '05'], at + '：面板编号从 00 起');
+      assert.deepEqual(sk.nav, ['home', 'blog', 'daymark', 'music', 'curio', 'games', 'book'], at);
+      assert.deepEqual(sk.nos, ['00', '01', '02', '03', '04', '05', '06'], at + '：面板编号从 00 起');
       assert.deepEqual(sk.current, [CUR[site]], at + '：当前项高亮');
-      assert.equal(sk.count, NO[CUR[site]] + '/05', at + '：计数');
+      assert.equal(sk.count, NO[CUR[site]] + '/06', at + '：计数');
       assert.deepEqual(sk.langs, ['en', 'system', 'zh'], at + '：lang EN / Auto / 中文（2026-11-09 Auto 在中间）');
       assert.deepEqual(sk.layout, ['phone', 'auto', 'desktop'], at + '：layout Mobile / Auto / DeX（2026-11-09 Auto 在中间）');
       assert.deepEqual(sk.acts, ['term'], at + '：terminal（v5 S6 去掉 lock；v6 P4 拿掉分享磁贴，Gray 11-11 17:47）');
       assert.deepEqual(sk.status, ['space', 'atlas', 'account', 'proxy', 'gray-ai'], at + '：STATUS 五个单元（P4 状态页五格）');
       assert.deepEqual(sk.modes, [], at + '：没有 MODE（调色板 v4：每套一个模式，2026-11-12）');
       assert.equal(sk.swatches, 25, at + '：25 套色板');
-      assert.deepEqual(sk.win, ['home', 'blog', 'daymark', 'music', 'curio', 'games'], at + '：页脚窗口');
+      assert.deepEqual(sk.win, ['home', 'blog', 'daymark', 'music', 'curio', 'games', 'book'], at + '：页脚窗口');
       assert.equal(sk.logo, f.startsWith('zh/') ? '/zh/' : '/', at + '：logo 回主站首页（2026-11-12 四站统一）');
       assert.equal(sk.stGo, f.startsWith('zh/') ? (site === 'atlas' ? '/zh/status/' : 'https://styrigx.com/zh/status/') : (site === 'atlas' ? '/status/' : 'https://styrigx.com/status/'), at + '：STATUS 区跳转按钮去状态页');
       assert.deepEqual(sk.winCur, [CUR[site]], at + '：页脚当前窗口');
@@ -150,18 +152,18 @@ test('真实构建：四站首页（中英）顶栏 v3 骨架一致 —— 字�
   }
 });
 
-test('真实构建：NAVIGATE 计数不在任何一项上（状态页）写 --/05，不和主页 00/05 混；页脚窗口编号 0:home 1:blog 2:daymark 3:music 4:curio 5:games', (t) => {
+test('真实构建：NAVIGATE 计数不在任何一项上（状态页）写 --/06，不和主页 00/06 混；页脚窗口编号 0:home 1:blog 2:daymark 3:music 4:curio 5:games 6:book', (t) => {
   if (!built) { t.skip('还没构建（先 npm run build）'); return; }
   for (const f of ['status/index.html', 'zh/status/index.html']) {
     const h = readFileSync(path.join(REPO, 'space/web/public', f), 'utf8');
-    assert.match(h, /data-nav-count"?>--\/05</, f);
+    assert.match(h, /data-nav-count"?>--\/06</, f);
     assert.doesNotMatch(h, /class="?sgx-nav-tile"?[^>]*aria-current="?page/, f + '：没有当前项');
   }
-  for (const [f, cur, no] of [['music/index.html', 'music', '03'], ['music/zh/index.html', 'music', '03'], ['games/index.html', 'games', '05'], ['games/zh/index.html', 'games', '05']]) {
+  for (const [f, cur, no] of [['music/index.html', 'music', '03'], ['music/zh/index.html', 'music', '03'], ['games/index.html', 'games', '05'], ['games/zh/index.html', 'games', '05'], ['book/index.html', 'book', '06'], ['book/zh/index.html', 'book', '06']]) {
     const h = readFileSync(path.join(REPO, 'space/web/public', f), 'utf8');
     const foot = h.slice(h.search(/<footer class="?sgx-foot/));
-    assert.deepEqual([...foot.matchAll(/data-win="?[a-z]+"?(?: aria-current="?page"?)? translate="?no"?>(\d:[a-z]+)</g)].map((x) => x[1]), ['0:home', '1:blog', '2:daymark', '3:music', '4:curio', '5:games'], f);
+    assert.deepEqual([...foot.matchAll(/data-win="?[a-z]+"?(?: aria-current="?page"?)? translate="?no"?>(\d:[a-z]+)</g)].map((x) => x[1]), ['0:home', '1:blog', '2:daymark', '3:music', '4:curio', '5:games', '6:book'], f);
     assert.match(foot, new RegExp('data-win="?' + cur + '"? aria-current="?page"?'), f + '：当前窗口 ' + cur);
-    assert.match(h, new RegExp('data-nav-count"?>' + no + '\\/05<'), f);
+    assert.match(h, new RegExp('data-nav-count"?>' + no + '\\/06<'), f);
   }
 });

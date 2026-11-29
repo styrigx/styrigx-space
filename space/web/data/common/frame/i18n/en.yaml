@@ -105,6 +105,9 @@ nav:
   games:
     title: "Games"
     sub: "Playing and played"
+  book:
+    title: "Book"
+    sub: "Shelf and reader"
   title: "NAVIGATE"
   status: "STATUS"
   statusPending: "not wired yet"
@@ -126,6 +129,7 @@ foot:
     daymark: "daymark"
     music: "music"
     games: "games"
+    book: "book"
   status: "Service status"
   clock: "Beijing time"
   langs: "Language"
