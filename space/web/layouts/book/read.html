@@ -1,0 +1,103 @@
+{{ define "main" }}
+{{ $tr := partialCached "common/tr.html" (dict "lang" .Lang "ns" "book") (printf "book-%s" .Lang) }}
+{{ $home := (site.GetPage "/book").RelPermalink }}
+{{/* 阅读器 /book/read/?id=<书 id>（assets/book/js/reader.js）：EPUB 用 foliate-js、PDF 用 pdf.js（都在 /book/vendor/，按需动态 import）。
+   共享顶栏下面一层整屏：上栏（返回书库 / 书名 / PDF 缩放与页码 / 目录 / 书内搜索 / 设置）+ 正文 + 下栏（上一页 / 进度条 / 百分比 / 下一页）。
+   轻触正文左右三分之一翻页、中间显隐上下栏；← → 键翻页，Esc 关面板。
+   设置面板 #bo-sheet（原生 <dialog>）：目录 / 字号（阅读模式、字号、页边距；PDF 是缩放）/ 行距。没有阅读器自己的主题：页面和正文配色都跟共享外壳的调色板。
+   进度：每次翻页写 localStorage；有 book-use 时再 PUT /book/api/private/progress（2 秒合并一次，离开页面时补发）。
+   文件只读进内存渲染，页面上没有下载入口。返回链接 = 本语言的书架首页。 */}}
+<div id="bo-rd" class="bo-rd" data-state="loading" data-bo-home="{{ $home }}" data-bo-vendor="{{ "book/vendor/" | relURL }}">
+  <header class="bo-rd-bar bo-rd-top">
+    <a id="bo-rd-back" class="bo-ic" href="{{ $home }}" aria-label="{{ $tr.read.back }}"><span aria-hidden="true">←</span></a>
+    <h1 id="bo-rd-title" class="bo-rd-title"></h1>
+    <span id="bo-rd-zoom" class="bo-rd-grp bo-rd-zoom" hidden>
+      <button type="button" id="bo-rd-zout" class="bo-ic" aria-label="{{ $tr.read.zoomOut }}"><span aria-hidden="true">−</span></button>
+      <button type="button" id="bo-rd-zin" class="bo-ic" aria-label="{{ $tr.read.zoomIn }}"><span aria-hidden="true">+</span></button>
+      <button type="button" id="bo-rd-zfit" class="bo-ic bo-ic-txt" aria-label="{{ $tr.read.fitWidthLabel }}">{{ $tr.read.fit }}</button>
+    </span>
+    <span id="bo-rd-jump" class="bo-rd-grp bo-rd-jump" hidden>
+      <input id="bo-rd-page" class="bo-in bo-rd-page" type="number" min="1" value="1" inputmode="numeric" aria-label="{{ $tr.read.page }}">
+      <span id="bo-rd-total" translate="no"></span>
+    </span>
+    <button type="button" id="bo-rd-tocbtn" class="bo-ic" aria-label="{{ $tr.read.contents }}"><span aria-hidden="true" translate="no">≡</span></button>
+    <button type="button" id="bo-rd-findbtn" class="bo-ic" aria-label="{{ $tr.read.search }}" hidden><span aria-hidden="true" translate="no">/</span></button>
+    <button type="button" id="bo-rd-setbtn" class="bo-ic bo-ic-txt" aria-label="{{ $tr.read.settings }}"><span aria-hidden="true" translate="no">Aa</span></button>
+  </header>
+  <div id="bo-rd-stage" class="bo-rd-stage">
+    <div id="bo-rd-loading" class="bo-rd-msg" role="status"><span class="bo-rd-spin" aria-hidden="true"></span><span>{{ $tr.read.loading }}</span></div>
+    <div id="bo-rd-err" class="bo-rd-msg" hidden>
+      <p id="bo-rd-err-msg"></p>
+      <div class="sgx-cmds"><a class="sgx-cmd" href="{{ $home }}"><span class="sgx-cmd-k" translate="no">cd ..</span><i>{{ $tr.read.backToLibrary }}</i></a></div>
+    </div>
+    <div id="bo-rd-epub" class="bo-rd-epub" hidden></div>
+    <div id="bo-rd-pdf" class="bo-rd-pdf" hidden></div>
+  </div>
+  <footer class="bo-rd-bar bo-rd-bottom">
+    <button type="button" id="bo-rd-prev" class="bo-ic" aria-label="{{ $tr.read.prev }}"><span aria-hidden="true">‹</span></button>
+    <input id="bo-rd-slider" class="bo-range" type="range" min="0" max="1000" value="0" step="1" aria-label="{{ $tr.read.progress }}">
+    <span id="bo-rd-pct" class="bo-rd-pct" translate="no">0%</span>
+    <button type="button" id="bo-rd-next" class="bo-ic" aria-label="{{ $tr.read.next }}"><span aria-hidden="true">›</span></button>
+  </footer>
+</div>
+
+{{/* 设置面板（底部弹层）：目录 / 字号 / 行距三个 tab */}}
+<dialog id="bo-sheet" class="bo-dlg bo-sheet" aria-label="{{ $tr.read.readerSettings }}">
+  <div class="bo-sheet-head">
+    <div class="sgx-seg2 bo-tabs" role="tablist" aria-label="{{ $tr.read.settingsTabs }}">
+      <button type="button" role="tab" data-bo-tab="toc" aria-selected="true">{{ $tr.read.contents }}</button>
+      <button type="button" role="tab" data-bo-tab="font" aria-selected="false">{{ $tr.read.fontSize }}</button>
+      <button type="button" role="tab" data-bo-tab="lh" aria-selected="false">{{ $tr.read.lineHeight }}</button>
+    </div>
+    <button type="button" class="bo-x" data-bo-close aria-label="{{ $tr.read.close }}">×</button>
+  </div>
+  <div class="bo-sheet-body">
+    <section data-bo-pane="toc" role="tabpanel" aria-label="{{ $tr.read.contents }}"><div id="bo-rd-toc"></div></section>
+    <section data-bo-pane="font" role="tabpanel" aria-label="{{ $tr.read.fontSize }}" hidden>
+      <div class="bo-set" data-bo-epub>
+        <span class="bo-set-l">{{ $tr.read.readingMode }}</span>
+        <span class="sgx-seg2" id="bo-rd-flow" role="group" aria-label="{{ $tr.read.readingMode }}">
+          <button type="button" data-v="paginated" aria-pressed="false">{{ $tr.read.paginated }}</button>
+          <button type="button" data-v="scrolled" aria-pressed="false">{{ $tr.read.scrolled }}</button>
+        </span>
+      </div>
+      <label class="bo-set" data-bo-epub><span class="bo-set-l">{{ $tr.read.fontSize }}</span>
+        <input type="range" class="bo-range" id="bo-rd-fs" min="14" max="26" step="1"><output id="bo-rd-fs-v" class="bo-set-v" for="bo-rd-fs"></output></label>
+      <label class="bo-set" data-bo-epub><span class="bo-set-l">{{ $tr.read.margins }}</span>
+        <input type="range" class="bo-range" id="bo-rd-mg" min="16" max="120" step="4"><output id="bo-rd-mg-v" class="bo-set-v" for="bo-rd-mg"></output></label>
+      <div class="bo-set" data-bo-pdf hidden>
+        <span class="bo-set-l">{{ $tr.read.zoom }}</span>
+        <span class="sgx-seg2" id="bo-rd-zmode" role="group" aria-label="{{ $tr.read.zoom }}">
+          <button type="button" data-v="width" aria-pressed="false">{{ $tr.read.fitWidth }}</button>
+          <button type="button" data-v="page" aria-pressed="false">{{ $tr.read.fitPage }}</button>
+          <button type="button" data-v="custom" aria-pressed="false">{{ $tr.read.custom }}</button>
+        </span>
+      </div>
+      <label class="bo-set" data-bo-pdf hidden><span class="bo-set-l">{{ $tr.read.customZoom }}</span>
+        <input type="range" class="bo-range" id="bo-rd-zc" min="30" max="400" step="5"><output id="bo-rd-zc-v" class="bo-set-v" for="bo-rd-zc"></output></label>
+      <p class="bo-note" data-bo-pdf hidden>{{ $tr.read.pdfZoomNote }}</p>
+    </section>
+    <section data-bo-pane="lh" role="tabpanel" aria-label="{{ $tr.read.lineHeight }}" hidden>
+      <label class="bo-set" data-bo-epub><span class="bo-set-l">{{ $tr.read.lineHeight }}</span>
+        <input type="range" class="bo-range" id="bo-rd-lh" min="1.4" max="2.6" step="0.1"><output id="bo-rd-lh-v" class="bo-set-v" for="bo-rd-lh"></output></label>
+      <p class="bo-note" data-bo-pdf hidden>{{ $tr.read.lineHeightPdf }}</p>
+    </section>
+  </div>
+</dialog>
+
+{{/* 书内搜索（EPUB）：输入停 0.4 秒或回车开搜，结果按章节分组，点一条跳过去 */}}
+<dialog id="bo-find" class="bo-dlg bo-find" aria-label="{{ $tr.read.search }}">
+  <div class="bo-find-bar">
+    <label class="sgx-grep-box bo-find-box"><span class="sgx-pr" translate="no">grep -n</span><input id="bo-rd-q" class="sgx-grep-in" type="search" autocomplete="off" enterkeyhint="search" placeholder="{{ $tr.read.searchPh }}" aria-label="{{ $tr.read.search }}"></label>
+    <button type="button" class="bo-x" data-bo-close aria-label="{{ $tr.read.close }}">×</button>
+  </div>
+  <div id="bo-rd-results" class="bo-find-res" aria-live="polite"></div>
+</dialog>
+{{ end }}
+
+{{/* 阅读器整屏，不出 tmux 页脚。块里要有一个动作：Go 模板里只有空白 / 注释的 define 算空定义，不会覆盖 baseof 的默认块 */}}
+{{ define "footer" }}{{ "" }}{{ end }}
+
+{{ define "pagejs" }}
+<script src="{{ (resources.Get "book/js/reader.js" | js.Build (dict "format" "iife" "minify" true "target" "es2020") | fingerprint).RelPermalink }}"></script>
+{{ end }}

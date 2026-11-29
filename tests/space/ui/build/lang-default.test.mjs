@@ -30,6 +30,10 @@ test('langPath / pathLang / stripLang：英文无前缀，中文 /zh/（子站�
     ['/blog/zh/post/x/', '/blog/post/x/', '/blog/zh/post/x/'],
     ['/curio/zh/', '/curio/', '/curio/zh/'],
     ['/daymark', '/daymark/', '/daymark/zh/'],
+    /* 书库（第六个子站）：阅读器带 ?id= 时由 langSwitch 保留查询串 */
+    ['/book/', '/book/', '/book/zh/'],
+    ['/book/zh/read/', '/book/read/', '/book/zh/read/'],
+    ['/books/', '/books/', '/zh/books/'],
     /* 旧 /en/ 不是语言前缀：当普通路径（线上 404） */
     ['/en/account/', '/en/account/', '/zh/en/account/'],
     /* 首段只是长得像 */
@@ -53,6 +57,7 @@ test('langSwitch：保留查询串和 #；同语言 / 不认识的 want 不跳',
   assert.equal(langSwitch('zh', { pathname: '/blog/zh/' }), '');
   assert.equal(langSwitch('', { pathname: '/' }), '');
   assert.equal(langSwitch('en', { pathname: '/curio/zh/', hash: '#games' }), '/curio/#games');
+  assert.equal(langSwitch('zh', { pathname: '/book/read/', search: '?id=x', hash: '' }), '/book/zh/read/?id=x');
 });
 
 test('systemLang：zh 开头 = 中文，其余（含取不到）= 英文', () => {

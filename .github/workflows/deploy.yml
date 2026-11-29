@@ -143,6 +143,10 @@ jobs:
       - name: Palettes in sync (input.css @gen-palettes ← palette 定义)
         run: node space/scripts/gen/gen-palettes.mjs --check
 
+      - name: Book reader vendor in sync (space/web/static/book/vendor ← node_modules foliate-js / pdfjs-dist)
+        # 书库阅读器的第三方库按白名单从 node_modules 拷进仓库（版本只在 package.json 定）；改了版本忘了重拷、或多 / 少文件 → 红
+        run: node space/scripts/gen/sync-book-vendor.mjs --check
+
       - name: UI cookie contract in sync (tests/fixtures/ui-cookie-contract.json)
         run: node space/scripts/gen/gen-ui-cookie-contract.mjs --check
 
@@ -177,7 +181,7 @@ jobs:
         run: |
           pattern="$(node -e "process.stdout.write(require('./space/scripts/check/retired-names.json').html.join('|'))")"
           test -n "$pattern"
-          if grep -rlE "$pattern" space/web/public/ --include="*.html" | grep -vE '^space/web/public/(blog|curio|daymark|music|games)/'; then
+          if grep -rlE "$pattern" space/web/public/ --include="*.html" | grep -vE '^space/web/public/(blog|curio|daymark|music|games|book)/'; then
             echo "FAIL: 技术变量名出现在 HTML 产物中"
             exit 1
           fi
@@ -215,7 +219,7 @@ jobs:
         # v5 S8：#370 的中文标签漏翻（lang-pack「中文页没有漏翻」）在 unit job 里一直是 skip，CI 没拦住；这里对生产构建再跑一遍
         run: node --test tests/space/ui/build/lang-pack.test.mjs tests/space/ui/build/one-site.test.mjs tests/space/ui/build/search-index.test.mjs tests/space/ui/build/space-entries.test.mjs tests/space/ui/build/space-merge.test.mjs tests/space/ui/home/home-typer.test.mjs tests/space/ui/topbar/topbar-four-sites.test.mjs
 
-      - name: Check site tree (根文件只在域名根、子站都在、子站 /js/ 带指纹、/curio/ /daymark/ /music/ /games/ 和根上没有多余图片)
+      - name: Check site tree (根文件只在域名根、子站都在、子站 /js/ 带指纹、/curio/ /daymark/ /music/ /games/ /book/ 和根上没有多余图片)
         # 2026-11 合站前这一步查拼好的 dist/site；合站后同样的断言直接查生产构建 space/web/public
         run: |
           set -u
@@ -240,8 +244,13 @@ jobs:
           for f in _worker.js _headers _redirects robots.txt; do test ! -e "$T/games/$f" || fail "$T/games/$f must not exist (root-only file)"; done
           grep -q "^/games/js/\*$" "$T/_headers" || fail "_headers has no /games/js/* cache rule"
           for d in curio/games curio/zh/games curio/finds curio/zh/finds; do test ! -e "$T/$d" || fail "$T/$d still built (301 in _redirects)"; done
+          # 第六个子站 book（书库，设计稿 space-tasks「2026-11-28 书库并入 space 设计稿-v1.0」）：书架 + 阅读器 + 上传（中英），没有自己的 404（走根上的 404.html）；
+          # 阅读器第三方库在 /book/vendor/（不带指纹，_headers 给 no-cache）
+          for f in index.html zh/index.html read/index.html zh/read/index.html admin/index.html zh/admin/index.html sitemap.xml vendor/pdfjs/pdf.worker.min.mjs vendor/foliate-js/view.js; do test -s "$T/book/$f" || fail "$T/book/$f missing"; done
+          for f in _worker.js _headers _redirects robots.txt; do test ! -e "$T/book/$f" || fail "$T/book/$f must not exist (root-only file)"; done
+          for r in js css vendor; do grep -q "^/book/$r/\*$" "$T/_headers" || fail "_headers has no /book/$r/* cache rule"; done
           # 子站 /js/ 引用都带内容指纹（_headers 给它们一年 immutable）
-          refs=$(grep -rhoE 'src="?/(blog|curio|daymark|music|games)/js/[a-zA-Z0-9_./-]+\.js' "$T/blog" "$T/curio" "$T/daymark" "$T/music" "$T/games" | sort -u || true)
+          refs=$(grep -rhoE 'src="?/(blog|curio|daymark|music|games|book)/js/[a-zA-Z0-9_./-]+\.js' "$T/blog" "$T/curio" "$T/daymark" "$T/music" "$T/games" "$T/book" | sort -u || true)
           bad=$(echo "$refs" | grep -vE '\.[0-9a-f]{8,}\.(js|mjs)$' | grep -v '^$' || true)
           [ -z "$bad" ] || fail "unversioned subsite /js/ refs: $bad"
           # 图片一律要过会话（2026-10-29）：/curio/ /daymark/ 一张都不许有；根上只许主站已有的 /images/ /avatar/ /fav/ og.png favicon.*
@@ -373,8 +382,8 @@ jobs:
 
   e2e-sites:
     # blog / curio / daymark 的 Playwright，对着 build 上传的生产构建（site-production = space/web/public，2026-11 合站后主站和三站同一棵树）。
-    # 三个子站拆成 matrix 三个并行 job（之前是一个 job 里串行三步，约 3.5 分钟）；fail-fast 关掉，一站红了其余照跑。
-    # job 名仍是 e2e-sites（quality 的 needs 不变），GitHub 上显示为 e2e-sites (blog) / (curio) / (daymark)
+    # 子站拆成 matrix 并行 job（之前是一个 job 里串行三步，约 3.5 分钟）；fail-fast 关掉，一站红了其余照跑。
+    # job 名仍是 e2e-sites（quality 的 needs 不变），GitHub 上显示为 e2e-sites (blog) / (curio) / (daymark) / (book)
     needs: build
     # 固定 ubuntu-24.04：ubuntu-latest 换大版本时字体渲染会变，视觉基线跟着漂
     runs-on: ubuntu-24.04
@@ -391,6 +400,10 @@ jobs:
             config: tests/curio/config/playwright.e2e.config.js
           - site: daymark
             config: tests/daymark/config/playwright.e2e.config.js
+          - site: book
+            # 书库：接口用 page.route 转给真的 atlas-core 书库代码（内存 D1 / R2，tests/workers/atlas-core/_book-env.mjs）；
+            # 视觉 spec 只在有基线目录或 SGX_SHOTS=1 时截图（基线走 update-snapshots.yml 生成）
+            config: tests/book/config/playwright.e2e.config.js
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0

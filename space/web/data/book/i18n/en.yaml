@@ -1,0 +1,159 @@
+# 书库字符串表：英文是源文本；其他语言的表缺键时回退英文（partials/common/tr.html，ns "book"）。
+# 键按模板分组（<模板名>.<键>）；js.<表> 是页面 JS 读的文案表（baseof 输出成 <script id="sgx-i18n-<表>">，脚本经 common/js/i18n/i18n.js i18nTable 读）。
+# {名} 是占位符（脚本里 tx(键, {名: 值}) 替换）。
+site:
+  name: Library
+  description: "Sloan Gray's Library: books on the shelf, read right in the browser"
+shelf:
+  all: all
+  reading: reading
+  shelf: shelf
+  tabs: Shelf groups
+  grep: Search by title or author
+  sort: sort
+  sortTitle: title
+  sortAuthor: author
+  sortAdded: added
+  sortRecent: recently read
+  layout: Layout
+  layoutList: list
+  layoutGrid: grid
+  layoutLarge: large
+  filters: Filters
+  unread: unread
+  read: read
+  random: Open a random book
+  upload: Upload books
+  backfill: Extract missing covers
+  recentRead: Recently read
+  recentlyAdded: Recently added
+  loading: Loading…
+  books: Books
+read:
+  back: Back to the library
+  contents: Contents
+  search: Search in book
+  settings: Settings
+  zoomOut: Zoom out
+  zoomIn: Zoom in
+  fit: Fit
+  fitWidthLabel: Fit width
+  page: Page number
+  prev: Previous page
+  next: Next page
+  progress: Progress
+  loading: Loading…
+  backToLibrary: Back to library
+  close: Close
+  readerSettings: Reader settings
+  settingsTabs: Settings tabs
+  fontSize: Font size
+  lineHeight: Line height
+  readingMode: Reading mode
+  paginated: Paginated
+  scrolled: Scrolled
+  margins: Margins
+  zoom: Zoom
+  pdfZoomNote: Font size and line height do not apply to PDF; use zoom instead.
+  fitWidth: Fit width
+  fitPage: Fit page
+  custom: Custom
+  customZoom: Custom zoom
+  lineHeightPdf: Line height does not apply to PDF.
+  searchPh: Search in book…
+admin:
+  needManage: Not available
+  needManageSub: Uploading needs the book-manage group. Sign in with an account that has it.
+  closed: Uploads not open yet
+  closedSub: The library storage is not connected yet. Please check back later.
+  addBooks: Add books
+  addDesc: Files are parsed locally first — fill in the info, then upload.
+  dropTitle: Drag & drop files here, or tap to browse
+  dropSub: Only .epub / .pdf · max 500 MB per file
+  choose: Choose files
+  selectFiles: Select files
+  footNote: Large files upload in parts and a failed part retries on its own; if the upload stops, retry continues from the last part. After upload the cover and page count are saved with the book.
+js:
+  book:
+    loading: Loading…
+    failed: Something went wrong. Please try again.
+    empty: The shelf is empty.
+    emptyManage: The shelf is empty. Upload your first book to start reading.
+    noResults: No books match your filters.
+    uploadFirst: Upload your first book
+    readingPct: Reading {n}%
+    readDone: Read
+    unread: Unread
+    pages: '{n} pages'
+    continueReading: Continue reading
+    startReading: Start reading
+    details: Book details
+    publicToVisitors: Public to visitors
+    inShelf: Feature on the main site shelf
+    changeCover: Change cover
+    uploadImage: Upload image
+    reextract: Re-extract from book
+    edit: Edit
+    save: Save
+    cancel: Cancel
+    close: Close
+    title: Title
+    author: Author
+    deleteBook: Delete this book
+    deleteConfirm: Delete this book? The file, cover and reading progress are removed and cannot be restored.
+    delete: Delete
+    deleted: Book deleted.
+    saved: Saved.
+    coverUpdated: Cover updated.
+    coverNotFound: No cover found in this book.
+    backfillDone: Covers extracted for {fixed} of {checked} books.
+    backfillNone: No books need cover extraction.
+  bookReader:
+    errNoId: Missing book id (?id=)
+    errNotFound: Book not found
+    errFile: Failed to load file
+    errFormat: Unsupported file format
+    searching: Searching…
+    noResult: No results found
+    noContents: No contents
+    read: Read
+  bookUpload:
+    title: Title
+    author: Author
+    lang: Language
+    tags: Tags
+    tagsPh: Comma separated
+    pub: Public
+    priv: Private
+    inShelf: Feature on shelf
+    upload: Upload
+    cancel: Cancel
+    retry: Retry
+    resume: Resume
+    remove: Remove
+    editMeta: Edit title
+    replaceCover: Replace cover
+    save: Save
+    saveFail: 'Save failed: {msg}'
+    failed: Failed
+    parsing: Parsing…
+    ready: Ready to upload
+    uploading: Uploading {n}%
+    paused: 'Stopped at part {done} of {total}'
+    done: Done
+    exists: Already in the library — skipped
+    cancelled: Cancelled
+    errMagic: Invalid file header (not a real EPUB/PDF)
+    errMime: Not a valid EPUB (mimetype missing)
+    errExt: Only .epub / .pdf accepted
+    errSize: File too large (max 500 MB)
+    errUpload: 'Upload failed: {msg}'
+    retried: '{msg} (retried {n}×)'
+    errNoManage: No permission (book-manage needed)
+    errSession: Upload session expired
+    errBadMagic: Invalid file header
+    errEmptyPart: Empty part data
+    errStorage: Storage error
+    errPart: Part upload failed
+    errNetwork: Network error
+    stats: '{n} books · {size} used'

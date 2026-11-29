@@ -17,15 +17,17 @@
     "build": "node space/scripts/build/build-css.cjs --minify && hugo --minify --cleanDestinationDir -s space/web",
     "test": "npm run test:unit && npm run test:sites",
     "test:unit": "node --test tests/workers/space-core/*.test.mjs tests/workers/account/*.test.mjs tests/workers/ai/*.test.mjs tests/workers/status/*.test.mjs tests/workers/proxy/*.test.mjs \"tests/space/ui/**/*.test.mjs\"",
-    "test:sites": "node --test tests/blog/*.test.mjs tests/curio/*.test.mjs tests/daymark/*.test.mjs tests/workers/atlas-core/*.test.mjs"
+    "test:sites": "node --test tests/blog/*.test.mjs tests/curio/*.test.mjs tests/daymark/*.test.mjs tests/book/*.test.mjs tests/workers/atlas-core/*.test.mjs"
   },
   "version": "3.0.0",
   "devDependencies": {
     "@lhci/cli": "^0.16.1",
     "@playwright/test": "^1.64.0",
     "@tailwindcss/cli": "4.3.5",
+    "foliate-js": "1.0.1",
     "http-server": "^14.1.1",
     "js-yaml": "^4.3.2",
+    "pdfjs-dist": "6.4.299",
     "postcss": "^8.5.31",
     "postcss-scss": "^4.0.9",
     "stylelint": "^17.16.0"

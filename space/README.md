@@ -34,14 +34,14 @@ Styrigx（整个 Styrigx，拉到最大是一个生态系统）
 ```
 /
 ├── space/          Platform
-│   └── web/        Hugo 站；Products 住在这里：content/、layouts/、assets/、data/ 各按 blog/、curio/、daymark/、music/ 分
+│   └── web/        Hugo 站；Products 住在这里：content/、layouts/、assets/、data/ 各按 blog/、curio/、daymark/、music/、games/、book/ 分
 └── workers/        Services（放仓库根，表达它的独立性；规范见 workers/README.md）
 ```
 
 本文件只管 Platform 内部（`space/web` + `space/scripts`）。和 Services 的交界处（接口、路由、会话、版本）两边说法要一致。
 
 **Platform 包括**：顶栏、终端、AI 窗、调色板、鉴权、锁屏、共用播放器，以及首页（`/`）和状态页。
-**Products 有四个**：`blog`、`curio`、`daymark`、`music`（music 2026-11-21 搬家第 3 步从 curio 里搬出来，搬家设计稿 v1.1 3.1）。
+**Products 有六个**：`blog`、`curio`、`daymark`、`music`、`games`、`book`（music 2026-11-21 搬家第 3 步从 curio 里搬出来，搬家设计稿 v1.1 3.1；games 2026-11-22 奇趣重组 PR 2 拆出；book 书库见设计稿 space-tasks「2026-11-28 书库并入 space 设计稿-v1.0」：`/book/`、`/book/zh/`，接口 `/book/api/*`，样式不用 Tailwind，只 `@import` 共享外壳的 `tokens.css` / `frame.css`）。
 
 ## 1. 目标骨架
 
@@ -56,26 +56,28 @@ space/
 │  │  ├─ blog/   css/  js/      博客
 │  │  ├─ curio/  css/  js/      奇趣
 │  │  ├─ daymark/ css/ js/      日刻
-│  │  └─ music/  css/  js/      音乐（歌单 / 管理界面；播放器不在，在 common）
+│  │  ├─ music/  css/  js/      音乐（歌单 / 管理界面；播放器不在，在 common）
+│  │  ├─ games/  css/  js/      游戏
+│  │  └─ book/   css/  js/      书库（书架、阅读器、上传；阅读器第三方库在 static/book/vendor/，space/scripts/gen/sync-book-vendor.mjs 同步）
 │  ├─ layouts/
 │  │  ├─ _default/              默认模板
 │  │  ├─ partials/
 │  │  │  ├─ common/             Platform 的 partials
 │  │  │  └─ blog/  curio/  daymark/
-│  │  ├─ blog/  curio/  daymark/  music/   各产品页面模板
+│  │  ├─ blog/  curio/  daymark/  music/  games/  book/   各产品页面模板
 │  │  ├─ common/                Platform 的页面模板（共用播放器页 player.html）
 │  │  └─ index.html  404.html  alias.html  …   根模板（归 Platform）
 │  ├─ content/                  按产品分
 │  ├─ data/
 │  │  ├─ common/                Platform 数据（i18n、frame/i18n、调色板、功能开关、站点、导航、版本号……）
-│  │  └─ blog/  curio/  daymark/  music/
+│  │  └─ blog/  curio/  daymark/  music/  games/  book/
 │  ├─ i18n/  static/  archetypes/  hugo.yaml
 └─ scripts/
    ├─ lib/                      共享脚本库
    ├─ blog/  curio/  daymark/   各产品脚本
    ├─ build/                    构建类（build-css、build-search-index）
    ├─ check/                    检查类（check-frontend、check-layers 与它的 retired-names.json、check-worker-routes、kv-budget、health-gate、verify-core-routes）
-   ├─ gen/                      生成类（gen-csp、gen-palettes、gen-common、gen-ui-cookie-contract）
+   ├─ gen/                      生成类（gen-csp、gen-palettes、gen-common、gen-ui-cookie-contract、sync-book-vendor）
    └─ deploy/                   部署类（deploy-rollback 与它的 json、ci-local.sh）
 ```
 
