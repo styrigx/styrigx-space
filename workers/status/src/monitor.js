@@ -3,6 +3,7 @@
  */
 import { TARGETS, TIMEOUT_MS, FAIL_THRESHOLD, KEEP_MS, siteOf } from './targets.js';
 import { readUsage } from './usage.js';
+import { incidentAlerts, sendAlerts } from './alert.js';
 
 const HOUR_MS = 3600 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -226,6 +227,8 @@ export async function runOnce(env, at, doFetch = fetch) {
   const [prev, results] = await Promise.all([loadPrev(db), Promise.all(TARGETS.map((t) => checkOne(t, fetcherFor(t, env, doFetch))))]);
   const p = plan(prev, results, at);
   await persist(db, p);
+  /* 故障开 / 关 → 邮件提醒（src/alert.js）：写库之后才发，提醒出错不影响这一轮 */
+  await sendAlerts(env, incidentAlerts(p, prev));
   return p;
 }
 

@@ -16,7 +16,7 @@
 |---|---|---|
 | `GET /summary` | 网关 `styrigx-space-core` 的服务绑定 `STATUS`（浏览器请求 `/api/status`，网关先验会话） | 200 站点状态 + 用量 + 额度；库不可用 503 `{ ok:false, error:'db' }`；其他路径 404、方法不对 405 |
 | Cron `* * * * *` | Cloudflare | 每分钟一轮检查（`monitor.js runOnce`） |
-| Cron `41 * * * *` | Cloudflare | 每小时读一次 Cloudflare 用量（`usage.js runUsage`）；同一轮经服务绑定 `JOB_ATLAS` 再 `JOB_AI` 叫两个 Worker 的 `HourlyJob.run()`（2026-11-14 Atlas 后端合并，原 `JOB_DAYMARK` / `JOB_CURIO` 合成 `JOB_ATLAS`）（`hourly.js`，2026-11-10：免费账号只有 5 个 Cron，全账号现用 3 个）；03:41 CST（UTC 19 点）那一轮另经 `JOB_ACCOUNT` 叫账号 Worker 的 `AccountJanitor.purgeExpiredUsers()`（`daily.js`，v6 P2c；不另加 Cron，失败只打日志；v6 P4 起原 `JOB_SPACE` 分享链接清理随短链删除） |
+| Cron `41 * * * *` | Cloudflare | 每小时读一次 Cloudflare 用量（`usage.js runUsage`）；同一轮经服务绑定 `JOB_ATLAS` 再 `JOB_AI` 叫两个 Worker 的 `HourlyJob.run()`（2026-11-14 Atlas 后端合并，原 `JOB_DAYMARK` / `JOB_CURIO` 合成 `JOB_ATLAS`）（`hourly.js`，2026-11-10：免费账号只有 5 个 Cron，全账号现用 3 个）；03:41 CST（UTC 19 点）那一轮另经 `JOB_ACCOUNT` 叫账号 Worker 的 `AccountJanitor.purgeExpiredUsers()`（`daily.js`，v6 P2c；不另加 Cron；v6 P4 起原 `JOB_SPACE` 分享链接清理随短链删除）。邮件提醒（`alert.js`）：巡检开 / 关故障、每小时 / 每日任务失败经服务绑定 `ALERT` 交给账号 Worker 的 `AccountAlert.notify()`，每日那一轮另调 `summary()`；没绑定不发，出错不影响巡检和任务 |
 
 ## 绑定
 

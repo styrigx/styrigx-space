@@ -89,6 +89,13 @@ binding = "JOB_ACCOUNT"
 service = "styrigx-account"
 entrypoint = "AccountJanitor"
 
+# 邮件提醒（设计稿 space-tasks「2026-11-30 邮件提醒设计稿-v1.0」，src/alert.js）：账号 Worker 的命名入口 AccountAlert，
+# 站点故障开 / 关、定时任务失败交给它的 notify()，每日一轮调 summary()；去重、上限、模板、发信都在账号 Worker。公网进不来。
+[[services]]
+binding = "ALERT"
+service = "styrigx-account"
+entrypoint = "AccountAlert"
+
 # 用量 token：Secrets Store 绑定，代码里 await env.SGX_CF_USAGE_TOKEN.get()。store_id 同 workers/space-core/wrangler.toml（是存储编号，不是密值）。
 # 部署这个 Worker 的 token（styrigx-status-deploy）因此要多一项 Secrets Store 编辑（带 Secrets Store 绑定部署必须 Edit，Read 报 10021）。
 [[secrets_store_secrets]]
