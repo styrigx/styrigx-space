@@ -78,6 +78,14 @@ binding = "PROXY"
 service = "styrigx-proxy"
 entrypoint = "ProxyAdmin"
 
+# ---- 邮件提醒（设计稿 space-tasks「2026-11-30 邮件提醒设计稿-v1.0」；src/core/alert.js、命名入口 AccountAlert）----
+# 只能从 alerts@styrigx.com 发给站长本人（已验证地址）：收发地址锁在绑定上，代码写错会被拒（E_RECIPIENT_NOT_ALLOWED / E_SENDER_NOT_VERIFIED）。
+# 不是私密值；部署按本文件整体替换 Worker 配置，所以写在这里、不在后台加。预览环境不绑（环境不继承顶层绑定），代码见无绑定就不发。
+[[send_email]]
+name = "EMAIL"
+destination_address = "styrigx@gmail.com"
+allowed_sender_addresses = ["alerts@styrigx.com"]
+
 # ---- preview 环境：只用来登记测试资源（所有预览资源都是同一个 styrigx-test-preview：KV / D1，2026-10-30 Sloan 定），----
 # CI 的 passkey-e2e 据此给测试库跑账号迁移。不部署成单独的预览 Worker（不写预览 name）；预览里的账号代码由组合入口
 # tests/space/e2e/helpers/preview-worker.js 在进程内跑，连的就是这里登记的测试资源。

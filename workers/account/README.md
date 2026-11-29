@@ -16,6 +16,7 @@
 | `AccountService` | `src/rpc/account-service.js` | 网关经服务绑定 `ACCOUNT` 转发来的请求：`serviceFetch` → `gate.js` → `router.js` |
 | `AccountVerifier` | `src/rpc/account-verifier.js` | 只读 RPC，不签任何东西，调用方只有网关（服务绑定 `ACCOUNT_VERIFIER`）：`admit(cookieHeader, method, pathname)` → v6 新会话的放行结论（P1，见「v6 身份」）。命名 v2 删了 `session()`（唯一的调用方是网关给旧账号整页的首帧提示，整页 #327 已删） |
 | `AccountJanitor` | `src/rpc/account-janitor.js` | v6 P2c：`purgeExpiredUsers(at)`——到期满 30 天宽限期（`core/user-expiry.js` 的 `EXPIRED_USER_GRACE_MS`）的用户自动删除，删法同 userdel（会话、身份栈、凭据、组；用户行留墓碑 `#deleted-<uid>`，uid 永不复用），永不删 root / styrigx。调用方只有 styrigx-status 每日一轮（服务绑定 `JOB_ACCOUNT`，03:41 CST）；本 Worker 不自带 Cron |
+| `AccountAlert` | `src/rpc/account-alert.js` | 邮件提醒（`src/core/alert.js`）：`notify({ kind, fields })`、`summary()`。种类与字段走白名单，主题正文在本 Worker 内按模板拼；同类同键窗口内合并、登录失败 15 分钟到 10 次才发、每个 CST 日最多 40 封，状态在 `account_alert_state`（`migrations/0010_alert_state.sql`）。发信走绑定 `EMAIL`（收发地址锁在绑定上），没有绑定就不发；永不抛错，调用方放 `waitUntil`。本 Worker 自己在 `POST /api/identity` 写完每条身份审计后判一次（救援、passwd、passkey 增删、useradd / userdel / usermod、登录失败）；别的 Worker 经服务绑定 `ALERT` 调 |
 
 - `src/gate.js`：只有 `AccountService` 读身份头——网关写的 `X-Styrigx-Space-*`（Session / By / Link-Id；By、Link-Id 只作审计）、`X-Styrigx-Client-*`（Address / Country / City），`src/lib/gateway.js` 白名单校验（`passedGateway`：有没有进站会话）。纵深防御：没有进站会话的 `/api/*` → 401（`PUBLIC_API` 除外：`POST /api/identity`、`GET /api/profile`）；之后 `/api/prefs`、`/api/avatar`、`/api/profile` PUT 要 v6 会话（`gate.js scopeDenial`：401 session）；`/api/account/*` 各入口自己验票。
 - `src/router.js`：接口路由表 `API_ROUTES` 和头像文件 `/avatar/<尺寸>.webp`。

@@ -56,7 +56,7 @@ proxy.styrigx.com   → styrigx-proxy（自定义域名，不经站点核心）
 | Worker | 管什么 | 进入方式 |
 |---|---|---|
 | `styrigx-space-core` | 进站会话、进站凭证、reauth / reset 票、分享链接（含链接会话）、关键词搜索 `/api/find`、访问表与接口路由转发、安全响应头、CSP 报告 | 路由 `styrigx.com/*` |
-| `styrigx-account` | 账号密码 / 通行密钥、账号 session / reauth / reset、已登录设备、应用授权、头像与个人资料、设置云同步（数字健康 v6 P4 删除） | 服务绑定 `ACCOUNT`（AccountService）、`ACCOUNT_VERIFIER`（AccountVerifier.authorize）、`JOB_ACCOUNT`（AccountJanitor，status 每日一轮） |
+| `styrigx-account` | 账号密码 / 通行密钥、账号 session / reauth / reset、已登录设备、应用授权、头像与个人资料、设置云同步（数字健康 v6 P4 删除） | 服务绑定 `ACCOUNT`（AccountService）、`ACCOUNT_VERIFIER`（AccountVerifier.authorize）、`JOB_ACCOUNT`（AccountJanitor，status 每日一轮）、`ALERT`（AccountAlert，邮件提醒） |
 | `styrigx-ai` | 站内对话：召回（关键词 + Vectorize 语义 + 奇趣只读查询）+ 模型流式回答 | 服务绑定 `AI_SERVICE` |
 | `styrigx-status` | 站点监测（每分钟）、Cloudflare 用量（每小时）、每日任务（经服务绑定 `JOB_SPACE` 清理过期 / 作废的分享链接；`JOB_ACCOUNT` 删到期满 30 天的用户，v6 P2c） | 服务绑定 `STATUS` |
 | `styrigx-atlas-core` | 奇趣、日刻数据接口（2026-11-14 由 curio-core、daymark-core 合并而来） | 路由 `styrigx.com/curio/api/*`、`styrigx.com/daymark/api/*`；服务绑定 `CURIO` / `DAYMARK`（ai）、`JOB_ATLAS`（status） |

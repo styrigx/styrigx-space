@@ -31,6 +31,7 @@
  * uid 只取服务端会话（ADR-0006 §2.12 (a)）：请求体里的 uid / user 只当命令参数（目标用户名），从不当「我是谁」。
  * 审计（core/user-audit.js）：su / sudo / exit / idle / lock / passwd / passkey / useradd / userdel / usermod、登录失败（login-fail）。
  * 密码、一次性密码一律不进审计、不进日志。
+ * 邮件提醒（core/alert.js alertForAudit）：每条审计写完后放 waitUntil 判一次要不要发（救援、passwd、passkey 增删、用户管理、登录失败聚集）。
  */
 import { isSameOrigin, originDenied, json, apiError, clientIp } from '../lib/http.js';
 import { readCookie } from '../lib/cookies.js';
@@ -39,6 +40,7 @@ import { permits, ROOT_UID, STYRIGX_UID, USER_NAME_RE, ACCESS } from '../core/gr
 import { admitRequest, SESSION_COOKIE, ROOT_IDLE_MS, SESSION_TTL_MS } from '../core/identity-session.js';
 import { getUser, getGroups, isUserActive, credentialsChanged } from '../core/users.js';
 import { writeUserAudit } from '../core/user-audit.js';
+import { alertForAudit } from '../core/alert.js';
 import { verifyUserPassword, savePasswordFor, passwordAcceptable } from '../core/identity-auth.js';
 import { issueSession, pushRootLayer, popRootLayer, hasRootLayer, endSession, endSessionByToken, clearSessionCookie as clearSid, renewSession, markerCookie, clearMarkerCookie } from '../core/identity-stack.js';
 import { useradd, userdel, usermod, passwdReset, groupsOf, whoList, userByName } from '../core/user-admin.js';
@@ -241,7 +243,14 @@ export async function onRequestPost(context) {
       return identity ? apiError(403, 'permission', { need: level }) : apiError(401, 'unauthorized');
     }
     const ip = clientIp(request);
-    const audit = (command, okFlag, uid) => writeUserAudit(env, { uid: uid === undefined ? (identity ? identity.uid : null) : uid, command, ok: okFlag, ip });
+    const actor = identity ? (adm.via ? adm.via.name + '→' + identity.name : identity.name) : '';
+    const audit = async (command, okFlag, uid) => {
+      const who = uid === undefined ? (identity ? identity.uid : null) : uid;
+      const wrote = await writeUserAudit(env, { uid: who, command, ok: okFlag, ip });
+      /* 邮件提醒（core/alert.js）：放 waitUntil，不等、不影响本请求 */
+      if (typeof context.waitUntil === 'function') context.waitUntil(alertForAudit(env, { command, ok: okFlag, actor: actor || (who === null ? '' : 'uid ' + who), ip }));
+      return wrote;
+    };
     return await dispatch({ env, request, body, action, adm, identity, token, ip, audit, context });
   } catch (e) {
     console.error('[api/identity] unhandled: ' + (e && /** @type {any} */ (e).name ? /** @type {any} */ (e).name : 'error'));
