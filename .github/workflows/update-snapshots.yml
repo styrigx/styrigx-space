@@ -48,6 +48,15 @@ jobs:
         env:
           # 和 deploy.yml 的生产构建一样带构建 SHA：页脚的「build <sha>」只在有 SHA 时出现，不带就和 e2e-lock 对比的那份构建布局不同（截图里那段由 lock.spec.js 遮罩）
           SGX_BUILD_SHA: ${{ github.sha }}
+      - name: Update book snapshots (书库视觉基线；同 deploy.yml 的 e2e-sites (book)，对着生产构建)
+        # e2e-sites (book) 比对的是 build 上传的生产构建（site-production），基线也得从生产构建生成：
+        # 测试构建（SGX_TEST_NO_LOCK 等）在 book-manage 状态下的手机布局与生产构建不同，会差出一块。
+        # 上一步锁屏基线用的就是同一份生产构建（带构建 SHA），这里直接接着用。接口由 spec 用 page.route 转给真的 atlas-core 书库代码（内存 D1 / R2）。
+        # SGX_SHOTS=1：基线目录还不存在时也截图（平时 e2e-sites 只在有基线目录时比对截图）
+        run: |
+          npx playwright test --config=tests/book/config/playwright.e2e.config.js book-visual.spec.mjs --update-snapshots
+        env:
+          SGX_SHOTS: "1"
       - name: Test build (same as deploy.yml visual step)
         run: |
           hugo --minify -s space/web
@@ -60,13 +69,6 @@ jobs:
         # 2026-11 合站：博客和主站同一个 Hugo 站，上一步的测试构建 space/web/public 里就有 /blog/（测试开关只影响主站模板），直接对着它生成
         run: |
           npx playwright test --config=tests/blog/config/playwright.config.js blog-visual.spec.js --update-snapshots
-      - name: Update book snapshots (书库视觉基线；同 deploy.yml 的 e2e-sites (book))
-        # 书库和主站同一个 Hugo 站，上一步的测试构建里就有 /book/；接口由 spec 用 page.route 转给真的 atlas-core 书库代码（内存 D1 / R2）。
-        # SGX_SHOTS=1：基线目录还不存在时也截图（平时 e2e-sites 只在有基线目录时比对截图）
-        run: |
-          npx playwright test --config=tests/book/config/playwright.e2e.config.js book-visual.spec.mjs --update-snapshots
-        env:
-          SGX_SHOTS: "1"
       - name: Commit snapshots only
         id: commit
         run: |
