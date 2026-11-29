@@ -79,7 +79,7 @@ test('账号未登录：游戏只读（没有新建 / 调整顺序命令）；�
   /* 顶栏 NAVIGATE：05 游戏是当前项 */
   await page.locator('.sgx-tb-grid').click();
   await expect(page.locator('#sgx-nav [data-nav="games"]')).toHaveAttribute('aria-current', 'page');
-  await expect(page.locator('#sgx-nav [data-nav-count]')).toHaveText('05/05');
+  await expect(page.locator('#sgx-nav [data-nav-count]')).toHaveText('05/06');
   await page.keyboard.press('Escape');
   await expect(page.locator('footer.sgx-foot .sgx-foot-win a[aria-current="page"]')).toHaveAttribute('data-win', 'games');
 });

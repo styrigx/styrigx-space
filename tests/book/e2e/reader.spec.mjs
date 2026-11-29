@@ -15,7 +15,7 @@ test('EPUB：访客打开公开书，书名进上栏和标签页；正文是 fol
   await page.goto('/book/read/?id=' + b.id);
   await ready(page, 'epub');
   await expect(page.locator('#bo-rd-title')).toHaveText('Tiny Book');
-  await expect(page).toHaveTitle(/^Tiny Book \| Library$/);
+  await expect(page).toHaveTitle(/^Tiny Book \| Book$/);
   await expect(page.locator('#bo-rd-epub foliate-view')).toHaveCount(1);
   await expect(page.locator('#bo-rd-findbtn')).toBeVisible();
   await expect(page.locator('footer.sgx-foot')).toHaveCount(0);

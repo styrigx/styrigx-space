@@ -7,8 +7,8 @@
 {{/* 主页（2026-11 对齐计划 PR-B，设计稿 tb4.html 主页默认 / m=1；Gray 10:43 / 10:45：功能一个不少，形式照稿）：
    首屏 = 居中 hero（状态胶囊 · $ whoami · 名字 · $ 标语打字轮播 + 闪烁光标 · # 签名）+ neofetch about 卡（v5 S7；原嵌入终端，终端挪到顶栏 >_）。
    头像只在顶栏右上；签名 2026-11-09 回到 hero 的 # 行；名字、签名都由 /api/profile 覆盖（data-sgx-profile）。
-   下面五节「[0n] // 名字」（Gray 2026-11-21 重排，同 NAVIGATE / 页脚顺序）：[01] 博客 最新 3 篇 · [02] 日刻 今日一句（强调线引言）· [03] 音乐 最新专辑 · [04] 奇趣 最新收藏 · [05] 游戏 最新游戏
-   （奇趣重组 PR 2：游戏拆成第五个子站 /games/，追加 [05]；奇趣 = 发现，[04] 从三个目录卡改成最新收藏）。
+   下面六节「[0n] // 名字」（Gray 2026-11-21 重排，同 NAVIGATE / 页脚顺序）：[01] 博客 最新 3 篇 · [02] 日刻 今日一句（强调线引言）· [03] 音乐 最新专辑 · [04] 奇趣 最新收藏 · [05] 游戏 最新游戏 · [06] 书库 最新的书
+   （奇趣重组 PR 2：游戏拆成第五个子站 /games/，追加 [05]；奇趣 = 发现，[04] 从三个目录卡改成最新收藏；[06] 书库接在最后）。
    旧 [04] 旷野 2026-11-12 删除（状态单独成页 /status/，从 NAVIGATE STATUS 进）。
    各节带 data-term-dir（终端 cd 的落点）和 data-term-label（落点提示）。内容宽 = 顶栏内容宽（--sgx-content-w 1080）。 */}}
 {{ $h := $tr.home }}
@@ -160,9 +160,27 @@
     </ul>
   </section>
 
+  {{/* [06] 书库 · ls book/（仿 [05] 游戏）：最新几本书（封面 + 书名 + 作者），
+     apps/index.js 运行时取 /book/api/books（公开只读，私密的服务端不给），按添加时间从新到旧取前 4 本。
+     首帧 4 个「—」占位（默认书本封面），取到就填上、多的占位删掉；取不到 / 没有书保持「—」，都链到书架。
+     点一本 = 阅读器直接打开这本（/book/read/?id=<id>，zh 走 /book/zh/read/?id=；同书架「less」）。封面竖版 2:3（同书架 .bo-cover）。 */}}
+  {{ $bkHome := partial "common/lang-path.html" (dict "path" "/book/" "lang" $pageLang) }}
+  {{ $bkRead := partial "common/lang-path.html" (dict "path" "/book/read/" "lang" $pageLang) }}
+  {{ $bk := `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5C10 4.9 7.2 4 4 4v14c3.2 0 6 .9 8 2.5 2-1.6 4.8-2.5 8-2.5V4c-3.2 0-6 .9-8 2.5z"/><path d="M12 6.5v14"/></svg>` }}
+  <section class="home-sec" id="book" data-term-dir="book" data-term-label="{{ $h.bookLabel }}" aria-labelledby="home-bk-h">
+    <div class="home-sec-h"><div><p class="home-sec-k" aria-hidden="true" translate="no">[06] // BOOK</p><h2 class="home-sec-t" id="home-bk-h">{{ $h.book }}</h2></div><a class="home-sec-more" href="{{ $bkHome }}" translate="no">cd book/ →</a></div>
+    <p class="home-sec-cmd" aria-hidden="true" translate="no"><span class="home-pr">$</span> ls book/</p>
+    <p class="sgx-wait home-wait" data-bk-wait role="status"><span aria-hidden="true">› </span>{{ replace $tr.frame.term.fetching "{x}" "book" }}</p>
+    <ul class="home-albs home-albs--book" role="list" data-home-book data-book-read="{{ $bkRead }}">
+      {{- range seq 4 }}
+      <li><a class="home-alb" href="{{ $bkHome }}" data-bk-slot><span class="home-alb-c">{{ $bk | safeHTML }}</span><span class="home-alb-t" data-bk-title>—</span><small class="home-alb-a" data-bk-author></small></a></li>
+      {{- end }}
+    </ul>
+  </section>
+
 </div>
 
 
-{{/* 脚本入口 entry-space.js（主页：日刻今日一句、最新专辑、最新收藏、最新游戏、首屏状态胶囊） */}}
+{{/* 脚本入口 entry-space.js（主页：日刻今日一句、最新专辑、最新收藏、最新游戏、最新的书、首屏状态胶囊） */}}
 {{ partial "common/space-i18n.html" (dict "tr" $tr) }}
 {{ end }}

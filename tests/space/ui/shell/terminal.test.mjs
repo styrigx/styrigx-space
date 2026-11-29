@@ -76,7 +76,7 @@ test('命令表（v5 S5 + sub v3.1 + S9 profile）：一张表；help / tty / te
   assert.deepEqual(ARGS.sudo, [], 'v6 P4：旧写法 styrigx / root / -v 的补全删了（v6 写法的补全不在本 PR 加）');
   assert.equal(ARGS.lock, undefined, 'v6 P4：lock 没有参数了');
   assert.deepEqual(ARGS.passkey, ['add', 'rm']);
-  assert.deepEqual(ARGS.cd, ['blog', 'daymark', 'music', 'curio', 'games', 'account', 'proxy', '~', '..'], '没有 shield/、wild/ 了（旷野 2026-11-12 删除）；2026-11-21 加 music、按 NAVIGATE 顺序；奇趣重组 PR 2 加 games');
+  assert.deepEqual(ARGS.cd, ['blog', 'daymark', 'music', 'curio', 'games', 'book', 'account', 'proxy', '~', '..'], '没有 shield/、wild/ 了（旷野 2026-11-12 删除）；2026-11-21 加 music、按 NAVIGATE 顺序；奇趣重组 PR 2 加 games；book 接在最后');
 });
 
 test('complete：命令名补全（唯一 → 补全，带参数的命令加空格；多个 → 公共前缀 + 候选）', () => {
@@ -97,7 +97,9 @@ test('complete：参数补全（passkey；第三个词不补；v6 P4 起 sudo st
   assert.deepEqual(complete('lock p'), { line: 'lock p', options: [] });
   assert.deepEqual(complete('passkey a'), { line: 'passkey add', options: [] });
   assert.deepEqual(complete('device '), { line: 'device rm', options: [] });
-  assert.deepEqual(complete('cd b'), { line: 'cd blog', options: [] });
+  /* blog、book 同 b 开头：只补到共同前缀，列出两个 */
+  assert.deepEqual(complete('cd b'), { line: 'cd b', options: ['blog', 'book'] });
+  assert.deepEqual(complete('cd bl'), { line: 'cd blog', options: [] });
   assert.deepEqual(complete('theme du'), { line: 'theme dusty', options: ['dustyrose', 'dustyblue'] });
   assert.deepEqual(complete('theme te'), { line: 'theme te', options: ['terra', 'teal'] });
   assert.deepEqual(complete('theme gr'), { line: 'theme graphite', options: [] });
@@ -143,7 +145,7 @@ test('normDir / cwdPath：~ / .. / 相对路径 / 尾斜杠；不认识 → null
   assert.equal(normDir('~', 'nope'), null);
   assert.equal(cwdPath('~'), '~');
   assert.equal(cwdPath('blog'), '~/blog');
-  assert.deepEqual(DIRS, ['blog', 'daymark', 'music', 'curio', 'games']);
+  assert.deepEqual(DIRS, ['blog', 'daymark', 'music', 'curio', 'games', 'book']);
   assert.equal(normDir('~', 'music/'), 'music');
 });
 
@@ -256,9 +258,9 @@ test('cd（T6b）：只改 cwd / 提示符，不调动作、没有输出（滚�
   assert.equal(sh.cwd(), 'curio');
 });
 
-test('ls：~ 下列 blog/ daymark/ music/ curio/ games/ account/ proxy/（没有 shield/、wild/ 了）；daymark 下 today；坏目录报错', () => {
+test('ls：~ 下列 blog/ daymark/ music/ curio/ games/ book/ account/ proxy/（没有 shield/、wild/ 了）；daymark 下 today；坏目录报错', () => {
   const sh = createShell({ act: fakeAct().act, storage: mem() });
-  assert.equal(text(sh.exec('ls').out[0]).trim(), 'blog/  daymark/  music/  curio/  games/  account/  proxy/');
+  assert.equal(text(sh.exec('ls').out[0]).trim(), 'blog/  daymark/  music/  curio/  games/  book/  account/  proxy/');
   assert.equal(text(sh.exec('ls daymark').out[0]), 'today');
   assert.equal(text(sh.exec('ls account').out[0]), TERM_EN.lsEmpty, 'S9：账号卡片没有层了');
   assert.equal(text(sh.exec('ls x').out[0]), 'ls: no such directory: x');

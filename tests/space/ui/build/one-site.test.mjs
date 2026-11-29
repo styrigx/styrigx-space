@@ -230,10 +230,11 @@ test('真实构建：根文件归主站、三站各在前缀下（中文 /<站>/
     const others = SITES.filter((x) => x !== s).map((x) => '/' + x + '/');
     /* music 搬家第 3 步：奇趣首页的「音乐」入口指向第四个子站 /music/（中文 /music/zh/），不是本站前缀；
        2026-11-21 起 /music/ 也是 NAVIGATE 03 / 页脚 3:music（同源相对地址，同另几站的导航项） */
-    /* 奇趣重组 PR 2：/games/ 是第五个子站，NAVIGATE 05 / 页脚 5:games（同源相对地址，同音乐） */
-    const music = (s === 'curio' ? ['/music/', '/music/zh/'] : ['/music/']).concat(['/games/']);
+    /* 奇趣重组 PR 2：/games/ 是第五个子站，NAVIGATE 05 / 页脚 5:games（同源相对地址，同音乐）；/book/ 是 NAVIGATE 06 / 页脚 6:book，同上 */
+    const music = (s === 'curio' ? ['/music/', '/music/zh/'] : ['/music/']).concat(['/games/', '/book/']);
     assert.ok(refs.includes('/music/'), s + '：导航 / 页脚里有音乐 /music/');
     assert.ok(refs.includes('/games/'), s + '：导航 / 页脚里有游戏 /games/');
+    assert.ok(refs.includes('/book/'), s + '：导航 / 页脚里有书库 /book/');
     assert.deepEqual(refs.filter((r) => !r.startsWith('/' + s + '/') && !others.includes(r) && !music.includes(r) && r !== '/'), [], s + '：站内地址都带 /' + s + '/（另几站和音乐的导航项、logo、奇趣的音乐入口除外）');
     assert.equal([...html.matchAll(/class="?sgx-tb-logo"? href="?([^"\s>]+)/g)].map((m) => m[1]).join(), '/', s + '：logo 回主站首页 /');
     assert.deepEqual(others.filter((o) => !refs.includes(o)), [], s + '：导航页里另两站是相对地址');

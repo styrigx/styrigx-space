@@ -422,7 +422,7 @@ body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-even
 /* 音乐图标的播放态：正在出声 = 右上角一个主题色小点（不占宽度，方案 §九）；用 ::before，::after 是触屏 44×44 点击区 */
 .sgx-tb-music { position: relative; }
 .sgx-tb-music.is-playing::before { content: ""; position: absolute; top: 7px; right: 7px; width: 6px; height: 6px; border-radius: 50%; background: var(--sgx-primary); box-shadow: 0 0 0 2px var(--sgx-surface); pointer-events: none; }
-/* NAVIGATE 头：$ NAVIGATE · 01/05（字距 3px、次要色）；下面一条线 */
+/* NAVIGATE 头：$ NAVIGATE · 01/06（字距 3px、次要色）；下面一条线 */
 .sgx-nav-h, .sgx-nav-f { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 20px; font-size: 12px; letter-spacing: var(--sgx-track-label); color: var(--sgx-text-secondary); }
 .sgx-nav-h { border-bottom: 1px solid var(--sgx-term-line); }
 .sgx-nav-h b { font-weight: 400; color: var(--sgx-primary); }

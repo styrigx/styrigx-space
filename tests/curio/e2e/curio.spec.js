@@ -134,11 +134,11 @@ test('账号未登录：首页就是发现（奇趣重组 PR 2：没有分区 ta
   await expect(page.locator('footer')).toHaveCount(1);
   await expect(page.locator('footer.sgx-foot .sgx-foot-win a[aria-current="page"]')).toHaveAttribute('data-win', 'curio');
   await expect(page.getByText('Powered by')).toHaveCount(0);
-  /* NAVIGATE 面板 #sgx-nav（主站共享外壳 nav.json）：00 主页 · 01 博客 · 02 日刻 · 03 音乐 · 04 奇趣 · 05 游戏（Gray 2026-11-21；旧 05 旷野 2026-11-12 删除，奇趣重组 PR 2 追加 05 游戏），奇趣是当前项；主站项绝对地址，子站之间同源相对；没有搜索框 */
+  /* NAVIGATE 面板 #sgx-nav（主站共享外壳 nav.json）：00 主页 · 01 博客 · 02 日刻 · 03 音乐 · 04 奇趣 · 05 游戏 · 06 书库（Gray 2026-11-21；旧 05 旷野 2026-11-12 删除，奇趣重组 PR 2 追加 05 游戏，06 书库接在最后），奇趣是当前项；主站项绝对地址，子站之间同源相对；没有搜索框 */
   await page.locator('.sgx-tb-grid').click();
   await expect(page.locator('#sgx-nav')).toHaveAttribute('data-state', 'open');
-  await expect(page.locator('#sgx-nav .sgx-nav-tile .sgx-nav-name')).toHaveText(['主页', '博客', '日刻', '音乐', '奇趣', '游戏']);
-  await expect(page.locator('#sgx-nav [data-nav-count]')).toHaveText('04/05');
+  await expect(page.locator('#sgx-nav .sgx-nav-tile .sgx-nav-name')).toHaveText(['主页', '博客', '日刻', '音乐', '奇趣', '游戏', '书库']);
+  await expect(page.locator('#sgx-nav [data-nav-count]')).toHaveText('04/06');
   await expect(page.locator('#sgx-nav [data-nav="games"]')).toHaveAttribute('href', '/games/zh/');
   await expect(page.locator('#sgx-nav [data-nav="home"]')).toHaveAttribute('href', 'https://styrigx.com/zh/');
   await expect(page.locator('#sgx-nav [data-nav="curio"]')).toHaveAttribute('href', '/curio/zh/');

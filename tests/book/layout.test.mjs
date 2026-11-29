@@ -80,8 +80,9 @@ test('共享外壳只引用不复制：baseof 用 common 的顶栏 / 页脚 / la
   const host = rd(JS + 'sgx/topbar-host.js');
   for (const m of host.matchAll(/from '([^']+)'/g)) assert.match(m[1], /^\.\.\/\.\.\/\.\.\/common\/js\//, m[1]);
   for (const f of ['section.html', 'read.html', 'admin.html']) assert.match(rd(W + 'layouts/book/' + f), /js\.Build \(dict "format" "iife" "minify" true "target" "es2020"\) \| fingerprint/, f + ' 页面脚本带指纹');
-  /* 书库还不进导航面板（入口另开 PR）：导航数据里没有 book */
-  assert.doesNotMatch(rd(W + 'data/common/frame/nav-source.json'), /"id": "book"/);
+  /* 书库是导航面板最后一项（NAVIGATE 06 / 页脚 6:book） */
+  const nav = JSON.parse(rd(W + 'data/common/frame/nav-source.json'));
+  assert.deepEqual(nav.items[nav.items.length - 1], { id: 'book', icon: 'nav-book', origin: 'https://styrigx.com', path: '/book/', hint: 'book/' });
 });
 
 test('内容：中文页地址写在 front matter（/book/zh/…）；阅读器 / 上传不进列表、noindex；书架附带 booksitemap（hugo.yaml 有这个输出格式）', () => {
