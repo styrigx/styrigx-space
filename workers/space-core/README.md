@@ -2,7 +2,7 @@
 
 > 范围：本 Worker 现在的职责、入口、路由、绑定、数据与部署；系统分层见 `docs/architecture/overview.md`，骨架见 `../README.md`。
 > 依据：`wrangler.toml`；`src/index.js`、`src/app.js`、`src/gate.js`、`src/router.js`、`src/rpc/space-verifier.js`、`src/core/d1-state.js`；deploy.yml 的 deploy-space-core。
-> 对账：2026-11-30（兼容与文档纪律第 1 批）
+> 对账：2026-11-30（#532）
 
 ## 职责
 
