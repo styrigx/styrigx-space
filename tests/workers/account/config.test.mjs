@@ -49,7 +49,7 @@ test('账号 Worker 不自己建表（v6 P4 收尾：表只由 migrations/ 建�
   const cols = (d, t) => d.prepare('PRAGMA table_info(' + t + ')').all().map((c) => [c.name, c.type, c.notnull, c.pk, c.dflt_value]);
   for (const t of all) assert.deepEqual(cols(c, t), t === 'account_device' ? cols(b, t).concat([['uid', 'INTEGER', 1, 0, '1000']]) : t === 'account_sessions' ? cols(b, t).concat([['device', 'TEXT', 0, 0, null]]) : cols(b, t), '0007 / 0008 后 ' + t);
   const names = (d) => d.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'account_%' ORDER BY name").all().map((r) => r.name);
-  assert.deepEqual(names(b), [...all, 'account_epoch', 'account_grant'].sort(), '0006 时的账本终态（0011 删掉 account_epoch、account_grant）');
+  assert.deepEqual(names(b), [...all, 'account_epoch', 'account_grant', 'account_audit', 'account_device', 'account_passkey', 'account_password', 'account_user_handle'].sort(), '0006 时的账本终态（0011、0012 删掉的表那时还在）');
   assert.deepEqual(names(c), [...all, 'account_alert_state', 'account_sudo_tickets'].sort(), '全部迁移跑完');
 });
 

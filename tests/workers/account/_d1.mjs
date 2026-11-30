@@ -21,8 +21,7 @@ export const DATA_MIGRATIONS = Object.freeze(['0001_wellbeing.sql', '0002_settin
 /** 命名 v2 的账号表迁移和它建的表 */
 export const ACCOUNT_MIGRATION = '0005_account_tables.sql';
 export const ACCOUNT_SQL = readFileSync(MIG + ACCOUNT_MIGRATION, 'utf8');
-export const ACCOUNT_TABLES = Object.freeze(['account_password', 'account_passkey', 'account_user_handle', 'account_challenge',
-  'account_attempt_limit', 'account_device', 'account_audit']);
+export const ACCOUNT_TABLES = Object.freeze(['account_challenge', 'account_attempt_limit']);
 /** v6 身份表（P1，0006_identity.sql） */
 export const IDENTITY_MIGRATION = '0006_identity.sql';
 export const IDENTITY_SQL = readFileSync(MIG + IDENTITY_MIGRATION, 'utf8');

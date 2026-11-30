@@ -59,7 +59,7 @@ Secrets Store（`src/secrets.js` 换成字符串，60 秒缓存）：
 
 ## 数据与迁移
 
-D1 `styrigx-account`，一个绑定 `D1_ACCOUNT`（`src/lib/db.js`）；表只由迁移建，代码不建表。迁移账本在 `migrations/`（见 `migrations/README.md`），`0001`–`0011`。预览环境的 D1 与站点核心共用同一个测试库。
+D1 `styrigx-account`，一个绑定 `D1_ACCOUNT`（`src/lib/db.js`）；表只由迁移建，代码不建表。迁移账本在 `migrations/`（见 `migrations/README.md`），`0001`–`0012`。预览环境的 D1 与站点核心共用同一个测试库。
 
 ### 现状表
 
@@ -78,11 +78,6 @@ D1 `styrigx-account`，一个绑定 `D1_ACCOUNT`（`src/lib/db.js`）；表只�
 | `account_attempt_limit` | 输错计数与冷却（`src/lib/attempt-limit.js`） |
 | `account_alert_state` | 邮件提醒去重与单日上限（`src/core/alert.js`） |
 | `settings_sync` | 设置云同步（`src/api/prefs.js`） |
-| `account_audit` | 无读写，待定（线上还有行） |
-| `account_device` | 无读写，待定 |
-| `account_passkey` | 无读写，待定 |
-| `account_password` | 无读写，待定 |
-| `account_user_handle` | 无读写，待定 |
 | `attempt_limit` | 账号不读写；空库由 `0003` 建出，预览库里是站点核心的现行表，线上 `styrigx-account` 没有 |
 | `audit` | 同上 |
 
