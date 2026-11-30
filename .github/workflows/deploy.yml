@@ -156,6 +156,10 @@ jobs:
         # 相对 import 解析不到文件也算失败；前端禁止 sgx-space-session（cookie 名）/sgx-lock-shown；禁止用 storage 存解锁状态
         run: node space/scripts/check/check-layers.mjs
 
+      - name: README guard (docs/guides/contributing/docs-discipline.md 第 5–9 节)
+        # 必需的 README 都在、别处没有；头部三项；模板小节与顺序；历史词组。未改造的在 space/scripts/check/readme-exempt.json（第 4 批结束清零）
+        run: node space/scripts/check/check-readme.mjs
+
       - name: Frontend guard (无原生弹窗 / 无废弃 token 变量)
         # assets/js/ 和 shared/shell/ 禁止 prompt/confirm/alert（裸调用、window./globalThis./self./top.、window['alert']），禁止独立 token 变量（已废弃的内存鉴权 token 机制）
         run: node space/scripts/check/check-frontend.mjs

@@ -3,8 +3,8 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-DOC-000 |
-| 版本 | 3.1 |
-| 日期 | 2026-11-24 |
+| 版本 | 3.2 |
+| 日期 | 2026-11-30 |
 | 状态 | 现行 |
 
 ## 1. 范围
@@ -25,7 +25,7 @@
 
 2.2 **代码优先**。文档描述的是 `main` 上代码的现状，不是独立于代码的硬约束。文档与代码冲突时以代码为准，并 MUST 在同一个 PR 或紧随其后的 PR 里改正文档。
 
-2.3 **过时即改**。`architecture/` 只放最新：最新规范自成一体、全文重写，不引用旧文档；被取代的旧版进 `architecture/archive/`。来龙去脉写进 `decisions/` 的 ADR，或留在 git 历史里。读取文档的测试 MUST 与文档一起更新。
+2.3 **过时即改**。现行文件只写现在；旧版、归档、历史叙述与 README 结构按 [`guides/contributing/docs-discipline.md`](guides/contributing/docs-discipline.md)（SGX-CON-003）。读取文档的测试 MUST 与文档一起更新。
 
 2.4 每份文档开头有编号、版本、日期、状态四项。改动规范性条款时版本号 +0.1（重写 +1.0），日期改为合并当天（Asia/Shanghai）。
 
@@ -70,6 +70,7 @@
 | SGX-DOC-001 | [`guides/glossary.md`](guides/glossary.md) | 参考 | 术语表 |
 | SGX-CON-001 | [`guides/contributing/pr-and-commits.md`](guides/contributing/pr-and-commits.md) | 规范 | 分支、提交、PR、合并 |
 | SGX-CON-002 | [`guides/contributing/blog-writing.md`](guides/contributing/blog-writing.md) | 规范 | 写博客 |
+| SGX-CON-003 | [`guides/contributing/docs-discipline.md`](guides/contributing/docs-discipline.md) | 规范 | 兼容与文档纪律：规矩 1–5、归档命名、README 标准与检查 |
 | SGX-OPS-001 | [`guides/operations/deploy.md`](guides/operations/deploy.md) | 规范 | CI 与部署 |
 | SGX-OPS-002 | [`guides/operations/resources.md`](guides/operations/resources.md) | 参考 | Cloudflare 资源清单（只有名字） |
 | — | [`assets/screenshots/`](assets/screenshots/) | 资源 | 根 README 用的截图 |
