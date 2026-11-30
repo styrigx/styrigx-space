@@ -50,7 +50,7 @@
 | 限流 | `AI_LIMITER` | 每 IP 每 60 秒 6 次 |
 | 限流 | `FIND_LIMITER` | 每 IP 每 60 秒 10 次 |
 | D1 | `D1_SPACE` | `styrigx-space-core` |
-| 变量 | `SGX_ENV`、`SGX_SITE`、`SGX_ORIGIN`、`SGX_RP_ID` | 值见 `wrangler.toml` `[vars]` |
+| 变量 | `SGX_ENV`、`SGX_SITE` | 值见 `wrangler.toml` `[vars]` |
 
 ## 钥匙
 

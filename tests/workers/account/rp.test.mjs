@@ -59,12 +59,12 @@ async function login(env) {
   return tokenOf(r);
 }
 
-test('wrangler.toml：账号和网关的 SGX_RP_ID / SGX_ORIGIN 钉死 styrigx.com', () => {
-  for (const f of ['workers/account/wrangler.toml', 'workers/space-core/wrangler.toml']) {
-    const toml = readFileSync(REPO + f, 'utf8');
-    assert.match(toml, /^SGX_RP_ID = "styrigx\.com"$/m, f);
-    assert.match(toml, /^SGX_ORIGIN = "https:\/\/styrigx\.com"$/m, f);
-  }
+test('wrangler.toml：账号 Worker 的 SGX_RP_ID / SGX_ORIGIN 钉死 styrigx.com；站点核心不读、不声明', () => {
+  const toml = readFileSync(REPO + 'workers/account/wrangler.toml', 'utf8');
+  assert.match(toml, /^SGX_RP_ID = "styrigx\.com"$/m);
+  assert.match(toml, /^SGX_ORIGIN = "https:\/\/styrigx\.com"$/m);
+  const core = readFileSync(REPO + 'workers/space-core/wrangler.toml', 'utf8');
+  assert.doesNotMatch(core, /^SGX_(RP_ID|ORIGIN) = /m);
 });
 
 test('注册 challenge（passkey-add-challenge）：rp.id === styrigx.com；user.id = 已有钥匙的 handle 并沿用；handle 一个字节都不动', async () => {

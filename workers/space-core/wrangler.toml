@@ -41,8 +41,6 @@ zone_name = "styrigx.com"
 [vars]
 SGX_ENV = "production"
 SGX_SITE = "space"
-SGX_ORIGIN = "https://styrigx.com"
-SGX_RP_ID = "styrigx.com"
 
 # ---- 服务绑定 ----
 # 账号 Worker styrigx-account（workers/account；没有公开地址，只能从这里进）：

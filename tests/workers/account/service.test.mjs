@@ -63,7 +63,7 @@ test('wrangler.toml：styrigx-account、不开公开地址、没有路由、唯�
   assert.match(prod, /^main = "src\/index\.js"$/m);
   assert.match(prod, /^workers_dev = false$/m);
   assert.match(prod, /^preview_urls = false$/m);
-  assert.match(prod, /^SGX_ENV = "production"$/m);
+  assert.doesNotMatch(code, /^SGX_ENV = /m, '账号 Worker 代码不读 SGX_ENV（check-toml-reads）');
   assert.doesNotMatch(code, /\[\[routes\]\]|^pattern = /m, '账号 Worker 一条路由都没有（方案第 4 节）');
   assert.doesNotMatch(code, /styrigx-space-core|SpaceVerifier|\[\[env\.preview\.services\]\]/, '不绑网关、不回调网关；预览不绑服务');
   /* 唯一的服务绑定：PROXY → styrigx-proxy 的 ProxyAdmin（代理订阅管理，设计稿 v1.7 §7） */

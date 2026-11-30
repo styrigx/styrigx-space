@@ -1,11 +1,6 @@
--- 奇趣初始收藏：6 个分类 + 20 条链接（迁自主站书签 web/data/links.yaml，2026-10-21）。
--- 来源：原 workers/curio-core/migrations/0002_seed.sql（styrigx-space d0cc97dc；5f70197e 2026-11-15 随旧目录删除），由 data/seed.json 生成，
---       与已删仓库 styrigx-curio 的 workers/core/migrations/0002_seed.sql 正文相同（只差首行注释）。
--- 与原快照的差别（Gray 2026-11-24 定，以主仓库现状为准）：博客链接 https://blog.styrigx.com/ → https://styrigx.com/blog/；
---       删掉「邀请码站」muse-invite.styrigx.com 一条（服务已下线）。其余逐行照抄。
--- 用途：只给空库（本地开发 / 测试 / 重建）用；线上数据 2026-11-14 已从旧库拷入 styrigx-atlas-core，不要对线上库跑。
--- 不放 workers/atlas-core/migrations/：deploy.yml 会自动对线上库跑那个目录。
--- 可重复执行：分类 INSERT OR IGNORE（按 id），链接按 url WHERE NOT EXISTS。结构要求：先跑 0001_curio。
+-- 奇趣空库种子：6 个分类 + 20 条链接。
+-- 用途：只给空库（本地开发 / 测试 / 重建）用，不要对线上库跑；不放 workers/atlas-core/migrations/（deploy.yml 会对线上库跑那个目录）。
+-- 可重复执行：分类 INSERT OR IGNORE（按 id），链接按 url WHERE NOT EXISTS。结构要求：先跑 workers/atlas-core/migrations/ 全部迁移。
 --   npx wrangler d1 execute styrigx-atlas-core --local --file docs/ops/curio-seed.sql
 INSERT OR IGNORE INTO cats (id, name_zh, name_en, private, pos, created_at) VALUES (1, '我的主页', 'My profiles', 0, 0, 1792512000000);
 INSERT OR IGNORE INTO cats (id, name_zh, name_en, private, pos, created_at) VALUES (2, '我的项目', 'My projects', 0, 1, 1792512000000);

@@ -3,8 +3,8 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-DOC-001 |
-| 版本 | 1.2 |
-| 日期 | 2026-11-24 |
+| 版本 | 1.3 |
+| 日期 | 2026-11-30 |
 | 状态 | 现行 |
 
 本表按主题分组。「代码名」一列是代码里的标识符、cookie 名或接口路径，便于 grep。
@@ -37,7 +37,6 @@
 | 进站凭证 | — | 解锁密码与进站通行密钥的统称（界面曾叫「锁屏凭证」） |
 | 解锁密码 | unlock password，`/api/lock-password` | 进站凭证之一；哈希用 pepper `SGX_SPACE_PASSWORD_PEPPER` |
 | 通行密钥 | passkey（WebAuthn） | 进站凭证之一（`/api/lock-passkey`）；账号侧另有一套账号通行密钥，两者互不相通 |
-| 临时钥匙 | tempkey | 已删除（v5）：原先拥有者签发的明文码，可换进站会话；接口、表、pepper 都已删，by=tempkey 的旧票不认 |
 | 分享链接 | share link，`/s/<码>`、`/api/share` | 指向站内页面的短链；可选带会话，点开即获得进站会话（by=link，按 `share_link` 这一行验，作废 / 到期即失效） |
 | 链接会话 | link session，by=`link` | 点开带会话的分享链接得到的进站会话，票里带 `share_link.id`；提示符 `nobody@space:~#`；不能分享、不能 reauth、不能动解锁凭据。取代 v5 前的「链接钥匙」 |
 | 恢复钥匙 | recovery key，`SGX_SPACE_RECOVERY_KEY` | 进站侧唯一的恢复手段，只能换取 reset 票；不能进站、不能 reauth。旧称「进站凭证」「SpaceKey」 |

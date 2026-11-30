@@ -1,37 +1,34 @@
-# styrigx 共享 CI（composite actions）
+# .github/actions/：共享 CI 步骤（composite action）
 
-本仓库 CI 共用的构建环境步骤，workflow 里用 `./.github/actions/<名字>` 引用。（2026-11 合站前也给 curio / daymark / blog 三个子站仓库用，那几个仓库已不再使用，见 docs/decisions/ADR-0001-one-repo-one-site.md。）
+> 范围：三个 composite action 做什么、输入什么、怎么发版；不写 workflow 的作业编排。
+> 依据：`.github/actions/setup-hugo/action.yml`、`setup-node-deps/action.yml`、`setup-playwright/action.yml`（含 `prefetch-debs.sh`）。
+> 对账：2026-11-30（#535）
+
+## 职责
+
+本仓库 CI 共用的构建环境步骤，workflow 里用 `./.github/actions/<名字>` 引用。
+
+## 目录结构
 
 | action | 做什么 | 输入 |
 |---|---|---|
-| `setup-hugo` | 装 Hugo；**Hugo 版本只在这个文件里定义**（`HUGO_VERSION`），装完核对 `hugo version`；把 `HUGO_VERSION` 写进 `$GITHUB_ENV` | 无 |
-| `setup-node-deps` | actions/setup-node（npm 缓存）+ `npm ci` | `node-version` 或 `node-version-file`（二选一）；`install`（默认 `'true'`） |
-| `setup-playwright` | Playwright Chromium：浏览器按 lockfile 里 `@playwright/test` 的版本缓存，系统库每次照装；可选 Noto CJK 字体（缓存 apt 候选版本的 .deb） | `cjk-fonts`（默认 `'false'`） |
+| `setup-hugo` | 装 Hugo；Hugo 版本只在这个文件里定义（`HUGO_VERSION`），装完核对 `hugo version`；把 `HUGO_VERSION` 写进 `$GITHUB_ENV` | 无 |
+| `setup-node-deps` | `actions/setup-node`（npm 缓存）+ `npm ci` | `node-version` 或 `node-version-file`（二选一）；`install`（默认 `'true'`） |
+| `setup-playwright` | Playwright Chromium：浏览器按 lockfile 里 `@playwright/test` 的版本缓存，系统库每次照装；可选 Noto CJK 字体（缓存 apt 候选版本的 .deb，`prefetch-debs.sh`） | `cjk-fonts`（默认 `'false'`） |
 
-## 为什么是 composite action，不是 reusable workflow
+## 约定
 
-- 规则集 protect-main 的必需检查按 **job 名** 认（`quality`、`passkey-e2e`）。调用 reusable workflow 时检查名会变成「调用方 job / 被调 job」（例如 `quality / build`），必需检查永远等不到 `quality`，PR 会卡死。composite action 只是 job 里的步骤，job 名、job 数量、`needs`、`if` 都不变。
-- 密钥与 environment 留在调用方 workflow 里：共享 action 不接收任何密钥、不声明 environment，部署 job 也不用共享 action。reusable workflow 里 environment 要写在被调 workflow 的 job 上，密钥要 `secrets:` 显式传或 `secrets: inherit`，会把密钥流向拆到两个文件，这里不需要。
+- 用 composite action，不用 reusable workflow：规则集 protect-main 的必需检查按 job 名认（`quality`、`passkey-e2e`），reusable workflow 会把检查名变成「调用方 job / 被调 job」，必需检查永远等不到；composite action 只是 job 里的步骤，job 名、`needs`、`if` 都不变。
+- 共享 action 不接收任何密钥、不声明 environment，部署作业也不用共享 action。
+- 发版打 tag `vX.Y.Z`，专指共享 CI 接口版本，和站点版本无关：只改实现、不改输入输出升 patch；加可选输入或新 action 升 minor；删改输入、改默认行为升 major。带 `.github/actions/**` 改动的 PR 合入 `main` 后打 tag：
+  ```sh
+  git fetch origin main --tags
+  git tag -a vX.Y.Z origin/main -m "shared CI vX.Y.Z: <改了什么>"
+  git push origin vX.Y.Z
+  ```
+  tag 打上后不移动、不删除；打错就发下一个版本。
+- Hugo 升级：手动开 `[deps]` PR，只改 `setup-hugo/action.yml` 的 `HUGO_VERSION`，完整 CI 全绿后等 Gray 下令合并。
 
-## 发版（打 tag）
+## 检查
 
-tag 用 `vX.Y.Z`，专指「共享 CI 接口版本」，和站点版本（package.json 3.x）无关。
-
-- patch：只改实现、不改输入输出（换 Hugo / Playwright 安装细节、Hugo 小版本升级）
-- minor：加了可选输入或新 action
-- major：删改输入、改默认行为（调用方要改 workflow 才能升级）
-
-带有 `.github/actions/**` 改动的 PR 合入 main 后：
-
-```sh
-git fetch origin main --tags
-git tag -a v1.0.1 origin/main -m "shared CI v1.0.1: Hugo 0.169.0"  # 版本号按上面的规则递增
-git push origin v1.0.1
-```
-
-tag 打上后不移动、不删除（建议在 Settings → Rules → Rulesets 给 `refs/tags/v*` 加「禁止更新 / 删除」）。打错就发下一个版本。
-
-## Hugo 升级
-
-手动开 `[deps]` PR，只改 `setup-hugo/action.yml` 的 `HUGO_VERSION`，完整 CI 全绿后等 Gray 下令合并。
-
+无专门检查；三个 action 由 `deploy.yml` 的每次运行实际执行，装不上即红。

@@ -1,6 +1,6 @@
 # v6 身份统一：数据迁移对照表（P1）
 
-> 2026-11-11 v6 P4 收尾：生成脚本 `space/scripts/v6-identity-migrate.mjs` 及其单测已删除（Gray 20:11 批准）；下文提到的脚本用法是当时的记录。旧进站表 password / passkey / user_handle 等的 drop 见 `docs/architecture/archive/ops/v6-p4-drop-space-legacy.sql`。
+> 2026-11-11 v6 P4 收尾：生成脚本 `space/scripts/v6-identity-migrate.mjs` 及其单测已删除（Gray 20:11 批准）；下文提到的脚本用法是当时的记录。旧进站表 password / passkey / user_handle 等的 drop 见 `docs/archive/ops/v6-p4-drop-space-legacy@2026-11-11--2026-11-13.sql（历史）`。
 
 | 项 | 值 |
 |---|---|
@@ -51,7 +51,7 @@
 | 个人资料 KV_PROFILE `profile` | 站点资料（站长），PUT 定 root（Gray 2026-11-11：站长名片只有一份） | 不动 |
 | 设置云同步 `settings_sync` | styrigx | P2a：`workers/account/migrations/0007_v6_uid_columns.sql` 加 uid 进主键、现有行归 1000（2026-11-11 Gray 批准，挪进 `migrations/`，部署 job 执行）；迁移前只有 styrigx 能读写 |
 | 已登录设备 `account_device` | styrigx（v6 的设备 = 自己的会话） | P2a：0007 加 uid 列（默认 1000，待批）；v6 新会话的设备管理直接按 `account_sessions.uid`；旧账号会话照旧用到 P4 |
-| 数字健康 `wb_daily` | styrigx（v6 P4 随数字健康整套删除，定稿 v5.5 §四；drop 见 `docs/architecture/archive/ops/v6-p4-drop-wellbeing.sql`） | P2a：同一份 0007 加 uid 进主键；迁移前只收 styrigx 的上报，公开合计 = 站长的（P4 删） |
+| 数字健康 `wb_daily` | styrigx（v6 P4 随数字健康整套删除，定稿 v5.5 §四；drop 见 `docs/archive/ops/v6-p4-drop-wellbeing@2026-11-11--2026-11-13.sql（历史）`） | P2a：同一份 0007 加 uid 进主键；迁移前只收 styrigx 的上报，公开合计 = 站长的（P4 删） |
 | 应用授权 `account_grant`（app allow / deny） | root | 不动；v6 P4 应用授权整套删除、表部署绿后 drop（定稿 v5.5 §十二，不转成组） |
 
 ### 2.3 用户与组

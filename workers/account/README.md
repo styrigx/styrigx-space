@@ -46,7 +46,7 @@
 | 服务 | `PROXY` | styrigx-proxy / `ProxyAdmin` |
 | 发信 | `EMAIL` | `send_email`：只能从 `alerts@styrigx.com` 发给 `styrigx@gmail.com` |
 | Secrets Store | `SGX_ACCOUNT_PASSWORD_PEPPER`、`SGX_ACCOUNT_RESCUE_KEY` | 见「钥匙」 |
-| 变量 | `SGX_ENV`、`SGX_RP_ID`、`SGX_ORIGIN` | 值见 `wrangler.toml` `[vars]`；`SGX_RP_ID`、`SGX_ORIGIN` 改了所有通行密钥失效 |
+| 变量 | `SGX_RP_ID`、`SGX_ORIGIN` | 值见 `wrangler.toml` `[vars]`；`SGX_RP_ID`、`SGX_ORIGIN` 改了所有通行密钥失效 |
 
 ## 钥匙
 

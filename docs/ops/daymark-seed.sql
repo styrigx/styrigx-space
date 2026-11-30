@@ -1,11 +1,7 @@
--- 日刻初始种子：63 句 + 自建专题「尼采」「了不起的盖茨比」（2026-10 首批内容快照）。
--- 来源：原 workers/daymark-core/migrations/0003_seed_quotes.sql（styrigx-space d0cc97dc；5f70197e 2026-11-15 随旧目录删除），
---       与已删仓库 styrigx-daymark 的 workers/core/migrations/0003_seed_quotes.sql 逐行相同（只差首行注释）。
--- 用途：只给空库（本地开发 / 测试 / 重建）用；线上数据 2026-11-14 已从旧库拷入 styrigx-atlas-core，不要对线上库跑。
--- 不放 workers/atlas-core/migrations/：deploy.yml 会自动对线上库跑那个目录。
--- 可重复执行：句子 / 专题按 id WHERE NOT EXISTS，专题成员 INSERT OR IGNORE。结构要求：先跑 0001_curio + 0002_daymark。
+-- 日刻空库种子：63 句 + 自建专题「尼采」「了不起的盖茨比」。
+-- 用途：只给空库（本地开发 / 测试 / 重建）用，不要对线上库跑；不放 workers/atlas-core/migrations/（deploy.yml 会对线上库跑那个目录）。
+-- 可重复执行：句子 / 专题按 id WHERE NOT EXISTS，专题成员 INSERT OR IGNORE；只增不删，没有 DELETE / UPDATE。结构要求：先跑 workers/atlas-core/migrations/ 全部迁移。
 --   npx wrangler d1 execute styrigx-atlas-core --local --file docs/ops/daymark-seed.sql
--- 只增不删：正文已存在的句子跳过、同名专题不重建、已在专题里的不重复加；没有 DELETE / UPDATE。重复执行结果不变。
 
 INSERT INTO quotes (id, text, trans, author, source, source_type, tags, visibility, note, created_at, updated_at) SELECT 'bd16d4df3136', '我向你们教授超人。人是一种应当被超越的东西。为了超越人，你们做过什么？', 'I teach you the Superman. Man is something that is to be surpassed. What have ye done to surpass man?', '尼采', '《查拉图斯特拉如是说》·序言 3', 'book', '["超越","自我"]', 'public', '', 1792512063000, 1792512063000 WHERE NOT EXISTS (SELECT 1 FROM quotes WHERE text = '我向你们教授超人。人是一种应当被超越的东西。为了超越人，你们做过什么？' OR id = 'bd16d4df3136');
 INSERT INTO quotes (id, text, trans, author, source, source_type, tags, visibility, note, created_at, updated_at) SELECT '909316387dab', '人是一根绳索，系在野兽与超人之间——一根悬在深渊之上的绳索。人之伟大，在于他是一座桥梁，而不是终点。', 'Man is a rope stretched between the animal and the Superman—a rope over an abyss. … What is great in man is that he is a bridge and not a goal.', '尼采', '《查拉图斯特拉如是说》·序言 4', 'book', '["超越","深渊"]', 'public', '', 1792512062000, 1792512062000 WHERE NOT EXISTS (SELECT 1 FROM quotes WHERE text = '人是一根绳索，系在野兽与超人之间——一根悬在深渊之上的绳索。人之伟大，在于他是一座桥梁，而不是终点。' OR id = '909316387dab');

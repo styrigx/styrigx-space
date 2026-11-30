@@ -3,8 +3,8 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-ARCH-001 |
-| 版本 | 2.3 |
-| 日期 | 2026-11-13 |
+| 版本 | 2.4 |
+| 日期 | 2026-11-30 |
 | 状态 | 现行 |
 | 取代 | `docs/architecture.md`（2026-11-06） |
 
@@ -84,17 +84,17 @@ proxy.styrigx.com   → styrigx-proxy（自定义域名，不经站点核心）
 
 ## 6. 前端分层
 
-> 2.3（2026-11-13）：原 L0–L6 分层表（lib → auth → shell → apps → entries）已由 space 骨架契约 [`space/README.md`](../../space/README.md) 取代（架构规范 v1.12 §6 第 6 条：与规范冲突的，以规范为准）。前端的目录分组、落点、依赖规矩和检查规则只写在那里，本节不再重复。
+> 前端的目录分组、落点、依赖规矩和检查规则只写在 space 骨架契约 [`space/README.md`](../../space/README.md)，本节不重复。
 
-6.1 位置与分组：Platform 前端代码在 `space/web/assets/common/js/`，库按功能分组，外壳在 `frame/` 下；产品自己的 JS 在 `space/web/assets/<产品>/js/`（`space/README.md` §1、§1.1）。
+6.1 位置与分组：Platform 前端代码在 `space/web/assets/common/js/`，库按功能分组，外壳在 `frame/` 下；产品自己的 JS 在 `space/web/assets/<产品>/js/`（`space/README.md`「骨架」「`assets/common/js/` 分组」）。
 
-6.2 依赖规矩与检查：Platform 不依赖产品、产品之间不互相引用、common 的库不依赖 `frame/`，以及原规则 1–9（分组方向、基础层不含鉴权、会话 cookie 与解锁状态不进前端存储）——见 `space/README.md` §3、§4，由 `space/scripts/check/check-layers.mjs` 规则 1–9、23–28 执行，CI 必过。
+6.2 依赖规矩与检查：Platform 不依赖产品、产品之间不互相引用、common 的库不依赖 `frame/`，以及规则 1–9（分组方向、基础层不含鉴权、会话 cookie 与解锁状态不进前端存储）——见 `space/README.md` 「约定」「检查」，由 `space/scripts/check/check-layers.mjs` 规则 1–9、23–28 执行，CI 必过。
 
 6.3 打包：所有入口在 `layouts/partials/common/js-batch.html` 里一次 `js.Batch`（esbuild ESM + 代码分割）；首帧前必须执行的主题、语言、布局、提示符脚本是 `<head>` 里的同步内联脚本，其 sha256 进 CSP（`space/scripts/gen/gen-csp.mjs`）。
 
 ## 7. Worker 边界（`space/scripts/check/check-layers.mjs`，CI 必过）
 
-本节只列 Worker 相关规则 14–22；前端规则 1–9 与 space 骨架规则 23–28 见 `space/README.md` §4。
+本节只列 Worker 相关规则 14–22；前端规则 1–9 与 space 骨架规则 23–28 见 `space/README.md` 「检查」。
 
 | 规则 | 要求 |
 |---|---|
@@ -135,7 +135,7 @@ proxy.styrigx.com   → styrigx-proxy（自定义域名，不经站点核心）
 
 9.1 主站与子站的任意页面 MUST 对所有人返回同一份内容；没有进站会话时，只有三处上锁部件（AI 窗口、听歌播放、状态页监控卡）与要进站的接口不可用，它们 MUST 由服务端拒绝（401），前端遮罩只是外观。
 
-9.2 有效时，四站上锁部件与接口 MUST 直接可用；新标签页、刷新不再要求进站。
+9.2 有效时，四站上锁部件与接口 MUST 直接可用；新标签页、刷新不要求重新进站。
 
 9.3 同一浏览器同一时刻 MUST NOT 出现一个站认为已进站、另一个站认为未进站的情况（四站同一个 cookie、同一份验签）。
 

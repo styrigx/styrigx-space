@@ -20,11 +20,11 @@
  * 子站内容（网关代理的 blog / daymark / curio 页面）不套主站的完整 CSP：三个子站的脚本、外链各不相同，要各自审计后再加。
  *   子站只加不可能弄坏页面的一组（C9）：HSTS、nosniff、Referrer-Policy、X-Frame-Options: DENY，
  *   以及只含 frame-ancestors / object-src / base-uri 的强制 CSP（不含 form-action：curio 表单由 JS 接管，未逐一确认）。
- *   子站自己已经发了的头一律不覆盖（HSTS 除外，网关统一定值）。四个仓库里没有任何 iframe 嵌子站的用法。
+ *   子站自己已经发了的头一律不覆盖（HSTS 除外，网关统一定值）。本仓库里没有任何 iframe 嵌子站的用法。
  *
  * HSTS：max-age=31536000，不带 includeSubDomains、不 preload。
- *   仓库里出现过的 *.styrigx.com 主机不止网关管的几个（muse-invite、mihomo-mrs、proxy-rules、blog-preview，
- *   以及已下线的 book / book-preview），没法从仓库确认它们都只走 HTTPS；includeSubDomains 一旦发出去一年内收不回来。
+ *   styrigx.com 的子域名不全由本仓库管（DNS 记录在 Cloudflare 后台），没法从仓库确认它们都只走 HTTPS；
+ *   includeSubDomains 一旦发出去一年内收不回来。
  */
 import { INLINE_SCRIPT_HASHES } from './csp-hashes.js';
 
