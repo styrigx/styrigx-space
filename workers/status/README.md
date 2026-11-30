@@ -2,7 +2,7 @@
 
 > 范围：本 Worker 现在的职责、入口、路由、绑定、钥匙、数据与部署；监测页前端见 `space/`，骨架见 `../README.md`。
 > 依据：`wrangler.toml`；`src/index.js`、`src/monitor.js`、`src/targets.js`、`src/usage.js`、`src/quota.js`、`src/hourly.js`、`src/daily.js`、`src/alert.js`；deploy.yml 的 deploy-status-worker。
-> 对账：2026-11-30（#PR）
+> 对账：2026-11-30（#533）
 
 ## 职责
 

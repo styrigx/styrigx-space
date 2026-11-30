@@ -2,7 +2,7 @@
 
 > 范围：本 Worker 现在的职责、入口、路由、绑定、钥匙、数据与部署；v6 身份的设计见 `docs/decisions/ADR-0006-identity-v6.md`，路由档盘点见 `docs/architecture/v6-route-inventory.md`，骨架见 `../README.md`。
 > 依据：`wrangler.toml`；`src/index.js`、`src/rpc/*.js`、`src/gate.js`、`src/router.js`、`src/secrets.js`、`src/core/route-access.js`、`src/core/groups.js`；deploy.yml 的 deploy-account-worker。
-> 对账：2026-11-30（#PR）
+> 对账：2026-11-30（#533）
 
 ## 职责
 

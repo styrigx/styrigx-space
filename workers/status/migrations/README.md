@@ -2,7 +2,7 @@
 
 > 范围：本目录是什么、怎么用；不描述现在库里有哪些表。
 > 依据：`../wrangler.toml` 的 `[[d1_databases]]`（`migrations_dir`、`migrations_table = "d1_migrations_status"`）；deploy.yml 的 deploy-status-worker。
-> 对账：2026-11-30（#PR）
+> 对账：2026-11-30（#533）
 
 本目录是执行账本：按文件名顺序由 `wrangler d1 migrations apply` 执行，记录表 `d1_migrations_status`。
 已执行的文件不改、不删、不改名（D1 按文件名记账，空库靠它从头重建）；文件里的注释描述的是写那份文件时的情况。
