@@ -6,7 +6,7 @@
 //   lrc：歌词正文（没有就是空串）。404 专辑不在。
 import { err, json, methodNotAllowed } from '../../curio/api/_lib.js';
 import { readBody } from '../../curio/api/_write.js';
-import { musicOrigin, ensureMusicSchema, issueToken, TOKEN_TTL_MS } from '../../curio/api/_music.js';
+import { musicOrigin, issueToken, TOKEN_TTL_MS } from '../../curio/api/_music.js';
 
 export async function onRequestPost(context) {
   const denied = musicOrigin(context);
@@ -18,7 +18,6 @@ export async function onRequestPost(context) {
   const album = Number(body && body.album);
   if (!Number.isInteger(album) || album <= 0 || album >= 2 ** 31) return err('bad-album', 400);
   const db = env.D1_MUSIC;
-  await ensureMusicSchema(db);
   const t = await issueToken(db, album, Date.now());
   if (!t) return err('not-found', 404);
   const rows = await db.prepare('SELECT id, no, title, duration, lrc FROM music_tracks WHERE album_id = ?1 ORDER BY no, id').bind(album).all();

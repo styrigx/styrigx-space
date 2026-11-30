@@ -20,7 +20,7 @@ import { json, err, methodNotAllowed } from '../../curio/api/_lib.js';
 import { readBody } from '../../curio/api/_write.js';
 import { viaV6, v6Of, auditRootOp } from '../../curio/api/_auth.js';
 import { visibility } from '../../common/visibility.js';
-import { musicOrigin, ensureMusicSchema, listMusic, parseMusicOp, applyMusicOp } from '../../curio/api/_music.js';
+import { musicOrigin, listMusic, parseMusicOp, applyMusicOp } from '../../curio/api/_music.js';
 
 const STATUS = { 'not-found': 404, 'album-not-found': 404, 'into-not-found': 404, limit: 409, 'single-tracks': 409, 'artist-exists': 409, 'artist-has-works': 409, storage: 503 };
 
@@ -28,7 +28,6 @@ export async function onRequestGet(context) {
   const { env } = context;
   if (!env || !env.D1_MUSIC) return err('server', 503);
   const { canManage } = await visibility(context);
-  await ensureMusicSchema(env.D1_MUSIC);
   const m = await listMusic(env.D1_MUSIC, canManage);
   return json({ ok: true, canManage, albums: m.albums, artists: m.artists });
 }
@@ -44,7 +43,6 @@ export async function onRequestPost(context) {
   if ('error' in o) return err(o.error, 400);
   /* 割接：经 v6 放进来的按 op 再判一次档（路由表：album.del 连曲目一起删 = 结构删除 → root；artist.merge / artist.del = root（M4）；其余 music-manage） */
   if (viaV6(context) && !(await v6Of(context, o.op)).allowed) return err('forbidden', 403);
-  await ensureMusicSchema(env.D1_MUSIC);
   const r = await applyMusicOp(env.D1_MUSIC, o, Date.now(), env.R2_MUSIC || null);
   if (r.error) return err(r.error, STATUS[r.error] || 400);
   for (const key of r.removed) {

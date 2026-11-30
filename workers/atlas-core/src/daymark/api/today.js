@@ -12,7 +12,7 @@
 // PUT（账号会话 + 作用域 daymark.write + 同源，同其他写接口）：余响「设为今日」。body {id}，改写北京时间今天的那一句，返回同 GET 的形状。
 //   错误：400 bad-json / bad-id；401 unauthorized（没有 v6 身份）；403 origin / forbidden；404 not-found；409 private（私密句子不能设为今日）。
 import { json, err } from './_lib.js';
-import { ensureSchema, dayInShanghai, ID_RE } from './_quotes.js';
+import { dayInShanghai, ID_RE } from './_quotes.js';
 import { resolveDay, setPick, publicQuote } from './_today.js';
 import { guardWrite, readBody } from './_write.js';
 
@@ -89,7 +89,6 @@ export async function onRequest(context) {
 /** 读 D1 出今天这句；给了边缘缓存就存一份 */
 async function fresh(context, today, now, cache, key) {
   const { env } = context;
-  await ensureSchema(env.D1_QUOTES);
   const row = await resolveDay(env.D1_QUOTES, today, { persist: true, now });
   const res = json({ ok: true, day: today, quote: publicQuote(row) }, 200, headers(now));
   if (cache && key) {
@@ -108,7 +107,6 @@ export async function onRequestPut(context) {
   const id = body && typeof body.id === 'string' ? body.id : '';
   if (!ID_RE.test(id)) return err('bad-id', 400);
   const db = env.D1_QUOTES;
-  await ensureSchema(db);
   const row = await db.prepare('SELECT id, text, trans, author, source, source_type, tags, visibility, created_at, updated_at FROM quotes WHERE id = ?1').bind(id).first();
   if (!row) return err('not-found', 404);
   if (row.visibility === 'private') return err('private', 409);

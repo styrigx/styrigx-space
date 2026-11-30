@@ -4,6 +4,7 @@
 // - 改内容的写接口（links / import / 游戏 /games/api/games）成功后 ctx.waitUntil 重建并 put；读接口、失败的写、封面接口不重建
 // - Cron scheduled 重建；KV / D1 出错、绑定缺失都只打日志不抛，接口照常回答
 // SQL 用 node:sqlite 真跑（CI 用 Node 22）。运行：node --test tests/workers/atlas-core/curio-search-index.test.mjs
+import { migratedDb } from './_atlas-d1.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { whoAuth } from '../_v6who.mjs';
@@ -18,7 +19,7 @@ const worker = (await import(W + '/app.js')).default;
 const SI = await import(W + '/search-index.js');
 
 /** node:sqlite 包成 D1 的样子（batch 是一个事务；SELECT 回 results） */
-function makeD1(db = new DatabaseSync(':memory:')) {
+function makeD1(db = migratedDb()) {
   const isRead = (sql) => /^\s*SELECT/i.test(sql);
   const runIt = (sql, args) => { const r = db.prepare(sql).run(...args); return { meta: { changes: Number(r.changes), last_row_id: Number(r.lastInsertRowid) } }; };
   const stmt = (sql, args = []) => ({

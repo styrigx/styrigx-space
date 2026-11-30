@@ -4,7 +4,6 @@
 // 没有 v6 身份 401 unauthorized；档不够 403 forbidden。私密的也导出。
 import { err, methodNotAllowed, isSameSite } from './_lib.js';
 import { requireAccount, auditRootOp } from './_auth.js';
-import { ensureSchema } from './_store.js';
 import { renderBookmarks } from './_netscape.js';
 import { LANGS, DEFAULT_LANG } from '../search-index.js';
 
@@ -15,7 +14,6 @@ export async function onRequestGet(context) {
   if (response) return response;
   const db = env && env.D1_FINDS;
   if (!db) return err('server', 503);
-  await ensureSchema(db);
   const [cats, links] = await db.batch([
     db.prepare('SELECT id, name_zh, name_en FROM cats ORDER BY pos, id'),
     db.prepare('SELECT cat_id, url, name_zh, name_en, desc_zh, desc_en, created_at FROM links ORDER BY pos, id'),

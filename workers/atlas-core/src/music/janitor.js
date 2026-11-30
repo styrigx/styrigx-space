@@ -24,7 +24,6 @@
  *   - D1 读不到（表不在、库出错）→ 整轮不删；R2 列不到 → 只是「缺音频」那一项报不出来，不影响空记录（空记录不看 R2）。
  * 日志只写 id 和数量，不写歌名 / 歌手名。
  */
-import { ensureMusicSchema } from '../curio/api/_music.js';
 
 /** 多旧才算（毫秒）：24 小时 */
 export const MIN_AGE_MS = 24 * 3600 * 1000;
@@ -59,7 +58,6 @@ const EMPTY_WHERE = 'a.created_at > 0 AND a.created_at <= ?1 AND a.updated_at <=
  * @returns {Promise<{empty: {id:number, kind:string, cover:string}[], unknownAge: number[], missingAudio: number[] | null}>}
  */
 export async function findEmptyMusic(db, r2, now) {
-  await ensureMusicSchema(db);
   const cut = now - MIN_AGE_MS;
   const [e, u, t] = await db.batch([
     db.prepare(`SELECT a.id, a.kind, a.cover FROM music_albums a WHERE ${EMPTY_WHERE} ORDER BY a.id`).bind(cut, now),

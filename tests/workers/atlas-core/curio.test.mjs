@@ -7,6 +7,7 @@
 // - 图标：R2 缓存命中直接回；没缓存现抓并存；抓不到存「没有」标记；没登录账号拿不到私密收藏的图标；内网地址不抓
 // SQL 用 node:sqlite 真跑（CI 用 Node 22）。
 // 运行：node --test tests/workers/atlas-core/curio.test.mjs
+import { migratedDb } from './_atlas-d1.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -28,7 +29,7 @@ const I = await import(W + '/api/icon.js');
 const IMP = await import(W + '/api/import.js');
 
 /** node:sqlite 包成 D1 的样子（batch 是一个事务；SELECT 回 results） */
-function makeD1(db = new DatabaseSync(':memory:')) {
+function makeD1(db = migratedDb()) {
   const isRead = (sql) => /^\s*SELECT/i.test(sql);
   const stmt = (sql, args = []) => ({
     bind: (...a) => stmt(sql, a),
@@ -491,7 +492,7 @@ test('导入：R2 不可用就一条不写；不是书签文件 400；空的 400
   const r = await imp(db, makeR2(true), CHROME);
   assert.equal(r.status, 503);
   assert.equal((await r.json()).error, 'backup');
-  assert.equal(db.raw.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name = 'links'").get().n, 0);
+  for (const t of ['cats', 'links', 'imports']) assert.equal(db.raw.prepare('SELECT COUNT(*) AS n FROM ' + t).get().n, 0, t);
   assert.equal((await (await imp(db, makeR2(), '<html><p>hello</p></html>')).json()).error, 'not-bookmarks');
   assert.equal((await (await imp(db, makeR2(), '<!DOCTYPE NETSCAPE-Bookmark-file-1><DL><p></DL>')).json()).error, 'empty');
   assert.equal((await imp(db, makeR2(), CHROME, '', 'lock')).status, 403);
@@ -501,7 +502,6 @@ test('导入：R2 不可用就一条不写；不是书签文件 400；空的 400
 test('导入：新分类和收藏在同一个事务里，插收藏失败不留下空分类；大小按 UTF-8 字节算', async () => {
   const db = makeD1();
   /* 让插到某个网址时 SQL 报错（模拟 batch 中途失败） */
-  await S.ensureSchema(db);
   db.raw.exec("CREATE TRIGGER boom BEFORE INSERT ON links WHEN NEW.url = 'https://other.example/' BEGIN SELECT RAISE(ABORT, 'boom'); END");
   const r = await imp(db, makeR2(), CHROME);
   assert.equal(r.status, 500);

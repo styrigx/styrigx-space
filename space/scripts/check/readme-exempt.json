@@ -1,11 +1,6 @@
 {
   "_说明": "check-readme.mjs 的豁免清单（docs/guides/contributing/docs-discipline.md 第 9 节）：未按标准改造的 README，值写哪一批改。改造完即删该行；已达标还留着检查报错。兼容与文档纪律第 4 批结束时本清单 MUST 为空。",
   "exempt": {
-    "workers/atlas-core/README.md": "第 3 批",
-    "workers/atlas-core/migrations/README.md": "第 3 批",
-    "workers/ai/README.md": "第 3 批",
-    "workers/proxy/README.md": "第 3 批",
-    "workers/proxy/migrations/README.md": "第 3 批",
     ".github/README.md": "第 4 批",
     ".github/actions/README.md": "第 4 批",
     "docs/README.md": "第 4 批",

@@ -19,7 +19,7 @@
  *     省下账号共享的 KV 写额度（免费版每天 1000 次）。写接口触发的重建照常写。
  * 出错只打日志，不抛给调用方，绝不影响接口本身。
  */
-import { ensureSchema, QUOTE_COLS, rowToQuote } from './api/_quotes.js';
+import { QUOTE_COLS, rowToQuote } from './api/_quotes.js';
 
 export const SITE = 'daymark';
 export const KEY = 'site:' + SITE;
@@ -89,7 +89,6 @@ export function quoteItems(q) {
 
 /** 从 D1 读全部句子（新的在前），拼成索引值 */
 export async function buildIndex(db, now = Date.now()) {
-  await ensureSchema(db);
   const { results } = await db.prepare(`SELECT ${QUOTE_COLS} FROM quotes ORDER BY created_at DESC, id`).all();
   const items = [];
   for (const r of results || []) items.push(...quoteItems(rowToQuote(r, true)));

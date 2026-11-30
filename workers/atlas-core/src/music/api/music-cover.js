@@ -5,7 +5,7 @@
 // Content-Type（6.5b）：R2 自带的 contentType → key 扩展名（jpg / png / webp）→ 专辑 webp、头像 jpeg（_music.js coverTypeOf）。
 // 缓存同照片（_image.js）：private, no-cache + ETag（由 R2 key 算，换封面换 key）+ Vary: Cookie。
 import { err, methodNotAllowed } from '../../curio/api/_lib.js';
-import { ensureMusicSchema, coverTypeOf } from '../../curio/api/_music.js';
+import { coverTypeOf } from '../../curio/api/_music.js';
 import { etagMatches, etagOf, imageResponse, notModified } from '../../curio/api/_image.js';
 
 export async function onRequestGet(context) {
@@ -16,7 +16,6 @@ export async function onRequestGet(context) {
   if (byArtist && sp.has('album')) return err('bad-id', 400);
   const id = Number(sp.get(byArtist ? 'artist' : 'album') || '');
   if (!Number.isInteger(id) || id <= 0) return err('bad-id', 400);
-  await ensureMusicSchema(env.D1_MUSIC);
   const row = byArtist
     ? await env.D1_MUSIC.prepare('SELECT avatar AS cover FROM music_artists WHERE id = ?1').bind(id).first()
     : await env.D1_MUSIC.prepare('SELECT cover FROM music_albums WHERE id = ?1').bind(id).first();

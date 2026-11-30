@@ -5,7 +5,7 @@
 // 成功后回什么（带回哪些列表）由调用方决定。
 import { err } from './_lib.js';
 import { readBody, guardWrite } from './_write.js';
-import { ensureItemSchema, parseItemOp, applyItemOp, itemDb } from './_items.js';
+import { parseItemOp, applyItemOp, itemDb } from './_items.js';
 
 const STATUS = { 'not-found': 404, mismatch: 409, limit: 409 };
 
@@ -28,7 +28,6 @@ export async function postItemOp(context, kinds) {
   if ('error' in o) return { response: err(o.error, 400) };
   const db = itemDb(env, o.kind);
   if (!db) return { response: err('server', 503) };
-  await ensureItemSchema(db);
   const r = await applyItemOp(db, o, Date.now());
   if (r.error) return { response: err(r.error, STATUS[r.error] || 400) };
   for (const key of r.removed) {

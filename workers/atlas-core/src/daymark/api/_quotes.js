@@ -1,16 +1,6 @@
-// workers/core/src/api/_quotes.js
-// 句子：表结构、校验、行映射、今日一句的挑选（锁定 / 改写见 _today.js）。下划线开头：不是接口。
-
-// 兜底建表只管全新的库（测试、本地）。已有的库靠 migrations/ 加列：CI 先跑 D1 迁移再部署 core，
-// 这里不做 ALTER TABLE（代码先加了列，迁移 0002 就会因列已存在而失败、卡住部署）。
-export const SCHEMA = [
-  "CREATE TABLE IF NOT EXISTS quotes (id TEXT PRIMARY KEY, text TEXT NOT NULL, trans TEXT NOT NULL DEFAULT '', author TEXT NOT NULL DEFAULT '', source TEXT NOT NULL DEFAULT '', tags TEXT NOT NULL DEFAULT '[]', visibility TEXT NOT NULL DEFAULT 'public', created_at INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL DEFAULT 0, source_type TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '')",
-  'CREATE INDEX IF NOT EXISTS quotes_created ON quotes (created_at)',
-  "CREATE TABLE IF NOT EXISTS collections (id TEXT PRIMARY KEY, name TEXT NOT NULL, intro TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL DEFAULT 0, sort INTEGER NOT NULL DEFAULT 0)",
-  'CREATE TABLE IF NOT EXISTS collection_quotes (collection_id TEXT NOT NULL, quote_id TEXT NOT NULL, position INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (collection_id, quote_id))',
-  'CREATE INDEX IF NOT EXISTS collection_quotes_quote ON collection_quotes (quote_id)',
-  "CREATE TABLE IF NOT EXISTS daily_pick (day TEXT PRIMARY KEY, quote_id TEXT NOT NULL, set_by TEXT NOT NULL DEFAULT 'auto', set_at INTEGER NOT NULL DEFAULT 0)",
-];
+// workers/atlas-core/src/daymark/api/_quotes.js
+// 句子：校验、行映射、今日一句的挑选（锁定 / 改写见 _today.js）。下划线开头：不是接口。
+// 表（quotes、collections、collection_quotes、daily_pick）只由迁移建，现状表见 workers/atlas-core/README.md。
 
 /** 上限：正文、译文、随手一笔 500 字；作者 60；出处 120；标签最多 8 个、每个 20 字；总数 20000 条；
  *  百味专题：名字 30、简介 80、最多 200 个、每个最多 2000 句 */
@@ -25,13 +15,6 @@ export const SOURCE_TYPES = ['poetry', 'book', 'film', 'song', 'interview', 'min
 /** 对外的句子字段（note 只给账号已登录，见 rowToQuote） */
 export const QUOTE_COLS = 'id, text, trans, author, source, source_type, tags, visibility, note, created_at, updated_at';
 
-const done = new WeakSet();
-/** 建表（幂等；同一个 Worker 实例里每个 db 对象只建一次） */
-export async function ensureSchema(db) {
-  if (done.has(db)) return;
-  await db.batch(SCHEMA.map((s) => db.prepare(s)));
-  done.add(db);
-}
 
 /** 去控制字符（保留换行）、去首尾空白、截断 */
 export function cleanText(v, max, keepNewlines = false) {

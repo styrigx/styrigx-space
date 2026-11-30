@@ -12,7 +12,7 @@
 import { json, err, methodNotAllowed } from './_lib.js';
 import { visibility, filterPrivate } from '../../common/visibility.js';
 import { readBody, guardWrite, idParam } from './_write.js';
-import { ensureSchema, parseQuote, rowToQuote, newId, LIMITS, QUOTE_COLS } from './_quotes.js';
+import { parseQuote, rowToQuote, newId, LIMITS, QUOTE_COLS } from './_quotes.js';
 
 /** 一句所在的专题 id（按专题自己的顺序） */
 async function collectionsOf(db, id) {
@@ -55,7 +55,6 @@ const isPrivateQuote = (r) => r.visibility !== 'public';
 export async function onRequestGet(context) {
   const { env } = context;
   const vis = await visibility(context);
-  await ensureSchema(env.D1_QUOTES);
   const showPrivate = vis.showPrivate;
   const { results } = await env.D1_QUOTES.prepare(`SELECT ${QUOTE_COLS} FROM quotes ORDER BY created_at DESC, id`).all();
   /* 公用私密过滤（组权限 v1.1 §八）：句子表的私密列是 visibility（'private' / 'public'，历史结构，不改列） */
@@ -80,7 +79,6 @@ export async function onRequestPost(context) {
   if (r.response) return r.response;
   const p = parseQuote(r.body, false);
   if ('error' in p) return err(p.error, 400);
-  await ensureSchema(env.D1_QUOTES);
   const n = await env.D1_QUOTES.prepare('SELECT COUNT(*) AS n FROM quotes').first();
   if (n && n.n >= LIMITS.total) return err('limit', 409);
   const f = p.fields;
@@ -103,7 +101,6 @@ export async function onRequestPut(context) {
   if (r.response) return r.response;
   const p = parseQuote(r.body, true);
   if ('error' in p) return err(p.error, 400);
-  await ensureSchema(env.D1_QUOTES);
   const sets = [];
   const args = [];
   for (const [k, v] of Object.entries(p.fields)) {
@@ -125,7 +122,6 @@ export async function onRequestDelete(context) {
   const { request, env } = context;
   const id = idParam(request);
   if (!id) return err('bad-id', 400);
-  await ensureSchema(env.D1_QUOTES);
   /* 句子和它的专题归属在同一个 batch（一个事务）里删，不会留下孤儿归属行 */
   const [res] = await env.D1_QUOTES.batch([
     env.D1_QUOTES.prepare('DELETE FROM quotes WHERE id = ?1').bind(id),

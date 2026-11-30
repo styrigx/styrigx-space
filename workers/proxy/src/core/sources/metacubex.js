@@ -1,5 +1,5 @@
 /**
- * 来源：MetaCubeX/meta-rules-dat 的 meta 分支（本 Worker 最早的唯一来源，2026-10-22 从后台手写的 mihomo-mrs 搬来）。
+ * 来源：MetaCubeX/meta-rules-dat 的 meta 分支。
  *
  * 路径和上游仓库一致：/MetaCubeX/meta-rules-dat/meta/geo/<geosite|geoip>/<名字>.<mrs|yaml|list>
  *   例：/MetaCubeX/meta-rules-dat/meta/geo/geosite/cn.mrs

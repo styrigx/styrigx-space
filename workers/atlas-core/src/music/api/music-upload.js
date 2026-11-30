@@ -11,7 +11,7 @@
 // → 曲目 {ok:true, id}；封面 {ok:true}。400 参数不对 / 不是音频图片；404 专辑不在；409 曲目满了（专辑 200 首 limit；单曲已有 1 首 single-full）；413 太大
 import { err, json, methodNotAllowed } from '../../curio/api/_lib.js';
 import { sniffImage } from '../../curio/api/_image.js';
-import { musicOrigin, ensureMusicSchema, MUSIC_LIMITS, AUDIO_TYPES, trackKey, avatarKey, COVER_EXT } from '../../curio/api/_music.js';
+import { musicOrigin, MUSIC_LIMITS, AUDIO_TYPES, trackKey, avatarKey, COVER_EXT } from '../../curio/api/_music.js';
 
 /** R2 写进去了、D1 却没写成：当场删掉，不留没人认的文件（音乐 v1.18 十 M1；错误照旧往上抛 → 500 internal） @param {any} r2 @param {string} key */
 async function dropOrphan(r2, key) {
@@ -40,7 +40,6 @@ export async function onRequestPost(context) {
   const max = kind === 'track' ? MUSIC_LIMITS.trackBytes : MUSIC_LIMITS.coverBytes;
   if (Number.isFinite(len) && len > max) return err('too-large', 413);
   const db = env.D1_MUSIC;
-  await ensureMusicSchema(db);
   const album = await db.prepare('SELECT id, cover, kind FROM music_albums WHERE id = ?1').bind(albumId).first();
   if (!album) return err('not-found', 404);
   const now = Date.now();
@@ -104,7 +103,6 @@ async function uploadAvatar(request, env, sp) {
   const len = lenHdr === null ? NaN : Number(lenHdr);
   if (Number.isFinite(len) && len > MUSIC_LIMITS.coverBytes) return err('too-large', 413);
   const db = env.D1_MUSIC;
-  await ensureMusicSchema(db);
   const artist = await db.prepare('SELECT id, avatar FROM music_artists WHERE id = ?1').bind(artistId).first();
   if (!artist) return err('not-found', 404);
   const bytes = new Uint8Array(await request.arrayBuffer());

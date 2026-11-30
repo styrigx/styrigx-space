@@ -4,44 +4,6 @@
 // 「看不到就 404」与「不存在」同一个回答（common/visibility.js privateNotFound 回的也是 not-found）。
 import { json, err } from '../../curio/api/_lib.js';
 
-/**
- * 书库三张表（D1_BOOKS，库 styrigx-atlas-core）。线上由 migrations/0003_book.sql 建，这里的语句与它一致（core.test.mjs 核对），运行时不建表。
- * - book_items：书目；sha256 唯一（去重、秒传判断）；visibility private / public；in_shelf 1 = 上书单
- * - book_progress：阅读进度，一本一行（book_id 主键，upsert）
- * - book_upload_sessions：分片上传会话（uploadId ↔ R2 键，2 小时内有效；续传靠它）
- */
-export const BOOK_SCHEMA = Object.freeze([
-  `CREATE TABLE book_items (
-  id TEXT PRIMARY KEY,
-  title TEXT NOT NULL,
-  author TEXT DEFAULT '',
-  lang TEXT DEFAULT '',
-  format TEXT NOT NULL,
-  size INTEGER NOT NULL,
-  sha256 TEXT NOT NULL UNIQUE,
-  r2_key TEXT NOT NULL,
-  cover_key TEXT,
-  pages INTEGER DEFAULT 0,
-  tags TEXT DEFAULT '[]',
-  visibility TEXT DEFAULT 'private' CHECK(visibility IN ('private','public')),
-  in_shelf INTEGER DEFAULT 0,
-  created_at INTEGER NOT NULL,
-  updated_at INTEGER NOT NULL
-)`,
-  'CREATE INDEX book_items_visibility ON book_items (visibility)',
-  'CREATE INDEX book_items_created ON book_items (created_at DESC)',
-  `CREATE TABLE book_progress (
-  book_id TEXT PRIMARY KEY,
-  location TEXT DEFAULT '',
-  percent REAL DEFAULT 0,
-  updated_at INTEGER NOT NULL
-)`,
-  `CREATE TABLE book_upload_sessions (
-  upload_id TEXT PRIMARY KEY,
-  r2_key TEXT NOT NULL,
-  created_at INTEGER NOT NULL
-)`,
-]);
 
 /** 书目对外的列（不含内部 r2_key） */
 export const BOOK_COLUMNS = 'id,title,author,lang,format,size,sha256,cover_key,pages,tags,visibility,in_shelf,created_at,updated_at';

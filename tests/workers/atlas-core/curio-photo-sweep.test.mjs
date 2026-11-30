@@ -3,6 +3,7 @@
 // - photos/device/、photos/movie/（删掉的设备照片 / 电影海报，等备份后按 docs/ops/2026-11-23-drop-devices-movies.sql 手动删）、icons/、imports/ 不动；D1 读不到整轮不删
 // - Cron 只在 UTC 19 点那轮扫
 // 运行：node --test tests/workers/atlas-core/curio-photo-sweep.test.mjs
+import { migratedDb } from './_atlas-d1.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -15,7 +16,7 @@ const S = await import(W + '/photo-sweep.js');
 const worker = (await import(W + '/app.js')).default;
 
 function makeD1() {
-  const db = new DatabaseSync(':memory:');
+  const db = migratedDb();
   const stmt = (sql, args = []) => ({
     bind: (...a) => stmt(sql, a),
     run: async () => { db.prepare(sql).run(...args); return { meta: {} }; },
@@ -46,7 +47,6 @@ const FRESH = NOW - 10 * 60e3;
 
 async function seed(db) {
   const IT = await import(W + '/api/_items.js');
-  await IT.ensureItemSchema(db);
   db.raw.prepare("INSERT INTO games (title, cover) VALUES ('Zelda', 'photos/game/1-200.webp')").run();
   db.raw.prepare("INSERT INTO games (title, cover) VALUES ('NoCover', '')").run();
 }

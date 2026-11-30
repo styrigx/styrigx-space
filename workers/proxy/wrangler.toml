@@ -3,7 +3,6 @@
 # - 代理订阅（设计稿 v1.7）：GET /s/<令牌>/<来源名> 只回 age 密文；每 6 小时刷新（crons）；管理只经服务绑定调命名入口 ProxyAdmin（account Worker 的 PROXY）。
 #
 # 公开地址只有自定义域名 proxy.styrigx.com；不开 workers.dev、不开预览地址。不过鉴权网关（规则集是公开文件，订阅靠令牌 + age）。
-# 旧的后台手写 Worker mihomo-mrs（mihomo-mrs.styrigx.com）过渡期继续在线，客户端订阅换完后连同 DNS 一起删。
 
 name = "styrigx-proxy"
 main = "src/index.js"

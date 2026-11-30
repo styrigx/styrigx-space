@@ -97,11 +97,22 @@ test('wrangler.toml：main 不变，nodejs_compat，6 小时 cron；绑定只有
 });
 
 test('迁移：基线三张表，预置锁行；没有 nodes 表（成品在 sources 行里，设计 v1.7）；0002 加节点处理三张表（v1.13）', () => {
-  assert.deepEqual(readdirSync(join(ROOT, 'migrations')).sort(), ['0001_init.sql', '0002_map.sql']);
+  assert.deepEqual(readdirSync(join(ROOT, 'migrations')).filter((x) => x.endsWith('.sql')).sort(), ['0001_init.sql', '0002_map.sql']);
   const m2 = readFileSync(join(ROOT, 'migrations/0002_map.sql'), 'utf8');
   assert.deepEqual([...m2.matchAll(/^CREATE TABLE (\w+)/gm)].map((m) => m[1]), ['iso_country', 'map_drop', 'map_flag']);
   assert.match(m2, /^ALTER TABLE sources ADD COLUMN unmatched /m);
   const sql = readFileSync(join(ROOT, 'migrations/0001_init.sql'), 'utf8');
   assert.deepEqual([...sql.matchAll(/^CREATE TABLE (\w+)/gm)].map((m) => m[1]), ['meta', 'sources', 'lock']);
   assert.match(sql, /INSERT INTO lock \(id, owner, expires\) VALUES \(1, NULL, 0\);/);
+});
+
+test('账本终态：空库跑完 migrations/ 的表清单 == README「现状表」', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const db = new DatabaseSync(':memory:');
+  for (const f of readdirSync(join(ROOT, 'migrations')).filter((x) => x.endsWith('.sql')).sort()) db.exec(readFileSync(join(ROOT, 'migrations', f), 'utf8'));
+  const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map((r) => r.name);
+  const sec = readFileSync(join(ROOT, 'README.md'), 'utf8').split(/^#{2,3} /m).find((x) => x.startsWith('现状表'));
+  assert.ok(sec, 'README 有「现状表」');
+  const listed = sec.split('\n').filter((l) => /^\| `[a-z_]+` \|/.test(l)).map((l) => /^\| `([a-z_]+)`/.exec(l)[1]).sort();
+  assert.deepEqual(listed, tables);
 });

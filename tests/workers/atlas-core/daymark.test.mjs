@@ -9,6 +9,7 @@
 // - 三页签：出处类型、随手一笔（没有 use / manage 组和 /api/today 永不返回）、百味专题的增删改、归属与排序、没有 use / manage 组只见公开
 // SQL 用 node:sqlite 真跑（CI 用 Node 22）。
 // 运行：node --test tests/workers/atlas-core/daymark.test.mjs
+import { migratedDb } from './_atlas-d1.mjs';
 import '../account/_cf-workers.mjs'; /* cloudflare:workers 替身：index.js 再导出 HourlyJob（WorkerEntrypoint） */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -28,7 +29,7 @@ const { ROUTE_ACCESS, accessOf } = await import(W + '/routes.js');
 const { GUARDS } = await import(W + '/api/_auth.js');
 
 /** node:sqlite 包成 D1 的样子（batch 和 D1 一样是一个事务，每条回 { meta: { changes } }） */
-function makeD1(db = new DatabaseSync(':memory:')) {
+function makeD1(db = migratedDb()) {
   const stmt = (sql, args = []) => ({
     bind: (...a) => stmt(sql, a),
     run: async () => ({ meta: { changes: Number(db.prepare(sql).run(...args).changes) } }),
@@ -550,7 +551,6 @@ test('锁定：记下的那句被删了 / 改成私密了 → 重挑一条公开
 
 test('锁定：resolveDay 同时首挑以先写进去的为准；persist=false 不写', async () => {
   const db = makeD1();
-  await Q.ensureSchema(db);
   for (let i = 0; i < 6; i++) await add(db, { text: '句' + i });
   const day = '2026-03-04';
   const hit = await TD.resolveDay(db, day);

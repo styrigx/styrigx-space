@@ -8,7 +8,6 @@
  * 音乐在 AI 里放开（Gray 2026-11-07：站有门锁、音乐已付费）。
  * 参数先校验再 bind，查询名不在表里 → { ok:false, error:'unknown' }。出错 → { ok:false, error:'failed' }（只打日志）。
  */
-import { ensureMusicSchema } from './api/_music.js';
 
 export const QUERIES = Object.freeze(['music']);
 const Q_MAX = 200;
@@ -17,7 +16,6 @@ const Q_MAX = 200;
 export async function music(db, p) {
   const q = typeof (p && p.q) === 'string' ? p.q.slice(0, Q_MAX) : '';
   if ([...q.trim()].length < 2) return { ok: true, albums: [] };
-  await ensureMusicSchema(db);
   const as = await db.prepare(
     "SELECT id, title, artist, year, kind FROM music_albums WHERE (length(title) >= 2 AND instr(lower(?1), lower(title)) > 0) OR (length(artist) >= 2 AND instr(lower(?1), lower(artist)) > 0) ORDER BY pos, id LIMIT 5",
   ).bind(q).all();

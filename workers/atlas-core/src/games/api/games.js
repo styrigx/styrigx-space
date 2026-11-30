@@ -9,7 +9,7 @@
 // 旧地址 /curio/api/items 奇趣重组 PR 3 删了（表外路径 401）。game 的 device_id：PR 2 去掉界面，PR 3 起不读写、接口固定回 0（字段留着兼容），线上值由 docs/ops 的 SQL 清零。
 import { json, err, methodNotAllowed } from '../../curio/api/_lib.js';
 import { visibility } from '../../common/visibility.js';
-import { ensureItemSchema, listGames } from '../../curio/api/_items.js';
+import { listGames } from '../../curio/api/_items.js';
 import { postItemOp } from '../../curio/api/_items-post.js';
 
 /** 本接口只收游戏 */
@@ -19,7 +19,6 @@ export async function onRequestGet(context) {
   const { env } = context;
   const vis = await visibility(context);
   if (!env || !env.D1_GAMES) return err('server', 503);
-  await ensureItemSchema(env.D1_GAMES);
   return json({ ok: true, ...vis, ...(await listGames(env.D1_GAMES, vis.showPrivate)) });
 }
 

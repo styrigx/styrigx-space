@@ -7,7 +7,7 @@
 //   返回 {ok:true, today, days:[{day, quote}]}（新→旧；quote 同 /api/today 的公开字段：id/text/trans/author/source/source_type/tags）。
 // 错误：400 bad-day（格式不对 / from 晚于 to / 超过 31 天）；405。
 import { json, err, methodNotAllowed } from './_lib.js';
-import { ensureSchema, dayInShanghai } from './_quotes.js';
+import { dayInShanghai } from './_quotes.js';
 import { publicQuote } from './_today.js';
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -45,7 +45,6 @@ export async function onRequestGet(context) {
   const r = rangeOf(new URL(request.url).searchParams, today);
   if (!r) return err('bad-day', 400);
   const db = env.D1_QUOTES;
-  await ensureSchema(db);
   const { results } = await db.prepare(
     "SELECT p.day AS day, q.id, q.text, q.trans, q.author, q.source, q.source_type, q.tags, q.visibility, q.created_at, q.updated_at " +
     "FROM daily_pick p JOIN quotes q ON q.id = p.quote_id WHERE p.day >= ?1 AND p.day <= ?2 AND q.visibility = 'public' ORDER BY p.day DESC"
