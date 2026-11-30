@@ -2,7 +2,7 @@
 
 > 范围：本目录的划分与落点规则；不写每条用例测什么（看各文件头注释）。
 > 依据：`package.json` 的 `test:unit` / `test:sites`；各 `tests/*/config/` 下的 Playwright 配置；`.github/workflows/deploy.yml` 的 unit、e2e、visual 各 job。
-> 对账：2026-11-30（兼容与文档纪律第 0 批 PR）
+> 对账：2026-11-30（#531）
 
 ## 职责
 
