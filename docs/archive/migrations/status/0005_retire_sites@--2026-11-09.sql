@@ -1,3 +1,5 @@
+-- 归档：生效 不详（最早见于 7dea46c）— 退役 2026-11-09（进站 v3 L2b，#338：旧库的监测迁移合成为 workers/status/migrations/0001_baseline.sql）。
+-- 本文件只作历史，不描述现状，也不再执行。
 -- 退役站点的监测历史清理（2026-11，Gray 批准「删 清干净」）：
 -- 监测目标只剩 space / proxy-rules / ai（src/targets.js TARGETS）。博客 blog、奇趣 curio、日刻 daymark（合并 PR3 起并入主站）、
 -- 旧图志 atlas（域名下线）、book（已下线）、muse-invite（已删）、站内搜索 search / 聊天 chat（P4-2 起合成 ai）

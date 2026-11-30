@@ -9,10 +9,9 @@
  *   空闲 15 分钟弹回只算前台空闲，由前端（P2）用 Page Visibility 计时后调 exit。
  * - 救援会话：rescue = 1、栈底 root、没有中间层、15 分钟、不续期；能做什么由 core/groups.js permits 的 rescue 白名单管。
  * - 滑动续期（styrigx 层 30 天）：admit 只读，只回 renew 标志；仅当剩余不到一半、且距上次续期满一天时才续写（每会话每天至多一次）。
- *   续写本身随 P2 的签发入口落地。
+ *   续写在 core/identity-stack.js。
  *
- * 旧会话（sgx-space-session 进站会话、sgx-account-session 账号会话）的判定原样不动、并存（分步割接，不做新旧格式互转）。
- * P1 还没有签发入口（P2 做 su），新路径只由单测覆盖。
+ * 只认 v6 会话（sgx-session）；签发在 api/identity.js（su 等）。
  *
  * 只 import lib/ 和 core/groups.js。
  */

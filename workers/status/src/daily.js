@@ -3,7 +3,6 @@
  * 挂在每小时那条 "41 * * * *" 上，只在 Asia/Shanghai 03 点那一轮（= UTC 19 点；上海不用夏令时，恒等）跑：
  *   - JOB_ACCOUNT（v6 P2c）：styrigx-account 的命名入口 AccountJanitor.purgeExpiredUsers(at)，删掉到期满 30 天宽限期的用户
  *     （逻辑在 account core/user-expiry.js；永不删 root / styrigx）。
- * v6 P4（定稿 v5.2 §十三）：分享短链整套删除，原 JOB_SPACE（space-core ShareJanitor.purgeShareLinks）随之删除。
  * 任务并行、互不挡。不是那一小时 → 什么都不做；绑定没配（本地 / 单测）→ 跳过；失败打日志、发提醒，不挡同一轮的用量和每小时任务。
  * 同一轮另经 ALERT 调 AccountAlert.summary()：昨天被单日上限压掉的提醒，今天还没发过信就单独补发一封计数（src/alert.js）。
  */

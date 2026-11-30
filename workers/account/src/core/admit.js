@@ -3,8 +3,7 @@
  * 路由要哪一档查 core/route-access.js；当前身份由 core/identity-session.js 一次 D1 查询判定；够不够由 core/groups.js permits 判断。
  * 只读、不签发、不写库（续期只回 renew 标志）。永不抛错，出错 fail closed（allowed:false）。
  *
- * 调用方：rpc/account-verifier.js AccountVerifier.admit（网关 core/identity-admit.js 只在请求带新会话 cookie、旧进站会话又不成立时问）。
- * 旧会话（进站会话 / 账号会话）的判定不经这里，原样不动。
+ * 调用方：rpc/account-verifier.js AccountVerifier.admit（站点核心 core/identity-admit.js 在请求带 sgx-session 时问）、gate.js。
  *
  * 只 import core/。
  */
