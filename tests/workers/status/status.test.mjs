@@ -6,7 +6,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { checkOne, plan, dayOf, runOnce, summary, loadPrev, persist, aggregate, rollup, parseMinute } from '../../../workers/status/src/monitor.js';
 import { TARGETS, FAIL_THRESHOLD, TIMEOUT_MS } from '../../../workers/status/src/targets.js';
 import worker from '../../../workers/status/src/index.js';
@@ -305,11 +305,18 @@ test('wrangler.toml：status 绑了 AI_SERVICE → styrigx-ai，没有 SEARCH / 
   assert.ok(needs.includes('deploy-ai-worker') && !needs.some((n) => /search|chat/.test(n)), needs.join(','));
 });
 
-test('migrations/0001_baseline：只建表建索引（status_ 前缀），没有种子 / 删表 / 删数据；旧迁移只在 migrations-archive/ 留史', () => {
+test('migrations/0001_baseline：只建表建索引（status_ 前缀），没有种子 / 删表 / 删数据；账本三份；空库终态与 README「现状表」一致', { skip: !sqlite }, () => {
   const dir = new URL('../../../workers/status/', import.meta.url);
-  assert.deepEqual(readdirSync(new URL('migrations/', dir)).sort(), ['0001_baseline.sql', '0002_status_minute.sql', '0003_drop_status_checks.sql']);
-  assert.deepEqual(readdirSync(new URL('migrations-archive/', dir)).sort(),
-    ['0001_init.sql', '0002_usage.sql', '0003_cut_reads.sql', '0004_quota.sql', '0005_retire_sites.sql']);
+  assert.deepEqual(readdirSync(new URL('migrations/', dir)).filter((f) => f.endsWith('.sql')).sort(), ['0001_baseline.sql', '0002_status_minute.sql', '0003_drop_status_checks.sql']);
+  assert.equal(existsSync(new URL('migrations-archive/', dir)), false, '旧迁移在 docs/archive/migrations/status/');
+  const fresh = new sqlite.DatabaseSync(':memory:');
+  for (const f of readdirSync(new URL('migrations/', dir)).filter((x) => x.endsWith('.sql')).sort()) fresh.exec(readFileSync(new URL('migrations/' + f, dir), 'utf8'));
+  const tables = fresh.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map((r) => r.name);
+  const md = readFileSync(new URL('README.md', dir), 'utf8');
+  const sec = md.split(/^#{2,3} /m).find((x) => x.startsWith('现状表'));
+  assert.ok(sec, 'README 有「现状表」');
+  const listed = sec.split('\n').filter((l) => /^\| `[a-z_]+` \|/.test(l)).map((l) => /^\| `([a-z_]+)`/.exec(l)[1]).sort();
+  assert.deepEqual(listed, tables);
   const sql = BASELINE.replace(/--[^\n]*/g, '');
   const stmts = sql.split(';').map((x) => x.trim()).filter(Boolean);
   for (const st of stmts) assert.match(st, /^CREATE (TABLE|INDEX) IF NOT EXISTS status_[a-z_]+ /, st.slice(0, 60));

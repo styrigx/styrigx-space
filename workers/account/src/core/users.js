@@ -10,7 +10,7 @@
  * 期限：useradd -e YYYY-MM-DD 按 Linux 语义，该日 00:00（Asia/Shanghai）起失效、可用到前一天结束；存 UTC 毫秒（expiryFromDate）。
  * 普通用户（uid 1001 起，含临时用户；定稿 v5.5 §四）永不进 wheel、sudoers、写组：加组先过 core/groups.js canJoinGroup；给已在这些组里的用户设期限也拒绝。
  *
- * P1 只提供这些函数和单测，还没有调用方（useradd / usermod / passwd <名> 是 P2 的终端命令）。
+ * 调用方：core/user-admin.js（useradd / usermod / passwd <名>）、api/identity.js。
  * 只 import lib/db.js 和 core/groups.js。
  */
 import { onDb } from '../lib/db.js';
