@@ -7,8 +7,7 @@
  * 越界的语句照常执行（流程不被打断），但记下来，最后断言一条都没有。
  * env 里同时放上以前的 KV 绑定名和已删的 D1_ACCOUNT_AUTH / D1_ROOT_AUTH，换成碰一下就抛错的替身：运行时一次都不能碰。
  *
- * 跑的流程：v6 P4（定稿 v5.2 §十三）起进站签发、锁屏凭证接口全部删除，网关还读 realm='lock' 行的入口只剩
- * space-audit（旧进站凭证使用记录，只读；门是 v6 会话的 root 档）。
+ * 跑的流程：space-audit（门是 v6 会话的 root 档，数据只来自账号 Worker 的 auditList）——它不该碰 D1 的任何一行。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -73,7 +72,7 @@ function get(path, cookie) {
   return new Request('https://styrigx.com' + path, { headers: { 'CF-Connecting-IP': '198.51.100.7', ...(cookie ? { Cookie: cookie } : {}) } });
 }
 
-test('网关只经 D1_SPACE 读 realm=lock 的行；已删的 D1_ACCOUNT_AUTH / D1_ROOT_AUTH 和 KV 一次都不碰：space-audit 跑一遍', async () => {
+test('space-audit 跑一遍：D1 一行不碰，D1_ACCOUNT_AUTH / D1_ROOT_AUTH 和 KV 一次都不碰', async () => {
   const touched = [];
   const d1 = splitD1();
   const env = {
@@ -83,7 +82,7 @@ test('网关只经 D1_SPACE 读 realm=lock 的行；已删的 D1_ACCOUNT_AUTH / 
     D1_SPACE: d1.lock,
     SGX_ENV: 'production',
     /* space-audit 的门问账号 Worker（v6 会话的路由档）：账号侧只给个替身，D1 一行不碰 */
-    ACCOUNT_VERIFIER: v6Space({}),
+    ACCOUNT_VERIFIER: Object.assign(v6Space({}), { auditList: async () => ({ ok: true, items: [{ ts: 7, ipPrefix: 'v6', ok: true, uid: 1000, command: 'su root' }] }) }),
   };
   /* 库里遗留的行：锁屏审计一条（P4 之前写的）、账号域一条（拆分前写的，网关不该读到） */
   d1.db.raw.prepare("INSERT INTO audit (realm, id, ts, ip_prefix, ok, expires_at) VALUES ('lock', 'a1', 5, '198.51.100', 1, 9e15)").run();
@@ -97,9 +96,9 @@ test('网关只经 D1_SPACE 读 realm=lock 的行；已删的 D1_ACCOUNT_AUTH / 
   r = await call('space-audit.js', 'onRequestGet', get('/api/space-audit', 'sgx-session=root'));
   assert.equal(r.status, 200, JSON.stringify(await r.clone().json()));
   const body = await r.json();
-  assert.equal(body.items.length, 1, '只读 realm=lock 的那一条');
+  assert.deepEqual(body.items.map((x) => x.ipPrefix), ['v6'], '只来自 auditList，库里的旧行不出现');
 
-  assert.ok(d1.used.lock > 0, JSON.stringify(d1.used));
+  assert.equal(d1.used.lock, 0, JSON.stringify(d1.used));
   assert.deepEqual(d1.violations, []);
   assert.deepEqual(touched, [], '网关运行时碰了 KV 或已删的 D1 绑定');
 });

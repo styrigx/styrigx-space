@@ -1,9 +1,8 @@
 /**
- * v6 身份统一（P1）：网关 admit 的新路径——请求带新会话 cookie（sgx-session）、旧进站会话又不成立时，经服务绑定
- * ACCOUNT_VERIFIER.admit() 问账号 Worker「这个新会话能不能走这条路由」，只认 allowed === true。
+ * v6 会话的门：请求带会话 cookie（sgx-session）时，经服务绑定 ACCOUNT_VERIFIER.admit() 问账号 Worker
+ * 「这个会话能不能走这条路由」，只认 allowed === true。
  *
- * - 分步割接：旧进站会话（sgx-space-session）的判定原样不动、先判；这里只是并存的第二条路，不做新旧格式互转。
- * - 没有 sgx-session cookie → 不问（生产上 P1 没有任何签发入口，所以线上请求一律走不到 RPC，行为不变）。
+ * - 没有 sgx-session cookie → 不问，按访客处理。
  * - 判断不在网关：路由要哪一档、身份够不够，都在账号 Worker（core/route-access.js + core/groups.js permits）；网关只传方法和路径。
  * - 绑定没配 / RPC 抛错 / 回了看不懂的东西 → 不放行（fail closed）。
  *

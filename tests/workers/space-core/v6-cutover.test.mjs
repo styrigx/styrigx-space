@@ -24,6 +24,7 @@ function verifier(rec) {
   return {
     async admit(...args) { const [c, m, p, opts] = args; rec.calls.push(args); if (rec.throws) throw new Error('down'); return admitFor(c, m, p, opts); },
     async auditRoot(c, cmd, ip) { const id = whoOf(c); const ok = !!id && id.uid === 0 && !id.rescue; rec.audits.push([cmd, ip, ok]); return ok; },
+    async auditList() { return { ok: true, items: [] }; },
   };
 }
 function setup() {

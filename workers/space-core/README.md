@@ -1,7 +1,7 @@
 # workers/space-core/：站点核心 Worker styrigx-space-core
 
 > 范围：本 Worker 现在的职责、入口、路由、绑定、数据与部署；系统分层见 `docs/architecture/overview.md`，骨架见 `../README.md`。
-> 依据：`wrangler.toml`；`src/index.js`、`src/app.js`、`src/gate.js`、`src/router.js`、`src/rpc/space-verifier.js`、`src/core/d1-state.js`；deploy.yml 的 deploy-space-core。
+> 依据：`wrangler.toml`；`src/index.js`、`src/app.js`、`src/gate.js`、`src/router.js`、`src/rpc/space-verifier.js`、`src/core/d1-state.js`、`src/api/space-audit.js`；deploy.yml 的 deploy-space-core。
 > 对账：2026-11-30（#532）
 
 ## 职责
@@ -19,7 +19,7 @@
 | `/api/ai` | 验同源、过两档限流（`AI_LIMITER` 每 IP；D1 `attempt_limit` 全站总闸，`src/core/ai-limit.js`），转 `AI_SERVICE` 的 `POST /ask`；GET 转 `GET /models` |
 | `/api/find` | 过 `FIND_LIMITER`，转 `AI_SERVICE` 的 `GET /find` |
 | `/api/geo` | 本 Worker 直接回 |
-| `/api/space-audit` | root 档；合并账号侧 su / sudo 审计（`ACCOUNT_VERIFIER.auditList`）与 D1 `audit` 的行 |
+| `/api/space-audit` | root 档；账号侧 su / sudo 审计（`ACCOUNT_VERIFIER.auditList`），新的在前最多 50 条 |
 | `/api/status` | 转 `STATUS` |
 
 | 转发（`FORWARDING`，经 `ACCOUNT`） |
@@ -58,14 +58,14 @@
 
 ## 数据与迁移
 
-D1 `styrigx-space-core`，一个绑定 `D1_SPACE`，读写都经 `src/core/d1-state.js`（只读主库，不开 read replication / session API）。表只由迁移建，代码不建表（表不存在就照常报错）。迁移账本在 `migrations/`（见 `migrations/README.md`）：`0001_baseline.sql`、`0002_drop_tempkey.sql`、`0003_drop_legacy.sql`。
+D1 `styrigx-space-core`，一个绑定 `D1_SPACE`，读写都经 `src/core/d1-state.js`（只有 `src/core/ai-limit.js` 用）（只读主库，不开 read replication / session API）。表只由迁移建，代码不建表（表不存在就照常报错）。迁移账本在 `migrations/`（见 `migrations/README.md`）：`0001_baseline.sql`、`0002_drop_tempkey.sql`、`0003_drop_legacy.sql`。
 
 ### 现状表
 
 | 表 | 用途 |
 |---|---|
 | `attempt_limit` | 计数与冷却：AI 全站总闸（`realm='ai'`，`src/core/ai-limit.js`） |
-| `audit` | 审计行，`/api/space-audit` 读（`src/core/space-audit.js`），索引 `audit_ts` |
+| `audit` | 无读写，待删（索引 `audit_ts`）。删除条件：线上 `audit` 的行全部过了 `expires_at`、代码仍无读写，下一批以新迁移 `DROP` |
 
 ## 部署
 

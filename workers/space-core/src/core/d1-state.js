@@ -1,9 +1,9 @@
 /**
  * 网关的 D1 状态原语（网关不绑 KV，状态全在 D1_SPACE）。
  * 通用原语（authDb / onAuthDb / sweepExpired / parseRecord）：按域描述对象（至少有 id、d1Binding）工作，
- * 只按形状校验（realmShape；字符串只认锁屏域的 id 'lock'）。AI 全站总闸（ai-limit.js）、审计（space-audit.js）经这里访问自己的表。
+ * 只按形状校验（realmShape；字符串只认锁屏域的 id 'lock'）。AI 全站总闸（ai-limit.js）经这里访问 attempt_limit。
  *
- * 读写的表只有两张：attempt_limit（AI 全站总闸）与 audit。表由迁移建（migrations/，部署前 deploy-space-core 跑），代码不建表。
+ * 读写的表只有 attempt_limit。表由迁移建（migrations/，部署前 deploy-space-core 跑），代码不建表。
  *
  * 读主库（安全读的硬性要求）：网关不开 D1 read replication，也不用 D1 session API。
  * （tests/workers/space-core/d1-state.test.mjs 扫网关源码核对：任何地方出现 session API 调用就失败。）
@@ -56,10 +56,10 @@ export async function onAuthDb(env, realm, fn) {
 
 /**
  * 顺手清掉某表某域已过期的行（尽力而为，出错吞掉；读路径本来就不认过期行）。
- * @param {any} db @param {'attempt_limit'|'audit'} table @param {string} realmId @param {number} [now]
+ * @param {any} db @param {'attempt_limit'} table @param {string} realmId @param {number} [now]
  */
 export async function sweepExpired(db, table, realmId, now) {
-  if (!/^(attempt_limit|audit)$/.test(table)) throw new Error('sweep: bad table ' + table);
+  if (table !== 'attempt_limit') throw new Error('sweep: bad table ' + table);
   try {
     await db.prepare('DELETE FROM ' + table + ' WHERE realm = ? AND expires_at <= ?').bind(realmId, now || Date.now()).run();
   } catch (e) {}

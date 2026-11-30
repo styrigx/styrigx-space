@@ -100,16 +100,16 @@ test('绑定按域：网关只有锁屏域，只经 D1_SPACE；account / root / 
   for (const bad of ['account', 'root', { id: 'app' }, { id: 'account', d1Binding: 'D1_SPACE' }]) {
     assert.throws(() => realmOf(bad), /bad realm/, JSON.stringify(bad));
   }
-  for (const t of ['epoch', 'device']) await assert.rejects(sweepExpired(lockDb, t, 'lock'), /bad table/, t);
+  for (const t of ['epoch', 'device', 'audit']) await assert.rejects(sweepExpired(lockDb, t, 'lock'), /bad table/, t);
 });
 
 test('没有 KV：env 里的 KV 碰一下就抛错，D1 读写照常', async () => {
   const touched = [];
   const db = makeAuthD1();
   const env = { ...envOf(db), KV_LOCK_DOOR: forbiddenKV('KV_LOCK_DOOR', touched), KV_ACCOUNT_LOGIN: forbiddenKV('KV_ACCOUNT_LOGIN', touched) };
-  await onAuthDb(env, REALM_LOCK, (d) => d.prepare("INSERT INTO audit (realm, id, ts, ip_prefix, ok, expires_at) VALUES ('lock', 'a1', 1, '1.2.3', 1, 9e15)").run());
-  await onAuthDb(env, REALM_LOCK, (d) => sweepExpired(d, 'audit', 'lock', 2));
-  assert.equal(db.raw.prepare('SELECT COUNT(*) AS n FROM audit').get().n, 1, '没过期的不清');
+  await onAuthDb(env, REALM_LOCK, (d) => d.prepare("INSERT INTO attempt_limit (realm, kind, bucket, count, expires_at) VALUES ('lock', 'k', 'b', 1, 9e15)").run());
+  await onAuthDb(env, REALM_LOCK, (d) => sweepExpired(d, 'attempt_limit', 'lock', 2));
+  assert.equal(db.raw.prepare('SELECT COUNT(*) AS n FROM attempt_limit').get().n, 1, '没过期的不清');
   assert.deepEqual(touched, []);
 });
 
