@@ -2,7 +2,7 @@
 
 > 范围：本 Worker 现在的职责、入口、路由、绑定、数据与部署；各产品的页面见 `space/web/`，骨架见 `../README.md`。
 > 依据：`wrangler.toml`；`src/index.js`、`src/app.js`、各产品的 `routes.js`、`src/rpc/*.js`、`src/curio/rpc/reader.js`、`src/music/janitor.js`；deploy.yml 的 deploy-atlas-core。
-> 对账：2026-11-30（#PR）
+> 对账：2026-11-30（#534）
 
 ## 职责
 

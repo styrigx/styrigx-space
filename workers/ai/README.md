@@ -2,7 +2,7 @@
 
 > 范围：本 Worker 现在的职责、入口、路由、绑定、钥匙、数据与部署；模型选择的决定见 `docs/decisions/ADR-0004-ai-models.md`，骨架见 `../README.md`。
 > 依据：`wrangler.toml`；`src/index.js`、`src/router.js`、`src/api/*.js`、`src/core/*.js`、`src/rpc/hourly-job.js`；deploy.yml 的 deploy-ai-worker。
-> 对账：2026-11-30（#PR）
+> 对账：2026-11-30（#534）
 
 ## 职责
 
