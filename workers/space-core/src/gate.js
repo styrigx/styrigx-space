@@ -1,13 +1,11 @@
 /**
- * @fileoverview 网关的访问关口（L1）：谁能进来、页面拿到什么会话标记。2026-11-02 Worker 骨架统一时由四个文件合成：
- * 原 functions/_middleware.js（主站关口）、src/subsites.js（图志关口）、functions/_kernel/html.js（HTML 会话标记）、
- * gate.js（公开页清单）。v5 S3（整站放开）起：页面一律公开，接口按一张访问表 ROUTE_ACCESS 决定要不要进站会话，
- * 主站和子站同一个放行函数 admit；不再 302 到锁屏、不再给锁屏态瘦身页面、没有路径白名单。
+ * @fileoverview 网关的访问关口（L1）：谁能进来、页面拿到什么会话标记（主站关口、子站关口、HTML 会话标记、访问表）。
+ * 页面一律公开，接口按一张访问表 ROUTE_ACCESS 决定要不要 v6 会话；主站和子站同一个放行函数 admit。
  *
  * 调用点（src/app.js）：
- * - 子站 styrigx.com/blog/ /curio/ /daymark/ /music/ /games/ /book/：handleSubsite(request, env, origin)（合并 PR3 起按路径前缀）
+ * - 子站 styrigx.com/blog/ /curio/ /daymark/ /music/ /games/ /book/：handleSubsite(request, env, origin)（按路径前缀）
  * - 主站 styrigx.com 其余路径：onRequest(context)（域名、会话、访问表、no-store），放行后 context.next() 交给 router.js
- * v6 P4 起分享链接（/s/<码>、/api/share）删除（定稿 §二第 19 行），进站会话删除（§十二第 105 行），只认 v6 会话。
+ * 会话只认 v6 会话（core/identity-admit.js）。
  * 只 import core/、lib/，不 import router / app / api。
  */
 import { withNoStore, json, apiError } from './lib/http.js';
@@ -70,7 +68,7 @@ export const ACCESS = Object.freeze({ PUBLIC: 'public', ENTRY: 'entry' });
  * 1. 页面和静态文件（不在 /api/ 下、也不在 /<子站>/api/ 下的路径）一律 public：整站 HTML、RSS、files-index.json、子站 index.json / sitemap 都公开。
  * 2. /api/* 和 /<子站>/api/*：只有下表逐条写出的「方法 + 路径」是 public；其余（表里没有的路径、表里路径换了方法、
  *    路径后面多一段 /x）一律 entry（fail closed）。精确匹配，从不按前缀；只把结尾一个 / 当同一条（/api/geo/ = /api/geo）。
- * 3. 表里没有路径参数（v6 P4 起分享短链 /s/:code 整套删除，定稿 §二第 19 行；/s/<码> 现在是普通页面路径，Pages 回 404）。
+ * 3. 表里没有路径参数。
  * 子站接口（/curio/api/*、/daymark/api/*、/music/api/*、/games/api/*、/book/api/*）归各自的接口 Worker，有它们自己的访问表；漏到网关时按第 2 条一律 entry。
  * /api/csp-report 在 app.js 里先于网关回答（只记日志、204），不过这张表。
  * 改这张表 = 改谁能不进站调接口：tests/workers/space-core/route-access.test.mjs 对整张表做快照，改动在评审里一眼可见。

@@ -1,6 +1,6 @@
 /**
  * @fileoverview API 公共小工具：JSON 响应、错误响应、客户端 IP、同源校验、no-store、限速分桶。
- * 站点核心 src/ 用这一份（进站 v3 L2 起分享链接也在这里）；账号 Worker 自己一份 lib/http.js。
+ * 站点核心 src/ 用这一份；账号 Worker 自己一份 lib/http.js。
  */
 
 /** /api/* 默认的缓存头（middleware 兜底加的也是这个） */

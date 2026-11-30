@@ -1,3 +1,5 @@
+-- 归档：生效 不详（最早见于 7dea46c）— 退役 2026-11-09（进站 v3 L2b，#338：旧库 styrigx-space-gateway 的 gateway 迁移合成为 workers/space-core/migrations/0001_baseline.sql，旧库删除）。
+-- 本文件只作历史，不描述现状，也不再执行。
 -- 2026-10-27：锁屏 / 账号的纪元、通行密钥、密码从 KV 搬到 D1（D1 读强一致；KV 边缘读最长约 60 秒才看到新值）。
 -- 库：styrigx-auth-gateway（正式）/ styrigx-test-preview（预览，2026-10-29 起所有 Worker 的预览共用的测试库）；绑定 D1_LOCK_AUTH / D1_ACCOUNT_AUTH / D1_ROOT_AUTH
 -- （同一个库，每个绑定只读写自己 realm 的行；恢复开关表也经 D1_LOCK_AUTH，方案 9.4 起叫 lock_reset_switch，见 0008）。其余认证状态（challenge、限速、临时钥匙、设备、审计）在 0006_auth_state.sql。

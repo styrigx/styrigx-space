@@ -136,7 +136,6 @@ export function fromOrigin(req, env) {
 /**
  * middleware 放行后的去向：转发表 → /api/* 路由表 → 回源。
  * data：middleware 的 context.data（clientContext），转发给账号时写客户端上下文头。
- * v6 P4：分享链接 /s/<码>、/api/share（原 styrigx-share）整套删除（定稿 §二第 19 行）；/s/<码> 现在是普通页面路径，回源由 Pages 回 404。
  */
 export async function route(request, env, ctx, data) {
   const fwd = await forward(request, env, data);

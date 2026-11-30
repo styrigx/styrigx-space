@@ -1,18 +1,14 @@
-# styrigx-space-core：站点核心 Worker（CI 部署；承接 styrigx.com 整站请求：v6 会话的门（问账号 Worker）+ 接口；静态资源原样回源）
-# 进站 v3 L2（2026-11-09）：原鉴权网关 styrigx-auth-gateway 改名为本 Worker（当时和 styrigx-curio-core / styrigx-daymark-core 一个模子；那两个 2026-11-14 合并进 styrigx-atlas-core），
-# 分享短链 Worker styrigx-share 曾并入本 Worker；v6 P4（定稿 v5.2 §二第 19 行）起分享短链 /s/<码>、/api/share 整套删除，进站签发也删除（§十三）。
-# 旧的两个 Worker 已于进站 v3 L3（2026-11-09）删除；L2 第一次部署时的一次性路由接管见 git 历史（PR #337）。
+# styrigx-space-core：站点核心 Worker（CI 部署）。承接 styrigx.com 整站请求：验 v6 会话（问账号 Worker）、几个主站接口、静态资源原样回源。
 #
-# 主站后端代码在本目录：src/（入口、关口、路由表、接口、内核、密钥；骨架见 workers/README.md）+ migrations/（D1 基线：进站 + 分享链接；旧迁移在 migrations-archive/ 只留史）。
-# 账号（账号密码 / 通行密钥 / 设备 / 账号会话、头像、云同步）在账号 Worker styrigx-account（workers/account）：
-# 它没有任何公开路由，/api/account、/api/prefs*、/api/avatar*、/avatar/* 由本 Worker 验门后
-# 经服务绑定 ACCOUNT 转发（src/router.js 的转发表 FORWARDING）。
+# 代码：src/（入口、关口、路由表、接口、内核；骨架见 workers/README.md）；D1 迁移账本：migrations/（现状表见 README.md「现状表」）。
+# 账号相关路径（/api/account*、/api/prefs*、/api/avatar*、/api/profile、/avatar/*）验门后经服务绑定 ACCOUNT 转给账号 Worker styrigx-account
+# （src/router.js 的转发表 FORWARDING）；账号 Worker 没有公开路由。
 # Pages 只放静态文件（配置见 space/web/wrangler.toml），本 Worker 验完会话回源取页面。
 #
 # 安全：
-# - workers_dev = false，不开 *.workers.dev 地址（它连的是正式 D1，不能有未鉴权的入口）。
-# - SGX_ENV = "production"：middleware 按生产规则执行，非 styrigx.com 的 /api 请求一律 403。
-# - v6 P4 起本 Worker 不绑 Secrets Store 私密值（见文件末尾），私密值不进仓库。
+# - workers_dev = false、preview_urls = false：不开 *.workers.dev 和预览地址（它连的是正式 D1，不能有未鉴权的入口）。
+# - SGX_ENV = "production"：非 styrigx.com 的 /api 请求一律 403。
+# - 不绑任何 Secrets Store 私密值。
 
 name = "styrigx-space-core"
 main = "src/index.js"
@@ -32,18 +28,16 @@ head_sampling_rate = 1
 # - Cloudflare 的路由规则不带 * 时要求整条 URL（含查询串）完全相等，遇到 ?lock=1、?utm=… 就不命中 → 请求直达 Pages：
 #   锁屏入口 styrigx.com/?lock=1&return=… 没有会话标记；子站页面带任意查询串不验会话直出正文。
 # - 通配后新增页面目录不会漏登记（fail closed）。静态资源（/css/ /js/ /fonts/ /fav/ /images/）也进 Worker，
-#   但在 src/app.js 第一步就原样回源，不验会话、不改响应（与以前不登记时行为一致）。
-# - 子站（合并 PR3，2026-11-03）：博客 / 奇趣 / 日刻和主站拼成一棵树，在 styrigx.com 的 /blog/ /curio/ /daymark/ 下，
-#   由本 Worker 按路径前缀验会话（src/gate.js 子站关口 handleSubsite）；更具体的 styrigx.com/curio/api/*、styrigx.com/daymark/api/*
-#   归接口 Worker styrigx-atlas-core（workers/atlas-core/wrangler.toml 登记），网关这里不登记比它更具体的规则。
-# - 旧图志域名的过渡期跳转（合并 PR3 起的 301）已于 P4-3 PR-1 删除，路由不再登记；旧的 blog / daymark / curio 子域名同样不登记（不跳转）。
+#   但在 src/app.js 第一步就原样回源，不验会话、不改响应。
+# - 子站（/blog/ /curio/ /daymark/ /music/ /games/ /book/）由本 Worker 按路径前缀验会话（src/gate.js 子站关口 handleSubsite）；
+#   更具体的 styrigx.com/<子站>/api/* 归接口 Worker styrigx-atlas-core（workers/atlas-core/wrangler.toml 登记），这里不登记。
 # 注意：Pages 上已经没有后端代码，删掉路由 = 页面不验会话，不能靠删路由回滚；出问题时 revert 对应提交重新部署。
 # 部署后 deploy.yml 用 space/scripts/check/verify-core-routes.mjs 只读核对：styrigx.com/* 正好一条、归本 Worker，没有单独的短链路由。
 [[routes]]
 pattern = "styrigx.com/*"
 zone_name = "styrigx.com"
 
-# ---- 明文变量（公钥在 Secrets Store）----
+# ---- 明文变量 ----
 [vars]
 SGX_ENV = "production"
 SGX_SITE = "space"
@@ -51,10 +45,10 @@ SGX_ORIGIN = "https://styrigx.com"
 SGX_RP_ID = "styrigx.com"
 
 # ---- 服务绑定 ----
-# 账号 Worker styrigx-account（workers/account；没有公开地址，只能从这里进；方案第 1、10.1 节）：
+# 账号 Worker styrigx-account（workers/account；没有公开地址，只能从这里进）：
 # - ACCOUNT（entrypoint AccountService）：src/router.js 转发表里的路径验完门后原样转过去，只写客户端上下文头（X-Styrigx-Client-*）；身份由账号 Worker 按 v6 会话自己判
 # - ACCOUNT_VERIFIER（entrypoint AccountVerifier）：RPC admit()（v6 会话能不能走这条路由）、auditRoot()（root 特权操作留痕）、auditList()（审计卡）
-# 部署顺序：deploy.yml 里 deploy-account-worker 先于本 Worker（命名入口 PR2 已导出）。
+# 部署顺序：deploy.yml 里 deploy-account-worker 先于本 Worker。
 [[services]]
 binding = "ACCOUNT"
 service = "styrigx-account"
@@ -71,53 +65,39 @@ entrypoint = "AccountVerifier"
 binding = "STATUS"
 service = "styrigx-status"
 
-# 站内对话助手（P4-1，方案 5.3；P4-2 起 chat 的外部模型并入它，SEARCH / CHAT 绑定删除）：POST /api/ai 由 src/api/ai.js 验同源、进门、
+# 站内对话助手 styrigx-ai：POST /api/ai 由 src/api/ai.js 验同源、进门、
 # 过两档 AI 限流、写账号结论头，再转给 styrigx-ai 的 POST /ask；GET /api/ai（可选模型列表）转给 GET /models，不计限流。
 # styrigx-ai 没有公开地址（workers_dev / preview_urls 关、没有路由），唯一入口是这个绑定。
-# v5 S4：GET /api/find（关键词搜索，公开）由 src/api/find.js 过 FIND_LIMITER 后转给 styrigx-ai 的 GET /find（不调模型、不写账号结论头）。
+# GET /api/find（关键词搜索，公开）由 src/api/find.js 过 FIND_LIMITER 后转给 styrigx-ai 的 GET /find（不调模型、不写账号结论头）。
 # 部署顺序：deploy.yml 里 deploy-ai-worker 先于本 Worker。
 [[services]]
 binding = "AI_SERVICE"
 service = "styrigx-ai"
 
-# ---- 限流（Workers Rate Limiting，2026-10-28）----
-# 计数在边缘，不占存储、不收费。namespace_id 是本账号内自定的整数，别的 Worker 不要复用。
-# v6 P4：无会话写接口的总限流 ANON_LIMITER（2801，锁屏 / 重置 / 分享进门的 POST）随进站接口删除；2801 不再复用。
+# ---- 限流（Workers Rate Limiting）----
+# 计数在边缘，不占存储、不收费。namespace_id 是本账号内自定的整数，别的 Worker 不要复用；用过的号一律不复用。
 
-# /api/ai 第一档：每 IP 每 60 秒 6 次（P4-1，方案 5.6）；超了 429 cooldown。代码见 core/ai-limit.js（绑定缺失时放行）。
-# 单独的 namespace，不和 ANON_LIMITER 共用（共用会让 AI 请求挤占锁屏接口的配额）。
+# /api/ai 第一档：每 IP 每 60 秒 6 次；超了 429 cooldown。代码见 core/ai-limit.js（绑定缺失时放行）。
 # 第二档全站总闸每分钟 60 次不用 Rate Limiting（它按机房计数），走 D1_SPACE 的 attempt_limit（realm='ai'），见 core/ai-limit.js。
 [[ratelimits]]
 name = "AI_LIMITER"
 namespace_id = "2802"
 simple = { limit = 6, period = 60 }
 
-# /api/find（v5 S4 关键词搜索，访客也能用）：每 IP 每 60 秒 10 次；超了 429 cooldown。代码见 core/find-limit.js（绑定缺失 / 出错时放行）。
-# 自己的 namespace，不和 ANON_LIMITER / AI_LIMITER 共用；跳过上一个号（P4-1 已删的 AI 全站总闸用过，tests/workers/space-core/ai-api.test.mjs 核对它不再出现）。
+# /api/find（关键词搜索，访客也能用）：每 IP 每 60 秒 10 次；超了 429 cooldown。代码见 core/find-limit.js（绑定缺失 / 出错时放行）。
 [[ratelimits]]
 name = "FIND_LIMITER"
 namespace_id = "2804"
 simple = { limit = 10, period = 60 }
 
 # ---- 数据绑定（正式 D1）----
-# 进站 v3 L2b（2026-11-09）：新库 styrigx-space-core（2026-11-14 同名重建到 WNAM：38082c1c-…），一套迁移（migrations/，起点 0001_baseline.sql）、一张迁移记录表 d1_migrations_core、
-# 一个绑定 D1_SPACE（L2 的第二个绑定 D1_SHARE_LINK 并掉）。数据由 L2b 的一次性搬迁（d1-cutover，见 git 历史 PR #338）从旧库原样搬来；
-# 旧库已于 L3（2026-11-09）删除。监测表在自己的库 styrigx-status（workers/status/wrangler.toml），本 Worker 不碰。
-# 进站的认证状态全部在 D1（强一致），不绑定任何 KV。
-# - 进站的行（realm='lock'：纪元、解锁密码 / 通行密钥、user handle、challenge、输错计数、审计）和 lock_reset_switch；
-#   AI 全站总闸（attempt_limit realm='ai'，core/ai-limit.js）。
-# - 分享链接 share_link + share_fail（原 styrigx-share）：v6 P4 起代码不再读写，删表 SQL 在 docs/architecture/archive/ops/（手动执行，不进 migrations/）。
-# 迁移（0001_baseline.sql + v5 收尾 0002_drop_tempkey.sql：删 tempkey 表、share_link.key_id 列）由 deploy.yml 的 deploy-space-core 自己跑（token styrigx-space-core-deploy 有 D1 编辑）：
+# D1 styrigx-space-core（WNAM），一个绑定 D1_SPACE。读写的表只有 attempt_limit（AI 全站总闸）与 audit（审计），见 README.md「现状表」。
+# 表只由迁移建（migrations/ 是执行账本），代码不建表。deploy.yml 的 deploy-space-core 部署前跑：
 #   cd workers/space-core && wrangler d1 migrations apply D1_SPACE --remote
-# 代码兜底建表（src/core/d1-state.js SCHEMA，遇到「no such table」时按同一份语句建，幂等）保留；分享链接不兜底（表只由迁移建）。
-# 安全读（纪元、吊销、challenge、计数、分享链接状态）只读主库：代码不开 read replication / withSession。
+# （token styrigx-space-core-deploy 有 D1 编辑）。只读主库：代码不开 read replication / withSession。不绑 KV。
 [[d1_databases]]
 binding = "D1_SPACE"
 database_name = "styrigx-space-core"
 database_id = "38082c1c-9619-4461-9cd4-a9820bf0e784"
 migrations_dir = "migrations"
 migrations_table = "d1_migrations_core"
-
-# ---- 密钥：v6 P4（定稿 v5.2 §十三）起本 Worker 不绑任何 Secrets Store 私密值 ----
-# 进站签发删除：SGX_SPACE_PRIVATE / SGX_SPACE_PUBLIC（进站票签名对）、SGX_SPACE_RECOVERY_KEY（旧恢复钥匙）、SGX_SPACE_PASSWORD_PEPPER（旧 pepper）
-# 的绑定一并删（Secrets Store 里的值不在本 PR 处理）。身份只由账号 Worker styrigx-account 签发（SGX_ACCOUNT_*）。

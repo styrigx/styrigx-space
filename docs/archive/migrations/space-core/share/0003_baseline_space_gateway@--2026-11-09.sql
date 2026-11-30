@@ -1,4 +1,8 @@
--- 分享短链（2026-10-24）：D1 styrigx-share（分享短链 Worker styrigx-share，workers/share）。
+-- 归档：生效 不详（最早见于 7dea46c）— 退役 2026-11-09（进站 v3 L2b，#338：旧库 styrigx-space-gateway 的 share 迁移合成为 workers/space-core/migrations/0001_baseline.sql，旧库删除）。
+-- 本文件只作历史，不描述现状，也不再执行。
+-- 分享短链 styrigx-share 的基线表结构（2026-11 D1 合库）：库 styrigx-space-gateway（主站数据统一进这一个库），迁移记录表 d1_migrations_share。
+-- 等于旧库 styrigx-share 跑完 migrations-archive/0001–0002 后的表结构；只建表建索引，不放数据、不删数据
+-- （存量行由 .github/workflows/d1-cutover.yml 从旧库 styrigx-share 原样搬来，表名不变）。
 -- share_link：一条短链一行。code = /s/<码> 里的 22 位码（只有管理员能经 /api/share 读到）；
 --   session_sec = 0 普通短链，> 0 带临时会话（key_id = 网关签的短链钥匙 id，钥匙和会话只在网关）；
 --   revoked_at 非空 = 已作废；opens / last_open_at = 被打开的次数和最近一次（算访客会话还剩多久）。

@@ -1712,13 +1712,14 @@ jobs:
           out=$(npx --yes "wrangler@$WRANGLER_VERSION" d1 execute D1_SPACE --remote --json --command "SELECT 'core:' || name AS n FROM d1_migrations_core UNION ALL SELECT 'table:' || name FROM sqlite_master WHERE type = 'table'")
           echo "$out"
           ok=0
-          # v6 P4 收尾：只要求运行时读写的 attempt_limit / audit；旧进站 8 张表不再要求（建表语句已删，部署绿后 docs/architecture/archive/ops/v6-p4-drop-space-legacy.sql drop）
-          for need in '"core:0001_baseline.sql"' '"table:attempt_limit"' '"table:audit"' '"core:0002_drop_tempkey.sql"'; do
+          # 账本三份都执行过、运行时的两张表在（migrations/README.md：现状表见 workers/space-core/README.md）
+          for need in '"core:0001_baseline.sql"' '"core:0002_drop_tempkey.sql"' '"core:0003_drop_legacy.sql"' '"table:attempt_limit"' '"table:audit"'; do
             if ! printf '%s' "$out" | grep -q "$need"; then echo "::error::D1 styrigx-space-core 里没有 $need"; ok=1; fi
           done
-          # share_link / share_fail 不再要求（v6 P4 分享短链删除；生产库已按 docs/architecture/archive/ops/v6-p4-drop-share.sql drop）
-          # v5 收尾 0002_drop_tempkey.sql：临时钥匙表应已删
-          if printf '%s' "$out" | grep -q '"table:tempkey"'; then echo "::error::D1 styrigx-space-core 里还有 tempkey 表"; ok=1; fi
+          # 账本终态之外的表不该在（0002、0003 删掉的）
+          for gone in tempkey epoch passkey password kv_migration user_handle challenge device lock_reset_switch share_link share_fail; do
+            if printf '%s' "$out" | grep -q "\"table:$gone\""; then echo "::error::D1 styrigx-space-core 里还有 $gone 表"; ok=1; fi
+          done
           exit $ok
 
       - name: Record live Worker version (rollback target)
