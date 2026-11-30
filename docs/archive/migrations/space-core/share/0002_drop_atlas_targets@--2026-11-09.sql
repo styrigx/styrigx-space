@@ -1,3 +1,5 @@
+-- 归档：生效 不详（最早见于 7dea46c）— 退役 2026-11-09（进站 v3 L2b，#338：旧库 styrigx-space-gateway 的 share 迁移合成为 workers/space-core/migrations/0001_baseline.sql，旧库删除）。
+-- 本文件只作历史，不描述现状，也不再执行。
 -- 旧图志域名 atlas.styrigx.com 下线（2026-11，Gray 批准「删 清干净」）：短链目标白名单只剩 styrigx.com（src/lib/links.js TARGET_HOSTS），
 -- 指向 atlas.styrigx.com 的存量短链点开时已经只走失败响应，这里把它们删掉，列表里也不再出现。
 -- 带会话的短链在网关还有一把短链钥匙（不进临时钥匙列表）：短链行删了，就没有入口能再用这把钥匙换会话，钥匙到期后自然失效；

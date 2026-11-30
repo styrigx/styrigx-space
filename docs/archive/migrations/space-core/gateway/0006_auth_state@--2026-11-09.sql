@@ -1,3 +1,5 @@
+-- 归档：生效 不详（最早见于 7dea46c）— 退役 2026-11-09（进站 v3 L2b，#338：旧库 styrigx-space-gateway 的 gateway 迁移合成为 workers/space-core/migrations/0001_baseline.sql，旧库删除）。
+-- 本文件只作历史，不描述现状，也不再执行。
 -- 2026-10-27：网关其余认证状态从 KV 搬到 D1 styrigx-auth-gateway（同 0005：绑定 D1_LOCK_AUTH / D1_ACCOUNT_AUTH / D1_ROOT_AUTH，同一个库）。
 -- 按访问模式放：单次使用的 challenge 用 DELETE ... RETURNING 原子消费；计数用原子 UPSERT（count = count + 1）；
 -- 吊销（临时钥匙、设备）写完下一个请求就生效。KV 的 TTL 换成 expires_at 列（毫秒）：过期行读时一律不认，写入时顺手清掉。

@@ -1,3 +1,5 @@
+-- 归档：生效 不详（最早见于 7dea46c）— 退役 2026-11-09（进站 v3 L2b，#338：旧库 styrigx-space-gateway 的 gateway 迁移合成为 workers/space-core/migrations/0001_baseline.sql，旧库删除）。
+-- 本文件只作历史，不描述现状，也不再执行。
 -- 2026-10-29 账号拆分 PR2：user_handle 增加 legacy_handle 列（预览共库兼容；Sloan 确认）。
 -- 为什么在网关这边加：预览里网关和账号共用一个测试库 styrigx-test-preview，CI「Apply D1 migrations to preview」先跑网关迁移（本目录），
 -- 再跑账号的 workers/account/migrations/0003_account_auth.sql。0003 的 CREATE TABLE IF NOT EXISTS user_handle 遇到网关 0006 建好的表会跳过，
