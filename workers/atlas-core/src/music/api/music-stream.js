@@ -4,7 +4,7 @@
 // 支持单段 Range（拖进度）：bytes=a-b / a- / -n → 206 + Content-Range；没有 Range → 200 整个文件；Range 不合法 → 416。
 // 缓存头只在这里定（STREAM_HEADERS）：Cache-Control: private, no-store + CDN-Cache-Control: no-store（浏览器、边缘都不留，令牌过期 / 回锁后不能再放）；Accept-Ranges: bytes；类型按上传时的 Content-Type + nosniff。
 import { err, methodNotAllowed } from '../../curio/api/_lib.js';
-import { ensureMusicSchema, trackForToken, parseRange } from '../../curio/api/_music.js';
+import { trackForToken, parseRange } from '../../curio/api/_music.js';
 
 /** 每个回答（200 / 206 / 416 / HEAD）都带的头：不缓存（浏览器和边缘）、按字节取、类型不猜 */
 const STREAM_HEADERS = Object.freeze({ 'Accept-Ranges': 'bytes', 'Cache-Control': 'private, no-store', 'CDN-Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
@@ -14,7 +14,6 @@ async function serve(context, head) {
   if (!env || !env.D1_MUSIC || !env.R2_MUSIC) return err('server', 503);
   const sp = new URL(request.url).searchParams;
   const id = Number(sp.get('id') || '');
-  await ensureMusicSchema(env.D1_MUSIC);
   const t = Number.isInteger(id) && id > 0 ? await trackForToken(env.D1_MUSIC, sp.get('t') || '', id, Date.now()) : null;
   if (!t || !t.key) return err('token', 403);
   let size = Number(t.size) || 0;

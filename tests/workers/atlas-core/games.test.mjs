@@ -8,6 +8,7 @@
 // - 只收 game.*（device.* → 400 bad-op）；只回游戏，不回设备
 // - 私密：看不到私密（没有 games-use）的拿不到私密游戏、私密游戏的封面 404
 // SQL 用 node:sqlite 真跑（CI 用 Node 22）。运行：node --test tests/workers/atlas-core/games.test.mjs
+import { migratedDb } from './_atlas-d1.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
@@ -23,7 +24,7 @@ const GR = await import(SRC + '/games/routes.js');
 const IT = await import(SRC + '/curio/api/_items.js');
 const PH = await import(SRC + '/curio/api/_photo.js');
 
-function makeD1(db = new DatabaseSync(':memory:')) {
+function makeD1(db = migratedDb()) {
   const isRead = (sql) => /^\s*SELECT/i.test(sql);
   const runIt = (sql, args) => { const r = db.prepare(sql).run(...args); return { meta: { changes: Number(r.changes), last_row_id: Number(r.lastInsertRowid) } }; };
   const stmt = (sql, args = []) => ({

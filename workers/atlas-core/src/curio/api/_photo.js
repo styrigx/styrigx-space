@@ -12,7 +12,7 @@
 import { err, json } from './_lib.js';
 import { privateNotFound } from '../../common/visibility.js';
 import { guardWrite } from './_write.js';
-import { ensureItemSchema, KINDS, itemDb } from './_items.js';
+import { KINDS, itemDb } from './_items.js';
 import { etagMatches, etagOf, imageResponse, notModified, sniffImage } from './_image.js';
 
 export const PHOTO_MAX_BYTES = 3 * 1024 * 1024;
@@ -26,7 +26,6 @@ function photoDb(env, kind) {
   return itemDb(env, kind);
 }
 async function ensureKind(db) {
-  await ensureItemSchema(db);
 }
 
 /**

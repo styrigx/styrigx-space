@@ -6,7 +6,7 @@
 //   歌单 / 封面 public（GET /api/music 只回元数据：专辑名、艺术家、年份、有没有封面、曲目号 / 名 / 时长；没有任何音频地址、R2 key、令牌）；
 //   听 entry（music-use：POST /api/music-play 签令牌、GET /api/music-stream 取音频）；
 //   上传 / 管理 music（music-manage，组权限 v1.1 §六；听 = music-use）。写另要同源（403 origin）。
-// 表（D1 styrigx-atlas-core，绑定 D1_MUSIC；迁移 migrations/0001_curio.sql，MUSIC_SCHEMA 只兜底全新的库，两边一致，测试核对）：
+// 表（D1 styrigx-atlas-core，绑定 D1_MUSIC；表只由迁移建，现状表见 workers/atlas-core/README.md）：
 //   music_albums  专辑：名、艺术家、年份、封面（R2_MUSIC 的 key）、排序
 //   music_tracks  曲目：专辑、曲序、名、时长（秒）、音频（R2_MUSIC 的 key、类型、字节数）、可选歌词 LRC
 //   music_artists 歌手（M1 起写）：名字 UNIQUE；专辑 / 曲目的 artist_id 指向它（0 = 没有歌手）。按名字对上：去掉首尾空格后完全一致，不做繁简 / 大小写合并；
@@ -23,17 +23,6 @@
 // 不进全站搜索索引 / AI 召回、不进站点地图（search-index.js 不读这些表；页面 noindex）。
 import { err, isSameOrigin } from './_lib.js';
 
-export const MUSIC_SCHEMA = [
-  "CREATE TABLE IF NOT EXISTS music_albums (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, artist TEXT NOT NULL DEFAULT '', year INTEGER NOT NULL DEFAULT 0, cover TEXT NOT NULL DEFAULT '', pos INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL DEFAULT 0, kind TEXT NOT NULL DEFAULT 'album' CHECK (kind IN ('album', 'single')), artist_id INTEGER NOT NULL DEFAULT 0)",
-  "CREATE TABLE IF NOT EXISTS music_tracks (id INTEGER PRIMARY KEY AUTOINCREMENT, album_id INTEGER NOT NULL, no INTEGER NOT NULL DEFAULT 0, title TEXT NOT NULL, duration INTEGER NOT NULL DEFAULT 0, r2_key TEXT NOT NULL DEFAULT '', type TEXT NOT NULL DEFAULT '', size INTEGER NOT NULL DEFAULT 0, lrc TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL DEFAULT 0, artist_id INTEGER NOT NULL DEFAULT 0)",
-  'CREATE INDEX IF NOT EXISTS music_tracks_album ON music_tracks (album_id, no, id)',
-  'CREATE TABLE IF NOT EXISTS music_tokens (token TEXT PRIMARY KEY, album_id INTEGER NOT NULL, expires_at INTEGER NOT NULL)',
-  'CREATE INDEX IF NOT EXISTS music_tokens_exp ON music_tokens (expires_at)',
-  "CREATE TABLE IF NOT EXISTS music_artists (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE, avatar TEXT NOT NULL DEFAULT '', bio TEXT NOT NULL DEFAULT '', style TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL DEFAULT 0)",
-  'CREATE INDEX IF NOT EXISTS music_albums_kind ON music_albums (kind, pos, id)',
-  'CREATE INDEX IF NOT EXISTS music_albums_artist ON music_albums (artist_id)',
-  'CREATE INDEX IF NOT EXISTS music_tracks_artist ON music_tracks (artist_id)',
-];
 
 /**
  * 上限（音乐分层方案 v1.13）：专辑 100 张、单曲 500 首，按 music_albums.kind 分开算；每张专辑 200 首；名字 / 艺术家 120 字；歌词 60000 字；
@@ -56,13 +45,6 @@ export function musicOrigin(context) {
   return isSameOrigin(context.request) ? null : err('origin', 403);
 }
 
-const schemaDone = new WeakSet();
-/** 建表（幂等） @param {any} db */
-export async function ensureMusicSchema(db) {
-  if (schemaDone.has(db)) return;
-  await db.batch(MUSIC_SCHEMA.map((s) => db.prepare(s)));
-  schemaDone.add(db);
-}
 
 function line(v, max) {
   if (typeof v !== 'string') return '';

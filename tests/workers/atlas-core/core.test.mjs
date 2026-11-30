@@ -1,8 +1,7 @@
 // styrigx-atlas-core（workers/atlas-core，Atlas 后端合并 PR1，2026-11-14）：
 // - 旧 workers/curio-core、workers/daymark-core 2026-11-14 下线后删目录；两边业务用例迁到本目录 curio*.test.mjs / daymark*.test.mjs
 // - 分流：/curio/api/* 交奇趣、/daymark/api/* 交日刻、其他 404；两边真跑在同一个 SQLite 库上（同一个 D1）
-// - 迁移 0001_curio + 0002_daymark + 0003_book，再跑奇趣重组 PR 3 的手动 SQL docs/ops/2026-11-23-drop-devices-movies.sql（删 devices、movies），
-//   结构 = 代码里的建表语句（SCHEMA / ITEM_SCHEMA / MUSIC_SCHEMA、日刻 SCHEMA、书库 BOOK_SCHEMA），不含种子数据；那份 SQL 不在 migrations/ 里（deploy.yml 会自动跑 migrations/）
+// - 迁移账本 0001–0004 跑完的表清单 == workers/atlas-core/README.md「现状表」；代码不建表
 // - HourlyJob：先奇趣后日刻，一边失败不拖另一边
 // - wrangler.toml：挂 /curio/api/*、/daymark/api/*，不开 workers.dev、无 Cron；绑定名沿用旧两个 Worker 的，D1 / R2 各只一个
 // 运行：node --test tests/workers/atlas-core/*.test.mjs（CI 用 Node 22，node:sqlite）
@@ -31,33 +30,27 @@ function schemaOf(files) {
 }
 const mig = (w) => readdirSync(REPO + '/workers/' + w + '/migrations').filter((n) => n.endsWith('.sql')).sort().map((n) => REPO + '/workers/' + w + '/migrations/' + n);
 
-/* 奇趣重组 PR 3：删设备、电影两张表的 SQL（手动执行，Gray 批了才跑；见文件注释） */
-const DROP_SQL = REPO + '/docs/ops/2026-11-23-drop-devices-movies.sql';
 
-test('迁移：只有 0001_curio + 0002_daymark + 0003_book（书库）；再跑 docs/ops 删表 SQL 后结构 = 代码里的建表语句（不含种子）', async () => {
+test('迁移账本：0001_curio + 0002_daymark + 0003_book + 0004_drop_legacy；空库终态 == README「现状表」；代码不建表', async () => {
   const atlas = mig('atlas-core');
-  assert.deepEqual(atlas.map((f) => path.basename(f)), ['0001_curio.sql', '0002_daymark.sql', '0003_book.sql']);
-  for (const f of atlas) assert.doesNotMatch(readFileSync(f, 'utf8'), /\bDROP\s+TABLE\b/i, path.basename(f) + '：删表不放 migrations/');
-  const C = A + '/src/curio/api/';
-  const code = [
-    ...(await import(C + '_store.js')).SCHEMA, ...(await import(C + '_items.js')).ITEM_SCHEMA,
-    ...(await import(C + '_music.js')).MUSIC_SCHEMA,
-    ...(await import(A + '/src/daymark/api/_quotes.js')).SCHEMA,
-    ...(await import(A + '/src/book/api/_lib.js')).BOOK_SCHEMA,
-  ];
-  const db = new DatabaseSync(':memory:');
-  for (const s of code) db.exec(s);
-  const fromCode = Object.fromEntries(db.prepare("SELECT type, name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY type, name").all()
-    .map((r) => [r.type + ' ' + r.name, String(r.sql).replace(/\s+/g, ' ').replace(/IF NOT EXISTS /g, '').replace(/\( /g, '(').replace(/ (?=[),])/g, '')]));
-  assert.deepEqual(schemaOf([...atlas, DROP_SQL]), fromCode);
-  /* 删表 SQL 只做三件事：DROP devices、DROP movies、games.device_id 清零（列留着） */
-  const drop = readFileSync(DROP_SQL, 'utf8').split('\n').filter((l) => l.trim() && !l.trim().startsWith('--'));
-  assert.deepEqual(drop, ['DROP TABLE IF EXISTS devices;', 'DROP TABLE IF EXISTS movies;', 'UPDATE games SET device_id = 0;']);
-  for (const t of ['table book_items', 'table book_progress', 'table book_upload_sessions']) assert.ok(t in fromCode, t + '：书库三张表都带 book_ 前缀');
-  assert.ok('table games' in fromCode && /device_id/.test(fromCode['table games']), 'games.device_id 列留着');
-  for (const t of ['table devices', 'table movies']) assert.equal(t in fromCode, false, t);
-  /* 只有结构：新库建出来是空的，数据 2026-11-14 从旧库拷入 */
+  assert.deepEqual(atlas.map((f) => path.basename(f)), ['0001_curio.sql', '0002_daymark.sql', '0003_book.sql', '0004_drop_legacy.sql']);
+  /* 0004 只删线上早已手工删掉的两张表（docs/ops/2026-11-23-drop-devices-movies.sql） */
+  const drop = readFileSync(atlas[3], 'utf8').split('\n').filter((l) => l.trim() && !l.trim().startsWith('--'));
+  assert.deepEqual(drop, ['DROP TABLE IF EXISTS devices;', 'DROP TABLE IF EXISTS movies;']);
+  const fresh = schemaOf(atlas);
+  const tables = Object.keys(fresh).filter((k) => k.startsWith('table ')).map((k) => k.slice(6)).sort();
+  const md = readFileSync(A + '/README.md', 'utf8');
+  const sec = md.split(/^#{2,3} /m).find((x) => x.startsWith('现状表'));
+  assert.ok(sec, 'README 有「现状表」');
+  const listed = sec.split('\n').filter((l) => /^\| `[a-z_]+` \|/.test(l)).map((l) => /^\| `([a-z_]+)`/.exec(l)[1]).sort();
+  assert.deepEqual(listed, tables);
+  for (const t of ['devices', 'movies']) assert.ok(!tables.includes(t), t);
+  assert.ok(/device_id/.test(fresh['table games']), 'games.device_id 列留着');
+  /* 只有结构，不放数据 */
   for (const f of atlas) assert.doesNotMatch(readFileSync(f, 'utf8'), /\bINSERT\b/i, path.basename(f));
+  /* 代码不建表 */
+  const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(d + '/' + e.name) : e.name.endsWith('.js') ? [d + '/' + e.name] : []);
+  for (const f of walk(A + '/src')) assert.doesNotMatch(readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, ''), /\bCREATE\s+(TABLE|INDEX)\b/i, f);
 });
 
 /** node:sqlite 包成 D1 的样子（同 daymark.test.mjs） */

@@ -5,6 +5,7 @@
 // - Cron scheduled 重建；KV / D1 出错只打日志，接口照常返回
 // SQL 用 node:sqlite 真跑（CI 用 Node 22）。
 // 运行：node --test tests/workers/search-index.test.mjs
+import { migratedDb } from './_atlas-d1.mjs';
 import '../account/_cf-workers.mjs'; /* cloudflare:workers 替身：index.js 再导出 HourlyJob（WorkerEntrypoint） */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -20,7 +21,7 @@ const worker = (await import(W + '/index.js')).default;
 const S = await import(W + '/search-index.js');
 
 /** node:sqlite 包成 D1 的样子（同 core.test.mjs） */
-function makeD1(db = new DatabaseSync(':memory:')) {
+function makeD1(db = migratedDb()) {
   const stmt = (sql, args = []) => ({
     bind: (...a) => stmt(sql, a),
     run: async () => ({ meta: { changes: Number(db.prepare(sql).run(...args).changes) } }),

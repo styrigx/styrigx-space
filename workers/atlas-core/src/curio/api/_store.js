@@ -1,7 +1,7 @@
 // workers/atlas-core/src/curio/api/_store.js
 // 奇趣的数据层：表结构、校验、读写。下划线开头：不是接口（路由表见 src/routes.js）。
 //
-// 表（D1 styrigx-atlas-core，迁移 migrations/0001_curio.sql，代码里的 CREATE TABLE IF NOT EXISTS 只兜底全新的库）：
+// 表（D1 styrigx-atlas-core；表只由迁移建，现状表见 workers/atlas-core/README.md）：
 //   cats    分类：id、中英文名、是否私密、排序
 //   links   收藏：id、所属分类、网址、中英文名、中英文简介、图标网址、是否私密、排序、时间
 //   imports 导入记录：每次导入的原始文件存在 R2（imports/<时间>-<哈希>.html），这里记 key 和结果
@@ -11,13 +11,6 @@
 
 import { filterPrivate } from '../../common/visibility.js';
 
-export const SCHEMA = [
-  "CREATE TABLE IF NOT EXISTS cats (id INTEGER PRIMARY KEY AUTOINCREMENT, name_zh TEXT NOT NULL DEFAULT '', name_en TEXT NOT NULL DEFAULT '', private INTEGER NOT NULL DEFAULT 0, pos INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL DEFAULT 0)",
-  "CREATE TABLE IF NOT EXISTS links (id INTEGER PRIMARY KEY AUTOINCREMENT, cat_id INTEGER NOT NULL, url TEXT NOT NULL, name_zh TEXT NOT NULL DEFAULT '', name_en TEXT NOT NULL DEFAULT '', desc_zh TEXT NOT NULL DEFAULT '', desc_en TEXT NOT NULL DEFAULT '', icon TEXT NOT NULL DEFAULT '', private INTEGER NOT NULL DEFAULT 0, pos INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL DEFAULT 0)",
-  'CREATE INDEX IF NOT EXISTS links_cat ON links (cat_id, pos)',
-  'CREATE INDEX IF NOT EXISTS links_url ON links (url)',
-  "CREATE TABLE IF NOT EXISTS imports (id INTEGER PRIMARY KEY AUTOINCREMENT, r2_key TEXT NOT NULL, bytes INTEGER NOT NULL DEFAULT 0, found INTEGER NOT NULL DEFAULT 0, added INTEGER NOT NULL DEFAULT 0, skipped INTEGER NOT NULL DEFAULT 0, cats_added INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL DEFAULT 0)",
-];
 
 /** 上限：分类 200、收藏 5000、名字 80 字、简介 160 字、网址 2048 字符 */
 export const LIMITS = { cats: 200, links: 5000, name: 80, desc: 160, url: 2048 };
@@ -155,15 +148,6 @@ export function parseOp(b) {
   }
 }
 
-/** 同一个 Worker 实例里建过表就不再建（每个 db 对象记一次） */
-const schemaDone = new WeakSet();
-
-/** 建表（幂等） */
-export async function ensureSchema(db) {
-  if (schemaDone.has(db)) return;
-  await db.batch(SCHEMA.map((s) => db.prepare(s)));
-  schemaDone.add(db);
-}
 
 /**
  * 读全部收藏，组成 [{id, name:{zh,en}, private, links:[{id,url,name,desc,icon,private}]}]。

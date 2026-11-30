@@ -7,7 +7,7 @@
 // - 只删上传超过 1 小时的：上传是「先写 R2、再改 D1」，刚写进去的可能还没登记。
 // - D1 读不到（表不在、库出错）就整轮不删：宁可留残余，不能误删。
 // - 只碰 photos/game/；photos/device/、photos/movie/（待手动删）、icons/、imports/（导入备份）不动。
-import { ensureItemSchema, KINDS } from './api/_items.js';
+import { KINDS } from './api/_items.js';
 
 export const SWEEP_PREFIX = 'photos/game/';
 export const SWEEP_UTC_HOUR = 19;
@@ -29,7 +29,6 @@ export async function sweepPhotos(env, now = Date.now()) {
   const used = new Set();
   try {
     /* 只读 games.cover（KINDS 只剩 game；表没建过先建上，不然 SQL 报错整轮不删） */
-    await ensureItemSchema(env.D1_GAMES);
     const sql = Object.values(KINDS)
       .map((K) => `SELECT ${K.photo} AS k FROM ${K.table} WHERE ${K.photo} <> ''`)
       .join(' UNION ALL ');

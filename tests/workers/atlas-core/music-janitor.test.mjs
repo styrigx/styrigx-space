@@ -5,6 +5,7 @@
 // - 缺音频的曲目只报不删；D1 读不到整轮不删；R2 列不到只少报缺音频
 // - 只在清扫时段（UTC 19 点）随每小时任务跑
 // 运行：node --test tests/workers/atlas-core/music-janitor.test.mjs
+import { migratedDb } from './_atlas-d1.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -19,7 +20,7 @@ const worker = (await import(A + '/curio/app.js')).default;
 
 /** D1 形状的假库：run / batch 回 {results, meta: {changes, last_row_id}}；hook(sql) 给失败注入 */
 function makeD1(hook = null) {
-  const db = new DatabaseSync(':memory:');
+  const db = migratedDb();
   const exec = (sql, args) => {
     if (hook) hook(sql);
     if (/^\s*SELECT/i.test(sql)) return { results: db.prepare(sql).all(...args), meta: { changes: 0 } };
@@ -66,7 +67,6 @@ const FRESH = NOW - 2 * H;
 
 /** 建表 + 种数据：返回各行 id */
 async function seed(db) {
-  await M.ensureMusicSchema(db);
   const al = (title, kind, created, updated = created, cover = '') =>
     Number(db.raw.prepare('INSERT INTO music_albums (title, kind, created_at, updated_at, cover) VALUES (?, ?, ?, ?, ?)').run(title, kind, created, updated, cover).lastInsertRowid);
   const tr = (album, key, created) =>
@@ -196,7 +196,6 @@ test('report：写错的值也当 report，什么都不删（含空专辑和封�
 
 test('24 小时边界：正好 24 小时算，差 1 毫秒不算', async () => {
   const db = makeD1();
-  await M.ensureMusicSchema(db);
   db.raw.prepare("INSERT INTO music_albums (title, kind, created_at, updated_at) VALUES ('a', 'single', ?, ?)").run(NOW - J.MIN_AGE_MS, NOW - J.MIN_AGE_MS);
   db.raw.prepare("INSERT INTO music_albums (title, kind, created_at, updated_at) VALUES ('b', 'single', ?, ?)").run(NOW - J.MIN_AGE_MS + 1, NOW - J.MIN_AGE_MS + 1);
   const r = await J.runMusicJanitor({ D1_MUSIC: db }, NOW, { mode: 'singles' });
@@ -225,7 +224,6 @@ test('扫完到删之间有人传了歌：DELETE 再核条件，删 0 行 → sk
 
 test('封面还被别的记录 / 歌手头像引用：记录删、封面留', async () => {
   const db = makeD1();
-  await M.ensureMusicSchema(db);
   db.raw.prepare("INSERT INTO music_albums (title, kind, created_at, updated_at, cover) VALUES ('e', 'single', ?, ?, 'music/9/cover-9.jpg')").run(OLD, OLD);
   db.raw.prepare("INSERT INTO music_albums (title, kind, created_at, updated_at, cover) VALUES ('f', 'album', ?, ?, 'music/9/cover-9.jpg')").run(OLD, OLD);
   db.raw.prepare("INSERT INTO music_tracks (album_id, no, title, r2_key, created_at) VALUES (2, 1, 't', 'music/2/1.mp3', ?)").run(OLD);
@@ -277,7 +275,6 @@ test('删的那句 D1 出错：这条记 failed，其余照删，R2 不动', asy
 
 test('每轮最多删 20 条，多的 deferred 下一轮', async () => {
   const db = makeD1();
-  await M.ensureMusicSchema(db);
   for (let i = 0; i < 25; i++) db.raw.prepare("INSERT INTO music_albums (title, kind, created_at, updated_at) VALUES ('e', 'single', ?, ?)").run(OLD, OLD);
   const r = await J.runMusicJanitor({ D1_MUSIC: db, MUSIC_JANITOR: 'singles' }, NOW);
   assert.equal(r.deleted.length, J.MAX_DELETE);
@@ -289,7 +286,6 @@ test('每轮最多删 20 条，多的 deferred 下一轮', async () => {
 
 test('all：空专辑封面被别的专辑 / 歌手头像共用就不删，记录照删；不在 music/ 下的封面不删', async () => {
   const db = makeD1();
-  await M.ensureMusicSchema(db);
   const ins = (t, kind, cover) => Number(db.raw.prepare('INSERT INTO music_albums (title, kind, created_at, updated_at, cover) VALUES (?, ?, ?, ?, ?)').run(t, kind, OLD, OLD, cover).lastInsertRowid);
   const a1 = ins('空专辑甲', 'album', 'music/9/cover-9.jpg');
   const a2 = ins('有歌专辑', 'album', 'music/9/cover-9.jpg');
@@ -333,7 +329,6 @@ test('all：删空专辑的 D1 出错 / 删 0 行 → 专辑留着、封面不�
 
 test('all：每轮合计最多 20 条（单曲 + 专辑），多的 deferred', async () => {
   const db = makeD1();
-  await M.ensureMusicSchema(db);
   for (let i = 0; i < 26; i++) db.raw.prepare('INSERT INTO music_albums (title, kind, created_at, updated_at) VALUES (?, ?, ?, ?)').run('e', i % 2 ? 'album' : 'single', OLD, OLD);
   const r = await J.runMusicJanitor({ D1_MUSIC: db, MUSIC_JANITOR: 'all' }, NOW);
   assert.equal(r.deleted.length, J.MAX_DELETE);

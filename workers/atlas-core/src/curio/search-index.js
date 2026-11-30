@@ -27,9 +27,6 @@
  *     省下账号共享的 KV 写额度（免费版每天 1000 次）。写接口触发的重建照常写。
  * 出错只打日志，不抛给调用方，绝不影响接口本身。
  */
-import { ensureSchema } from './api/_store.js';
-import { ensureItemSchema } from './api/_items.js';
-import { ensureMusicSchema } from './api/_music.js';
 
 export const SITE = 'curio';
 export const KEY = 'site:' + SITE;
@@ -171,9 +168,6 @@ export function albumItems(a, tracks) {
  * @param {any} db  D1_FINDS
  */
 export async function buildIndex(db, now = Date.now()) {
-  await ensureSchema(db);
-  await ensureItemSchema(db);
-  await ensureMusicSchema(db);
   const [cats, links, games, albums, tracks] = await db.batch([
     db.prepare('SELECT id, name_zh, name_en, private FROM cats ORDER BY pos, id'),
     db.prepare('SELECT id, cat_id, url, name_zh, name_en, desc_zh, desc_en, private FROM links ORDER BY pos, id'),

@@ -15,7 +15,7 @@
 import { json, err, methodNotAllowed } from './_lib.js';
 import { guardWrite } from './_write.js';
 import { auditRootOp } from './_auth.js';
-import { ensureSchema, listAll, LIMITS } from './_store.js';
+import { listAll, LIMITS } from './_store.js';
 import { parseBookmarks, looksLikeBookmarks, UNSORTED } from './_netscape.js';
 
 export const MAX_IMPORT = 8 * 1024 * 1024;
@@ -60,7 +60,6 @@ export async function onRequestPost(context) {
     return err('backup', 503);
   }
 
-  await ensureSchema(db);
   /* 2–3. 已有分类、已有网址 */
   const [catRows, urlRows, cnt] = await db.batch([
     db.prepare('SELECT id, name_zh, name_en FROM cats ORDER BY pos, id'),

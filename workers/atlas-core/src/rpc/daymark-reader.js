@@ -6,7 +6,7 @@
  * 放在 src/rpc/ 而不是 src/daymark/：写的时候 daymark/ 还要和旧 Worker 的代码逐字一致（2026-11-14 合并进 atlas-core，旧目录已删）。
  */
 import { WorkerEntrypoint } from 'cloudflare:workers';
-import { ensureSchema, dayInShanghai } from '../daymark/api/_quotes.js';
+import { dayInShanghai } from '../daymark/api/_quotes.js';
 import { resolveDay, publicQuote } from '../daymark/api/_today.js';
 
 /**
@@ -17,7 +17,6 @@ export async function todayPick(env, now = Date.now()) {
   try {
     const db = env && env.D1_QUOTES;
     if (!db) return { ok: false, error: 'db-binding-missing' };
-    await ensureSchema(db);
     const day = dayInShanghai(now);
     const row = await resolveDay(db, day, { persist: true, now });
     return { ok: true, day, quote: publicQuote(row) };

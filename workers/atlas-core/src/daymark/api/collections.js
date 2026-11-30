@@ -13,7 +13,7 @@ import { json, err, methodNotAllowed } from './_lib.js';
 import { auditRootOp } from './_auth.js';
 import { visibility } from '../../common/visibility.js';
 import { readBody, guardWrite, idParam } from './_write.js';
-import { ensureSchema, parseCollection, newId, LIMITS } from './_quotes.js';
+import { parseCollection, newId, LIMITS } from './_quotes.js';
 
 const COLS = 'id, name, intro, created_at, sort';
 
@@ -43,7 +43,6 @@ async function one(db, id) {
 export async function onRequestGet(context) {
   const { env } = context;
   const vis = await visibility(context);
-  await ensureSchema(env.D1_QUOTES);
   const showPrivate = vis.showPrivate;
   const { results } = await env.D1_QUOTES.prepare(`SELECT ${COLS} FROM collections ORDER BY sort, created_at, id`).all();
   const by = await members(env.D1_QUOTES, !showPrivate);
@@ -60,7 +59,6 @@ export async function onRequestPost(context) {
   if (r.response) return r.response;
   const p = parseCollection(r.body, false);
   if ('error' in p) return err(p.error, 400);
-  await ensureSchema(env.D1_QUOTES);
   const n = await env.D1_QUOTES.prepare('SELECT COUNT(*) AS n, COALESCE(MAX(sort), -1) AS s FROM collections').first();
   if (n && n.n >= LIMITS.collections) return err('limit', 409);
   const id = newId();
@@ -79,7 +77,6 @@ export async function onRequestPut(context) {
   if (r.response) return r.response;
   const p = parseCollection(r.body, true);
   if ('error' in p) return err(p.error, 400);
-  await ensureSchema(env.D1_QUOTES);
   const exists = await env.D1_QUOTES.prepare('SELECT id FROM collections WHERE id = ?1').bind(id).first();
   if (!exists) return err('not-found', 404);
   const entries = Object.entries(p.fields);
@@ -106,7 +103,6 @@ export async function onRequestDelete(context) {
   const { request, env } = context;
   const id = idParam(request);
   if (!id) return err('bad-id', 400);
-  await ensureSchema(env.D1_QUOTES);
   const res = await env.D1_QUOTES.prepare('DELETE FROM collections WHERE id = ?1').bind(id).run();
   if (!res.meta || !res.meta.changes) return err('not-found', 404);
   await env.D1_QUOTES.prepare('DELETE FROM collection_quotes WHERE collection_id = ?1').bind(id).run();

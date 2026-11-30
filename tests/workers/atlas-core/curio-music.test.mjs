@@ -6,6 +6,7 @@
 //   Range 206 / 416、整文件 200）；删专辑连 R2 一起删
 // - 索引：音乐元数据进搜索索引（= AI 召回读的 KV site:curio）；写音乐触发重建；电影不再进（奇趣重组 PR 3 删）；站点地图模板不列 music / movies
 // SQL 用 node:sqlite 真跑。运行：node --test tests/workers/atlas-core/curio-music.test.mjs
+import { migratedDb } from './_atlas-d1.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -21,7 +22,7 @@ const MU = await import(W + '/api/_music.js');
 const SI = await import(W + '/search-index.js');
 const all0 = (x) => JSON.stringify(x);
 
-function makeD1(db = new DatabaseSync(':memory:')) {
+function makeD1(db = migratedDb()) {
   const isRead = (sql) => /^\s*SELECT/i.test(sql);
   const runIt = (sql, args) => { const r = db.prepare(sql).run(...args); return { meta: { changes: Number(r.changes), last_row_id: Number(r.lastInsertRowid) } }; };
   const stmt = (sql, args = []) => ({
@@ -355,7 +356,6 @@ test('上限按 kind 分开算：专辑 100、单曲 500；单曲记录不占专
   assert.equal(MU.MUSIC_LIMITS.albums, 100);
   assert.equal(MU.MUSIC_LIMITS.singles, 500);
   const db = makeD1();
-  await MU.ensureMusicSchema(db);
   const ins = db.raw.prepare("INSERT INTO music_albums (title, kind) VALUES (?, ?)");
   for (let i = 0; i < 99; i++) ins.run('a' + i, 'album');
   for (let i = 0; i < 5; i++) ins.run('s' + i, 'single');
@@ -383,7 +383,6 @@ test('单曲：album.add 收 kind（缺省 album、别的值 bad-kind）；listA
   assert.equal(e.db.raw.prepare('SELECT kind FROM music_albums WHERE id = ?').get(sj.id).kind, 'single');
   /* 单曲上限 500，专辑 100：各算各的 */
   const db = makeD1();
-  await MU.ensureMusicSchema(db);
   const ins = db.raw.prepare('INSERT INTO music_albums (title, kind) VALUES (?, ?)');
   for (let i = 0; i < 100; i++) ins.run('a' + i, 'album');
   for (let i = 0; i < 499; i++) ins.run('s' + i, 'single');
@@ -444,7 +443,6 @@ test('album.edit 改 kind：专辑 ≤1 首才能转单曲（否则 409 single-t
   assert.equal((await edit({ id: 999, kind: 'album' })).status, 404);
   /* 按目标上限：专辑满 100 时单曲转不了专辑；单曲满 500 时专辑转不了单曲 */
   const db = makeD1();
-  await MU.ensureMusicSchema(db);
   const ins = db.raw.prepare('INSERT INTO music_albums (title, kind) VALUES (?, ?)');
   for (let i = 0; i < 100; i++) ins.run('a' + i, 'album');
   for (let i = 0; i < 500; i++) ins.run('s' + i, 'single');

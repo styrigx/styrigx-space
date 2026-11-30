@@ -6,6 +6,7 @@
  * 替身 ../_v6admit.mjs 用真的 ROUTE_ACCESS + permits。
  * 运行：node --test tests/workers/atlas-core/daymark-v6-cutover.test.mjs
  */
+import { migratedDb } from './_atlas-d1.mjs';
 import '../account/_cf-workers.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,7 +18,7 @@ import { v6Space } from '../_v6admit.mjs';
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const worker = (await import(REPO + '/workers/atlas-core/src/daymark/index.js')).default;
 
-function makeD1(db = new DatabaseSync(':memory:')) {
+function makeD1(db = migratedDb()) {
   const stmt = (sql, args = []) => ({
     bind: (...a) => stmt(sql, a),
     run: async () => ({ meta: { changes: Number(db.prepare(sql).run(...args).changes) } }),

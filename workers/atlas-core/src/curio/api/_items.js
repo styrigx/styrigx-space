@@ -1,21 +1,15 @@
 // workers/atlas-core/src/curio/api/_items.js
 // 游戏（/games/api/games、/games/api/cover，奇趣重组 PR 1）的数据层：表结构、校验、读写。下划线开头：不是接口（路由表见 src/games/routes.js）。
-// 文件名沿用（原来是奇趣「设备」「游戏」两栏共用）；奇趣重组 PR 3 删掉了设备（devices 表、/curio/api/items），这里只剩游戏。
 //
-// 表 games（D1 styrigx-atlas-core，迁移 migrations/0001_curio.sql；ITEM_SCHEMA 只兜底全新的库，两边一致，测试核对）：
+// 表 games（D1 styrigx-atlas-core；表只由迁移建，现状表见 workers/atlas-core/README.md）：
 //   名字、平台、版本、状态（想玩 / 在玩 / 通关 / 搁置）、评分 0–5、评价、封面（R2 key）、私密、排序。
-//   device_id 列留着不重建表（原来关联设备；PR 3 起不再读写，线上由 docs/ops/2026-11-23-drop-devices-movies.sql 清零），
-//   接口照旧回 device_id: 0（兼容）；写操作里带 device_id 一律忽略。
+//   device_id 列无读写，接口固定回 device_id: 0；写操作里带 device_id 一律忽略。
 // 只存一种语言（站点作者自己写的话），不像收藏那样分中英文。
 // 私密：看不到私密的（没有 games-use）看不到私密的条目。
 // 封面的上传 / 读取 / 删除在 _photo.js（/games/api/cover）；写操作的接口共用部分在 _items-post.js；删条目时顺手删 R2 里的封面（applyItemOp 返回 {removed} 交给调用方删）。
 
 import { filterPrivate } from '../../common/visibility.js';
 
-export const ITEM_SCHEMA = [
-  "CREATE TABLE IF NOT EXISTS games (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, platform TEXT NOT NULL DEFAULT '', device_id INTEGER NOT NULL DEFAULT 0, edition TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'want', rating INTEGER NOT NULL DEFAULT 0, review TEXT NOT NULL DEFAULT '', cover TEXT NOT NULL DEFAULT '', private INTEGER NOT NULL DEFAULT 0, pos INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL DEFAULT 0)",
-  'CREATE INDEX IF NOT EXISTS games_status ON games (status, pos)',
-];
 
 export const GAME_STATUS = ['want', 'playing', 'done', 'shelved'];
 
@@ -124,13 +118,6 @@ export function itemDb(env, kind) {
   return (env && K && env[K.binding]) || null;
 }
 
-const schemaDone = new WeakSet();
-/** 建表（幂等；只兜底 games，devices 表奇趣重组 PR 3 删了，不再建） @param {any} db */
-export async function ensureItemSchema(db) {
-  if (schemaDone.has(db)) return;
-  await db.batch(ITEM_SCHEMA.map((s) => db.prepare(s)));
-  schemaDone.add(db);
-}
 
 /** 一行 → 接口里的游戏。device_id 固定回 0（列还在、不再用；保持接口字段兼容） */
 function rowGame(r) {

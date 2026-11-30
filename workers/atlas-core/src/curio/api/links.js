@@ -7,7 +7,7 @@
 import { json, err, methodNotAllowed } from './_lib.js';
 import { visibility } from '../../common/visibility.js';
 import { readBody, guardWrite } from './_write.js';
-import { ensureSchema, listAll, parseOp, applyOp } from './_store.js';
+import { listAll, parseOp, applyOp } from './_store.js';
 
 const STATUS = { 'not-found': 404, 'not-empty': 409, mismatch: 409, limit: 409, duplicate: 409 };
 
@@ -20,7 +20,6 @@ export async function onRequestGet(context) {
   const vis = await visibility(context);
   const d = db(env);
   if (!d) return err('server', 503);
-  await ensureSchema(d);
   return json({ ok: true, ...vis, cats: await listAll(d, vis.showPrivate) });
 }
 
@@ -33,7 +32,6 @@ export async function onRequestPost(context) {
   if (response) return response;
   const o = parseOp(body);
   if ('error' in o) return err(o.error, 400);
-  await ensureSchema(d);
   const e = await applyOp(d, o);
   if (e) return err(e, STATUS[e] || 400);
   return json({ ok: true, canManage: true, showPrivate: true, cats: await listAll(d, true) });

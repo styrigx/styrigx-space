@@ -1,4 +1,8 @@
-# styrigx-proxy
+# workers/proxy/：规则集反代与代理订阅 Worker styrigx-proxy
+
+> 范围：本 Worker 现在的职责、入口、路由、绑定、钥匙、数据与部署；代理订阅的终端命令在账号 Worker（`/api/account/proxy`），骨架见 `../README.md`。
+> 依据：`wrangler.toml`；`src/index.js`、`src/router.js`、`src/core/sources.js`、`src/core/sub/*.js`、`src/rpc/*.js`；deploy.yml 的 deploy-proxy-worker。
+> 对账：2026-11-30（#PR）
 
 ## 职责
 
@@ -86,4 +90,19 @@ HEAD 不读也不写缓存。
 
 ## 数据与迁移
 
-D1 `styrigx-proxy`：`migrations/0001_init.sql`（`meta`、`sources`、`lock`，预置锁行）。源文件不落库，只抽 `proxies:`。部署：`.github/workflows/deploy.yml` 的 `deploy-proxy-worker`（先 `d1 migrations apply styrigx-proxy`，再部署、冒烟，失败回滚代码），独立部署，不等也不挡网关和 Pages。测试：`tests/workers/proxy/`（`proxy-rules.test.mjs` MetaCubeX、`own-repo.test.mjs` 自有仓、`sub.test.mjs` 代理订阅、`layout.test.mjs` 目录结构）；account 侧门卫在 `tests/workers/account/api-proxy.test.mjs`。
+D1 `styrigx-proxy`，绑定 `D1_PROXY`（读写在 `src/core/sub/store.js`、`lock.js`）；表只由迁移建，代码不建表。迁移账本在 `migrations/`（见 `migrations/README.md`）：`0001_init.sql`、`0002_map.sql`。源文件不落库，只抽 `proxies:`。
+
+### 现状表
+
+| 表 | 用途 |
+|---|---|
+| `meta` | 公钥、下载令牌（哈希 + 封存） |
+| `sources` | 来源（机场链接加密存）、各源成品 `armor`、上次节点与未加国旗数 |
+| `lock` | 刷新锁（预置一行） |
+| `map_drop` | 丢弃词表（`sub map`） |
+| `map_flag` | 映射词表：源词 → ISO 两位码 |
+| `iso_country` | ISO 3166-1 国家码对照（固定数据） |
+
+## 部署
+
+deploy.yml 的 `deploy-proxy-worker`（needs `deploy-ai-worker`）：先 `d1 migrations apply styrigx-proxy`，再部署、冒烟，失败回滚代码；不等也不挡站点核心和 Pages。测试：`tests/workers/proxy/`；账号侧门卫在 `tests/workers/account/api-proxy.test.mjs`。
