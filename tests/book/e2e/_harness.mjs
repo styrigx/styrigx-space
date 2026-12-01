@@ -3,8 +3,16 @@
  * 环境是 tests/workers/atlas-core/_book-env.mjs 的内存 D1 / R2 + v6 替身（同书库接口单测）。每个请求按线上同源的样子带
  * Origin https://styrigx.com 和 sgx-session cookie（没有这个 cookie atlas-core 不问网关）；身份由 be.who 定（null 访客 / reader 只有 book-use / keeper 只有 book-manage / styrigx 站长）。
  * be.fault(url) 返回 true 时这次请求按断网处理（route.abort），上传续传用。主站地址（头像等）一律 204，不出网。
+ *
+ * 阅读器页面的安全头（设计稿 space-tasks「2026-12-01 书库阅读器 CSP 设计稿」3.3）：serve-static.mjs 不加任何头、网关也不在链路上，
+ * 所以 /book/read/、/book/zh/read/ 的文档响应在这里按部署产物里的 _headers（space/web/public/_headers，和 Pages 同一套合并规则：
+ * space/scripts/lib/pages-headers.mjs）补上头再交给浏览器，阅读器的所有 e2e 都跑在线上同一套 CSP 下。
+ * 网关给同一路径的头和 _headers 逐字相同，由 tests/workers/space-core/security-headers.test.mjs 守着。
  */
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { worker, bookSpace, makeD1, makeR2, ORIGIN, CTX, seedBook, UUID } from '../../workers/atlas-core/_book-env.mjs';
+import { parseHeaders, headersFor } from '../../../space/scripts/lib/pages-headers.mjs';
 
 export { seedBook, UUID, ORIGIN };
 
@@ -22,8 +30,34 @@ export function backend(who = null) {
   return { db: makeD1(), r2: makeR2(), who, log: [], fault: null };
 }
 
-/** @param {import('@playwright/test').Page} page @param {Backend} be */
-export async function routeBook(page, be) {
+const PUBLIC_HEADERS = fileURLToPath(new URL('../../../space/web/public/_headers', import.meta.url));
+/** @type {ReturnType<typeof parseHeaders>|null} */
+let rules = null;
+
+/** 阅读器页面路径（同 security-headers.js 的 BOOK_READER_PATTERNS） */
+export const READER_PATH = /^\/book\/(zh\/)?read\//;
+
+/**
+ * 部署产物 _headers 对这个路径给出的头（小写名字 → 值）。
+ * @param {string} pathname
+ * @returns {Record<string, string>}
+ */
+export function pagesHeaders(pathname) {
+  rules ??= parseHeaders(readFileSync(PUBLIC_HEADERS, 'utf8'));
+  return Object.fromEntries(headersFor(rules, pathname).headers);
+}
+
+/**
+ * @param {import('@playwright/test').Page} page @param {Backend} be
+ * @param {{ headers?: boolean }} [o] headers: false 时阅读器页面不补 _headers 的头（只给 CSP e2e 的对照组用）
+ */
+export async function routeBook(page, be, o = {}) {
+  if (o.headers !== false) {
+    await page.route((u) => READER_PATH.test(u.pathname), async (route) => {
+      const res = await route.fetch();
+      await route.fulfill({ response: res, headers: { ...res.headers(), ...pagesHeaders(new URL(route.request().url()).pathname) } });
+    });
+  }
   await page.route('https://styrigx.com/**', (r) => r.fulfill({ status: 204 }));
   await page.route('**/book/api/**', async (route) => {
     const req = route.request();

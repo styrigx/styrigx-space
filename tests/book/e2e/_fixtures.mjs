@@ -53,10 +53,18 @@ export function storedZip(files) {
 
 const para = (n, word) => Array.from({ length: n }, (_, i) => `<p>${word} ${i + 1}. The quick brown fox jumps over the lazy dog; 敏捷的棕色狐狸跳过了懒狗。</p>`).join('\n');
 
-/** 两章的小 EPUB（EPUB 3：nav 目录、书名、作者、语言） @param {{title?: string, author?: string}} [o] */
+/**
+ * 章节脚本（o.script，阅读器 CSP e2e 用）：第一章里一段内联 <script>（foliate 不剥脚本，章节进 blob: iframe，sandbox 含 allow-scripts allow-same-origin）。
+ * 能跑的话会在章节自己和父页面（阅读器）的 <html> 上写 data-epub-script；阅读器强制的 script-src 应该把它拦下。
+ * （外链 <script src> 不用测：foliate 的 Loader.allowScript 默认 false，manifest 里的脚本文件根本不会被换成 blob: 地址。）
+ */
+export const EPUB_SCRIPT_INLINE = "try { parent.document.documentElement.setAttribute('data-epub-script', 'ran'); } catch (e) { /* 忽略 */ }\ndocument.documentElement.setAttribute('data-epub-script', 'ran');";
+
+/** 两章的小 EPUB（EPUB 3：nav 目录、书名、作者、语言） @param {{title?: string, author?: string, script?: boolean}} [o] */
 export function tinyEpub(o = {}) {
   const title = o.title || 'Tiny Book';
   const author = o.author || 'Test Author';
+  const scripts = o.script ? `<script>//<![CDATA[\n${EPUB_SCRIPT_INLINE}\n//]]></script>\n` : '';
   const xhtml = (t, body) => `<?xml version="1.0" encoding="utf-8"?>\n<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="en"><head><title>${t}</title></head><body><h1>${t}</h1>\n${body}\n</body></html>`;
   return storedZip([
     ['mimetype', 'application/epub+zip'],
@@ -64,11 +72,11 @@ export function tinyEpub(o = {}) {
     ['OEBPS/content.opf', `<?xml version="1.0" encoding="utf-8"?>
 <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid">
 <metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="uid">urn:uuid:00000000-0000-4000-8000-00000000e2e0</dc:identifier><dc:title>${title}</dc:title><dc:creator>${author}</dc:creator><dc:language>en</dc:language><meta property="dcterms:modified">2026-11-29T00:00:00Z</meta></metadata>
-<manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="c1" href="ch1.xhtml" media-type="application/xhtml+xml"/><item id="c2" href="ch2.xhtml" media-type="application/xhtml+xml"/></manifest>
+<manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="c1" href="ch1.xhtml" media-type="application/xhtml+xml"${o.script ? ' properties="scripted"' : ''}/><item id="c2" href="ch2.xhtml" media-type="application/xhtml+xml"/></manifest>
 <spine><itemref idref="c1"/><itemref idref="c2"/></spine>
 </package>`],
     ['OEBPS/nav.xhtml', xhtml('Contents', '<nav epub:type="toc"><ol><li><a href="ch1.xhtml">Chapter One</a></li><li><a href="ch2.xhtml">Chapter Two</a></li></ol></nav>')],
-    ['OEBPS/ch1.xhtml', xhtml('Chapter One', para(14, 'Lantern'))],
+    ['OEBPS/ch1.xhtml', xhtml('Chapter One', scripts + para(14, 'Lantern'))],
     ['OEBPS/ch2.xhtml', xhtml('Chapter Two', para(14, 'Harbor'))],
   ]);
 }

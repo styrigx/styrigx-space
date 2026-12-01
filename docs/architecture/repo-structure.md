@@ -88,7 +88,7 @@ hugo server -s space/web   # 主站与六个子站一起
 | `gen/gen-common.mjs` | 外壳派生文件（tokens / frame.css、nav / palette-list.json、`ui-cookie-read.js` 的 `@ui-cookie-presets` 段） |
 | `gen/gen-palettes.mjs` | 调色板角色（`--roles`） |
 | `gen/gen-ui-cookie-contract.mjs` | `tests/fixtures/ui-cookie-contract.json` |
-| `gen/gen-csp.mjs` | Report-Only CSP 的内联脚本哈希；只算主站页面 |
+| `gen/gen-csp.mjs` | 内联脚本哈希（全站页面并集；主站 Report-Only、书库阅读器强制 script-src 用）与 `_headers` 安全头段 |
 | `gen/sync-book-vendor.mjs` | 书库阅读器第三方库拷进 `static/book/vendor/`；`--check` 核对 |
 | `check/check-layers.mjs` | 前端分组与 space 骨架（`space/README.md`「检查」）、Worker 边界（SGX-ARCH-001 §7）；例外表 `check/layers-exceptions.json` |
 | `check/check-frontend.mjs` | 前端规范：禁原生弹窗、禁独立 `token` 变量、`openSheet(` 只许出现在白名单 |

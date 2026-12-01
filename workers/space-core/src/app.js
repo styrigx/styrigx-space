@@ -20,12 +20,13 @@
  *   - 主站经过网关的每个响应（页面、所有 302/301、/api/*、500）→ applyMainSiteHeaders
  *     （HSTS、nosniff、X-Frame-Options、Referrer-Policy、Permissions-Policy、只含非脚本指令的强制 CSP、完整的 Report-Only CSP）
  *   - 子站经过网关的响应 → applySubsiteHeaders（HSTS + 低风险的几项，没有才补）
+ *     书库阅读器（/book/read/、/book/zh/read/，isBookReaderPath）例外 → applyBookReaderHeaders（一律覆盖，强制 CSP 含 script-src）
  *   - 子站静态资源直通 → applySubsiteStaticHeaders（只补 HSTS、nosniff）
  *   - 原样回源的静态资源不改（不打 X-SGX-Runtime 也不加头），由 Pages 的 _headers 加同一套
  */
 import { onRequest as middleware, subsiteOf, handleSubsite, isStaticAsset as isSubsiteStaticAsset, isRetiredEnPath, normPath } from './gate.js';
 import { route, fromOrigin, makeContext } from './router.js';
-import { applyMainSiteHeaders, applySubsiteHeaders, applySubsiteStaticHeaders } from './lib/security-headers.js';
+import { applyMainSiteHeaders, applySubsiteHeaders, applySubsiteStaticHeaders, applyBookReaderHeaders, isBookReaderPath } from './lib/security-headers.js';
 import { apiError } from './lib/http.js';
 import { stripRequest, clientContextOf } from './core/forward.js';
 import { isCspReportPath, handleCspReport } from './core/csp-report.js';
@@ -86,7 +87,8 @@ export default {
        分享链接 /s/<码>、/api/share 整套删除（§二第 19 行），/s/<码> 走主站关口当普通页面路径（Pages 回 404） */
     const env = rawEnv;
     const isSub = !!sub;
-    const secure = isSub ? applySubsiteHeaders : applyMainSiteHeaders;
+    /* 书库阅读器 /book/read/、/book/zh/read/：自己那套头（强制 script-src，挡 EPUB 章节 blob: iframe 里的脚本），按归一后的路径判 */
+    const secure = isSub ? (isBookReaderPath(normPath(url0.pathname)) ? applyBookReaderHeaders : applySubsiteHeaders) : applyMainSiteHeaders;
     try {
       if (isSub) {
         return secure(tagRuntime(await handleSubsite(request, env, (req) => fromOrigin(req, env))));
