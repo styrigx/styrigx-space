@@ -25,6 +25,14 @@ test('preview-worker：网关那一半没有任何账号钥匙 / 账号库，有
   assert.equal(typeof g.ACCOUNT_VERIFIER.auditRoot, 'function');
 });
 
+test('preview-worker：ACCOUNT_VERIFIER 桩的方法集与正式 AccountVerifier 一致（缺一个预览就测了个假的）', async () => {
+  const { AccountVerifier } = await import('../../../workers/account/src/rpc/account-verifier.js');
+  const real = Object.getOwnPropertyNames(AccountVerifier.prototype).filter((k) => k !== 'constructor' && typeof AccountVerifier.prototype[k] === 'function').sort();
+  const g = pw.gatewayEnvOf(FULL, { waitUntil() {} });
+  const stub = Object.keys(g.ACCOUNT_VERIFIER).filter((k) => typeof g.ACCOUNT_VERIFIER[k] === 'function').sort();
+  assert.deepEqual(stub, real);
+});
+
 test('preview-worker：账号那一半只拿账号的绑定，没有网关的库；v6 P4 起 SGX_SPACE_* 与两把旧恢复钥匙、账号签名钥匙对都不在 env 键表里', () => {
   const a = pw.accountEnvOf({ ...FULL, SGX_SPACE_PRIVATE: 'x', SGX_ACCOUNT_RECOVERY_KEY: 'y' });
   for (const k of ['SGX_SPACE_PRIVATE', 'SGX_ACCOUNT_RECOVERY_KEY', 'D1_SPACE', 'SGX_ACCOUNT_PRIVATE', 'SGX_ACCOUNT_PUBLIC']) assert.equal(a[k], undefined, k);
