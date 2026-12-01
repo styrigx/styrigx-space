@@ -86,7 +86,7 @@
            进门二值：页面不做角色判断；接口由服务端判断（space-audit 要进门 + 账号会话）。记录保留 7 天、最多显示最近 50 条。 */}}
         <section class="st-block st-audit-wrap" aria-labelledby="st-audit-h">
           <details id="st-audit" class="st-audit-card">
-            <summary class="st-audit-sum"><span class="sgx-term-pp" aria-hidden="true" translate="no">{{ $ps }}</span> <span translate="no" aria-hidden="true">last spacekey</span> <span class="st-audit-sum-txt"><b id="st-audit-h">{{ $tr.status.spaceCredentialActivity }}</b> <span class="trm-dim">· {{ $tr.status.last7DaysTime }}</span></span><span class="st-audit-chev" aria-hidden="true"></span></summary>
+            <summary class="st-audit-sum"><span class="sgx-term-pp" aria-hidden="true" translate="no">{{ $ps }}</span> <span translate="no" aria-hidden="true">last</span> <span class="st-audit-sum-txt"><b id="st-audit-h">{{ $tr.status.spaceCredentialActivity }}</b> <span class="trm-dim">· {{ $tr.status.last7DaysTime }}</span></span><span class="st-audit-chev" aria-hidden="true"></span></summary>
             <div id="st-audit-body" class="st-audit-body" aria-live="polite" aria-busy="false"></div>
           </details>
         </section>
