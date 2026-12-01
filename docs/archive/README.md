@@ -18,6 +18,7 @@
 
 | 文件 | 生效 | 退役 | 替换为 |
 |---|---|---|---|
+| [`architecture/overview@--2026-12-01.md`](architecture/overview@--2026-12-01.md) | 不详（最早见于 7dea46c） | 2026-12-01（#540） | `docs/architecture/overview.md` |
 | [`architecture/v6-identity-migration@2026-11-21--2026-12-01.md`](architecture/v6-identity-migration@2026-11-21--2026-12-01.md) | 2026-11-21（#490） | 2026-12-01（#536） | 无（迁移已执行完） |
 | [`architecture/v6-route-inventory@2026-11-28--2026-11-30.md`](architecture/v6-route-inventory@2026-11-28--2026-11-30.md) | 2026-11-28（#525） | 2026-11-30（#535） | `docs/architecture/v6-route-inventory.md` |
 | [`migrations/space-core/gateway/0001_recovery_switch@--2026-11-09.sql`](migrations/space-core/gateway/0001_recovery_switch@--2026-11-09.sql) | 不详（最早见于 7dea46c） | 2026-11-09（#338） | `workers/space-core/migrations/0001_baseline.sql` |
