@@ -2,7 +2,7 @@
 
 > 范围：被替换下来的规范书旧版、停止执行的旧迁移与手工运维 SQL；本目录不描述现状，现状见各现行文件。
 > 依据：本目录文件头两行；命名规则 `docs/guides/contributing/docs-discipline.md` 第 3 节。
-> 对账：2026-11-30（#535）
+> 对账：2026-12-01（#536）
 
 ## 职责
 
@@ -18,6 +18,7 @@
 
 | 文件 | 生效 | 退役 | 替换为 |
 |---|---|---|---|
+| [`architecture/v6-identity-migration@2026-11-21--2026-12-01.md`](architecture/v6-identity-migration@2026-11-21--2026-12-01.md) | 2026-11-21（#490） | 2026-12-01（#536） | 无（迁移已执行完） |
 | [`architecture/v6-route-inventory@2026-11-28--2026-11-30.md`](architecture/v6-route-inventory@2026-11-28--2026-11-30.md) | 2026-11-28（#525） | 2026-11-30（#535） | `docs/architecture/v6-route-inventory.md` |
 | [`migrations/space-core/gateway/0001_recovery_switch@--2026-11-09.sql`](migrations/space-core/gateway/0001_recovery_switch@--2026-11-09.sql) | 不详（最早见于 7dea46c） | 2026-11-09（#338） | `workers/space-core/migrations/0001_baseline.sql` |
 | [`migrations/space-core/gateway/0003_bookmarks@--2026-11-09.sql`](migrations/space-core/gateway/0003_bookmarks@--2026-11-09.sql) | 不详（最早见于 7dea46c） | 2026-11-09（#338） | `workers/space-core/migrations/0001_baseline.sql` |

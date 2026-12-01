@@ -527,11 +527,10 @@ test('本仓库：workers/ 下每个子目录都有 wrangler.toml（规则 19–
 
 /* ───────── 规则 23–27：space 骨架契约（space/README.md，规范 v1.8） ───────── */
 
-/** 带 space/README.md 和两张表的最小仓库 */
-function spaceFixture(files, { pending = [], exceptions = [] } = {}) {
+/** 带 space/README.md 和例外表的最小仓库 */
+function spaceFixture(files, { exceptions = [] } = {}) {
   return fixture({
     'space/README.md': '# space\n',
-    'space/scripts/check/layers-pending.json': JSON.stringify({ pending }),
     'space/scripts/check/layers-exceptions.json': JSON.stringify({ exceptions }),
     ...files,
   });
@@ -583,13 +582,12 @@ test('check-layers 25：前端不许引用 assets/ 以外，相对引用要解�
   }
 });
 
-test('check-layers 26：落点白名单 + 待迁移表（只许删不许加）', () => {
-  const root = spaceFixture({}, { pending: [W + 'assets/js/old.js', W + 'assets/js/gone.js', W + 'assets/common/js/core/moved.js'] });
+test('check-layers 26：落点白名单', () => {
+  const root = spaceFixture({});
   try {
     const files = [
       W + 'assets/common/js/core/moved.js', W + 'assets/curio/js/ok.js', W + 'layouts/index.html', W + 'layouts/common/player.html',
       W + 'layouts/partials/common/p.html', W + 'data/common/frame/nav.json', 'space/scripts/build/build-css.cjs', 'space/README.md',
-      W + 'assets/js/old.js',
       W + 'assets/js/new.js', W + 'assets/curio/x.js', W + 'layouts/partials/loose.html', W + 'data/loose.yaml', 'space/scripts/loose.mjs',
       W + 'static/anything.txt', W + 'content/blog/a.md',
     ];
@@ -597,7 +595,6 @@ test('check-layers 26：落点白名单 + 待迁移表（只许删不许加）',
     const want = [
       'assets/js/new.js: 放错了地方', 'assets/curio/x.js: 放错了地方', 'partials/loose.html: 放错了地方',
       'data/loose.yaml: 放错了地方', 'space/scripts/loose.mjs: 放错了地方',
-      'assets/js/gone.js 已经不在了', 'assets/common/js/core/moved.js 已在目标位置',
     ];
     for (const w of want) assert.ok(errors.some((e) => e.includes(w)), '缺：' + w + '\n' + errors.join('\n'));
     assert.equal(errors.length, want.length, errors.join('\n'));
@@ -627,7 +624,7 @@ test('check-layers 27：例外必须有 reason，用得上才算，用不上的�
   }
 });
 
-test('check-layers 23–27：本仓库有契约文件，checkRepo 默认就查；缺表报错', () => {
+test('check-layers 23–27：本仓库有契约文件，checkRepo 默认就查；缺例外表报错', () => {
   assert.ok(existsSync(join(REPO, 'space/README.md')));
   const readme = readFileSync(join(REPO, 'space/README.md'), 'utf8');
   for (const re of layers.ALLOWED_PLACES) assert.ok(re instanceof RegExp);
@@ -635,7 +632,6 @@ test('check-layers 23–27：本仓库有契约文件，checkRepo 默认就查�
   const root = fixture({ 'space/README.md': '# x\n' });
   try {
     const { errors } = layers.checkRepo(root);
-    assert.ok(errors.some((e) => /缺待迁移表/.test(e)), errors.join('\n'));
     assert.ok(errors.some((e) => /缺例外表/.test(e)), errors.join('\n'));
   } finally {
     rmSync(root, { recursive: true, force: true });

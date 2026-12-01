@@ -59,8 +59,7 @@
  * 24. Products 之间不互相引用（判的是被引用对象属于哪个产品）
  * 25. 前端（space/web/assets/** 的 JS / CSS）不许引用 space/web/assets/ 以外的文件；相对引用必须解析到真实文件
  *     （规则 5 的扩展：规则 5 只管 assets/js/，迁移完 assets/js/ 后两条合一）
- * 26. 落点：space/web/{assets,layouts,data}、space/scripts 下每个文件必须在 ALLOWED_PLACES 里，
- *     或者在待迁移表 space/scripts/check/layers-pending.json 里（只许删不许加：表里的文件必须还在、且还不在目标位置）
+ * 26. 落点：space/web/{assets,layouts,data}、space/scripts 下每个文件必须在 ALLOWED_PLACES 里
  * 27. 例外：space/scripts/check/layers-exceptions.json，只对 23–26、28 生效，每条必须有 reason；用不上的例外报错
  *     （规范 v1.8：例外要写下来、说清楚原因，不悄悄绕过）
  *     23–28 只在仓库根有 space/README.md 时查（单测的临时小仓库没有）；命令行直接跑时缺 README 就报错。
@@ -511,8 +510,6 @@ export const ALLOWED_PLACES = Object.freeze([
 ]);
 const PLACE_SCOPE_RE = /^space\/(?:web\/(?:assets|layouts|data)|scripts)\//;
 
-export const PENDING_FILE = 'space/scripts/check/layers-pending.json';
-
 /** 规则 28：common 的库（common/js/ 下 frame/ 以外）与外壳（common/js/frame/） */
 export const FRAME_RE = /^space\/web\/assets\/common\/js\/frame\//;
 export const COMMON_LIB_RE = /^space\/web\/assets\/common\/js\/(?!frame\/)/;
@@ -672,22 +669,10 @@ export function checkSpace(root, opts = {}) {
 
   /* 落点 */
   const files = (opts.files || listFiles(root)).filter((f) => PLACE_SCOPE_RE.test(f) || f === 'space/README.md');
-  const pendingPath = join(root, PENDING_FILE);
-  let pending = [];
-  if (!existsSync(pendingPath)) raw.push({ msg: `${PENDING_FILE}: 缺待迁移表（规则 26：迁移完了留一个空数组 "pending": []）` });
-  else {
-    try { pending = JSON.parse(readFileSync(pendingPath, 'utf8')).pending || []; } catch (e) { raw.push({ msg: `${PENDING_FILE}: 不是合法 JSON（${e.message}）` }); }
-  }
-  const pendingSet = new Set(pending);
-  const fileSet = new Set(files);
   const allowed = (f) => ALLOWED_PLACES.some((re) => re.test(f));
   for (const f of files) {
-    if (allowed(f) || pendingSet.has(f)) continue;
-    raw.push({ rule: '26', file: f, msg: `${f}: 放错了地方（规则 26：落点见 space/README.md「落点」；迁移中的旧位置只认待迁移表里已有的文件，新文件不许进表）` });
-  }
-  for (const f of pending) {
-    if (!fileSet.has(f)) raw.push({ msg: `${PENDING_FILE}: ${f} 已经不在了，从待迁移表删掉（规则 26）` });
-    else if (allowed(f)) raw.push({ msg: `${PENDING_FILE}: ${f} 已在目标位置，从待迁移表删掉（规则 26）` });
+    if (allowed(f)) continue;
+    raw.push({ rule: '26', file: f, msg: `${f}: 放错了地方（规则 26：落点见 space/README.md「落点」）` });
   }
 
   /* 例外：按 rule + file（+ ref）匹配，用不上的报错 */

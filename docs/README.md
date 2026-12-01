@@ -7,8 +7,8 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-DOC-000 |
-| 版本 | 4.0 |
-| 日期 | 2026-11-30 |
+| 版本 | 4.1 |
+| 日期 | 2026-12-01 |
 | 状态 | 现行 |
 
 ## 职责
@@ -39,7 +39,6 @@
 | SGX-DES-001 | [`architecture/palette.md`](architecture/palette.md) | 规范 | 调色板与色彩角色 token |
 | SGX-DES-002 | [`architecture/ui-system.md`](architecture/ui-system.md) | 规范 | 终端风格 UI 系统：顶栏、AI 窗、Auto 控件、提示符规则 |
 | SGX-SPEC-004 | [`architecture/v6-route-inventory.md`](architecture/v6-route-inventory.md) | 规格 | v6 路由全量盘点：每条路由的档（public / user / 组 / root）；单测逐行比对路由表 |
-| SGX-SPEC-005 | [`architecture/v6-identity-migration.md`](architecture/v6-identity-migration.md) | 规格 | v6 数据迁移对照表：凭据 → root / styrigx、pepper 来源、userHandle |
 | ADR-0001 | [`decisions/ADR-0001-one-repo-one-site.md`](decisions/ADR-0001-one-repo-one-site.md) | 决策 | 子站与主站同一个仓库、一个 Hugo 站 |
 | ADR-0002 | [`decisions/ADR-0002-lock-screen.md`](decisions/ADR-0002-lock-screen.md) | 决策 | 锁屏方案演进：Turnstile → 临时钥匙 → 命令行进站 |
 | ADR-0003 | [`decisions/ADR-0003-account-v3.md`](decisions/ADR-0003-account-v3.md) | 决策 | 账号与进站 V3：门归网站、账号管授权 |

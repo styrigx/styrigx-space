@@ -1,3 +1,6 @@
+> 归档：生效 2026-11-21（#490）— 退役 2026-12-01（#536，迁移已执行完，无替换）。
+> 本文件只作历史，不描述现状。
+
 # v6 身份统一：数据迁移对照表（P1）
 
 > 2026-11-11 v6 P4 收尾：生成脚本 `space/scripts/v6-identity-migrate.mjs` 及其单测已删除（Gray 20:11 批准）；下文提到的脚本用法是当时的记录。旧进站表 password / passkey / user_handle 等的 drop 见 `docs/archive/ops/v6-p4-drop-space-legacy@2026-11-11--2026-11-13.sql（历史）`。
