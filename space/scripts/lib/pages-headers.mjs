@@ -4,7 +4,8 @@
  * 按 CF 文档的语义（https://developers.cloudflare.com/pages/configuration/headers/）：
  * - 一条规则 = 不缩进的 URL 模式一行 + 下面缩进的 `名字: 值` 若干行；# 开头是注释
  * - 一个请求命中多条规则时继承所有规则的头；同名头出现两次，值用「, 」拼起来
- * - `! 名字` 去掉更宽规则加上的头
+ * - 规则按文件顺序生效；`! 名字` 只去掉排在前面的规则已加上的头（排在它前面才有效），同一条规则里先 detach 再 set，
+ *   所以「先 `! 名字` 再写同名头」就是给更窄的路径换值（CF 文档 2026-11-30 版的写法；书库阅读器的 CSP 用到，gen-csp.mjs 生成）
  * - 模式里的 * 贪婪匹配任意字符（只允许一个）；:name 占位符匹配到下一个 / 为止
  * 只实现本仓库用到的部分（路径模式，不含绝对 URL）。
  */
@@ -69,15 +70,12 @@ export function headersFor(rules, pathname) {
   const acc = new Map();
   for (const r of rules) {
     if (!matchPattern(r.pattern, pathname)) continue;
+    for (const d of r.detach) acc.delete(d);
     for (const [k, v] of r.set) {
       const key = k.toLowerCase();
       if (!acc.has(key)) acc.set(key, []);
       /** @type {string[]} */ (acc.get(key)).push(v);
     }
-  }
-  for (const r of rules) {
-    if (!matchPattern(r.pattern, pathname)) continue;
-    for (const d of r.detach) acc.delete(d);
   }
   const headers = new Map();
   const counts = new Map();

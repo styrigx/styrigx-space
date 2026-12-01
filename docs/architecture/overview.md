@@ -144,3 +144,5 @@ proxy.styrigx.com → styrigx-proxy（自定义域名，不经站点核心）
 10.2 强制 CSP 只含 `frame-ancestors`、`object-src`、`base-uri`、`form-action`；完整 CSP 以 `Content-Security-Policy-Report-Only` 下发，报告送 `POST /api/csp-report`（`core/csp-report.js`：只 `console.log`，回 204，正文超 16 KB 丢弃，一次最多记 5 条）。
 
 10.3 子站页面经站点核心代理时只补 HSTS、nosniff、`X-Frame-Options`、Referrer-Policy 和最小强制 CSP；不加 Report-Only。
+
+10.4 例外：书库阅读器 `/book/read/`、`/book/zh/read/` 用自己的一套（`bookReaderHeaderList()`）：强制 CSP 在 10.2 的四条之外加 `script-src 'self' <全站内联脚本哈希>`（不含 `blob:`、`unsafe-*`），挡住 foliate-js 渲染进 `blob:` iframe 的 EPUB 章节脚本；Report-Only 是阅读器自己那条（`frame-src blob:`、`worker-src 'self'` 等），不继承主站。网关 `applyBookReaderHeaders` 一律覆盖，`_headers` 由 `gen-csp.mjs` 生成同值的特例规则（先 `!` 去掉 `/*` 的两条 CSP 再写），单测核对两处逐字相同。内联脚本哈希由 `gen-csp.mjs` 从整棵构建产物（主站 + 各子站）取并集。设计稿 space-tasks「2026-12-01 书库阅读器 CSP 设计稿」。

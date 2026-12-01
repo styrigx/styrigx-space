@@ -2,12 +2,14 @@
 /**
  * CSP 内联脚本哈希 + Pages 安全头（2026-10-25，PR D）。
  *
- * 从生产构建（hugo --minify -s space/web，产物在 space/web/public/）里找出主站所有会执行的内联 <script>（不含子站 /blog/ /curio/ /daymark/ /music/）
+ * 从生产构建（hugo --minify -s space/web，产物在 space/web/public/）里找出所有页面会执行的内联 <script>，取并集
  * （没有 src，type 为空 / text/javascript / module；application/json 等数据块不算），算 sha256，写两处：
+ * （含各子站页面：书库阅读器 /book/read/ 强制的 script-src 要用到书库页面的哈希，设计稿 space-tasks「2026-12-01 书库阅读器 CSP 设计稿」3.1）
  *   1. 各 Worker 自己的 csp-hashes.js（站点核心 workers/space-core/src/lib/、账号 workers/account/src/lib/，
  *      2026-10-30 起各自一份、内容相同；分享链接进站 v3 L2 并入 space-core）—— 各自 Report-Only CSP 用
  *   2. space/web/static/_headers 里 @gen-security-headers 那一段 —— Pages 静态响应的同一套安全头
- *      （值取自网关 src/lib/security-headers.js 的 mainSiteHeaderList()，两边不会不一致）
+ *      （值取自网关 src/lib/security-headers.js 的 mainSiteHeaderList()，两边不会不一致；
+ *      书库阅读器路径 BOOK_READER_PATTERNS 各一条：先 detach 两条 CSP，再写 bookReaderHeaderList() 里的阅读器值）
  * 同时检查：HTML 里不许有 on*="…" 事件属性和 javascript: 链接（CSP 没法用哈希放行它们）。
  *
  * 哈希依赖 Hugo 版本和 --minify（压缩会改内联脚本的空白），CI 和部署都是同一条构建命令、同一个 HUGO_VERSION。
@@ -37,16 +39,20 @@ const MAX_LINE = 2000;
 
 const EXEC_TYPES = new Set(['', 'text/javascript', 'application/javascript', 'module']);
 
-/** 子站目录（2026-11 合站后和主站同一棵 public/）：子站页面不发 Report-Only CSP（见 docs/architecture/overview.md §10 安全响应头），内联脚本不进主站哈希 */
-/* music：music 搬家第 3 步（2026-11-21）起的第四个子站；搬家前音乐页和播放器在 /curio/ 下，本来就不进主站哈希；book：书库第 2 个 PR 起的第六个子站 */
+/** 子站目录（和主站同一棵 public/）。子站页面的内联脚本同样进哈希并集，这张表只用来在注释里标「出自哪个站」 */
 export const SUBSITE_DIRS = Object.freeze(['blog', 'curio', 'daymark', 'music', 'games', 'book']);
 
-/** @param {string} dir @param {string[]} [out] @param {boolean} [top] */
-function htmlFiles(dir, out = [], top = true) {
-  for (const e of readdirSync(dir)) {
+/** 相对 public/ 的路径属于哪个站（子站目录名，其余算「主站」） @param {string} rel */
+export function siteOf(rel) {
+  const top = rel.split('/')[0];
+  return SUBSITE_DIRS.includes(top) ? top : '主站';
+}
+
+/** 全部 HTML，按文件名排序（生成结果和注释里的「首见页面」不随文件系统顺序变） @param {string} dir @param {string[]} [out] */
+function htmlFiles(dir, out = []) {
+  for (const e of readdirSync(dir).sort()) {
     const p = path.join(dir, e);
-    if (top && SUBSITE_DIRS.includes(e)) continue;
-    if (statSync(p).isDirectory()) htmlFiles(p, out, false);
+    if (statSync(p).isDirectory()) htmlFiles(p, out);
     else if (p.endsWith('.html')) out.push(p);
   }
   return out;
@@ -96,16 +102,17 @@ export function scan(publicDir) {
   if (!existsSync(path.join(publicDir, 'index.html'))) {
     throw new Error(publicDir + ' 里没有 index.html：先跑 hugo --minify -s space/web');
   }
-  /** @type {Map<string, {count: number, sample: string, file: string}>} */
+  /** @type {Map<string, {count: number, sample: string, file: string, sites: Set<string>}>} */
   const hashes = new Map();
   const problems = [];
   for (const f of htmlFiles(publicDir)) {
     const html = readFileSync(f, 'utf8');
+    const rel = path.relative(publicDir, f).split(path.sep).join('/');
     for (const s of inlineScripts(html)) {
       const h = sha256(s);
       const e = hashes.get(h);
-      if (e) e.count++;
-      else hashes.set(h, { count: 1, sample: s.trim().slice(0, 60).replace(/\s+/g, ' '), file: path.relative(publicDir, f) });
+      if (e) { e.count++; e.sites.add(siteOf(rel)); }
+      else hashes.set(h, { count: 1, sample: s.trim().slice(0, 60).replace(/\s+/g, ' '), file: rel, sites: new Set([siteOf(rel)]) });
     }
     for (const b of unhashable(html)) problems.push(path.relative(publicDir, f) + ': ' + b);
   }
@@ -115,11 +122,16 @@ export function scan(publicDir) {
 /** @param {ReturnType<typeof scan>['hashes']} hashes */
 export function renderHashesFile(hashes) {
   const rows = [...hashes.entries()].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
-  const lines = rows.map(([h, e]) => `  '${h}', // ${e.file}（${e.count} 页）: ${e.sample.replace(/\*\//g, '* /')}`);
+  const siteRank = (x) => (x === '主站' ? -1 : SUBSITE_DIRS.indexOf(x));
+  const lines = rows.map(([h, e]) => {
+    const sites = [...(e.sites || [])].sort((a, b) => siteRank(a) - siteRank(b)).join('、');
+    return `  '${h}', // ${e.file} 等 ${e.count} 页（${sites}）: ${e.sample.replace(/\*\//g, '* /')}`;
+  });
   return [
     '/**',
     ' * @fileoverview 生成文件，别手改：node space/scripts/gen/gen-csp.mjs（先 hugo --minify -s space/web）。CI 用 --check 核对。',
-    ' * 生产构建里每段会执行的内联 <script> 的 sha256，给 security-headers.js 的 Content-Security-Policy-Report-Only 用。',
+    ' * 生产构建里所有页面（主站 + 各子站）每段会执行的内联 <script> 的 sha256 并集；注释是首见页面、出现页数、所在站。',
+    ' * 给 security-headers.js 用：主站 Content-Security-Policy-Report-Only，书库阅读器 /book/read/ 强制的 script-src。',
     ' */',
     'export const INLINE_SCRIPT_HASHES = Object.freeze([',
     ...lines,
@@ -129,16 +141,36 @@ export function renderHashesFile(hashes) {
 }
 
 /**
- * _headers 里生成的那一段（/* 的安全头）。
+ * _headers 里生成的那一段：/* 的安全头；再给每条特例路径（书库阅读器）写一条规则。
+ * 特例规则排在 /* 后面，和 /* 不同值的头先 `! 名字` 去掉 /* 加上的那份、再写自己的值（CF 文档：规则按文件顺序生效，
+ * detach 只去掉前面规则已加上的头），所以每个头仍恰好一份、不逗号拼接。
  * @param {Array<[string, string]>} list mainSiteHeaderList()
+ * @param {Array<{patterns: readonly string[], list: Array<[string, string]>}>} [special] 例如 [{ patterns: BOOK_READER_PATTERNS, list: bookReaderHeaderList() }]
  */
-export function renderHeadersBlock(list) {
+export function renderHeadersBlock(list, special = []) {
+  const base = new Map(list);
+  const extra = [];
+  for (const { patterns, list: own } of special) {
+    const diff = own.filter(([k, v]) => base.get(k) !== v);
+    for (const pat of patterns) {
+      extra.push(pat, ...diff.filter(([k]) => base.has(k)).map(([k]) => '  ! ' + k), ...diff.map(([k, v]) => '  ' + k + ': ' + v));
+    }
+  }
   return [
     GEN_START + '（space/scripts/gen/gen-csp.mjs 按 workers/space-core/src/lib/security-headers.js 生成，别手改）',
     '/*',
     ...list.map(([k, v]) => '  ' + k + ': ' + v),
+    ...extra,
     GEN_END,
   ].join('\n');
+}
+
+/**
+ * 按 security-headers.js 渲染生成段（--check 和生成共用）。
+ * @param {{ mainSiteHeaderList: () => Array<[string, string]>, bookReaderHeaderList: () => Array<[string, string]>, BOOK_READER_PATTERNS: readonly string[] }} sh
+ */
+export function renderSecurityBlock(sh) {
+  return renderHeadersBlock(sh.mainSiteHeaderList(), [{ patterns: sh.BOOK_READER_PATTERNS, list: sh.bookReaderHeaderList() }]);
 }
 
 /** @param {string} text @param {string} block */
@@ -176,9 +208,9 @@ async function main() {
         console.error('gen-csp --check: ' + path.relative(REPO, f) + ' 和构建产物对不上（内联脚本改过？）。重新生成：hugo --minify -s space/web && node space/scripts/gen/gen-csp.mjs');
       }
     }
-    const { mainSiteHeaderList } = await import(pathToFileURL(SECURITY).href);
+    const sh = await import(pathToFileURL(SECURITY).href);
     const headersText = readFileSync(HEADERS_FILE, 'utf8');
-    const want = spliceBlock(headersText, renderHeadersBlock(mainSiteHeaderList()));
+    const want = spliceBlock(headersText, renderSecurityBlock(sh));
     if (want !== headersText) {
       ok = false;
       console.error('gen-csp --check: space/web/static/_headers 的安全头和 security-headers.js 对不上。重新生成：node space/scripts/gen/gen-csp.mjs');
@@ -197,9 +229,9 @@ async function main() {
 
   for (const f of HASHES_FILES) writeFileSync(f, hashesText);
   /* 先写哈希再 import：security-headers.js 读的是刚写好的 csp-hashes.js */
-  const { mainSiteHeaderList } = await import(pathToFileURL(SECURITY).href);
+  const sh = await import(pathToFileURL(SECURITY).href);
   const headersText = readFileSync(HEADERS_FILE, 'utf8');
-  const next = spliceBlock(headersText, renderHeadersBlock(mainSiteHeaderList()));
+  const next = spliceBlock(headersText, renderSecurityBlock(sh));
   writeFileSync(HEADERS_FILE, next);
   for (const [i, l] of next.split('\n').entries()) {
     if (l.length > MAX_LINE) throw new Error('_headers:' + (i + 1) + ' 超过 ' + MAX_LINE + ' 字符（CF 上限）');

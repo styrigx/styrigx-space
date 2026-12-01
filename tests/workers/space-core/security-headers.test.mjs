@@ -3,6 +3,8 @@
  * - security-headers.js：强制 CSP 里没有任何 script / style / default 指令；Report-Only 带上所有内联脚本哈希；HSTS 不带 includeSubDomains / preload
  * - 网关：锁屏首页、内页 302、www / 别的域名 301、pages.dev 301、门内页、?return= 302、/api/* 401 / 403、500 都带全套头
  *   子站经网关的响应只有 HSTS（不套主站 CSP）；原样回源的静态资源不改
+ * - 书库阅读器 /book/read/、/book/zh/read/（设计稿 space-tasks「2026-12-01 书库阅读器 CSP 设计稿」）：强制 CSP 含 script-src（self + 全部哈希，
+ *   不含 blob: / unsafe-*）、自己的 Report-Only；网关和 _headers 两处给出的值逐字相同
  * - Pages：_worker.js 的 301 带和 security-headers.js 一致的头；_headers 解析后每个路径最多一条 Cache-Control、安全头恰好一份且和模块一致
  * - 模板：会执行的内联脚本只剩 baseof 的 5 段 + alias，且 alias 正文是常量（每页一个哈希）；没有 on*="…" 属性（P4-2b 删了 search-redirect）
  *
@@ -122,6 +124,52 @@ test('Report-Only CSP：script-src 是 self + 每个内联脚本哈希，没有 
   assert.deepEqual(MAIN.find(([k]) => k === 'Reporting-Endpoints'), ['Reporting-Endpoints', 'csp-endpoint="/api/csp-report"']);
   /* 强制的那一份不报也不变 */
   assert.doesNotMatch(SH.CSP_ENFORCED, /report/);
+});
+
+test('书库阅读器 CSP：强制 = 主站 4 条 + script-src（self + 每个哈希，不含 blob: / unsafe-*）；Report-Only 是自己那条；其余头同主站', () => {
+  const d = cspDirectives(SH.CSP_BOOK_READER_ENFORCED);
+  assert.deepEqual([...d.keys()], ['frame-ancestors', 'object-src', 'base-uri', 'form-action', 'script-src']);
+  assert.ok(SH.CSP_BOOK_READER_ENFORCED.startsWith(SH.CSP_ENFORCED + '; '), '主站 4 条原样保留');
+  const script = d.get('script-src');
+  assert.equal(script[0], "'self'");
+  assert.deepEqual(script.slice(1).sort(), INLINE_SCRIPT_HASHES.map((h) => "'" + h + "'").sort());
+  assert.doesNotMatch(script.join(' '), /blob:|data:|unsafe|\*|https?:|nonce/);
+  assert.doesNotMatch(SH.CSP_BOOK_READER_ENFORCED, /blob:|unsafe-inline|unsafe-eval|style-src|default-src/);
+  /* 阅读器页面自己的 5 段首屏脚本（主题色板、语言、布局等）都得在：缺一个，强制模式下首屏脚本就被拦 */
+  for (const h of ['sha256-BOcRDIJMD/HxGN7joO+iSrbjurJ10i76zHAbUkuT8O0=', 'sha256-7qYDdWePABK+keOWp0u5j/vFecqFMaHFwsubsxkMpXA=', 'sha256-ca/QDnaxlXKUqkEM0aAV7Do3oHSGxM+UxhTBj0Lpi/8=']) {
+    assert.ok(script.includes("'" + h + "'"), h);
+  }
+  const ro = cspDirectives(SH.CSP_BOOK_READER_REPORT_ONLY);
+  assert.deepEqual(Object.fromEntries(ro), {
+    'default-src': ["'self'"],
+    'script-src': script,
+    'style-src': ["'self'", "'unsafe-inline'", 'blob:'],
+    'img-src': ["'self'", 'data:', 'blob:'],
+    'font-src': ["'self'", 'data:', 'blob:'],
+    'media-src': ["'self'", 'data:', 'blob:'],
+    'connect-src': ["'self'"],
+    'frame-src': ['blob:'],
+    'worker-src': ["'self'"],
+    'manifest-src': ["'self'"],
+    'object-src': ["'none'"],
+    'base-uri': ["'self'"],
+    'form-action': ["'self'"],
+    'frame-ancestors': ["'none'"],
+    'report-uri': ['/api/csp-report'],
+    'report-to': ['csp-endpoint'],
+  });
+  assert.notEqual(SH.CSP_BOOK_READER_REPORT_ONLY, SH.CSP_REPORT_ONLY);
+  /* 同名同序，只换两条 CSP */
+  const book = SH.bookReaderHeaderList();
+  assert.deepEqual(book.map(([k]) => k), MAIN.map(([k]) => k));
+  for (const [i, [k, v]] of book.entries()) {
+    if (k === 'Content-Security-Policy') assert.equal(v, SH.CSP_BOOK_READER_ENFORCED);
+    else if (k === 'Content-Security-Policy-Report-Only') assert.equal(v, SH.CSP_BOOK_READER_REPORT_ONLY);
+    else assert.equal(v, MAIN[i][1], k);
+  }
+  assert.deepEqual([...SH.BOOK_READER_PATTERNS], ['/book/read/*', '/book/zh/read/*']);
+  for (const p of ['/book/read/', '/book/read/index.html', '/book/zh/read/']) assert.equal(SH.isBookReaderPath(p), true, p);
+  for (const p of ['/book/', '/book/zh/', '/book/read', '/book/admin/', '/book/api/x', '/read/', '/book/reader/', '/blog/read/']) assert.equal(SH.isBookReaderPath(p), false, p);
 });
 
 test('HSTS 一年、不带 includeSubDomains / preload；Permissions-Policy 不碰通行密钥和定位', () => {
@@ -325,6 +373,23 @@ test('网关·子站：访客页面、401、会话有效的页面都带子站那
   }, { status: 200, headers: { 'Content-Type': 'text/javascript' } });
 });
 
+test('网关·书库阅读器 /book/read/、/book/zh/read/：一律换成阅读器那套头（覆盖 Pages 回来的主站值）；书库其他页面照旧子站那组', async () => {
+  const pagesMain = Object.fromEntries(MAIN); /* 模拟 Pages 按 /* 回了主站那套：网关必须覆盖 */
+  await withOrigin('<html><head></head><body>reader</body></html>', async () => {
+    for (const p of ['/book/read/?id=x', '/book/zh/read/?id=x', '/book/read/', '/BOOK/Read/?id=x']) {
+      for (const cookie of [null, 'sgx-session=styrigx']) {
+        const res = await worker.fetch(new Request('https://styrigx.com' + p, cookie ? { headers: { Cookie: cookie } } : {}), baseEnv(), CTX);
+        for (const [k, v] of SH.bookReaderHeaderList()) assert.equal(res.headers.get(k), v, p + ' ' + k);
+        assert.match(res.headers.get('Content-Security-Policy'), /script-src 'self' 'sha256-/, p);
+      }
+    }
+  }, { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8', ...pagesMain } });
+  await withOrigin('<html><head></head><body>shelf</body></html>', async () => {
+    const res = await worker.fetch(new Request('https://styrigx.com/book/'), baseEnv(), CTX);
+    assertSubsiteHeaders(res, '/book/');
+  });
+});
+
 /* ---------------- Pages ---------------- */
 
 test('Pages _worker.js：pages.dev 的 301 带安全头，值和 security-headers.js 一致', async () => {
@@ -351,6 +416,13 @@ test('_headers 匹配器：splat / 精确 / 占位符', () => {
   assert.equal(matchPattern('/og.png', '/ogXpng'), false);
   assert.equal(matchPattern('/a/:x/b', '/a/1/b'), true);
   assert.equal(matchPattern('/a/:x/b', '/a/1/2/b'), false);
+  /* detach 按文件顺序：排在宽规则后面的「先 ! 再写」只留自己的值；排在前面的 detach 不起作用，照样拼接（CF 文档 2026-11-30 版） */
+  const after = headersFor(parseHeaders('/*\n  X-A: a\n/x/*\n  ! X-A\n  X-A: b\n'), '/x/1');
+  assert.equal(after.headers.get('x-a'), 'b');
+  assert.equal(after.counts.get('x-a'), 1);
+  assert.equal(headersFor(parseHeaders('/*\n  X-A: a\n/x/*\n  ! X-A\n  X-A: b\n'), '/y').headers.get('x-a'), 'a');
+  const before = headersFor(parseHeaders('/x/*\n  ! X-A\n  X-A: b\n/*\n  X-A: a\n'), '/x/1');
+  assert.equal(before.headers.get('x-a'), 'b, a');
   /* 合并语义：同名头两条规则都命中 → 逗号拼接（这就是 workers #4 的 bug 形状） */
   const dup = headersFor(parseHeaders('/*\n  Cache-Control: a\n/x/*\n  Cache-Control: b\n'), '/x/1');
   assert.equal(dup.headers.get('cache-control'), 'a, b');
@@ -376,6 +448,10 @@ test('_headers：每个路径最多一条 Cache-Control（不再逗号拼接）�
     '/book/vendor/pdfjs/pdf.worker.min.mjs': 'no-cache',
     '/book/vendor/foliate-js/view.js': 'no-cache',
     '/book/read/': undefined,
+    '/book/read/index.html': undefined,
+    '/book/zh/read/': undefined,
+    '/book/': undefined,
+    '/book/zh/': undefined,
     /* 页面和要先解锁的数据：不写 Cache-Control（Pages 默认 max-age=0, must-revalidate；页面网关再改成 private, no-store） */
     '/': undefined,
     '/display/': undefined,
@@ -387,7 +463,8 @@ test('_headers：每个路径最多一条 Cache-Control（不再逗号拼接）�
     const { headers, counts } = headersFor(RULES, p);
     assert.equal(headers.get('cache-control'), cc, p);
     assert.ok((counts.get('cache-control') || 0) <= 1, p + ' Cache-Control 只能一条');
-    for (const [k, v] of MAIN) {
+    /* 书库阅读器是阅读器那套，其余路径主站那套 */
+    for (const [k, v] of SH.isBookReaderPath(p) ? SH.bookReaderHeaderList() : MAIN) {
       assert.equal(counts.get(k.toLowerCase()), 1, p + ' ' + k + ' 恰好一份');
       assert.equal(headers.get(k.toLowerCase()), v, p + ' ' + k);
     }
@@ -396,13 +473,33 @@ test('_headers：每个路径最多一条 Cache-Control（不再逗号拼接）�
   for (const p of Object.keys(expectCC)) {
     for (const [k, n] of headersFor(RULES, p).counts) assert.equal(n, 1, p + ' ' + k);
   }
-  assert.doesNotMatch(HEADERS_TEXT, /^ {2}! /m, '不靠 detach');
+  /* detach 只出现在生成段的书库阅读器规则里，只去掉两条 CSP（其余不靠 detach） */
+  const detached = RULES.filter((r) => r.detach.length).map((r) => [r.pattern, r.detach]);
+  assert.deepEqual(detached, SH.BOOK_READER_PATTERNS.map((p) => [p, ['content-security-policy', 'content-security-policy-report-only']]));
+  const gs = HEADERS_TEXT.indexOf(gen.GEN_START), ge = HEADERS_TEXT.indexOf(gen.GEN_END);
+  for (const m of HEADERS_TEXT.matchAll(/^ {2}! /gm)) assert.ok(m.index > gs && m.index < ge, 'detach 只在生成段里');
   for (const l of HEADERS_TEXT.split('\n')) assert.ok(l.length <= 2000);
 });
 
 test('_headers 生成段和 gen-csp.mjs 的渲染一致（不需要构建就能核对的那一半）', () => {
-  const want = gen.spliceBlock(HEADERS_TEXT, gen.renderHeadersBlock(MAIN));
+  const want = gen.spliceBlock(HEADERS_TEXT, gen.renderSecurityBlock(SH));
   assert.equal(want, HEADERS_TEXT);
+});
+
+test('书库阅读器：网关和 Pages _headers 两处给出的安全头逐字相同；主站 Report-Only 不落到阅读器上', async () => {
+  const pagesMain = Object.fromEntries(MAIN);
+  await withOrigin('<html><head></head><body>reader</body></html>', async () => {
+    for (const p of ['/book/read/', '/book/zh/read/', '/book/read/index.html']) {
+      const pages = headersFor(RULES, p);
+      const gw = await worker.fetch(new Request('https://styrigx.com' + p + (p.endsWith('/') ? '?id=1' : '')), baseEnv(), CTX);
+      for (const [k] of SH.bookReaderHeaderList()) {
+        assert.equal(pages.counts.get(k.toLowerCase()), 1, p + ' _headers ' + k + ' 恰好一份');
+        assert.equal(gw.headers.get(k), pages.headers.get(k.toLowerCase()), p + ' ' + k + ' 两处相同');
+      }
+      assert.notEqual(pages.headers.get('content-security-policy-report-only'), SH.CSP_REPORT_ONLY, p);
+      assert.match(pages.headers.get('content-security-policy'), /; script-src 'self' 'sha256-/, p);
+    }
+  }, { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8', ...pagesMain } });
 });
 
 /* ---------------- gen-csp.mjs 的解析 ---------------- */
@@ -416,6 +513,11 @@ test('gen-csp：只算会执行的内联脚本（JSON / 有 src 的不算）；�
   assert.equal(gen.sha256('alert(1)'), 'sha256-bhHHL3z2vDgxUt0W3dWQOrprscmda2Y5pLsLg4GF+pI=');
   assert.deepEqual(gen.unhashable('<a href="javascript:void 0">x</a><button onclick="x()">y</button><script>var s="<b onclick=1>"</script>'), ['onclick=', 'href="javascript:']);
   assert.deepEqual(gen.unhashable('<div data-on="1" aria-label="turn on">x</div>'), []);
+  /* 取全站并集：子站页面也扫，注释按站标出处 */
+  assert.equal(gen.siteOf('404.html'), '主站');
+  assert.equal(gen.siteOf('zh/chat/index.html'), '主站');
+  assert.equal(gen.siteOf('book/read/index.html'), 'book');
+  assert.equal(gen.siteOf('blog/post/x/index.html'), 'blog');
 });
 
 /* ---------------- 模板 ---------------- */
@@ -435,7 +537,7 @@ test('模板：会执行的内联脚本只在 baseof（6 段：P4-3 PR-4c 加了
     const src = readFileSync(f, 'utf8').replace(/\{\{\/\*[\s\S]*?\*\/\}\}/g, '');
     const n = gen.inlineScripts(src).length;
     const rel = path.relative(REPO + '/space/web/layouts', f).split(path.sep).join('/');
-    /* 2026-11 合站：子站模板（layouts/<站>/、layouts/partials/<站>/）也在这里，子站页面不发主站 CSP（gen-csp 的 SUBSITE_DIRS），不计 */
+    /* 子站模板（layouts/<站>/、layouts/partials/<站>/）也在这里；这条只数主站模板（子站页面的哈希由 gen-csp 从构建产物取并集，不按模板数） */
     if (n && !/^(partials\/)?(blog|curio|daymark|music|games|book)\//.test(rel)) where[rel] = n; /* 奇趣重组 PR 2：games 是第五个子站；书库第 2 个 PR：book 是第六个 */
     assert.deepEqual(gen.unhashable(src.replace(/\{\{[\s\S]*?\}\}/g, '')), [], f);
   }
