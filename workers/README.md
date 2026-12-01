@@ -1,12 +1,12 @@
-# workers/：Worker 骨架契约
+# workers/：Services（Cloudflare Workers）骨架契约
 
-> 范围：`workers/` 下各 Worker 共用的骨架、依赖链、防回退规则与新增步骤；各 Worker 自己的路由、绑定、数据写在 `workers/<名字>/README.md`，系统分层写在 `docs/architecture/overview.md`。
+> 范围：`workers/` 下各 Worker 共用的骨架、依赖链、防回退规则与新增步骤；各 Worker 自己的路由、绑定、数据写在 `workers/<名字>/README.md`，系统分层写在 `docs/architecture/overview.md`；Platform 不在这里（见 `space/README.md`）。
 > 依据：各 `workers/<名字>/` 的实际目录与 `wrangler.toml`；`space/scripts/check/check-layers.mjs`（规则 14–21）、`space/scripts/check/check-worker-routes.mjs`、`space/scripts/check/check-toml-reads.mjs`。
-> 对账：2026-11-30（#535）
+> 对账：2026-12-01（#538）
 
 ## 职责
 
-一个 Worker 一个子目录，目录名 = Cloudflare 上的 Worker 名去掉 `styrigx-` 前缀（`workers/space-core/` ↔ `styrigx-space-core`）。本文件是 Worker 骨架的唯一出处：新 Worker 照它起步，大 Worker 照它对齐。
+一个 Worker 一个子目录，目录名 = Cloudflare 上的 Worker 名去掉 `styrigx-` 前缀（`workers/space-core/` ↔ `styrigx-space-core`）。本文件是 Services 骨架的唯一出处：新 Worker 照它起步，大 Worker 照它对齐。
 
 ## 目录结构
 

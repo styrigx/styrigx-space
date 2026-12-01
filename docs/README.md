@@ -7,7 +7,7 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-DOC-000 |
-| 版本 | 4.1 |
+| 版本 | 4.2 |
 | 日期 | 2026-12-01 |
 | 状态 | 现行 |
 
@@ -55,7 +55,7 @@
 | — | [`archive/README.md`](archive/README.md) | 归档索引 | 被替换的规范书旧版、停止执行的旧迁移与运维 SQL（历史） |
 | — | [`assets/screenshots/`](assets/screenshots/) | 资源 | 根 README 用的截图 |
 
-Worker 的职责、路由、绑定、数据与迁移在 `workers/<名字>/README.md`，Worker 骨架在 [`workers/README.md`](../workers/README.md)，前端骨架在 [`space/README.md`](../space/README.md)，CI 在 [`.github/README.md`](../.github/README.md)。
+Worker 的职责、路由、绑定、数据与迁移在 `workers/<名字>/README.md`，Services 骨架在 [`workers/README.md`](../workers/README.md)，Platform 骨架在 [`space/README.md`](../space/README.md)，CI 在 [`.github/README.md`](../.github/README.md)。
 
 ## 约定
 

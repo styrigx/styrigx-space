@@ -428,7 +428,7 @@ test('stripComments：字符串里的 // 和 /* 不当注释', () => {
   assert.equal(frontend.stripComments("x = '//'; // c"), "x = '//';     ");
 });
 
-/* ---------------- 规则 18–21：Worker 骨架防回退（2026-11-02） ---------------- */
+/* ---------------- 规则 18–21：Services 骨架防回退 ---------------- */
 
 /** 一个合规的最小 Worker（wrangler.toml main = src/index.js、README.md、带 name 的 package.json） */
 const okWorker = (w) => ({

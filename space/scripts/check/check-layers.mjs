@@ -42,7 +42,7 @@
  * 17. 账号 Worker 的 workers/account/wrangler.toml 不许有路由：[[routes]] / [[env.*.routes]]、route = …、非空的 routes = [...]
  *     （[env.preview] 的 routes = [] 允许）；账号请求只经网关的服务绑定 ACCOUNT / ACCOUNT_VERIFIER 进来。
  *
- * Worker 骨架防回退（2026-11-02，骨架契约见 workers/README.md）：
+ * Services 骨架防回退（骨架契约见 workers/README.md）：
  * 18. workers/** 下不许有 functions/ 或 _kernel/ 目录（Pages Functions 时代的旧目录，网关 2026-11-02 已全部并进 src/）
  * 19. 每个 Worker 的 wrangler.toml 顶层 main 必须是 "src/index.js"
  * 20. 每个 Worker 目录必须有 README.md
@@ -439,7 +439,7 @@ export function checkFile(root, abs, srcOverride) {
 export const LEGACY_WORKER_DIRS = Object.freeze(['functions', '_kernel']);
 
 /**
- * 规则 18–21：Worker 骨架防回退。
+ * 规则 18–21：Services 骨架防回退。
  * @param {string} root 仓库根
  * @returns {string[]}
  */
