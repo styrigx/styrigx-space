@@ -3,7 +3,7 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-CON-001 |
-| 版本 | 1.2 |
+| 版本 | 1.3 |
 | 日期 | 2026-11-30 |
 | 状态 | 现行 |
 
@@ -48,11 +48,16 @@
 ## 部署后手动（Gray）（可选）
 ## 验收        合并后要看什么
 ## 合并        merge commit
+## 对账        （删除类必填）三栏：删 / 改、依据、已确认干净
 ```
 
 4.4 正文写明基线 `基线：main <sha>`；有任务书时引用章节并逐条写出偏离。
 
-4.5 推送前 SHOULD 本地跑：单测、`npm run test:sites`、全部 `gen-* --check`、`check-layers.mjs`、`check-frontend.mjs`、stylelint（命令见 SGX-OPS-001 §9）。
+4.4a 出处：引用规矩、决定或记录时写清来自哪里——#400 之后写设计稿名 + 节 + PR 号，#300–#400 只写 PR 号，#300 之前不追溯（SGX-CON-003 第 2 节）。PR 号写真号，不写占位；本 PR 的号在开 PR 后回填。
+
+4.4b 删除类改动的「对账」每行三栏：`删 / 改：<文件> —— <删了什么、改成什么>`、`依据：<读的代码位置>`、`已确认干净：<git grep 的词和结果>`（SGX-CON-003 规矩 3）。合并后原样抄进对应设计稿的对账记录，带 PR 号与 merge commit。
+
+4.5 推送前 SHOULD 本地跑：单测、`npm run test:sites`、全部 `gen-* --check`、`check-layers.mjs`、`check-frontend.mjs`、`check-readme.mjs`、`check-toml-reads.mjs`、stylelint（命令见 SGX-OPS-001 §9）。
 
 ## 5. 合并
 

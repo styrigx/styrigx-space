@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
- * @fileoverview 分层与骨架检查：前端分组与 space 骨架（规则 1–9、23–28，space/README.md §3–4），Worker 边界（规则 14–22，docs/architecture/overview.md §7）。
+ * @fileoverview 分层与骨架检查：前端分组与 space 骨架（规则 1–9、23–28，space/README.md「约定」「检查」），Worker 边界（规则 14–22，docs/architecture/overview.md §7）。
  *
  * 每个相对 import 都解析成真实文件，再按目标文件所在目录判层（不再按文件名猜）。
  * 解析不到文件的相对 import 直接报错：以前这种情况记成 'unknown' 并且放行，
  * api → api（'./lock-reauth.js'）、api → middleware（'../_middleware.js'）都因此漏检。
  *
  * 前端（space/web/assets/common/js/）：
- *  前端分组（space/README.md §1.1，迁移第 2 步起）分三层，下层不许 import 上层：
+ *  前端分组（space/README.md「`assets/common/js/` 分组」，迁移第 2 步起）分三层，下层不许 import 上层：
  *    基础层 core/ i18n/ prefs/ ui/ features/ status/（原 lib/）
  *    功能层 auth/ 与 term/ account/ identity/ nav/ ai/ topbar/ music/（原 auth/、shell/）
  *    应用层 apps/（apps/entries/ 是页面入口）
@@ -67,7 +67,7 @@
  *
  * common 分层（目录改名定稿 v1.6 §3，2026-11-13）：
  * 28. common 的库（space/web/assets/common/js/ 下 frame/ 以外的文件）不许 import 外壳 frame/（common/js/frame/**）；
- *     common 是底座，frame 是建在底座上的外壳。允许例外（写进例外表与 space/README.md §5）。
+ *     common 是底座，frame 是建在底座上的外壳。允许例外（写进例外表与 space/README.md「例外」）。
  *
  * 用法：node space/scripts/check/check-layers.mjs [--root <仓库根>]
  * 规则函数导出给 tests/space/ui/build/check-layers.test.mjs 用。
@@ -495,7 +495,7 @@ export function checkWorkerSkeleton(root) {
    book：书库（设计稿 space-tasks「2026-11-28 书库并入 space 设计稿-v1.0」第 2 个 PR）第六个 */
 export const PRODUCTS = Object.freeze(['blog', 'curio', 'daymark', 'music', 'games', 'book']);
 
-/** 规则 26：允许的落点（和 space/README.md §1–§2 一致；改骨架两边同一个 PR 改） */
+/** 规则 26：允许的落点（和 space/README.md「骨架」「落点」一致；改骨架两边同一个 PR 改） */
 export const ALLOWED_PLACES = Object.freeze([
   /^space\/web\/assets\/common\/css\/.+/,
   /^space\/web\/assets\/common\/js\/(?:core|i18n|prefs|ui|features|auth|music)\/.+/,
@@ -683,7 +683,7 @@ export function checkSpace(root, opts = {}) {
   const allowed = (f) => ALLOWED_PLACES.some((re) => re.test(f));
   for (const f of files) {
     if (allowed(f) || pendingSet.has(f)) continue;
-    raw.push({ rule: '26', file: f, msg: `${f}: 放错了地方（规则 26：落点见 space/README.md §2；迁移中的旧位置只认待迁移表里已有的文件，新文件不许进表）` });
+    raw.push({ rule: '26', file: f, msg: `${f}: 放错了地方（规则 26：落点见 space/README.md「落点」；迁移中的旧位置只认待迁移表里已有的文件，新文件不许进表）` });
   }
   for (const f of pending) {
     if (!fileSet.has(f)) raw.push({ msg: `${PENDING_FILE}: ${f} 已经不在了，从待迁移表删掉（规则 26）` });

@@ -3,8 +3,8 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-DES-001 |
-| 版本 | 3.1 |
-| 日期 | 2026-11-24 |
+| 版本 | 3.2 |
+| 日期 | 2026-11-30 |
 | 状态 | 现行 |
 | 取代 | `docs/palette-usage.md`（2026-11-06） |
 | 规则版本 | `palette-rules-2`（`space/scripts/gen/gen-common.mjs` `RULES_VERSION`，导出到 `palette-list.json` 的 `rulesVersion`） |
@@ -25,7 +25,7 @@ palette-scheme.js
 
 ## 1. 一套调色板是什么
 
-25 套（2026-11-12 加柠檬绿 lime、浅青 aqua、丁香 lilac 三套浅套，11 浅 14 深；选择器先深后浅、段内按色相），每套 = **七色：底、面、字、主、辅、第三、点缀**（3.0，2026-11-12）。原来的「单色 / 撞色」两组合并成一个列表，`x*` 撞色 id 删除（旧值 `x<id>` 自动迁到 `<id>`）。默认 **terra（陶土，深套）**。
+25 套（11 浅 14 深；选择器先深后浅、段内按色相），每套 = **七色：底、面、字、主、辅、第三、点缀**。只有一个列表；cookie 里的 `x<id>` 读时迁到 `<id>`（`normPal()`）。默认 **terra（陶土，深套）**。
 
 1.1 **每套只有一个模式**（3.0 起删除深浅模式 `theme-mode` 和自定义主题色 `accent`）：底色 OKLCH L ≥ 0.6 为浅套，否则为深套。
 **11 套浅**：雾霾蓝 dustyblue、冰川蓝 glacier、鼠尾草绿 sage、珊瑚 coral、芥末黄 mustard、香槟金 champagne、干枯玫瑰 dustyrose、奶油白 cream、柠檬绿 lime、浅青 aqua、丁香 lilac；其余 **14 套深**。
@@ -129,8 +129,8 @@ palette-scheme.js
 
 ## 4. 按钮填充 vs ink（2026-10-23 PR-G 修订）
 
-浅套里，前景 1 往往是中间调（雾霾蓝的前景 1 = 芥末 `#d4a72c`）。以前 `primary` 一个角色既当文字又当填充：
-为了白字够 4.5:1，引擎把它压深成 `#7e6000`（橄榄棕），大块 / 按钮全是这个颜色，整个首页发棕。现在拆成两档：
+浅套里，前景 1 往往是中间调（雾霾蓝的前景 1 = 芥末 `#d4a72c`）。`primary` 一个角色若既当文字又当填充，
+为了白字够 4.5:1 引擎会把它压深成 `#7e6000`（橄榄棕），大块 / 按钮全是这个颜色。所以拆成两档：
 
 - **ink = `primary`**：压深到在所有表面上 ≥4.5:1，只给文字、链接、图标、焦点环、滑块圆点。
 - **fill = `primary-fill`**：前景 1 本色（浅色 = 色池原值，深色 = `fgTones` 深色 base，就是 `--sgx-fg-1`），不压深。
@@ -138,7 +138,7 @@ palette-scheme.js
   再试更深的墨 / 纯白，取最高的；还不够才把填充本身沿亮度挪（25 套预设都不需要挪）。芥末上 = 深墨 `#291d00`（7.4:1）。
 - 开关 / 滑块的「开着」：浅填充（芥末对白卡约 2.2:1）本身达不到控件 3:1，审计改量「轨道 / 圆点里对比度高的那个」（`@switch-on` / `@slider-on`）：
   开关圆点 = `on-primary-fill`（深墨），滑块圆点 = `primary` ink，所以状态仍 ≥3:1。
-- 辅色 / 第三色：没有带字的实色填充（状态页「正常」原来用 tertiary，已换成固定 success），不带字的填充照旧用 `secondary-fill` / `tertiary-fill`。
+- 辅色 / 第三色：没有带字的实色填充（状态页「正常」用固定 success），不带字的填充照旧用 `secondary-fill` / `tertiary-fill`。
 - 单测：25 套 `on-primary-fill` / `primary-fill` ≥4.5:1、`primary-fill` = `--sgx-fg-1`、`primary` ink 在表面上 ≥4.5:1、审计零失败。
 
 ## 5. 组件角色表（阈值）与回退顺序
@@ -185,7 +185,7 @@ palette-scheme.js
 
 ## 7. 子站
 
-子站与主站是同一个 Hugo 站：样式表 `@import` 主站的 `assets/common/css/tokens.css` / `frame.css`，模板读 `index site.Data.common "palette-list"`，MUST NOT 自己定义主题色。当前色板由 `sgx-ui` cookie 带到子站首帧，深浅随调色板（SGX-SPEC-003）；子站不再加载自定义色引擎。子站按 `rulesVersion` 判断用法规则是否更新。
+子站与主站是同一个 Hugo 站：样式表 `@import` 主站的 `assets/common/css/tokens.css` / `frame.css`，模板读 `index site.Data.common "palette-list"`，MUST NOT 自己定义主题色。当前色板由 `sgx-ui` cookie 带到子站首帧，深浅随调色板（SGX-SPEC-003）；子站不加载自定义色引擎。子站按 `rulesVersion` 判断用法规则是否更新。
 
 ## 8. 改调色板
 

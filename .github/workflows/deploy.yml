@@ -151,14 +151,18 @@ jobs:
         run: node space/scripts/gen/gen-ui-cookie-contract.mjs --check
 
       - name: Layer boundary check (SGX 3.0 分层规范)
-        # 前端依赖方向与落点见 space/README.md §3–4（规则 1–9、23–28）；Worker 规则见 docs/architecture/overview.md §7；
+        # 前端依赖方向与落点见 space/README.md「约定」「检查」（规则 1–9、23–28）；Worker 规则见 docs/architecture/overview.md §7；
         # Worker 之间：每个 Worker 只 import 自己目录下的文件，没有 workers/shared；网关不许出现账号鉴权标识；账号 Worker 不许有路由（规则 14–17）；Worker 骨架防回退（规则 18–21，见 workers/README.md）；
         # 相对 import 解析不到文件也算失败；前端禁止 sgx-space-session（cookie 名）/sgx-lock-shown；禁止用 storage 存解锁状态
         run: node space/scripts/check/check-layers.mjs
 
       - name: README guard (docs/guides/contributing/docs-discipline.md 第 5–9 节)
-        # 必需的 README 都在、别处没有；头部三项；模板小节与顺序；历史词组。未改造的在 space/scripts/check/readme-exempt.json（第 4 批结束清零）
+        # 必需的 README 都在、别处没有；头部三项；模板小节与顺序；历史词组
         run: node space/scripts/check/check-readme.mjs
+
+      - name: wrangler.toml vs code (docs/guides/contributing/docs-discipline.md 第 10 节)
+        # 每份 toml 声明的变量与绑定代码里都读得到；代码读的 env 名字 toml 都声明；例外只进 space/scripts/check/toml-reads-allow.json（带理由）
+        run: node space/scripts/check/check-toml-reads.mjs
 
       - name: Frontend guard (无原生弹窗 / 无废弃 token 变量)
         # assets/js/ 和 shared/shell/ 禁止 prompt/confirm/alert（裸调用、window./globalThis./self./top.、window['alert']），禁止独立 token 变量（已废弃的内存鉴权 token 机制）

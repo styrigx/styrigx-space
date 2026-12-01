@@ -25,7 +25,7 @@ function statements(sql) {
   return sql.split('\n').map((l) => l.replace(/--.*$/, '')).join(' ').split(';').map((x) => x.replace(/\s+/g, ' ').replace(/\( /g, '(').replace(/ \)/g, ')').trim()).filter(Boolean);
 }
 
-/** 0003 删掉的表（线上已由 docs/architecture/archive/ops/ 的手工 SQL 删过） */
+/** 0003 删掉的表（线上已由 docs/archive/ops/ 的手工 SQL 删过） */
 const LEGACY8 = ['epoch', 'passkey', 'password', 'user_handle', 'challenge', 'device', 'kv_migration', 'lock_reset_switch'];
 const DROPPED = [...LEGACY8, 'share_link', 'share_fail'];
 
@@ -54,8 +54,8 @@ test('账本：三份迁移；空库跑完只剩 attempt_limit 与 audit（含�
 test('0003_drop_legacy.sql：只有 DROP TABLE IF EXISTS，列的是线上手工删过的那些表；线上再跑是空操作', async () => {
   const drop = statements(readFileSync(new URL('0003_drop_legacy.sql', MIG_DIR), 'utf8'));
   assert.deepEqual(drop, DROPPED.map((t) => 'DROP TABLE IF EXISTS ' + t));
-  const ops = [...statements(readFileSync(new URL('../../../docs/architecture/archive/ops/v6-p4-drop-space-legacy.sql', import.meta.url), 'utf8')),
-    ...statements(readFileSync(new URL('../../../docs/architecture/archive/ops/v6-p4-drop-share.sql', import.meta.url), 'utf8'))].filter((x) => x.startsWith('DROP TABLE'));
+  const ops = [...statements(readFileSync(new URL('../../../docs/archive/ops/v6-p4-drop-space-legacy@2026-11-11--2026-11-13.sql', import.meta.url), 'utf8')),
+    ...statements(readFileSync(new URL('../../../docs/archive/ops/v6-p4-drop-share@2026-11-11--2026-11-13.sql', import.meta.url), 'utf8'))].filter((x) => x.startsWith('DROP TABLE'));
   assert.deepEqual([...ops].sort(), [...drop].sort());
   const { DatabaseSync } = await import('node:sqlite');
   const raw = new DatabaseSync(':memory:');

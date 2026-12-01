@@ -1,19 +1,19 @@
 # 兼容与文档纪律
 
-> 范围：本仓库所有现行文件（代码注释除外）怎么写、旧东西怎么处理、README 的统一结构；不管代码本身的风格。
-> 依据：space-tasks「2026-11-30 兼容与文档纪律设计稿」（规矩 1–5 原文、第 2.1、五、十节）；机器检查 `space/scripts/check/check-readme.mjs`。
-> 对账：2026-11-30（#531）
+> 范围：本仓库所有现行文件（含代码注释与 `wrangler.toml`）怎么写、旧东西怎么处理、README 的统一结构、toml 与代码的对照；不管代码本身的风格。
+> 依据：space-tasks「2026-11-30 兼容与文档纪律设计稿」（规矩 1–5 原文、第 2.1、五、八、十节）；机器检查 `space/scripts/check/check-readme.mjs`、`space/scripts/check/check-toml-reads.mjs`。
+> 对账：2026-11-30（#535）
 
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-CON-003 |
-| 版本 | 1.0 |
+| 版本 | 1.1 |
 | 日期 | 2026-11-30 |
 | 状态 | 现行 |
 
 ## 范围
 
-适用于 `docs/`、各目录 `README.md`、`wrangler.toml` 与 workflow 的注释、设计稿的现状部分。不适用于账本：`docs/decisions/`、各 `migrations/`、`docs/archive/`。
+适用于 `docs/`、各目录 `README.md`、`wrangler.toml` 与 workflow 的注释、源码注释、设计稿的现状部分。不适用于账本：`docs/decisions/`、各 `migrations/`、`docs/archive/`。
 
 ## 1. 规矩（Gray 2026-11-30 立，原文）
 
@@ -28,13 +28,14 @@
 - 现行文件里的历史叙述直接删，git 历史就是档。
 - 进 `docs/archive/` 的只有两种：`docs/` 规范书被替换下来的整份旧版，和不再执行的历史文件（旧迁移、手工运维 SQL）。目录 README 改版不归档。
 - 账本（`docs/decisions/`、各 `migrations/`、`docs/archive/`）只追加、不改写。
-- 出处：#400 之后写设计稿名 + 节与 PR 号；#300–#400 之间只写 PR 号；#300 之前不追溯。
+- 出处：#400 之后写设计稿名 + 节与 PR 号；#300–#400 之间只写 PR 号；#300 之前不追溯。PR 号写真号，不写占位。
+- 源码注释：陈述现状的（接口名、行为、表、绑定、调用方）必须与代码一致，写错的随所在 Worker / 目录的改动按现状改或删；历史叙述（「PR 3 起」「2026-11-14 起」「原来叫…」）在下次改动该文件时删。不另开全仓注释清扫；源码注释不进第 9 节的机器检查。
 
 ## 3. 归档命名
 
-- 文件名 `<原名>@<生效日>--<退役日>.<扩展名>`，日期 `YYYY-MM-DD`（CST）；生效日不详时留空（`<原名>@--<退役日>`）。
+- 文件名 `<文件名>@<生效日>--<退役日>.<扩展名>`，日期 `YYYY-MM-DD`（CST）；生效日不详时留空（`<文件名>@--<退役日>`）。生效 PR 查不到的写「不详（最早见于 <sha>）」。
 - 文件头两行：`归档：生效 <日期>（#PR）— 退役 <日期>（#PR，替换为 <现行路径>）。` 与 `本文件只作历史，不描述现状。`（.md 用 `>` 引用块，.sql 用 `--` 注释）。
-- `docs/archive/` 镜像现行目录结构。
+- `docs/archive/` 镜像现行目录结构，索引在 `docs/archive/README.md`。
 
 ## 4. 三类文件
 
@@ -88,4 +89,13 @@
 
 `node space/scripts/check/check-readme.mjs`（CI quality）核：第 5 节的 README 都在、别处没有；第 6 节头部三项；第 7 节小节名与顺序；第 8 节历史词组（账本不扫）。
 
-未改造的 README 列在 `space/scripts/check/readme-exempt.json`（写明哪一批改），检查跳过；已达标还留在清单里也报错。清单在兼容与文档纪律第 4 批结束时 MUST 为空。
+没有豁免：新增或改动的 README 一次达标。
+
+## 10. toml 与代码对照
+
+`node space/scripts/check/check-toml-reads.mjs`（CI quality）核每份 `wrangler.toml`（`workers/*/` 与 `space/web/`）：
+
+- 声明的每个变量与绑定（`[vars]`、各类 `binding`、`[[send_email]]` / `[[ratelimits]]` 的 `name`，含 `[env.*]` 下的）在对应代码里有读点：`env.NAME`、`env['NAME']`、从 `env` 解构，或名字写成字符串常量再经 `env[常量]` 取。
+- 代码读的 `env.NAME`（全大写）在 toml 里有声明。`space/web/wrangler.toml` 只给 passkey-e2e 预览用，只查上一条。
+- grep 查不到而平台侧确实如此的（运行时自带的绑定、普通 Worker secret、只给单测的地址、可选开关），写进 `space/scripts/check/toml-reads-allow.json` 并写明理由；用不上的条目报错。不许放宽检查本身。
+- 读不到的声明默认删；要留须报 Gray 批，按规矩 1 写明删除条件与时点。

@@ -34,7 +34,7 @@ const mig = (w) => readdirSync(REPO + '/workers/' + w + '/migrations').filter((n
 test('迁移账本：0001_curio + 0002_daymark + 0003_book + 0004_drop_legacy；空库终态 == README「现状表」；代码不建表', async () => {
   const atlas = mig('atlas-core');
   assert.deepEqual(atlas.map((f) => path.basename(f)), ['0001_curio.sql', '0002_daymark.sql', '0003_book.sql', '0004_drop_legacy.sql']);
-  /* 0004 只删线上早已手工删掉的两张表（docs/ops/2026-11-23-drop-devices-movies.sql） */
+  /* 0004 只删线上早已手工删掉的两张表（docs/archive/ops/2026-11-23-drop-devices-movies@2026-11-23--2026-11-30.sql（历史）） */
   const drop = readFileSync(atlas[3], 'utf8').split('\n').filter((l) => l.trim() && !l.trim().startsWith('--'));
   assert.deepEqual(drop, ['DROP TABLE IF EXISTS devices;', 'DROP TABLE IF EXISTS movies;']);
   const fresh = schemaOf(atlas);

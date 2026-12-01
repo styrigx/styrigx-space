@@ -24,8 +24,7 @@ head_sampling_rate = 1
 # space/scripts/check/check-worker-routes.mjs 核对本 Worker 没有任何路由。
 
 [vars]
-SGX_ENV = "production"
-# WebAuthn 依赖方（通行密钥登录 / 注册），值同 workers/space-core/wrangler.toml。改了所有通行密钥失效。
+# WebAuthn 依赖方（通行密钥登录 / 注册）。改了所有通行密钥失效。
 SGX_RP_ID = "styrigx.com"
 SGX_ORIGIN = "https://styrigx.com"
 
@@ -82,9 +81,6 @@ allowed_sender_addresses = ["alerts@styrigx.com"]
 workers_dev = false
 preview_urls = false
 routes = []
-
-[env.preview.vars]
-SGX_ENV = "preview"
 
 # 预览 KV：KV_PROFILE 只放公开的头像 avatar:* 和个人资料 profile。
 [[env.preview.kv_namespaces]]

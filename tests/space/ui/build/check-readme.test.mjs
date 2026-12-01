@@ -1,11 +1,11 @@
 /**
  * space/scripts/check/check-readme.mjs（docs/guides/contributing/docs-discipline.md 第 5–9 节）：
- * 头部三项、模板小节与顺序、现状表子节、历史词组按词组匹配（不误伤「原则」「原因」）、豁免清单（已达标还留着报错）、多余 README 报错。
+ * 头部三项、模板小节与顺序、现状表子节、历史词组按词组匹配（不误伤「原则」「原因」）、缺 README 与多余 README 报错。
  * 运行：node --test tests/space/ui/build/check-readme.test.mjs
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { checkReadme, run, HISTORY_PHRASES } from '../../../../space/scripts/check/check-readme.mjs';
@@ -34,17 +34,21 @@ test('历史词组按词组匹配：「原来」报，「原则」「原因」�
   assert.deepEqual(checkReadme(ROOT_OK + '原则：按原因发起。\n', 'root'), []);
 });
 
-test('run：缺 README、多余 README、豁免已达标都报；豁免未达标的跳过', () => {
+test('run：缺 README、多余 README、不达标都报；全部达标时为空', () => {
   const root = mkdtempSync(join(tmpdir(), 'readme-'));
   for (const d of ['.github/actions', 'docs/archive', 'space', 'tests', 'workers/a/migrations', 'space/extra']) mkdirSync(join(root, d), { recursive: true });
-  writeFileSync(join(root, 'tests/README.md'), ROOT_OK);
-  writeFileSync(join(root, 'space/extra/README.md'), ROOT_OK);
+  const ARCHIVE_OK = HEAD('docs/archive/') + '\n## 职责\n## 命名与文件头\n## 索引\n';
+  for (const d of ['.github', '.github/actions', 'docs', 'space', 'tests', 'workers']) writeFileSync(join(root, d, 'README.md'), ROOT_OK);
+  writeFileSync(join(root, 'docs/archive/README.md'), ARCHIVE_OK);
   writeFileSync(join(root, 'workers/a/README.md'), WORKER_OK);
-  const ex = { '.github/README.md': '第 4 批', '.github/actions/README.md': '第 4 批', 'docs/README.md': '第 4 批', 'docs/archive/README.md': '第 4 批', 'space/README.md': '第 4 批', 'workers/README.md': '第 4 批', 'workers/a/migrations/README.md': '第 1 批', 'workers/a/README.md': '第 1 批' };
-  const p = run(root, ex);
+  writeFileSync(join(root, 'workers/a/migrations/README.md'), MIG_OK);
+  assert.deepEqual(run(root), []);
+  writeFileSync(join(root, 'space/extra/README.md'), ROOT_OK);
+  writeFileSync(join(root, 'workers/a/README.md'), WORKER_OK.replace('### 现状表\n', ''));
+  rmSync(join(root, 'workers/a/migrations/README.md'));
+  const p = run(root);
   assert.ok(p.some((x) => x.startsWith('space/extra/README.md') && x.includes('不该有')));
-  assert.ok(p.some((x) => x.startsWith('workers/a/README.md') && x.includes('划掉')));
-  assert.equal(p.length, 2, p.join('\n'));
-  delete ex['workers/a/migrations/README.md'];
-  assert.ok(run(root, ex).some((x) => x.startsWith('workers/a/migrations/README.md') && x.includes('缺')));
+  assert.ok(p.some((x) => x.startsWith('workers/a/README.md') && x.includes('现状表')));
+  assert.ok(p.some((x) => x.startsWith('workers/a/migrations/README.md') && x.includes('缺')));
+  assert.equal(p.length, 3, p.join('\n'));
 });

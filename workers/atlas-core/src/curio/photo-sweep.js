@@ -1,7 +1,7 @@
 // workers/atlas-core/src/curio/photo-sweep.js
 // 照片兜底清扫：R2 里 photos/game/ 下没有被 D1 games.cover 引用的对象删掉（奇趣重组 PR 3 起只看游戏封面；设备照片 devices.photo、电影海报 movies.poster 随两张表删了）。
 // 只扫 photos/game/（SWEEP_PREFIX）：设备照片 photos/device/…、电影海报 photos/movie/… PR 3 起没人引用，但它们要先备份、等 Gray 批了再按
-// docs/ops/2026-11-23-drop-devices-movies.sql 注释里的清单手动删，不能让清扫在部署后的第一轮（北京 03 点）就自动删掉。
+// docs/archive/ops/2026-11-23-drop-devices-movies@2026-11-23--2026-11-30.sql（历史） 注释里的清单手动删，不能让清扫在部署后的第一轮（北京 03 点）就自动删掉。
 // 正常路径（换照片、删照片、删条目）已经当场删 R2；这里只兜「当场删失败」「写了 R2 但 D1 没改成」这类残余。
 // - 每天一次：挂在每小时的 Cron 上，只在 UTC 19 点（北京 03 点）那一轮跑。
 // - 只删上传超过 1 小时的：上传是「先写 R2、再改 D1」，刚写进去的可能还没登记。

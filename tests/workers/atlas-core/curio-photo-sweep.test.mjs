@@ -1,6 +1,6 @@
 // 奇趣照片兜底清扫（workers/atlas-core/src/curio/photo-sweep.js，2026-11-14 合并进 atlas-core）：
 // - 只删 photos/game/ 下没被 games.cover 引用、且上传超过 1 小时的（奇趣重组 PR 3 起只看游戏封面）
-// - photos/device/、photos/movie/（删掉的设备照片 / 电影海报，等备份后按 docs/ops/2026-11-23-drop-devices-movies.sql 手动删）、icons/、imports/ 不动；D1 读不到整轮不删
+// - photos/device/、photos/movie/（删掉的设备照片 / 电影海报，等备份后按 docs/archive/ops/2026-11-23-drop-devices-movies@2026-11-23--2026-11-30.sql（历史） 手动删）、icons/、imports/ 不动；D1 读不到整轮不删
 // - Cron 只在 UTC 19 点那轮扫
 // 运行：node --test tests/workers/atlas-core/curio-photo-sweep.test.mjs
 import { migratedDb } from './_atlas-d1.mjs';

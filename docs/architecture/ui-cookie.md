@@ -3,8 +3,8 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-SPEC-003 |
-| 版本 | 3.1 |
-| 日期 | 2026-11-24 |
+| 版本 | 3.2 |
+| 日期 | 2026-11-30 |
 | 状态 | 现行 |
 | 取代 | `docs/ui-cookie-contract.md`、`docs/blog/sgx-ui-cookie.md` |
 
@@ -49,7 +49,7 @@ sgx-ui=<base64url(UTF-8 JSON)>; Domain=styrigx.com; Path=/; Max-Age=34560000; Sa
 | `v` | 内容 |
 |---|---|
 | `1` | 早期版本，只有时钟 / 天气字段，没有外观 |
-| `2` | **写端当前版本**（`SgxUI.V = 2`）：外观 `pal` / `fs` / `rm` + 语言 `lang`（3.0 起不再写 `mode` / `accent` / `mat`） |
+| `2` | **写端当前版本**（`SgxUI.V = 2`）：外观 `pal` / `fs` / `rm` + 语言 `lang`（不写 `mode` / `accent` / `mat`） |
 
 4.1 读端只认 `SgxUI.VERSIONS = [1, 2]`，且 `v` 必须是数字；否则 `read()` 返回 `null`（默认 terra，深套）。
 
@@ -64,9 +64,9 @@ sgx-ui=<base64url(UTF-8 JSON)>; Domain=styrigx.com; Path=/; Max-Age=34560000; Sa
 | `rm` | 固定 `0`（减弱动效跟系统 `prefers-reduced-motion`） | 只有数字 `1` 算开 | `0` |
 | `lang` | `sgx-lang` 是已配置的语言（`en` / `zh`）时原样写，否则写 `system` | `^[a-z]{2,3}$` | `system` |
 
-5.1 旧 cookie 里的 `mode`、`accent`、`mat`（3.0 之前写端写过）读端一律忽略：深浅只看 `pal` 是浅套还是深套（`SgxUI.DARK`），不内联 `--sgx-seed`、不插 `<style id="sgx-accent-roles">`；`apply()` 顺手删掉旧版插的 `<style>` 和子站缓存 `sgx-frame-accent-css`。
+5.1 cookie 里的 `mode`、`accent`、`mat` 读端一律忽略：深浅只看 `pal` 是浅套还是深套（`SgxUI.DARK`），不内联 `--sgx-seed`、不插 `<style id="sgx-accent-roles">`；`apply()` 顺手删掉旧版插的 `<style>` 和子站缓存 `sgx-frame-accent-css`。
 
-5.2 早期 v1 的时钟 / 天气字段（`tz1`、`tz2`、`h12`、`clock`、`wx`、`unit`、`loc`、`city`、`precise`）自 P4-2c（2026-11-05）起写端不再写，读端忽略。
+5.2 时钟 / 天气字段（`tz1`、`tz2`、`h12`、`clock`、`wx`、`unit`、`loc`、`city`、`precise`）写端不写，读端忽略。
 
 5.3 未知字段（含旧博客契约的 `theme` 别名）读端忽略。
 
@@ -124,7 +124,7 @@ node --test tests/space/ui/shell/ui-cookie-contract.test.mjs
 
 9.1 子站模板直接内联主站读端（`resources.Get "common/js/prefs/ui-cookie-read.js"`），没有副本。各站在读端后面加的一小段：博客 `layouts/partials/blog/sgx-inherit.html`，奇趣 / 日刻 `assets/<站>/js/sgx/ui-inherit-run.js`。
 
-9.2 博客 `sgx-inherit.html` 有三个 `<script>`：① `lang-boot.js`；② `ui-cookie-read.js`；③ 博客胶水（只管外观）。（3.0 起 `entries/inherit.ts` 删除，子站不再加载 `palette-scheme.js`。）
+9.2 博客 `sgx-inherit.html` 有三个 `<script>`：① `lang-boot.js`；② `ui-cookie-read.js`；③ 博客胶水（只管外观）。（子站不加载 `palette-scheme.js`。）
 
 9.3 博客自己加的：`<html data-theme="light|dark">` 与 `color-scheme`（博客 `one-ui.css` 的样式钩子）；每次加载删除旧本地键 `navfolio-theme`、`sgx-theme-at`、`sgx-theme-mode`、`sgx-accent`、`sgx-accent-css`；收到 `sgx-theme-changed` 时重落。博客的强调色 `--sgx-accent` / `--sgx-on-accent` 用于分段滑块指示器、抽屉当前项、阅读进度线、目录当前节、选中芯片与系列徽标。
 

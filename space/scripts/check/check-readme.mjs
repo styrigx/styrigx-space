@@ -6,7 +6,6 @@
  *  2. 头部：第一行 `# <路径或名字>：<定位>`，其后引用块含「> 范围：」「> 依据：」「> 对账：」三项。
  *  3. 小节：`## ` 标题名与顺序和第 7 节模板一致；Worker 有 migrations/ 时 `## 数据与迁移` 下有 `### 现状表`。
  *  4. 历史词组（第 8 节）不出现在 README 里。账本（docs/decisions/、各 migrations/、docs/archive/ 的归档件）不扫；migrations/README.md 是固定三句，也不扫。
- * 豁免：space/scripts/check/readme-exempt.json 的 exempt 里的文件跳过 1–4；但已达标的还留在清单里也报错。
  *
  * 用法：node space/scripts/check/check-readme.mjs [--root <仓库根>]
  * 规则函数导出给 tests/space/ui/build/check-readme.test.mjs 用。
@@ -92,33 +91,29 @@ export function checkReadme(text, type, o = {}) {
   return errs;
 }
 
-/** @param {string} root @param {Record<string,string>} exempt */
-export function run(root, exempt) {
+/** @param {string} root */
+export function run(root) {
   const problems = [];
   const req = requiredReadmes(root);
   const all = new Set(allReadmes(root));
   for (const p of all) {
     if (p === 'README.md') continue;
-    if (!req.has(p) && !Object.prototype.hasOwnProperty.call(exempt, p)) problems.push(p + '：此目录不该有 README（docs-discipline.md 第 5 节）');
+    if (!req.has(p)) problems.push(p + '：此目录不该有 README（docs-discipline.md 第 5 节）');
   }
   for (const [p, type] of req) {
-    const isExempt = Object.prototype.hasOwnProperty.call(exempt, p);
     const errs = all.has(p) ? checkReadme(readFileSync(join(root, p), 'utf8'), type, { hasMigrations: req.has(p.replace(/README\.md$/, 'migrations/README.md')) }) : ['缺这份 README'];
-    if (isExempt) { if (!errs.length) problems.push(p + '：已达标，请从 readme-exempt.json 划掉'); continue; }
     for (const e of errs) problems.push(p + '：' + e);
   }
-  for (const p of Object.keys(exempt)) if (!req.has(p)) problems.push(p + '：豁免清单里的文件不在第 5 节要求之列');
   return problems;
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   const i = process.argv.indexOf('--root');
   const root = resolve(i > 0 ? process.argv[i + 1] : join(fileURLToPath(new URL('.', import.meta.url)), '../../..'));
-  const ex = JSON.parse(readFileSync(join(root, 'space/scripts/check/readme-exempt.json'), 'utf8')).exempt || {};
-  const problems = run(root, ex);
+  const problems = run(root);
   if (problems.length) {
     for (const p of problems) console.error('check-readme: ' + p);
     process.exit(1);
   }
-  console.log('check-readme.mjs: 通过（要求 ' + requiredReadmes(root).size + ' 份，豁免 ' + Object.keys(ex).length + ' 份）');
+  console.log('check-readme.mjs: 通过（要求 ' + requiredReadmes(root).size + ' 份）');
 }
