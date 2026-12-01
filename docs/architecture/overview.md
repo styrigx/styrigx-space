@@ -3,8 +3,8 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-ARCH-001 |
-| 版本 | 2.4 |
-| 日期 | 2026-11-30 |
+| 版本 | 2.5 |
+| 日期 | 2026-12-01 |
 | 状态 | 现行 |
 | 取代 | `docs/architecture.md`（2026-11-06） |
 
@@ -102,7 +102,7 @@ proxy.styrigx.com   → styrigx-proxy（自定义域名，不经站点核心）
 | 15 | MUST NOT 存在 `workers/shared` |
 | 16 | 站点核心源码（去注释）MUST NOT 出现账号鉴权标识（`SGX_ACCOUNT_*`、`D1_ACCOUNT`、账号票名等，完整列表见脚本 `GATEWAY_ACCOUNT_AUTH_RE`） |
 | 17 | 账号 Worker 的 `wrangler.toml` MUST NOT 有路由 |
-| 18–21 | Worker 骨架防回退：无 `functions/`、`_kernel/`；`main = "src/index.js"`；有 `README.md`；`package.json` 有 `name` |
+| 18–21 | Services 骨架防回退：无 `functions/`、`_kernel/`；`main = "src/index.js"`；有 `README.md`；`package.json` 有 `name` |
 | 22 | 退役名单 `space/scripts/check/retired-names.json` 里的账号旧名 MUST NOT 出现在账号 Worker 与账号前端（含注释） |
 
 ## 8. 网关结论（授权）

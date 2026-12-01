@@ -7,8 +7,8 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-CON-003 |
-| 版本 | 1.1 |
-| 日期 | 2026-11-30 |
+| 版本 | 1.2 |
+| 日期 | 2026-12-01 |
 | 状态 | 现行 |
 
 ## 范围
@@ -45,7 +45,7 @@
 | 目录自述 | 一个目录现在装了什么、守什么规则 | 各目录的 `README.md` |
 | 账本 | 只追加、不改写的记录 | `docs/decisions/`、各 `migrations/`、`docs/archive/` |
 
-一个事实只写在一处，别处只链接：Worker 的绑定、表、路由只在该 Worker 的 README；Worker 骨架只在 `workers/README.md`；系统分层只在 `docs/architecture/overview.md`；目录划分只在上一级 README。
+一个事实只写在一处，别处只链接：Worker 的绑定、表、路由只在该 Worker 的 README；Services 骨架只在 `workers/README.md`、Platform 骨架只在 `space/README.md`；系统分层只在 `docs/architecture/overview.md`；目录划分只在上一级 README。
 
 ## 5. 哪些目录有 README
 

@@ -1,8 +1,8 @@
 # space/：Platform（Hugo 站与前端脚本）骨架契约
 
-> 范围：`space/web`（唯一的 Hugo 站）与 `space/scripts`（构建、检查、生成、部署脚本）的目录、落点、依赖规矩与例外；Worker 不在这里（见 `workers/README.md`）。
+> 范围：`space/web`（唯一的 Hugo 站）与 `space/scripts`（构建、检查、生成、部署脚本）的目录、落点、依赖规矩与例外；Services 不在这里（见 `workers/README.md`）。
 > 依据：`space/scripts/check/check-layers.mjs`（规则 1–9、23–28，`ALLOWED_PLACES`）、`space/scripts/check/layers-exceptions.json`；`space/web/` 与 `space/scripts/` 的实际目录。
-> 对账：2026-11-30（#535）
+> 对账：2026-12-01（#538）
 
 ## 职责
 
