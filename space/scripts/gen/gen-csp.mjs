@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
- * CSP 内联脚本哈希 + Pages 安全头（2026-10-25，PR D）。
+ * CSP 内联脚本哈希 + Pages 安全头。
  *
  * 从生产构建（hugo --minify -s space/web，产物在 space/web/public/）里找出所有页面会执行的内联 <script>，取并集
  * （没有 src，type 为空 / text/javascript / module；application/json 等数据块不算），算 sha256，写两处：
  * （含各子站页面：书库阅读器 /book/read/ 强制的 script-src 要用到书库页面的哈希，设计稿 space-tasks「2026-12-01 书库阅读器 CSP 设计稿」3.1）
  *   1. 各 Worker 自己的 csp-hashes.js（站点核心 workers/space-core/src/lib/、账号 workers/account/src/lib/，
- *      2026-10-30 起各自一份、内容相同；分享链接进站 v3 L2 并入 space-core）—— 各自 Report-Only CSP 用
+ *      各自一份、内容相同）—— 各自 Report-Only CSP 用
  *   2. space/web/static/_headers 里 @gen-security-headers 那一段 —— Pages 静态响应的同一套安全头
  *      （值取自网关 src/lib/security-headers.js 的 mainSiteHeaderList()，两边不会不一致；
  *      书库阅读器路径 BOOK_READER_PATTERNS 各一条：先 detach 两条 CSP，再写 bookReaderHeaderList() 里的阅读器值）
