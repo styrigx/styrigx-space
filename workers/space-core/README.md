@@ -2,7 +2,7 @@
 
 > 范围：本 Worker 现在的职责、入口、路由、绑定、数据与部署；系统分层见 `docs/architecture/overview.md`，骨架见 `../README.md`。
 > 依据：`wrangler.toml`；`src/index.js`、`src/app.js`、`src/gate.js`、`src/router.js`、`src/rpc/space-verifier.js`、`src/core/d1-state.js`、`src/api/space-audit.js`；deploy.yml 的 deploy-space-core。
-> 对账：2026-11-30（#532）
+> 对账：2026-12-01（#537）
 
 ## 职责
 
@@ -58,15 +58,14 @@
 
 ## 数据与迁移
 
-D1 `styrigx-space-core`，一个绑定 `D1_SPACE`，读写都经 `src/core/d1-state.js`（只有 `src/core/ai-limit.js` 用）（只读主库，不开 read replication / session API）。表只由迁移建，代码不建表（表不存在就照常报错）。迁移账本在 `migrations/`（见 `migrations/README.md`）：`0001_baseline.sql`、`0002_drop_tempkey.sql`、`0003_drop_legacy.sql`。
+D1 `styrigx-space-core`，一个绑定 `D1_SPACE`，读写都经 `src/core/d1-state.js`（只有 `src/core/ai-limit.js` 用）（只读主库，不开 read replication / session API）。表只由迁移建，代码不建表（表不存在就照常报错）。迁移账本在 `migrations/`（见 `migrations/README.md`）：`0001_baseline.sql`、`0002_drop_tempkey.sql`、`0003_drop_legacy.sql`、`0004_drop_audit.sql`。
 
 ### 现状表
 
 | 表 | 用途 |
 |---|---|
 | `attempt_limit` | 计数与冷却：AI 全站总闸（`realm='ai'`，`src/core/ai-limit.js`） |
-| `audit` | 无读写，待删（索引 `audit_ts`）。删除条件：线上 `audit` 的行全部过了 `expires_at`、代码仍无读写，下一批以新迁移 `DROP` |
 
 ## 部署
 
-deploy.yml 的 `deploy-space-core`（token `STYRIGX_SPACE_CORE_DEPLOY`）：先 `wrangler d1 migrations apply D1_SPACE --remote`，查记录表 `d1_migrations_core` 三份迁移都在、`attempt_limit` 与 `audit` 在、账本删掉的表都不在；再部署；部署后核对路由。顺序上 ai、监测、账号先于本 Worker，atlas-core 与 Pages 在后。冒烟失败时自动 `wrangler rollback` 到部署前的版本（`space/scripts/deploy/deploy-rollback.mjs`，只换代码，D1 和路由不回滚）。Pages 上没有后端代码，不能靠删路由回滚。
+deploy.yml 的 `deploy-space-core`（token `STYRIGX_SPACE_CORE_DEPLOY`）：先 `wrangler d1 migrations apply D1_SPACE --remote`，查记录表 `d1_migrations_core` 四份迁移都在、`attempt_limit` 在、账本删掉的表都不在；再部署；部署后核对路由。顺序上 ai、监测、账号先于本 Worker，atlas-core 与 Pages 在后。冒烟失败时自动 `wrangler rollback` 到部署前的版本（`space/scripts/deploy/deploy-rollback.mjs`，只换代码，D1 和路由不回滚）。Pages 上没有后端代码，不能靠删路由回滚。
