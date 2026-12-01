@@ -96,7 +96,7 @@ D1 `styrigx-proxy`，绑定 `D1_PROXY`（读写在 `src/core/sub/store.js`、`lo
 
 | 表 | 用途 |
 |---|---|
-| `meta` | 公钥、下载令牌（哈希 + 封存） |
+| `meta` | 单值配置，键共 6 个：`pubkey`（age 公钥）、`token_hash` + `token_sealed`（下载令牌哈希 + 封存）、`ua` + `ua_checked`（订阅 UA 版本与上次核对时间）、`fp`（client-fingerprint 设置，`sub fp`） |
 | `sources` | 来源（机场链接加密存）、各源成品 `armor`、上次节点与未加国旗数 |
 | `lock` | 刷新锁（预置一行） |
 | `map_drop` | 丢弃词表（`sub map`） |
