@@ -2,7 +2,7 @@
 
 > 范围：本 Worker 现在的职责、入口、路由、绑定、钥匙、数据与部署；代理订阅的终端命令在账号 Worker（`/api/account/proxy`），骨架见 `../README.md`。
 > 依据：`wrangler.toml`；`src/index.js`、`src/router.js`、`src/core/sources.js`、`src/core/sub/*.js`、`src/rpc/*.js`；deploy.yml 的 deploy-proxy-worker。
-> 对账：2026-11-30（#534）
+> 对账：2026-12-01（#545）
 
 ## 职责
 
