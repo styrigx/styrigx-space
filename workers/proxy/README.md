@@ -2,7 +2,7 @@
 
 > 范围：本 Worker 现在的职责、入口、路由、绑定、钥匙、数据与部署；代理订阅的终端命令在账号 Worker（`/api/account/proxy`），骨架见 `../README.md`。
 > 依据：`wrangler.toml`；`src/index.js`、`src/router.js`、`src/core/sources.js`、`src/core/sub/*.js`、`src/rpc/*.js`；deploy.yml 的 deploy-proxy-worker。
-> 对账：2026-11-30（#534）
+> 对账：2026-12-01（#545）
 
 ## 职责
 
@@ -96,7 +96,7 @@ D1 `styrigx-proxy`，绑定 `D1_PROXY`（读写在 `src/core/sub/store.js`、`lo
 
 | 表 | 用途 |
 |---|---|
-| `meta` | 公钥、下载令牌（哈希 + 封存） |
+| `meta` | 单值配置，键共 6 个：`pubkey`（age 公钥）、`token_hash` + `token_sealed`（下载令牌哈希 + 封存）、`ua` + `ua_checked`（订阅 UA 版本与上次核对时间）、`fp`（client-fingerprint 设置，`sub fp`） |
 | `sources` | 来源（机场链接加密存）、各源成品 `armor`、上次节点与未加国旗数 |
 | `lock` | 刷新锁（预置一行） |
 | `map_drop` | 丢弃词表（`sub map`） |
