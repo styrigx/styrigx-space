@@ -29,7 +29,8 @@ export const TEMPLATES = Object.freeze({
   actions: Object.freeze(['职责', '目录结构', '约定', '检查']),
 });
 
-const ROOT_DIRS = ['.github', 'docs', 'space', 'tests', 'workers'];
+/** `.github/` 不在内：GitHub 主页按 .github/ > 根目录 > docs/ 取 README，放了会顶掉项目介绍（docs-discipline.md 第 5 节） */
+const ROOT_DIRS = ['docs', 'space', 'tests', 'workers'];
 
 /** 项目介绍：两份文件 → 技术栈里写 Worker 数的句式 */
 export const INTRO_FILES = Object.freeze({
@@ -133,7 +134,8 @@ export function run(root) {
   const all = new Set(allReadmes(root));
   for (const p of all) {
     if (p === 'README.md') continue;
-    if (!req.has(p)) problems.push(p + '：此目录不该有 README（docs-discipline.md 第 5 节）');
+    if (p === '.github/README.md') problems.push(p + '：不能有——GitHub 仓库主页会优先显示它，顶掉根目录的项目介绍（docs-discipline.md 第 5 节）');
+    else if (!req.has(p)) problems.push(p + '：此目录不该有 README（docs-discipline.md 第 5 节）');
   }
   for (const [p, type] of req) {
     const errs = all.has(p) ? checkReadme(readFileSync(join(root, p), 'utf8'), type, { hasMigrations: req.has(p.replace(/README\.md$/, 'migrations/README.md')) }) : ['缺这份 README'];

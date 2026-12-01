@@ -2,12 +2,12 @@
 
 > 范围：本目录放 styrigx-space 仓库（主站 `styrigx.com`、子站 `/blog/` `/curio/` `/daymark/` `/music/` `/games/` `/book/`、`workers/` 下全部 Cloudflare Worker）的规范书、决策记录、运维 SQL 与归档；Worker 自己的职责、路由、绑定、数据写在各 Worker 的 README，不在这里。
 > 依据：本目录各文件；写法与归档规则 `guides/contributing/docs-discipline.md`（SGX-CON-003）。
-> 对账：2026-12-01（#539）
+> 对账：2026-12-01（#540）
 
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-DOC-000 |
-| 版本 | 4.3 |
+| 版本 | 4.4 |
 | 日期 | 2026-12-01 |
 | 状态 | 现行 |
 
@@ -55,7 +55,7 @@
 | — | [`archive/README.md`](archive/README.md) | 归档索引 | 被替换的规范书旧版、停止执行的旧迁移与运维 SQL（历史） |
 | — | [`assets/screenshots/`](assets/screenshots/) | 资源 | 根 README 用的截图 |
 
-Worker 的职责、路由、绑定、数据与迁移在 `workers/<名字>/README.md`，Services 骨架在 [`workers/README.md`](../workers/README.md)，Platform 骨架在 [`space/README.md`](../space/README.md)，CI 在 [`.github/README.md`](../.github/README.md)。
+Worker 的职责、路由、绑定、数据与迁移在 `workers/<名字>/README.md`，Services 骨架在 [`workers/README.md`](../workers/README.md)，Platform 骨架在 [`space/README.md`](../space/README.md)，CI 与部署在 [`guides/operations/deploy.md`](guides/operations/deploy.md)。
 
 ## 约定
 

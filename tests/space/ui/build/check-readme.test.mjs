@@ -41,7 +41,7 @@ test('run：缺 README、多余 README、不达标都报；全部达标时为空
   const INTRO_ZH = 'Cloudflare Workers（1 个）\n';
   const INTRO_EN = 'Cloudflare Workers (1)\n';
   const ARCHIVE_OK = HEAD('docs/archive/') + '\n## 职责\n## 命名与文件头\n## 索引\n';
-  for (const d of ['.github', '.github/actions', 'docs', 'space', 'tests', 'workers']) writeFileSync(join(root, d, 'README.md'), ROOT_OK);
+  for (const d of ['.github/actions', 'docs', 'space', 'tests', 'workers']) writeFileSync(join(root, d, 'README.md'), ROOT_OK);
   writeFileSync(join(root, 'docs/archive/README.md'), ARCHIVE_OK);
   writeFileSync(join(root, 'workers/a/README.md'), WORKER_OK);
   writeFileSync(join(root, 'workers/a/migrations/README.md'), MIG_OK);
@@ -56,6 +56,8 @@ test('run：缺 README、多余 README、不达标都报；全部达标时为空
   assert.ok(p.some((x) => x.startsWith('workers/a/README.md') && x.includes('现状表')));
   assert.ok(p.some((x) => x.startsWith('workers/a/migrations/README.md') && x.includes('缺')));
   assert.equal(p.length, 3, p.join('\n'));
+  writeFileSync(join(root, '.github/README.md'), ROOT_OK);
+  assert.ok(run(root).some((x) => x.startsWith('.github/README.md') && x.includes('仓库主页')), '.github/README.md 会抢仓库主页，必须报');
 });
 
 const FACTS = { subsites: ['blog', 'book'], workers: 6, adrs: ['ADR-0001', 'ADR-0007'] };
