@@ -326,7 +326,7 @@ for (const lang of LANGS) {
   }
 }
 
-/* ===== 服务状态页底「进站凭证使用记录」展开态（2026-10-26）：手机 412×915 × 中英 × 深浅色 =====
+/* ===== 服务状态页底「su / sudo 操作记录」展开态：手机 412×915 × 中英 × 深浅色 =====
  * 默认收起态已在 mobile-space-status-*（首屏，不含页底折叠区）；这里点开摘要、等两条记录渲染完，把折叠区滚到视口里拍首屏。
  * 数据：/api/status 同 space-status；/api/space-audit 固定两条（一条成功、一条失败），时间相对 fxStatus.NOW。 */
 const AUDIT_ITEMS = [

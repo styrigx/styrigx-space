@@ -250,7 +250,7 @@ status:
   freeTierQuota: 免费额度
   usage: 用量
   recentIncidents: 近期故障
-  spaceCredentialActivity: 进站凭证使用记录
+  spaceCredentialActivity: su / sudo 操作记录
   last7DaysTime: 最近 7 天：时间、IP 前缀和结果
 about:
   version: 版本

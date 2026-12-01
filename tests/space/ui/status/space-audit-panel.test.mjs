@@ -1,5 +1,5 @@
 /**
- * 设置 → 服务状态页的「进站凭证使用记录」折叠区：
+ * 设置 → 服务状态页的「su / sudo 操作记录」折叠区：
  * - 渲染（frame/status/view.js renderAudit，纯函数）：合计行、每条结果 / 北京时间 / IP 前缀、空状态、满 50 条提示、转义、坏数据跳过；
  * - 源码守卫：模板里是默认收起的 <details>（不带 open）、没有内联脚本、中英文案齐全；
  *   apps/space-status.js 只在折叠区展开（toggle 且 open）时请求 GET /api/space-audit，页面加载和 60 秒刷新都不碰它；
@@ -93,7 +93,7 @@ test('模板：默认收起的 <details id="st-audit">，标题 / 摘要中英�
   assert.match(tpl, /\{\{ \$tr\.status\.spaceCredentialActivity \}\}/);
   assert.match(tpl, /\{\{ \$tr\.status\.last7DaysTime \}\}/);
   const en = strings('space', 'en').status; const zh = strings('space', 'zh').status;
-  assert.deepEqual([en.spaceCredentialActivity, zh.spaceCredentialActivity], ['Space credential activity', '进站凭证使用记录']);
+  assert.deepEqual([en.spaceCredentialActivity, zh.spaceCredentialActivity], ['su / sudo activity', 'su / sudo 操作记录']);
   assert.deepEqual([en.last7DaysTime, zh.last7DaysTime], ['Last 7 days: time, IP prefix and result', '最近 7 天：时间、IP 前缀和结果']);
   assert.ok(!/<script(?![^>]*type="application\/json")/.test(tpl), '模板里没有可执行的内联脚本（CSP）');
   assert.ok(!/sgx-role|data-sgx-role|visitor|admin/i.test(tpl.replace(/\{\{\/\*[\s\S]*?\*\/\}\}/g, '')), '页面不做角色判断'); // old-name guard

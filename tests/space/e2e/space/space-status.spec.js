@@ -544,9 +544,9 @@ test.describe('NAVIGATE STATUS → 状态页 /status/（入口）', () => {
   });
 });
 
-/* 进站凭证使用记录（2026-10-26）：服务状态页底的折叠区，默认收起；展开才请求 GET /api/space-audit（省 KV 读），
+/* su / sudo 操作记录：服务状态页底的折叠区，默认收起；展开才请求 GET /api/space-audit（省 KV 读），
    页面加载和 60 秒刷新都不碰它；取到以后本页不再重复取；503 可重试，401 只提示重新解锁。进门的人都能打开本页，接口另要账号会话（P2-3），页面不做身份判断。 */
-test.describe('进站凭证使用记录', () => {
+test.describe('su / sudo 操作记录', () => {
   test.use({ viewport: { width: 412, height: 915 } });
   const ITEMS = [
     { ts: fx.NOW - 30 * 60 * 1000, ipPrefix: '203.0.113.x', ok: true },
@@ -571,7 +571,7 @@ test.describe('进站凭证使用记录', () => {
     const det = page.locator('#st-audit');
     await expect(det).toBeVisible();
     expect(await det.evaluate((el) => /** @type {HTMLDetailsElement} */ (el).open)).toBe(false);
-    await expect(page.locator('#st-audit-h')).toHaveText('进站凭证使用记录');
+    await expect(page.locator('#st-audit-h')).toHaveText('su / sudo 操作记录');
     await expect(det.locator('summary')).toContainText('最近 7 天：时间、IP 前缀和结果');
     await page.clock.fastForward(61 * 1000);
     await expect.poll(() => status.length).toBe(2);
@@ -623,10 +623,10 @@ test.describe('进站凭证使用记录', () => {
     await expect(page.locator('[data-audit-retry]')).toHaveCount(0);
   });
 
-  test('英文页：Space credential activity / Succeeded / Failed / 合计行', async ({ page }) => {
+  test('英文页：su / sudo activity / Succeeded / Failed / 合计行', async ({ page }) => {
     await go(page, '/status/');
     await mockAudit(page, () => ({ body: { ok: true, items: ITEMS } }));
-    await expect(page.locator('#st-audit-h')).toHaveText('Space credential activity');
+    await expect(page.locator('#st-audit-h')).toHaveText('su / sudo activity');
     await expect(page.locator('#st-audit summary')).toContainText('Last 7 days: time, IP prefix and result');
     await page.locator('#st-audit summary').click();
     await expect(page.locator('.st-audit-meta')).toHaveText('2 records, 1 failed (Beijing time)');

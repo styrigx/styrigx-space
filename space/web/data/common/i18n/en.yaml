@@ -254,7 +254,7 @@ status:
   freeTierQuota: Free-tier quota
   usage: Usage
   recentIncidents: Recent incidents
-  spaceCredentialActivity: Space credential activity
+  spaceCredentialActivity: su / sudo activity
   last7DaysTime: 'Last 7 days: time, IP prefix and result'
 about:
   # 主页首屏 neofetch about 卡各行的本语言说明（鼠标悬停 title；2026-11-12 旷野删除时由 wild 改名 about）

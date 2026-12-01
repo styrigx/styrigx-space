@@ -78,7 +78,7 @@ export function render(kind, f, at, more = {}) {
   let parts;
   switch (kind) {
     case 'rescue': parts = ['救援钥匙已使用', '签出 15 分钟 root 救援会话' + ip, '用完请在 Cloudflare 换救援钥匙。']; break;
-    case 'passwd': parts = ['密码已修改', '用户 ' + (f.target || f.user || '?') + (f.user && f.target && f.user !== f.target ? '（操作者 ' + f.user + '）' : '') + ip, '不是本人操作的话，请尽快用救援钥匙进站处理。']; break;
+    case 'passwd': parts = ['密码已修改', '用户 ' + (f.target || f.user || '?') + (f.user && f.target && f.user !== f.target ? '（操作者 ' + f.user + '）' : '') + ip, '不是本人操作的话，请尽快在终端输 rescue 用救援钥匙登录 root 处理。']; break;
     case 'passkey': parts = ['通行密钥变更', (f.user || '?') + ' ' + (f.target || '') + ip, '不是本人操作的话，请尽快检查该用户的通行密钥。']; break;
     case 'user-change': parts = ['用户与组变更', (f.user || '?') + ' 执行 ' + (f.target || '?') + ip, '不是本人操作的话，请检查用户与组。']; break;
     case 'login-fail': parts = ['登录失败聚集', loginFailLine(more.detail), '偶发可忽略；持续出现请看审计记录。']; break;
