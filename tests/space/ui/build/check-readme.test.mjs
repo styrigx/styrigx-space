@@ -1,6 +1,7 @@
 /**
  * space/scripts/check/check-readme.mjs（docs/guides/contributing/docs-discipline.md 第 5–9 节）：
- * 头部三项、模板小节与顺序、现状表子节、历史词组按词组匹配（不误伤「原则」「原因」）、缺 README 与多余 README 报错。
+ * 头部三项、模板小节与顺序、现状表子节、历史词组按词组匹配（不误伤「原则」「原因」）、缺 README 与多余 README 报错；
+ * 项目介绍（根 README 两份）只核子站清单、Worker 数、ADR 编号三个硬事实。
  * 运行：node --test tests/space/ui/build/check-readme.test.mjs
  */
 import { test } from 'node:test';
@@ -8,7 +9,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { checkReadme, run, HISTORY_PHRASES } from '../../../../space/scripts/check/check-readme.mjs';
+import { checkReadme, checkIntro, introFacts, run, HISTORY_PHRASES, INTRO_FILES } from '../../../../space/scripts/check/check-readme.mjs';
 
 const HEAD = (t) => '# ' + t + '：定位\n\n> 范围：x\n> 依据：y\n> 对账：2026-11-30（#1）\n';
 const ROOT_OK = HEAD('tests/') + '\n## 职责\n无。\n## 目录结构\n无。\n## 约定\n无。\n## 检查\n无。\n';
@@ -37,11 +38,15 @@ test('历史词组按词组匹配：「原来」报，「原则」「原因」�
 test('run：缺 README、多余 README、不达标都报；全部达标时为空', () => {
   const root = mkdtempSync(join(tmpdir(), 'readme-'));
   for (const d of ['.github/actions', 'docs/archive', 'space', 'tests', 'workers/a/migrations', 'space/extra']) mkdirSync(join(root, d), { recursive: true });
+  const INTRO_ZH = 'Cloudflare Workers（1 个）\n';
+  const INTRO_EN = 'Cloudflare Workers (1)\n';
   const ARCHIVE_OK = HEAD('docs/archive/') + '\n## 职责\n## 命名与文件头\n## 索引\n';
   for (const d of ['.github', '.github/actions', 'docs', 'space', 'tests', 'workers']) writeFileSync(join(root, d, 'README.md'), ROOT_OK);
   writeFileSync(join(root, 'docs/archive/README.md'), ARCHIVE_OK);
   writeFileSync(join(root, 'workers/a/README.md'), WORKER_OK);
   writeFileSync(join(root, 'workers/a/migrations/README.md'), MIG_OK);
+  writeFileSync(join(root, 'README.md'), INTRO_ZH);
+  writeFileSync(join(root, 'README.en.md'), INTRO_EN);
   assert.deepEqual(run(root), []);
   writeFileSync(join(root, 'space/extra/README.md'), ROOT_OK);
   writeFileSync(join(root, 'workers/a/README.md'), WORKER_OK.replace('### 现状表\n', ''));
@@ -51,4 +56,24 @@ test('run：缺 README、多余 README、不达标都报；全部达标时为空
   assert.ok(p.some((x) => x.startsWith('workers/a/README.md') && x.includes('现状表')));
   assert.ok(p.some((x) => x.startsWith('workers/a/migrations/README.md') && x.includes('缺')));
   assert.equal(p.length, 3, p.join('\n'));
+});
+
+const FACTS = { subsites: ['blog', 'book'], workers: 6, adrs: ['ADR-0001', 'ADR-0007'] };
+const INTRO_GOOD = '/blog/ /book/ Cloudflare Workers（6 个） ADR-0001 ADR-0007';
+
+test('项目介绍：三个硬事实齐了才过', () => {
+  assert.deepEqual(checkIntro(INTRO_GOOD, INTRO_FILES['README.md'], FACTS), []);
+  assert.ok(checkIntro(INTRO_GOOD.replace('/book/ ', ''), INTRO_FILES['README.md'], FACTS).some((e) => e.includes('/book/')));
+  assert.ok(checkIntro(INTRO_GOOD.replace('6 个', '7 个'), INTRO_FILES['README.md'], FACTS).some((e) => e.includes('实际 6')));
+  assert.ok(checkIntro(INTRO_GOOD.replace(' ADR-0007', ''), INTRO_FILES['README.md'], FACTS).some((e) => e.includes('ADR-0007')));
+  assert.deepEqual(checkIntro('/blog/ /book/ Cloudflare Workers (6) ADR-0001 ADR-0007', INTRO_FILES['README.en.md'], FACTS), []);
+});
+
+test('项目介绍：硬事实按仓库现状取（子站目录去掉 tags、zh）', () => {
+  const root = mkdtempSync(join(tmpdir(), 'intro-'));
+  for (const d of ['space/web/content/blog', 'space/web/content/tags', 'space/web/content/zh', 'workers/a', 'workers/b', 'docs/decisions']) mkdirSync(join(root, d), { recursive: true });
+  writeFileSync(join(root, 'workers/README.md'), '');
+  writeFileSync(join(root, 'docs/decisions/ADR-0001-x.md'), '');
+  assert.deepEqual(introFacts(root), { subsites: ['blog'], workers: 2, adrs: ['ADR-0001'] });
+  rmSync(root, { recursive: true, force: true });
 });
