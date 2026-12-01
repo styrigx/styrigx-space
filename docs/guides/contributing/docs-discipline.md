@@ -2,12 +2,12 @@
 
 > 范围：本仓库所有现行文件（含代码注释与 `wrangler.toml`）怎么写、旧东西怎么处理、README 的统一结构、toml 与代码的对照；不管代码本身的风格。
 > 依据：space-tasks「2026-11-30 兼容与文档纪律设计稿」（规矩 1–5 原文、第 2.1、五、八、十节）；机器检查 `space/scripts/check/check-readme.mjs`、`space/scripts/check/check-toml-reads.mjs`。
-> 对账：2026-11-30（#535）
+> 对账：2026-12-01（#539）
 
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-CON-003 |
-| 版本 | 1.2 |
+| 版本 | 1.3 |
 | 日期 | 2026-12-01 |
 | 状态 | 现行 |
 
@@ -37,19 +37,20 @@
 - 文件头两行：`归档：生效 <日期>（#PR）— 退役 <日期>（#PR，替换为 <现行路径>）。` 与 `本文件只作历史，不描述现状。`（.md 用 `>` 引用块，.sql 用 `--` 注释）。
 - `docs/archive/` 镜像现行目录结构，索引在 `docs/archive/README.md`。
 
-## 4. 三类文件
+## 4. 四类文件
 
 | 类 | 是什么 | 在哪 |
 |---|---|---|
 | 规范书 | 跨目录的设计、契约、指南 | `docs/architecture/`、`docs/guides/` |
 | 目录自述 | 一个目录现在装了什么、守什么规则 | 各目录的 `README.md` |
 | 账本 | 只追加、不改写的记录 | `docs/decisions/`、各 `migrations/`、`docs/archive/` |
+| 项目介绍 | 仓库门面：网站是什么、有哪些站、怎么跑起来 | 仓库根 `README.md` / `README.en.md` |
 
 一个事实只写在一处，别处只链接：Worker 的绑定、表、路由只在该 Worker 的 README；Services 骨架只在 `workers/README.md`、Platform 骨架只在 `space/README.md`；系统分层只在 `docs/architecture/overview.md`；目录划分只在上一级 README。
 
 ## 5. 哪些目录有 README
 
-- 仓库根：`README.md` / `README.en.md`（项目介绍，不受本文模板约束）。
+- 仓库根：`README.md` / `README.en.md`（项目介绍）：不套第 6–7 节的头部与模板，对账义务与其他 README 相同——产品、身份、Worker、文档表随现状改；中英两份同步改。
 - 根级目录：`.github/`、`docs/`、`space/`、`tests/`、`workers/`。
 - 单元目录：`workers/<名字>/`、每个 `migrations/`、`docs/archive/`、`.github/actions/`。
 - 其他目录不放 README，说明写进上一级 README 的「目录结构」表。新增类别改本节。
@@ -87,7 +88,7 @@
 
 ## 9. 检查
 
-`node space/scripts/check/check-readme.mjs`（CI quality）核：第 5 节的 README 都在、别处没有；第 6 节头部三项；第 7 节小节名与顺序；第 8 节历史词组（账本不扫）。
+`node space/scripts/check/check-readme.mjs`（CI quality）核：第 5 节的 README 都在、别处没有；第 6 节头部三项；第 7 节小节名与顺序；第 8 节历史词组（账本不扫）。项目介绍两份只核三个硬事实：`space/web/content/` 下每个子站的 `/<站>/` 都写到；技术栈里的 Worker 数等于 `workers/` 下的目录数；`docs/decisions/` 的每个 ADR 编号都写到。
 
 没有豁免：新增或改动的 README 一次达标。
 

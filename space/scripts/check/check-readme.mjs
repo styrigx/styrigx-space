@@ -6,6 +6,9 @@
  *  2. 头部：第一行 `# <路径或名字>：<定位>`，其后引用块含「> 范围：」「> 依据：」「> 对账：」三项。
  *  3. 小节：`## ` 标题名与顺序和第 7 节模板一致；Worker 有 migrations/ 时 `## 数据与迁移` 下有 `### 现状表`。
  *  4. 历史词组（第 8 节）不出现在 README 里。账本（docs/decisions/、各 migrations/、docs/archive/ 的归档件）不扫；migrations/README.md 是固定三句，也不扫。
+ *  5. 项目介绍（根 README.md / README.en.md，第 4–5 节）不套模板，只核三个硬事实（checkIntro）：
+ *     产品清单 = space/web/content/ 下的子站目录，每个 `/<站>/` 都写到；Worker 数 = workers/ 下的目录数；
+ *     docs/decisions/ 的每个 ADR 编号都写到。
  *
  * 用法：node space/scripts/check/check-readme.mjs [--root <仓库根>]
  * 规则函数导出给 tests/space/ui/build/check-readme.test.mjs 用。
@@ -27,6 +30,14 @@ export const TEMPLATES = Object.freeze({
 });
 
 const ROOT_DIRS = ['.github', 'docs', 'space', 'tests', 'workers'];
+
+/** 项目介绍：两份文件 → 技术栈里写 Worker 数的句式 */
+export const INTRO_FILES = Object.freeze({
+  'README.md': /Cloudflare Workers（(\d+) 个）/,
+  'README.en.md': /Cloudflare Workers \((\d+)\)/,
+});
+/** space/web/content/ 下不是子站的目录 */
+const NOT_SUBSITES = new Set(['tags', 'zh']);
 const SKIP_DIRS = new Set(['node_modules', '.git', 'public', 'resources', '.hugo_build.lock']);
 
 /** @param {string} root 第 5 节要求的 README：相对路径 → 模板类型 */
@@ -91,6 +102,30 @@ export function checkReadme(text, type, o = {}) {
   return errs;
 }
 
+/** 项目介绍要核的硬事实 @param {string} root */
+export function introFacts(root) {
+  const dirs = (d) => (existsSync(d) ? readdirSync(d).filter((n) => statSync(join(d, n)).isDirectory()).sort() : []);
+  const subsites = dirs(join(root, 'space/web/content')).filter((n) => !NOT_SUBSITES.has(n));
+  const workers = dirs(join(root, 'workers')).length;
+  const ddir = join(root, 'docs/decisions');
+  const adrs = existsSync(ddir) ? readdirSync(ddir).map((n) => (/^(ADR-\d{4})-/.exec(n) || [])[1]).filter(Boolean).sort() : [];
+  return { subsites, workers, adrs };
+}
+
+/**
+ * 查一份项目介绍。回问题列表（空 = 达标）。
+ * @param {string} text @param {RegExp} workerRe @param {{subsites: string[], workers: number, adrs: string[]}} f
+ */
+export function checkIntro(text, workerRe, f) {
+  const errs = [];
+  for (const s of f.subsites) if (!text.includes('/' + s + '/')) errs.push('产品清单缺子站 /' + s + '/');
+  const m = workerRe.exec(text);
+  if (!m) errs.push('技术栈里找不到 Worker 数');
+  else if (Number(m[1]) !== f.workers) errs.push('Worker 数写 ' + m[1] + '，实际 ' + f.workers);
+  for (const a of f.adrs) if (!text.includes(a)) errs.push('文档表缺 ' + a);
+  return errs;
+}
+
 /** @param {string} root */
 export function run(root) {
   const problems = [];
@@ -102,6 +137,11 @@ export function run(root) {
   }
   for (const [p, type] of req) {
     const errs = all.has(p) ? checkReadme(readFileSync(join(root, p), 'utf8'), type, { hasMigrations: req.has(p.replace(/README\.md$/, 'migrations/README.md')) }) : ['缺这份 README'];
+    for (const e of errs) problems.push(p + '：' + e);
+  }
+  const facts = introFacts(root);
+  for (const [p, re] of Object.entries(INTRO_FILES)) {
+    const errs = all.has(p) || existsSync(join(root, p)) ? checkIntro(readFileSync(join(root, p), 'utf8'), re, facts) : ['缺这份项目介绍'];
     for (const e of errs) problems.push(p + '：' + e);
   }
   return problems;

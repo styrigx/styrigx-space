@@ -2,12 +2,12 @@
 
 > 范围：本目录放 styrigx-space 仓库（主站 `styrigx.com`、子站 `/blog/` `/curio/` `/daymark/` `/music/` `/games/` `/book/`、`workers/` 下全部 Cloudflare Worker）的规范书、决策记录、运维 SQL 与归档；Worker 自己的职责、路由、绑定、数据写在各 Worker 的 README，不在这里。
 > 依据：本目录各文件；写法与归档规则 `guides/contributing/docs-discipline.md`（SGX-CON-003）。
-> 对账：2026-11-30（#535）
+> 对账：2026-12-01（#539）
 
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-DOC-000 |
-| 版本 | 4.2 |
+| 版本 | 4.3 |
 | 日期 | 2026-12-01 |
 | 状态 | 现行 |
 
@@ -87,6 +87,6 @@ Worker 的职责、路由、绑定、数据与迁移在 `workers/<名字>/README
 
 ## 检查
 
-- `node space/scripts/check/check-readme.mjs`：各目录 README 齐全、头部与小节合模板、无历史词组（SGX-CON-003 第 9 节）。
+- `node space/scripts/check/check-readme.mjs`：各目录 README 齐全、头部与小节合模板、无历史词组；根 README 两份核子站清单、Worker 数、ADR 编号（SGX-CON-003 第 9 节）。
 - `node space/scripts/check/check-toml-reads.mjs`：`wrangler.toml` 声明与代码读点对得上（SGX-CON-003 第 10 节）。
 - 读取文档的单测随文档一起改（2.3）。
