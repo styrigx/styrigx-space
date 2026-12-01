@@ -7,7 +7,7 @@
 #   VISUAL_SHARD=1 或 2（可选）：visual 组只跑 CI 的那一片（--shard=N/2），复现 visual (1) / visual (2)；不设 = 整组跑。
 # 前提：Node 22（node:sqlite）、已 npm ci、hugo 在 PATH 上（版本见 .github/actions/setup-hugo）。
 # 不碰 Cloudflare：passkey 组走本地模拟器（tests/space/e2e/helpers/preview-emulator.cjs），凭证每次现生成。
-# 构建顺序和 CI 一致：build 组做一次生产构建（2026-11 合站：主站和三个子站同一个 Hugo 站，产物就是 space/web/public/）；e2e-lock 用这份生产构建，gate 关的构建放最后；
+# 构建顺序和 CI 一致：build 组做一次生产构建（主站和各子站同一个 Hugo 站，产物就是 space/web/public/）；e2e-lock 用这份生产构建，gate 关的构建放最后；
 # visual / lighthouse 各自再做测试构建（SGX_TEST_NO_LOCK=1 SGX_TEST_NO_WEATHER=1）；passkey 做普通构建。
 set -uo pipefail
 cd "$(dirname "$0")/../../.."
@@ -62,7 +62,7 @@ if want build; then
   for c in "gen/gen-common.mjs --check" "gen/gen-palettes.mjs --check" "gen/gen-ui-cookie-contract.mjs --check" "check/check-layers.mjs" "check/check-frontend.mjs"; do
     step build "$c" bash -c "node space/scripts/$c >/dev/null"
   done
-  step build "生产构建（主站 + 三个子站）" bash -c 'hugo --minify --cleanDestinationDir -s space/web >/dev/null'
+  step build "生产构建（主站 + 各子站）" bash -c 'hugo --minify --cleanDestinationDir -s space/web >/dev/null'
   step build "gen-csp --check" bash -c 'node space/scripts/gen/gen-csp.mjs --check >/dev/null'
   step build "test:sites" bash -c 'npm run --silent test:sites 2>&1 | grep -E "^# (tests|pass|fail|skipped)"; exit ${PIPESTATUS[0]}'
   step build "合站单测" bash -c 'node --test tests/space/ui/build/one-site.test.mjs >/dev/null'

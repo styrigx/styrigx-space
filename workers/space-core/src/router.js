@@ -9,7 +9,7 @@
  * 转发表：
  * 放行后经服务绑定原样转给账号 Worker styrigx-account（ACCOUNT = AccountService），网关路由表 router.js 里不再有它们。
  *
- * | 路径            | 绑定    | 进门之后（要不要进站会话只看 gate.js 的访问表 ROUTE_ACCESS）              |
+ * | 路径            | 绑定    | 进门之后（要不要 v6 会话只看 gate.js 的访问表 ROUTE_ACCESS）              |
  * |-----------------|---------|---------------------------------------------------------------------------|
  * | /api/account    | ACCOUNT | logout / reauth-clear 账号 Worker 自己放行；其余要账号会话                  |
  * | /api/prefs*     | ACCOUNT | 账号会话 + prefs.sync 在账号 Worker 里查                                    |

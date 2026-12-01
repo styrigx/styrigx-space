@@ -26,7 +26,7 @@ head_sampling_rate = 1
 # 路由：本文件就是本 Worker 路由的唯一登记处（space/scripts/check/check-worker-routes.mjs 在 CI 里核对）。
 # 只有一个主机，整站一条通配路由（styrigx.com/*）：
 # - Cloudflare 的路由规则不带 * 时要求整条 URL（含查询串）完全相等，遇到 ?lock=1、?utm=… 就不命中 → 请求直达 Pages：
-#   锁屏入口 styrigx.com/?lock=1&return=… 没有会话标记；子站页面带任意查询串不验会话直出正文。
+#   入口地址 styrigx.com/?entry=1、旧 ?lock=1 没有会话标记；子站页面带任意查询串不验会话直出正文。
 # - 通配后新增页面目录不会漏登记（fail closed）。静态资源（/css/ /js/ /fonts/ /fav/ /images/）也进 Worker，
 #   但在 src/app.js 第一步就原样回源，不验会话、不改响应。
 # - 子站（/blog/ /curio/ /daymark/ /music/ /games/ /book/）由本 Worker 按路径前缀验会话（src/gate.js 子站关口 handleSubsite）；

@@ -1,7 +1,7 @@
 /**
  * Report-Only CSP 的报告接收口（workers/space-core/src/core/csp-report.js，2026-11-09）：
  * - POST /api/csp-report：旧格式（application/csp-report）和 Reporting API（application/reports+json）都认，console.log 一行一条，回 204
- * - 不经主站关口（没会话也 204，不 302 锁屏）；不碰 env 里任何绑定（不写 D1 / KV、不读密钥、不用 ANON_LIMITER）
+ * - 不经主站关口（没会话也 204）；不碰 env 里任何绑定（不写 D1 / KV、不读密钥、不用 Rate Limiting 绑定）
  * - 工作量有上限：正文超 16KB 直接丢、一次最多 5 条、字段截 200 字、地址去掉查询串；怪正文也 204
  * - GET 等别的方法 405；响应带主站全套安全头
  *

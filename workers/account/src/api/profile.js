@@ -1,7 +1,7 @@
 /**
  * GET / PUT /api/profile —— 个人资料（2026-11-07 Gray 定）：姓名、昵称、签名、对外联系邮箱 + 头像版本号。
  *
- * GET（公开，v6 P2c，定稿 v5 §五：谁都能读，不要进站会话、不要账号会话、不要 v6 会话；只读）
+ * GET（公开，v6 P2c，定稿 v5 §五：谁都能读，不要会话；只读）
  * - 回 { ok:true, profile:{ name, nickname, motto, email }, avatar:<版本号|''>, updatedAt }。
  *   只回字段表 PROFILE_FIELD_IDS 里的四项（名片本来就是对外展示的：姓名、昵称、签名、对外联系邮箱）+ 头像版本号 + 改动时间；
  *   KV 里别的键（头像二进制、元数据）一概不读不回。没改过的字段是 null，前端回退构建期默认值（space/web/data/common/profile.yaml）。

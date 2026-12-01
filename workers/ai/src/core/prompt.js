@@ -98,7 +98,7 @@ export function contextBlock(hits, lang) {
  * @returns {Array<{role: 'system'|'user'|'assistant', content: string}>}
  */
 export function buildMessages(o) {
-  /* P4-3 PR-4c：默认英文（四站默认语言），只有明确 zh 才用中文提示 */
+  /* 默认英文（全站默认语言），只有明确 zh 才用中文提示 */
   const lang = AI_LANGS.includes(o.lang) ? o.lang : 'en';
   const sys = SYSTEM[lang] + (o.web ? ' ' + /** @type {any} */ (WEB)[lang] : '');
   return [

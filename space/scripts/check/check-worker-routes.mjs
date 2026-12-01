@@ -5,15 +5,15 @@
  * 分享短链（原 styrigx-share 的 styrigx.com/s/*、/api/share*）进站 v3 L2 并入 styrigx-space-core，v6 P4（定稿 v5.3 §十三）整套删除。
  * 路由匹配按线上实测的规则（space/scripts/lib/cf-routes.mjs）：不带 * 的规则遇到查询串不命中。
  * 以前这里写的是「不看查询串」，于是 styrigx.com/ 这类精确规则看着覆盖了首页，
- * 实际 /?lock=1&return=…（锁屏入口，v5 S3 起 /?entry=…）和子站首页 /?utm=… 都绕过了网关（2026-10-21）。
+ * 实际 /?lock=1&return=… 这类入口地址和子站首页 /?utm=… 都绕过了网关（2026-10-21）。
  * 1. 主站每个 HTML 页面都被路由覆盖，带查询串（?x=1）也覆盖
  * 2. 接口和头像（/api/、/avatar/）被路由覆盖
  * 2b. 账号路径（/api/account/*、/api/avatar、/api/prefs、/avatar/*，带查询串也算）归网关（方案第 4 节）：
  *     都被网关路由覆盖，且都在网关转发表 src/router.js FORWARDING 里、转给 ACCOUNT；转发表的路径不在网关路由表 API_ROUTES 里（不两处处理）；
  *     账号 Worker 没有任何路由（wrangler.toml 无 [[routes]]）
  * 3. 路由不重复，只登记 styrigx.com（旧图志域名的 301 和接口 Worker 的旧路由已于 P4-3 PR-1 删除，别的域名一律报错）
- * 4. 子站（合并 PR3：styrigx.com/blog/ /curio/ /daymark/）必须登记的路径（含各站首页 + 查询串、RSS、站点地图）和三站产物里的每个页面
- *    都归网关（v5 S3 起页面公开，网关按路径前缀注入会话标记）
+ * 4. 子站（SUBSITES：styrigx.com/blog/ /curio/ /daymark/ /music/ /games/ /book/）必须登记的路径（含各站首页 + 查询串、RSS、站点地图）和各子站产物里的每个页面
+ *    都归网关（页面公开，网关按路径前缀注入会话标记）
  * 5. 子站接口 Worker styrigx-atlas-core（workers/atlas-core/wrangler.toml；2026-11-14 由 curio-core、daymark-core 合并而来）：
  *    styrigx.com/curio/api/*、styrigx.com/daymark/api/*、styrigx.com/music/api/*（music 搬家设计稿 v1.0 第 2 步）、styrigx.com/games/api/*（奇趣重组 PR 1）、
  *    styrigx.com/book/api/*（书库）必须登记、归它，只许登记这五条；
@@ -23,7 +23,7 @@
  *    只经网关的服务绑定进来
  * 静态资源现在也进网关（整站通配），由 src/app.js 原样回源（主站静态目录、子站静态后缀）；单测 auth-flow-2026-10-21 覆盖。
  *
- * 需要先构建网站（hugo --minify -s space/web；2026-11 合站后主站和三个子站同一次构建），读 space/web/public/ 下的 .html
+ * 需要先构建网站（hugo --minify -s space/web；主站和各子站同一次构建），读 space/web/public/ 下的 .html
  * （子站页面在 public/<站>/ 下，地址本来就带 /<站>/ 前缀；没构建或缺哪个子站就报错）。
  * 用法：node space/scripts/check/check-worker-routes.mjs
  */
@@ -40,7 +40,7 @@ const HOST = 'styrigx.com';
 const PUBLIC_DIR = path.join(REPO, 'space/web/public');
 /* 不需要过网关的 HTML：Pages 对不存在的路径直接回 404.html，本来就没人拦 */
 const EXEMPT = new Set(['/404.html']);
-/* 必须过网关的非页面路径（含锁屏入口本身，带查询串；v5 S3 起访客 sudo styrigx 落到 /?entry=sudo&return=原页） */
+/* 必须过网关的非页面路径（含入口地址本身，带查询串：/?entry=…、旧 /?entry=sudo、/?lock=1 都打开终端预填 su ） */
 const MUST_ROUTE = ['/api/geo',
   '/?entry=1', '/?entry=sudo&return=%2Fmusic%2F', '/?lock=1', '/?return=%2Fsettings%2Fsecurity%2Flock%2F',
   '/zh/?entry=1', '/files-index.json'];

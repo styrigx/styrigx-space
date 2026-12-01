@@ -17,7 +17,7 @@
  *
  * GET /api/ai（P4-2）：可选模型列表 → styrigx-ai GET /models，JSON 原样回（{ ok, default, models, canChoose }）。
  *   要进门（否则 401）；不计 AI 限流（只读 KV，不调模型）；同样写结论头（aiConclusionHeaders；canChoose 跟它走，和 POST 的私密范围同一个结论）。
- *   POST 的 body.model 由 styrigx-ai 只在有账号结论头时采纳（进站一律默认模型）。
+ *   POST 的 body.model 由 styrigx-ai 只在有账号结论头时采纳（没有账号结论头一律默认模型）。
  */
 import { v6Gate, v6AiPrivate } from '../core/identity-admit.js';
 import { stripAccountConclusion, writeV6PrivateConclusion } from '../core/conclusion.js';

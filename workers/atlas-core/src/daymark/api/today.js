@@ -1,15 +1,14 @@
 // /api/today —— 今日一句。
 //
-// GET（公开，不验会话）：主站首页小组件和锁屏跨站读（CORS 只放 https://styrigx.com），本站余响也用它。
+// GET（公开，不验会话）：主站首页小组件跨站读（CORS 只放 https://styrigx.com），本站余响也用它。
 //   按北京时间的日期：当天第一次请求挑好一句写进 D1（daily_pick，见 _today.js），当天之后都读这一句——
 //   新增句子不会让当天的句子变。只出公开句子；记下的那句被删了或改成私密了，就重挑并重新锁住。
 //   只给今天的：不带 ?d=，或 ?d= 正好是北京时间的今天 → 200；?d= 是别的日期或格式不对 → 400 bad-day
-//   （以前能带任意日期，陌生人可以绕开锁屏遍历全部公开句子，非今天的日期每次还全表扫一遍 D1；生产上没人用）。
 //   返回 {ok:true, day, quote|null}（quote 只带 id/text/trans/author/source/source_type/tags；随手一笔 note、可见性、百味归属一律不带）。
 //   缓存：Cache-Control: public, max-age=N, s-maxage=N，N = min(60, 离北京时间零点的秒数)，不会跨过换天；
-//   边缘用 caches.default 存一份（键带当天日期，换天自然失效），锁屏 / 首页的匿名流量大多不碰 D1。
+//   边缘用 caches.default 存一份（键带当天日期，换天自然失效），首页的匿名流量大多不碰 D1。
 //   主人改了今日（或增删改了句子）后，本机房的边缘缓存当场清掉；别的机房和浏览器最多一分钟跟上（和以前的 max-age=60 一样）。
-// PUT（账号会话 + 作用域 daymark.write + 同源，同其他写接口）：余响「设为今日」。body {id}，改写北京时间今天的那一句，返回同 GET 的形状。
+// PUT（v6 会话够账号路由表 daymark manage 档 + 同源，同其他写接口）：余响「设为今日」。body {id}，改写北京时间今天的那一句，返回同 GET 的形状。
 //   错误：400 bad-json / bad-id；401 unauthorized（没有 v6 身份）；403 origin / forbidden；404 not-found；409 private（私密句子不能设为今日）。
 import { json, err } from './_lib.js';
 import { dayInShanghai, ID_RE } from './_quotes.js';

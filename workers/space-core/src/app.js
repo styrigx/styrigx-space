@@ -76,11 +76,11 @@ export default {
     const sub = subsiteOf(url0);
     /* 主站静态资源：原样回源，不验会话、不打 X-SGX-Runtime（与以前不登记路由时一致；CI 冒烟据此确认静态资源不验会话） */
     if (!sub && isMainStaticPassthrough(url0)) return fromOrigin(request, rawEnv);
-    /* 旧 /<站>/en/… 的静态后缀也不直通：交给子站关口判 404（四站同一条规则，gate.js retiredEnSitePrefix） */
+    /* 旧 /<站>/en/… 的静态后缀也不直通：交给子站关口判 404（主站与各子站同一条规则，gate.js retiredEnSitePrefix） */
     if (sub && isSubsiteStaticAsset(url0.pathname) && !isRetiredEnPath(url0.pathname)) {
       return applySubsiteStaticHeaders(await fromOrigin(request, rawEnv));
     }
-    /* Report-Only CSP 的违规报告（core/csp-report.js）：只记日志、回 204、不存东西；不经主站关口（锁屏页也会报），不用密钥 */
+    /* Report-Only CSP 的违规报告（core/csp-report.js）：只记日志、回 204、不存东西；不经主站关口（访客页面也会报），不用密钥 */
     if (!sub && isCspReportPath(url0)) return applyMainSiteHeaders(tagRuntime(await handleCspReport(request)));
     /* v6 P4（定稿 v5.2 §十三）：本 Worker 不再绑任何 Secrets Store 私密值（进站签发、SGX_SPACE_* 删除），env 原样用；
        分享链接 /s/<码>、/api/share 整套删除（§二第 19 行），/s/<码> 走主站关口当普通页面路径（Pages 回 404） */

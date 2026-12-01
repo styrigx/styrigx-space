@@ -2,7 +2,7 @@
  * @fileoverview /api/ai 的两档限流（P4-1，方案 5.6；定案第 3 条）。都在调 styrigx-ai 之前执行，先查第一档再查第二档，两档不共用计数。
  *
  * 第一档：每 IP 每 60 秒 6 次。Workers Rate Limiting 绑定 AI_LIMITER（wrangler.toml [[ratelimits]]，namespace 2802；
- *   写法同 core/anon-limit.js，不和 ANON_LIMITER 共用 namespace，免得 AI 请求挤占锁屏接口的配额）。
+ *   自己的 namespace，不和 FIND_LIMITER 共用，免得搜索与 AI 互相挤占配额）。
  *   超了 → 429 cooldown + Retry-After: 60。绑定缺失（本地、单测）或调用出错 → 放行，打一行日志（它是防刷的闸，不是安全门）。
  *
  * 第二档：全站总闸，每分钟 60 次（Gray 2026-11-04 00:30 定案）。Rate Limiting 按机房计数，做不出全站总数，
