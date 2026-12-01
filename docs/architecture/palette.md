@@ -3,8 +3,8 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-DES-001 |
-| 版本 | 3.2 |
-| 日期 | 2026-11-30 |
+| 版本 | 3.3 |
+| 日期 | 2026-12-01 |
 | 状态 | 现行 |
 | 取代 | `docs/palette-usage.md`（2026-11-06） |
 | 规则版本 | `palette-rules-2`（`space/scripts/gen/gen-common.mjs` `RULES_VERSION`，导出到 `palette-list.json` 的 `rulesVersion`） |
@@ -21,7 +21,7 @@ palette-scheme.js
   → node space/scripts/gen/gen-common.mjs           → space/web/assets/common/css/tokens.css + space/web/data/common/palette-list.json
 ```
 
-0.3 快捷面板的色块与预览从 `palette-roles.json` 取值（`layouts/partials/common/frame/palette-tile-vars.html`），与页面角色同一份数据。四站直接使用同一份生成物，没有副本。
+0.3 快捷面板的色块与预览从 `palette-roles.json` 取值（`layouts/partials/common/frame/palette-tile-vars.html`），与页面角色同一份数据。主站与各子站直接使用同一份生成物，没有副本。
 
 ## 1. 一套调色板是什么
 
@@ -91,7 +91,7 @@ palette-scheme.js
 | 角色 | 来源 | 用在哪 |
 |---|---|---|
 | `primary`（ink） | 前景 1（浅色按对比度压深，表面上 ≥4.5:1） | 链接、文字按钮、焦点环、关键操作图标、滑块圆点 |
-| `primary-fill` / `on-primary-fill` | 前景 1 **本色**（= `--sgx-fg-1`，不压深）+ 自动挑的 on 色 | 主按钮、开着的开关、进度 / 已填的滑块段、选中分段、开着的磁贴图标圆、锁屏解锁钮 |
+| `primary-fill` / `on-primary-fill` | 前景 1 **本色**（= `--sgx-fg-1`，不压深）+ 自动挑的 on 色 | 主按钮、开着的开关、进度 / 已填的滑块段、选中分段、开着的磁贴图标圆 |
 | `on-primary` | 压深 primary 上的字（保留给旧组件 / 子站） | 新组件不要用「primary 当底」 |
 | `primary-container` / `on-primary-container` | 前景 1 的浅底 | 选中态底色（导航当前项、开着的磁贴、分段选中） |
 | `secondary` / `secondary-container` | 前景 2 | 次要操作、功能分类图标 |
@@ -114,7 +114,7 @@ palette-scheme.js
 
 | 区域 | 规则 |
 |---|---|
-| 页面底 | `--sgx-bg-1` 纯色 + 44px 细网格；四站相同 |
+| 页面底 | `--sgx-bg-1` 纯色 + 44px 细网格（网格在共享外壳 `frame.css` 的 `body::before`）；全站相同 |
 | 顶栏、导航面板、快捷面板、终端抽屉、AI 窗、下拉 | 同一套中性材质（`--sgx-mat*`）；只有字标提示符、关键操作图标可以用 `primary` ink |
 | 导航项 / 分段选中态 | `primary-container` 浅底 + `on-primary-container` / `primary` ink 文字与图标 |
 | 内容卡片、终端窗口 | 中性材质；特殊功能卡最多一种局部撞色（secondary / tertiary） |

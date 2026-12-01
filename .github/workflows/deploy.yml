@@ -24,7 +24,7 @@ env:
   # 所有 wrangler（npx 和 wrangler-action）用同一个固定版本；升级时只改这里
   WRANGLER_VERSION: '4.152.0'
 
-# 自动回滚（main 部署）：Pages 和 8 个 Worker（2026-11-14 起 curio-core / daymark-core 合成 atlas-core）的 job 部署前记下线上版本（step id live），部署 / 冒烟 / 部署后核对失败
+# 自动回滚（main 部署）：Pages 和 6 个 Worker 的 job 部署前记下线上版本（step id live），部署 / 冒烟 / 部署后核对失败
 # 就退回那个版本（space/scripts/deploy/deploy-rollback.mjs；Worker 用 wrangler rollback，Pages 用回滚 API），job 照样红。
 # 只用各 job 部署本来就用的那把 token，不加 secret、不加权限。第一次部署（没有旧版本）/ 记录失败 → 不回滚，同以前。
 # 不回滚：D1 迁移（只进不退，迁移要写成兼容旧代码）、KV 数据（搜索索引）、Secrets Store、路由 / 自定义域名、已部署的其他 job。
@@ -66,7 +66,7 @@ jobs:
           node --test tests/workers/space-core/*.test.mjs tests/workers/account/*.test.mjs tests/workers/ai/*.test.mjs tests/workers/status/*.test.mjs tests/workers/proxy/*.test.mjs "tests/space/ui/**/*.test.mjs"
 
   build:
-    # 生产构建只做一次（2026-11 合站：主站和三个子站同一个 Hugo 站，一次构建）：打包 dry-run、生成物同步、分层 / 前端守卫、CSP、产物检查、搜索索引、子站单测、站点树检查、路由检查、stylelint。
+    # 生产构建只做一次（主站和各子站同一个 Hugo 站，一次构建）：打包 dry-run、生成物同步、分层 / 前端守卫、CSP、产物检查、搜索索引、子站单测、站点树检查、路由检查、stylelint。
     # 同一份 space/web/public 上传两次：site-production-lock（给 e2e-lock）、site-production（给 e2e-sites 与 build-and-deploy），main 另传两份搜索索引。
     # 固定 ubuntu-24.04：ubuntu-latest 换大版本时字体渲染会变，视觉基线跟着漂
     runs-on: ubuntu-24.04
@@ -321,7 +321,7 @@ jobs:
         run: npx stylelint --config tests/config/stylelintrc.json "space/web/assets/common/css/input.css"
 
   e2e-lock:
-    # 锁屏、边缘、锁屏基线截图、lock-gate 关（凭证接口 e2e 随 v6 P4 后端删旧删除）。测 build 上传的主站生产构建。
+    # 入口终端（?entry / ?lock 预填 su ）、边缘、入口终端基线截图、lock-gate 关。测 build 上传的主站生产构建。
     # 前一步红了后面照跑（if: !cancelled()），一轮看全；job 照样红，不用 continue-on-error。
     needs: build
     # 固定 ubuntu-24.04：ubuntu-latest 换大版本时字体渲染会变，视觉基线跟着漂
@@ -389,8 +389,8 @@ jobs:
             playwright-report/
 
   e2e-sites:
-    # blog / curio / daymark 的 Playwright，对着 build 上传的生产构建（site-production = space/web/public，2026-11 合站后主站和三站同一棵树）。
-    # 子站拆成 matrix 并行 job（之前是一个 job 里串行三步，约 3.5 分钟）；fail-fast 关掉，一站红了其余照跑。
+    # blog / curio / daymark / book 的 Playwright，对着 build 上传的生产构建（site-production = space/web/public，主站和各子站同一棵树）。
+    # 子站拆成 matrix 并行 job；fail-fast 关掉，一站红了其余照跑。
     # job 名仍是 e2e-sites（quality 的 needs 不变），GitHub 上显示为 e2e-sites (blog) / (curio) / (daymark) / (book)
     needs: build
     # 固定 ubuntu-24.04：ubuntu-latest 换大版本时字体渲染会变，视觉基线跟着漂

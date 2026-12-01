@@ -104,7 +104,7 @@ const escHtml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<':
 /**
  * 生成书签文件（浏览器都能导入）。分类 → 一层文件夹；名字优先用 lang 那种，另一种兜底。
  * @param {{name:{zh:string,en:string}, links:{url:string,name:{zh:string,en:string},desc?:{zh:string,en:string},created_at?:number}[]}[]} cats
- * @param {string} [lang] 没给按英文（四站默认语言；前端导出链接总带 ?lang=）
+ * @param {string} [lang] 没给按英文（全站默认语言；前端导出链接总带 ?lang=）
  * @param {number} [now]
  */
 export function renderBookmarks(cats, lang = 'en', now = Date.now()) {

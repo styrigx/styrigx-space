@@ -1,7 +1,7 @@
 /**
  * @fileoverview GET /api/find?q=：关键词搜索（v5 S4，Gray 2026-11-10 16:13 定：从 AI 拆出、不走模型、谁都能用）。
  *
- * 公开：gate.js 访问表 ROUTE_ACCESS 里一条「GET /api/find」（不要进站会话；访客 nobody 也能调）。
+ * 公开：gate.js 访问表 ROUTE_ACCESS 里一条「GET /api/find」（不要会话；访客 nobody 也能调）。
  * 顺序：
  *   1. q 去空白后为空或超过 FIND_Q_MAX 个字符 → 400 bad_request（不进限流、不调 styrigx-ai）
  *   2. 按 IP 限流（core/find-limit.js FIND_LIMITER）→ 429 cooldown + Retry-After + message

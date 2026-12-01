@@ -1,8 +1,8 @@
 /**
  * @fileoverview /api/find 的按 IP 限流（v5 S4）：关键词搜索谁都能用（访客也能），所以单独一个闸。
  *
- * Workers Rate Limiting 绑定 FIND_LIMITER（wrangler.toml [[ratelimits]]，自己的 namespace，不和 ANON_LIMITER / AI_LIMITER 共用：
- *   共用会让搜索挤占锁屏接口或 AI 的配额）。按 CF-Connecting-IP 计数，计数在边缘，不占存储、不收费。
+ * Workers Rate Limiting 绑定 FIND_LIMITER（wrangler.toml [[ratelimits]]，自己的 namespace，不和 AI_LIMITER 共用：
+ *   共用会让搜索挤占 AI 的配额）。按 CF-Connecting-IP 计数，计数在边缘，不占存储、不收费。
  * 超了 → 429 cooldown + Retry-After + 一句终端能直接显示的 message（前端按码显示自己的本地化文案，message 是兜底）。
  * 绑定缺失（本地、单测、Pages 预览）或调用出错 → 放行，打一行日志：它是防刷的闸，不是安全门（只读、只回公开元数据，KV 读有 60 秒缓存）。
  */

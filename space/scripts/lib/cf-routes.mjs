@@ -11,7 +11,7 @@
  *   - 结尾 * 的规则是对 host + path + 查询串做前缀匹配；
  *   - 多条命中时取最具体（最长）的一条。
  * 以前 space/scripts/check/check-worker-routes.mjs 写的是「不看查询串」，和线上不符，
- * 导致 styrigx.com/?lock=1&return=…（锁屏入口本身）、子站首页带任意查询串都不过网关。
+ * 导致 styrigx.com/?lock=1&return=… 这类入口地址、子站首页带任意查询串都不过网关。
  */
 
 /** @param {string} toml wrangler.toml 全文 */

@@ -7,7 +7,7 @@
  *   { id, type, lang: 'zh'|'en', title, subtitle?, text?, url, private?: boolean }
  *   - type：post 文章 / setting 设置页 / app 应用 / site 站点 / quote 句子 / item 收藏 …（各站自己定，前端按 type 分组）
  *   - text：正文摘要（可选，最多约 2000 字，只参与匹配，不回给前端）
- *   - private：只给有账号会话的请求搜到（opt.showPrivate；P2-2 起由账号会话决定，不看锁屏角色）
+ *   - private：只给有账号会话的请求搜到（opt.showPrivate：网关判过 v6 身份够 POST /api/ai 的 private 档时带的结论头）
  *
  * 匹配：查询拆成词——拉丁字母 / 数字按空格和标点切成词，中日韩按单字 + 相邻两字（二元组）。
  *   每个词都要命中（AND），在标题里命中分最高，副标题其次，正文最低；整句出现在标题里额外加分，标题以它开头再加。

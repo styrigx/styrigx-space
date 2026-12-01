@@ -6,8 +6,8 @@
  *   - 旧格式（report-uri）：Content-Type application/csp-report，正文 { "csp-report": { … } }
  *   - 新格式（Reporting API）：Content-Type application/reports+json，正文 [{ type: 'csp-violation', body: { … } }, …]
  *
- * 只读、只记日志（Workers Logs 看），不写 D1 / KV / R2，不调别的服务，不经主站关口（未进门的锁屏页也会报）。
- * 防刷：不碰 ANON_LIMITER（不占锁屏接口的配额）；每个请求的工作量有上限——正文最多读 MAX_BODY 字节（超了直接丢），
+ * 只读、只记日志（Workers Logs 看），不写 D1 / KV / R2，不调别的服务，不经主站关口（访客页面也会报）。
+ * 防刷：不用任何 Rate Limiting 绑定；每个请求的工作量有上限——正文最多读 MAX_BODY 字节（超了直接丢），
  * 一个请求最多记 MAX_REPORTS 条，每个字段截到 MAX_FIELD 个字符；不论正文是什么都回 204（不给探测面）。
  * 强制 CSP 不变：这里只接 Report-Only 的报告。
  */

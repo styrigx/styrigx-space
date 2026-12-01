@@ -1,5 +1,5 @@
 // workers/atlas-core/src/music/api/music-play.js
-// POST /api/music-play  body {album: N}   entry 档（进站即可，含分享链接 by=link；app.js 守卫）+ 同源（_music.js musicOrigin）
+// POST /api/music-play  body {album: N}   entry 档（v6 会话够账号路由表 music use 档；app.js 守卫）+ 同源（_music.js musicOrigin）
 // → {ok, expires, ttl, tracks:[{id, no, title, duration, src, lrc}]}：src = /music/api/music-stream?t=<令牌>&id=<曲目>
 //   （music 搬家第 4 步起只有这一个前缀；第 2、3 步时跟着请求的 /curio 或 /music），
 //   令牌是随机 32 字节（不是 HMAC，不要 secret），存 D1 music_tokens，10 分钟有效，期间同一条地址可多次 Range 请求（拖进度）。

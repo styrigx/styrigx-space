@@ -8,7 +8,7 @@
  *   (uid, k, v, t, updated_at)。运行时不读 KV、没有回落。
  * - 逐项「新的赢」：t 更大的覆盖（相等不动），在 SQL 里原子完成（UPSERT ... WHERE excluded.t > settings_sync.t），
  *   两台设备同时写、或旧设备拿着旧值来写，都不会把更新的值盖掉；v=null 表示这一项被恢复默认（本地删了 key）
- * - 只收 sgx- 开头的 key（前端 lib/cloud-sync.js 的白名单决定同步哪些，锁屏 / 凭证类从来不在里面）
+ * - 只收 sgx- 开头的 key（前端 lib/cloud-sync.js 的白名单决定同步哪些，凭证类不在里面）
  * - 每次最多 80 项、值最长 600 字符、总共最多 160 项；t 不能比服务器时间快 1 分钟以上（防坏时钟把别的设备永久压住）
  * - updatedAt = 服务器最后一次真正写入的时间（MAX(updated_at)），没有数据为 0
  * - 没绑 D1_ACCOUNT → 500 config（正式 / 预览的 wrangler.toml 都绑了；缺绑定只会是配置错误）

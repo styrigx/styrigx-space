@@ -3,8 +3,8 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-ARCH-011 |
-| 版本 | 1.1 |
-| 日期 | 2026-11-30 |
+| 版本 | 1.2 |
+| 日期 | 2026-12-01 |
 | 状态 | 现行 |
 
 ## 1. 范围
@@ -21,7 +21,7 @@
 | RSS / 站点地图 | `layouts/blog/section.blogrss.xml`、`section.blogsitemap*.xml` |
 | 片段 | `layouts/partials/blog/` |
 | 样式 | `assets/blog/css/`（`blog/one-ui.css` 等），由 `build-css.cjs` 顺带构建 |
-| 脚本 | `assets/blog/js/entries/`（`home.ts`、`article.js`、`tree.ts`、`toc-card.ts`、`topnav.ts`、`scroll-top.ts`；`inherit.ts` 2026-11-12 删除）与 `assets/blog/js/blog/` |
+| 脚本 | `assets/blog/js/entries/`（`home.ts`、`article.js`、`tree.ts`、`toc-card.ts`、`topnav.ts`、`scroll-top.ts`）与 `assets/blog/js/blog/` |
 | 字符串表 | `space/web/i18n/` |
 | 静态文件 | `static/blog/`（字体、manifest 等） |
 | 脚本 | `space/scripts/blog/`（搜索索引、代码高亮 token、静态服务器） |
@@ -35,9 +35,9 @@
 
 3.3 博客页面没有自己的语言、深浅色、配色开关；这些由主站设置并经 `sgx-ui` cookie 首帧读取（`layouts/partials/blog/sgx-inherit.html`，细节见 SGX-SPEC-003 §9）。博客 MUST NOT 写 `sgx-ui`。
 
-3.4 进站：博客页面公开（v5 S3 整站放开）。站点核心 `handleSubsite` 只注入 `data-sgx-lock-session` 标记、不拦。访客在顶栏终端敲 `sudo styrigx` 去主站锁屏。
+3.4 身份：博客页面公开。站点核心 `handleSubsite`（`workers/space-core/src/gate.js`）经 `admit` 回源，只按 v6 会话注入 `data-sgx-lock-session`（`valid` / `locked`，`pageStateOf`），不拦页面。博客顶栏挂的是全站同一个终端（`assets/blog/js/entries/topnav.ts` 的 `identityTerm`），登录与切换身份在这里用 `su <用户>`、`su root`、`sudo …`、`exit`、`lock`（`assets/common/js/frame/term/cmds/`）；盾牌按身份预填 `su ` / `exit` / `su root`（`assets/common/js/frame/topbar/panel.js` `shieldCmd`、`GUEST_LINE`）。
 
-3.5 带 `private: true` 的页面不进站点地图。
+3.5 带 `private: true` 的文章不进站点地图（`layouts/blog/section.blogsitemap0.xml`），在搜索索引里标 `private`（`space/scripts/blog/build-search-index.mjs`）：关键词搜索 `/api/find` 不回它，AI 召回只在会话够 `POST /api/ai` 的 `private` 档（`webmaster`，`workers/account/src/core/route-access.js`）时带上。页面本身同其他文章一样经网关公开，网关不读 front matter。
 
 ## 4. 搜索索引
 

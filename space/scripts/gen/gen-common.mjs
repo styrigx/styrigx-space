@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 共享外壳（shared shell）：主站是唯一来源。2026-11 合站起主站和三个子站（blog / curio / daymark）是同一个 Hugo 站（space/web/），
+ * 共享外壳（shared shell）：主站是唯一来源。主站和各子站（blog / curio / daymark / music / games / book）是同一个 Hugo 站（space/web/），
  * 子站直接用主站的 partial（frame/topbar.html、frame/page-head.html、tr.html、lang-path.html；平铺入口 sgx-entries.html、段式标签 sgx-segtabs.html 对齐 PR-C2 退役）
  * 和 JS（assets/common/js/ 各组），没有副本、没有同步脚本、没有 lock。
  *
@@ -235,7 +235,7 @@ export function renderStandalone(file, label, exportName, opts = {}) {
   return src;
 }
 
-/** 首帧语言跳转（语言清理 2026-11-07，四站同一份）：原样复制；只许 import 同目录的 ./lang-path.js（子站也放在一起） */
+/** 首帧语言跳转（全站同一份）：原样复制；只许 import 同目录的 ./lang-path.js（子站也放在一起） */
 export function renderLangBoot() {
   const src = readFileSync(SRC.langBoot, 'utf8');
   const code = src.replace(/\/\*[\s\S]*?\*\//g, '');
@@ -270,7 +270,7 @@ function renderParamsOnly(file, name, mark) {
   return src;
 }
 export const renderPageHeader = () => renderParamsOnly(SRC.pageHeader, 'frame/page-head.html', 'class="sgx-ph"');
-/** tmux 页脚（2026-11 UI 重设计 PR-1）：四站同一个，同上只能用传进来的参数 */
+/** tmux 页脚：全站同一个，同上只能用传进来的参数 */
 export const renderFooter = () => renderParamsOnly(SRC.footer, 'frame/footer.html', 'class="sgx-foot"');
 
 /** 调色板用法规则版本（填充 vs ink、大面积块中性化、固定状态色、图表 3:1 回退、合成底审计；docs/architecture/palette.md） */

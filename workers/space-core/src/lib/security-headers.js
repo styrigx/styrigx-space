@@ -2,7 +2,7 @@
  * @fileoverview 安全响应头（纵深防御）的唯一定义处。
  *
  * 谁在用：
- * - 网关（src/app.js）：主站 styrigx.com 经过网关的每个响应（页面、锁屏首页、302、/api/*）→ applyMainSiteHeaders
+ * - 网关（src/app.js）：主站 styrigx.com 经过网关的每个响应（页面、302、/api/*）→ applyMainSiteHeaders
  *   子站（styrigx.com/blog/、/curio/、/daymark/，按路径前缀）经过网关的响应 → applySubsiteHeaders（低风险的一组，见下）
  *   子站静态资源直通回源 → applySubsiteStaticHeaders（只补 HSTS、nosniff）
  * - 账号 Worker、分享短链 Worker（styrigx.com 上更具体的路由）→ applyMainSiteHeaders
@@ -11,8 +11,8 @@
  *
  * 强制的 CSP（Content-Security-Policy）只放「不可能弄坏脚本」的指令：
  *   frame-ancestors 'none'（防点击劫持）、object-src 'none'、base-uri 'self'、form-action 'self'。
- *   全站唯一的 <form> 是聊天输入框（JS 接管提交，没有 action，退化提交也是同源），锁屏 / 解锁 / 通行密钥都不走表单提交。
- *   强制策略里绝不出现 script-src / style-src / default-src 等：一旦写错，锁屏、解锁、通行密钥脚本被拦，所有人都会被锁在站外。
+ *   全站唯一的 <form> 是聊天输入框（JS 接管提交，没有 action，退化提交也是同源），su / 通行密钥都不走表单提交。
+ *   强制策略里绝不出现 script-src / style-src / default-src 等：一旦写错，终端、通行密钥脚本被拦，谁都登录不了。
  * script-src / style-src / connect-src / img-src 等先放 Content-Security-Policy-Report-Only：不拦，违规报到 /api/csp-report
  *   （report-uri 给旧浏览器，report-to + Reporting-Endpoints 给新的；网关 core/csp-report.js 只记日志、回 204、不存任何东西，2026-11-09）。
  *   内联脚本的 sha256 由 space/scripts/gen/gen-csp.mjs 从生产构建（hugo --minify -s space/web）算出，写进 csp-hashes.js；CI 里 --check。

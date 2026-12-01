@@ -9,7 +9,7 @@
  * KV 里没有 / 坏 JSON / 一条合格的都没有 → 退回 [vars] 的 AI_MODELS（同格式）；再不行 → 内置 FALLBACK。
  * 默认模型不在列表里 → 用列表第一条。
  *
- * 谁能选：只有带账号结论头（X-Styrigx-Account-Session: 1）的请求，body.model 才生效；进站（没有账号会话）一律默认模型。
+ * 谁能选：只有带账号结论头（X-Styrigx-Account-Session: 1）的请求，body.model 才生效；没带的一律默认模型。
  * 读 KV 带 60 秒 isolate 内缓存（同索引），不多吃读额度。
  * 2026-11-09：gemini 的退役 id（gemini-2.5-flash 等，core/gemini.js RETIRED_GEMINI）在解析时展开成当前的两条
  * （Gemini 3.5 Flash Lite 主力 + Gemini 3.8 Flash），标签是旧版本号的换成新标签；KV 里只登记了旧 id 也能两条都选。

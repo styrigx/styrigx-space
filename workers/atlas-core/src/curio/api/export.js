@@ -29,7 +29,7 @@ export async function onRequestGet(context) {
     const c = byId.get(r.cat_id);
     if (c) c.links.push({ url: r.url, name: { zh: r.name_zh, en: r.name_en }, desc: { zh: r.desc_zh, en: r.desc_en }, created_at: r.created_at });
   }
-  /* 默认英文（四站默认语言；2026-11-07 前默认中文）；前端导出链接总带 ?lang=<页面语言>，只认本站语言列表里的 */
+  /* 默认英文（全站默认语言）；前端导出链接总带 ?lang=<页面语言>，只认本站语言列表里的 */
   const want = new URL(request.url).searchParams.get('lang') || '';
   const lang = LANGS.includes(want) ? want : DEFAULT_LANG;
   const now = Date.now();

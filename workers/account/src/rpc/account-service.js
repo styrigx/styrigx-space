@@ -5,7 +5,7 @@
  * 设置云同步、数字健康）+ 头像文件 /avatar/<尺寸>.webp。
  *
  * 信任边界：本入口无条件信任 x-styrigx-* 头。它只能经服务绑定进来（没有公网路由能到命名入口），
- * 而网关 fetch 第一步剥掉入站请求里所有 x-styrigx-* 头，再按验过的进站会话重写（方案第 3 节第一道保险）。
+ * 而网关 fetch 第一步剥掉入站请求里所有 x-styrigx-* 头，再只写客户端上下文头（网关 core/forward.js；方案第 3 节第一道保险）；身份只看 v6 会话 cookie。
  * 默认 fetch（app.js）一律 404，不读这些头（第二道保险）；wrangler.toml 没有 [[routes]]（第三道保险）。
  * cloudflare:workers 只在 Workers 里有：部署入口 index.js 导出这里的类；node 单测用 tests/workers/account/_cf-workers.mjs 的替身。
  */

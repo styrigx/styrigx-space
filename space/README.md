@@ -19,7 +19,7 @@ Styrigx
 
 - Platform 是 Products 的基础依赖；Services 是可选的能力依赖，可被 Platform 或 Products 调用。Products 可以独立于 Services。
 - 目录表达归属（组件是什么），不表达依赖（它为谁服务）。
-- Platform 包括：顶栏、终端、AI 窗、调色板、鉴权、锁屏、共用播放器，以及首页（`/`）和状态页。
+- Platform 包括：顶栏、终端、AI 窗、调色板、鉴权、共用播放器，以及首页（`/`）和状态页。
 - Products 六个：`blog`、`curio`、`daymark`、`music`、`games`、`book`。书库（`/book/`、`/book/zh/`，接口 `/book/api/*`）样式不用 Tailwind，只 `@import` 共享外壳的 `tokens.css` / `frame.css`（space-tasks 2026-11-28 书库设计稿，#525–#528）。
 
 ## 目录结构
@@ -64,7 +64,7 @@ space/
 | `prefs/` | `js/prefs/` | prefs、prefs-write、storage、cloud-sync、profile、ui-cookie-read |
 | `ui/` | `js/ui/` | toast、dialog-behavior、layout-mode、palette-scheme、scheduler；外壳用的 modal-sheet、sheet、vk、scrollfx、favicon |
 | `features/` | `js/features/` | features、feat-flags.d.ts |
-| `auth/` | `js/auth/` | passkey-assert、passkey-register、post-json、sudo、进站守卫 guard |
+| `auth/` | `js/auth/` | passkey-assert、passkey-register、post-json、sudo、自动回锁守卫 guard |
 | `music/` | `js/music/` | 共用播放器：music-core、music-player |
 | `topbar/` | `js/frame/topbar/` | 顶栏：panel、head-buttons、quick-panel |
 | `nav/` | `js/frame/nav/` | nav、navhistory、layout |

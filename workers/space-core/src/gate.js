@@ -14,7 +14,7 @@ import { newSessionConclusion, newSessionSignedIn } from './core/identity-admit.
 /* ================= HTML 会话标记（原 _kernel/html.js） ================= */
 
 /**
- * 网关改写 HTML：进站会话标记（data-sgx-lock-session）的注入，以及旧标记（含账号首帧提示 account-session，命名 v2 起不再注入）的清理。
+ * 网关改写 HTML：会话标记（data-sgx-lock-session）的注入，以及旧标记（含账号首帧提示 account-session，命名 v2 起不再注入）的清理。
  * 主站和子站共用（admit → injectSessionState）。
  */
 /* 网关注入的会话标记（只有这些会被先清掉再重新写）。
@@ -36,7 +36,7 @@ export function stripSessionAttrs(html) {
 /**
  * L1 向 HTML 注入会话状态（2.4.1 分层规范）。
  * 把 <html> 变成 <html data-sgx-lock-session="valid|locked">；页面内容两态相同（v5 S3 整站放开），前端只拿它决定要不要绑自动回锁。
- * 同时设置 Cache-Control: private, no-store（进站 / 回锁后切回标签页不拿到旧状态的页面）。
+ * 同时设置 Cache-Control: private, no-store（su / exit / lock 后切回标签页不拿到旧状态的页面）。
  * 非 HTML 响应原样返回。
  * @param {Response} res
  * @param {'valid'|'locked'} state
@@ -55,11 +55,10 @@ export async function injectSessionState(res, state) {
   });
 }
 
-/* ================= 访问表（v5 S3：整站放开，唯一决定「要不要进站会话」的地方） ================= */
+/* ================= 访问表（唯一决定「要不要 v6 会话」的地方） ================= */
 
 /**
- * 访问档：public = 不要进站会话；entry = 要进站会话（password / passkey / link 任一种进门都算）。
- * 进门之后还要什么（锁侧复验、账号会话、作用域）由各接口自己查，不在这张表里。
+ * 访问档：public = 不要会话；entry = 要 v6 会话，够不够这条路由的档由账号 Worker 按它的路由表判（core/identity-admit.js）。
  */
 export const ACCESS = Object.freeze({ PUBLIC: 'public', ENTRY: 'entry' });
 
@@ -71,7 +70,7 @@ export const ACCESS = Object.freeze({ PUBLIC: 'public', ENTRY: 'entry' });
  * 3. 表里没有路径参数。
  * 子站接口（/curio/api/*、/daymark/api/*、/music/api/*、/games/api/*、/book/api/*）归各自的接口 Worker，有它们自己的访问表；漏到网关时按第 2 条一律 entry。
  * /api/csp-report 在 app.js 里先于网关回答（只记日志、204），不过这张表。
- * 改这张表 = 改谁能不进站调接口：tests/workers/space-core/route-access.test.mjs 对整张表做快照，改动在评审里一眼可见。
+ * 改这张表 = 改谁能不登录调接口：tests/workers/space-core/route-access.test.mjs 对整张表做快照，改动在评审里一眼可见。
  * @type {ReadonlyArray<Readonly<{method: string, path: string, access: 'public'|'entry', why: string}>>}
  */
 export const ROUTE_ACCESS = Object.freeze([
@@ -113,7 +112,7 @@ export function accessOf(method, pathname) {
 
 /* ================= 主站关口（原 functions/_middleware.js） ================= */
 
-/* 旧 /en/ 前缀：四站同一条规则（语言规则四站通用：英文是根路径上的源，中文 /zh/ 是翻译层，/en/ 不是任何东西）。
+/* 旧 /en/ 前缀：主站与各子站同一条规则（语言规则全站通用：英文是根路径上的源，中文 /zh/ 是翻译层，/en/ 不是任何东西）。
    主站 /en、/en/…；子站 /<站>/en、/<站>/en/…（站名取 SUBSITES，和子站关口同一张表）。
    按 normPath 归一后逐段比：/EN/、/%65n/、//en/、/BLOG/En/、//blog//en/ 都算；/enx/、/english/、/blog/english-post/、
    /zh/en/、/blog/zh/en/、/daymark/api/en/（第二段是 api，不是 en）都不算。 */
@@ -131,7 +130,7 @@ export function retiredEnSitePrefix(pathname) {
 }
 
 /**
- * 是不是已删除的旧英文前缀（四站：/en…、/blog/en…、/curio/en…、/daymark/en…；P4-3 PR-4c 起 /en/ 不该有任何产物或路由）。
+ * 是不是旧英文前缀（主站与各子站：/en…、/blog/en…、/curio/en… 等；/en/ 不该有任何产物或路由）。
  * @param {string} pathname
  * @returns {boolean}
  */
@@ -143,7 +142,7 @@ export function isRetiredEnPath(pathname) {
 export const NOT_FOUND_PROBE_PATH = '/__sgx-not-found__/';
 
 /**
- * 旧 /en/… 的回答（四站共用）：回源取「站前缀 + NOT_FOUND_PROBE_PATH」拿该站自己的 404 页，状态码一律 404、private no-store，绝不带 Location。
+ * 旧 /en/… 的回答（主站与各子站共用）：回源取「站前缀 + NOT_FOUND_PROBE_PATH」拿该站自己的 404 页，状态码一律 404、private no-store，绝不带 Location。
  * 回源拿到的不是 HTML（或是跳转、或回源失败）→ 纯文本 404。
  * @param {Request} request
  * @param {(input?: Request) => Promise<Response>} next 回源函数
@@ -289,7 +288,7 @@ async function handleRequest(context) {
  * 子站 Pages 不持有任何公钥、不带验票代码。网关整站通配 styrigx.com/*（路由见 wrangler.toml）；
  * styrigx.com/curio/api/*、styrigx.com/daymark/api/*、styrigx.com/music/api/*、styrigx.com/games/api/*、styrigx.com/book/api/* 是更具体的路由，归接口 Worker styrigx-atlas-core（workers/atlas-core；奇趣（音乐接口同一张表）、日刻各有自己的访问表），不进网关：
  *   - 页面、RSS、站点地图、index.json：公开，HTML 注入会话状态（valid / locked）+ private, no-store
- *   - /<站>/api/*（正常归接口 Worker，漏到网关时）：访问表默认 entry，没进站 401 JSON
+ *   - /<站>/api/*（正常归接口 Worker，漏到网关时）：访问表默认 entry，没有 v6 会话 401 JSON、档不够 403
  *   - 静态资源后缀（js/css/字体/图片）直接回源，不验会话；/curio/、/daymark/ 下像图片的回答由 Pages 的 _worker.js 404
  * 写操作和私密内容（daymark 记句子、curio 改收藏 / 导入）由子站自己的接口 Worker
  * 经网关 SpaceVerifier.admit 问账号 Worker 判 v6 会话的档。
