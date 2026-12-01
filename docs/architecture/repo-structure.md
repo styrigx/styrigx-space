@@ -3,8 +3,8 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-ARCH-002 |
-| 版本 | 2.2 |
-| 日期 | 2026-11-30 |
+| 版本 | 2.3 |
+| 日期 | 2026-12-01 |
 | 状态 | 现行 |
 | 取代 | 根目录 `STRUCTURE.md` |
 
@@ -79,7 +79,7 @@ hugo server -s space/web   # /、/blog/、/curio/、/daymark/ 一起
 
 ## 4. `space/scripts/`
 
-按类分组（`space/README.md` 「骨架」）：`build/` 构建、`check/` 检查、`gen/` 生成、`deploy/` 部署、`lib/` 共享脚本库，`blog/` `curio/` `daymark/` 各产品脚本。
+按类分组（`space/README.md`「骨架」）：`build/` 构建、`check/` 检查、`gen/` 生成、`deploy/` 部署、`lib/` 共享脚本库，`blog/` `curio/` `daymark/` 各产品脚本。
 
 | 脚本 | 用途 |
 |---|---|
@@ -89,7 +89,7 @@ hugo server -s space/web   # /、/blog/、/curio/、/daymark/ 一起
 | `gen/gen-palettes.mjs` | 调色板角色（`--roles`） |
 | `gen/gen-ui-cookie-contract.mjs` | `tests/fixtures/ui-cookie-contract.json` |
 | `gen/gen-csp.mjs` | Report-Only CSP 的内联脚本哈希；只算主站页面 |
-| `check/check-layers.mjs` | 前端分组与 space 骨架（`space/README.md` 「检查」）、Worker 边界（SGX-ARCH-001 §7）；白名单 / 待迁移表 / 例外表 `check/layers-*.json` |
+| `check/check-layers.mjs` | 前端分组与 space 骨架（`space/README.md`「检查」）、Worker 边界（SGX-ARCH-001 §7）；例外表 `check/layers-exceptions.json` |
 | `check/check-frontend.mjs` | 前端规范：禁原生弹窗、禁独立 `token` 变量、`openSheet(` 只许出现在白名单 |
 | `check/check-worker-routes.mjs` | 路由归属核对（匹配规则 `lib/cf-routes.mjs`） |
 | `check/verify-core-routes.mjs` | 部署后线上路由核对 |

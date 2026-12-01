@@ -1,7 +1,7 @@
 # space/：Platform（Hugo 站与前端脚本）骨架契约
 
 > 范围：`space/web`（唯一的 Hugo 站）与 `space/scripts`（构建、检查、生成、部署脚本）的目录、落点、依赖规矩与例外；Worker 不在这里（见 `workers/README.md`）。
-> 依据：`space/scripts/check/check-layers.mjs`（规则 1–9、23–28，`ALLOWED_PLACES`）、`space/scripts/check/layers-exceptions.json`、`space/scripts/check/layers-pending.json`；`space/web/` 与 `space/scripts/` 的实际目录。
+> 依据：`space/scripts/check/check-layers.mjs`（规则 1–9、23–28，`ALLOWED_PLACES`）、`space/scripts/check/layers-exceptions.json`；`space/web/` 与 `space/scripts/` 的实际目录。
 > 对账：2026-11-30（#535）
 
 ## 职责
@@ -48,7 +48,7 @@ space/
    ├─ lib/                      共享脚本库
    ├─ blog/                     博客脚本
    ├─ build/                    构建（build-css、build-search-index）
-   ├─ check/                    检查（check-frontend、check-layers 与 layers-*.json、retired-names.json、check-readme、check-toml-reads 与 toml-reads-allow.json、check-worker-routes、kv-budget、health-gate、verify-core-routes）
+   ├─ check/                    检查（check-frontend、check-layers 与 layers-exceptions.json、retired-names.json、check-readme、check-toml-reads 与 toml-reads-allow.json、check-worker-routes、kv-budget、health-gate、verify-core-routes）
    ├─ gen/                      生成（gen-csp、gen-palettes、gen-common、gen-ui-cookie-contract、sync-book-vendor）
    └─ deploy/                   部署（deploy-rollback 与 deploy-rollback-floor.json、ci-local.sh）
 ```
@@ -131,4 +131,4 @@ space/
 | 28 | common 的库依赖外壳 `frame/`（「依赖规矩」第 6 条） |
 
 - 23–25 扫 `assets/**` 的 JS（import、export from、动态 import()）和 CSS（@import），以及 `layouts/**` 模板里的 `partial` / `partialCached` / `template`、`resources.Get` / `GetMatch` / `Match`、`site.Data.<键>` / `index site.Data "<键>"`。只认字符串字面量，变量拼出来的路径查不到，靠评审。
-- 26 查 `space/web/{assets,layouts,data}`、`space/scripts` 下每个 git 里的文件。白名单是 check-layers 里的 `ALLOWED_PLACES`，和本文件「骨架」「落点」一致，改骨架两边同一个 PR 改。待迁移表 `scripts/check/layers-pending.json` 为空，新文件一律放目标位置。
+- 26 查 `space/web/{assets,layouts,data}`、`space/scripts` 下每个 git 里的文件。白名单是 check-layers 里的 `ALLOWED_PLACES`，和本文件「骨架」「落点」一致，改骨架两边同一个 PR 改。
