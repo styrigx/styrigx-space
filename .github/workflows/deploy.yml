@@ -1716,12 +1716,12 @@ jobs:
           out=$(npx --yes "wrangler@$WRANGLER_VERSION" d1 execute D1_SPACE --remote --json --command "SELECT 'core:' || name AS n FROM d1_migrations_core UNION ALL SELECT 'table:' || name FROM sqlite_master WHERE type = 'table'")
           echo "$out"
           ok=0
-          # 账本三份都执行过、运行时的两张表在（migrations/README.md：现状表见 workers/space-core/README.md）
-          for need in '"core:0001_baseline.sql"' '"core:0002_drop_tempkey.sql"' '"core:0003_drop_legacy.sql"' '"table:attempt_limit"' '"table:audit"'; do
+          # 账本四份都执行过、运行时的表 attempt_limit 在（migrations/README.md：现状表见 workers/space-core/README.md）
+          for need in '"core:0001_baseline.sql"' '"core:0002_drop_tempkey.sql"' '"core:0003_drop_legacy.sql"' '"core:0004_drop_audit.sql"' '"table:attempt_limit"'; do
             if ! printf '%s' "$out" | grep -q "$need"; then echo "::error::D1 styrigx-space-core 里没有 $need"; ok=1; fi
           done
-          # 账本终态之外的表不该在（0002、0003 删掉的）
-          for gone in tempkey epoch passkey password kv_migration user_handle challenge device lock_reset_switch share_link share_fail; do
+          # 账本终态之外的表不该在（0002、0003、0004 删掉的）
+          for gone in tempkey epoch passkey password kv_migration user_handle challenge device lock_reset_switch share_link share_fail audit; do
             if printf '%s' "$out" | grep -q "\"table:$gone\""; then echo "::error::D1 styrigx-space-core 里还有 $gone 表"; ok=1; fi
           done
           exit $ok
