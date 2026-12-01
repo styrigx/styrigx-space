@@ -3,10 +3,9 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-SPEC-003 |
-| 版本 | 3.2 |
-| 日期 | 2026-11-30 |
+| 版本 | 3.3 |
+| 日期 | 2026-12-01 |
 | 状态 | 现行 |
-| 取代 | `docs/ui-cookie-contract.md`、`docs/blog/sgx-ui-cookie.md` |
 
 ## 1. 范围
 
@@ -25,9 +24,9 @@
 
 2.1 `sgx-ui` MUST 只含 UI 设置，MUST NOT 含任何凭证或会话信息。
 
-2.2 偏好的唯一来源是同源 localStorage（`sgx-palette`、`sgx-lang` 等；3.0 起 `sgx-theme-mode`、`sgx-accent` 删除，首帧清掉旧值）；cookie 只是镜像。主站首帧读 localStorage，不读 cookie。
+2.2 偏好的唯一来源是同源 localStorage（`sgx-palette`、`sgx-lang` 等；首帧清掉不用的 `sgx-theme-mode`、`sgx-accent`）；cookie 只是镜像。主站首帧读 localStorage，不读 cookie。
 
-2.3 四站共用一个写端：主站在启动、`sgx-settings-changed`、云同步拉取之后写；子站只在快捷面板改外观时写（先写 localStorage，再写 cookie）。值没变时 MUST NOT 重写。
+2.3 主站与各子站共用一个写端：主站在启动、`sgx-settings-changed`、云同步拉取之后写；子站只在快捷面板改外观时写（先写 localStorage，再写 cookie）。值没变时 MUST NOT 重写。
 
 2.4 读端 MUST NOT 抛错：任何解不开、版本不认识的值都按「没有 cookie」处理，单个字段不合法只把该字段换成默认值。
 
@@ -53,7 +52,7 @@ sgx-ui=<base64url(UTF-8 JSON)>; Domain=styrigx.com; Path=/; Max-Age=34560000; Sa
 
 4.1 读端只认 `SgxUI.VERSIONS = [1, 2]`，且 `v` 必须是数字；否则 `read()` 返回 `null`（默认 terra，深套）。
 
-4.2 v2 内部的兼容演进（加 `accent`、`lang`，`fs` / `rm` 固定默认，撞色 id 合并，3.0 删 `mode` / `accent` / `mat`）没有升版本：读端逐字段校验，旧字段忽略。
+4.2 v2 内的字段增减不升版本：读端逐字段校验，不认识的字段忽略（§5）。
 
 ## 5. 字段（v2）
 
@@ -80,15 +79,15 @@ sgx-ui=<base64url(UTF-8 JSON)>; Domain=styrigx.com; Path=/; Max-Age=34560000; Sa
 | `data-palette` | `pal`；默认 terra 不写 |
 | `class="reduced-motion"`、`data-reduced-motion` | `rm === 1` |
 
-读端不读 `prefers-color-scheme`、不挂监听。`apply()` 返回 `{ dark, pal, fs, rm }`，站点自己的样式钩子用它补；四站换调色板都走 `paint()`，之后派发 `sgx-theme-changed`。
+读端不读 `prefers-color-scheme`、不挂监听。`apply()` 返回 `{ dark, pal, fs, rm }`，站点自己的样式钩子用它补；各站换调色板都走 `paint()`，之后派发 `sgx-theme-changed`。
 
 ## 7. 语言
 
-7.1 语言跳转不在 `apply()` 里，由四站同一份 `lang-boot.js` 在首帧前完成：偏好取 localStorage `sgx-lang`，没有明确值时取 cookie 的 `lang`。
+7.1 语言跳转不在 `apply()` 里，由各站同一份 `lang-boot.js` 在首帧前完成：偏好取 localStorage `sgx-lang`，没有明确值时取 cookie 的 `lang`。
 
 7.2 明确选择 EN / 中文：每一页都跳到所选语言的同一页（`location.replace`，保留查询串与 `#`）。
 
-7.3 Auto（`system`）：按 `navigator.languages`（含 `zh*` 为中文，否则英文），且只在「从站外进主站首页」（`/` ↔ `/zh/`）时跳；深链、分享链接、站内回首页都不跳。
+7.3 Auto（`system`）：按 `navigator.languages`（含 `zh*` 为中文，否则英文），且只在「从站外进主站首页」（`/` ↔ `/zh/`）时跳；深链（含别人发来的站内地址）、站内回首页都不跳。
 
 7.4 页面用 `<meta name="sgx-alt-<语言>">` 声明自己有哪些语言版本时，只跳到声明过的地址；声明了但没有该语言则不跳。爬虫不跳。
 
@@ -122,18 +121,10 @@ node --test tests/space/ui/shell/ui-cookie-contract.test.mjs
 
 ## 9. 子站读端
 
-9.1 子站模板直接内联主站读端（`resources.Get "common/js/prefs/ui-cookie-read.js"`），没有副本。各站在读端后面加的一小段：博客 `layouts/partials/blog/sgx-inherit.html`，奇趣 / 日刻 `assets/<站>/js/sgx/ui-inherit-run.js`。
+9.1 子站模板直接内联主站读端（`resources.Get "common/js/prefs/ui-cookie-read.js"`），没有副本。各站在读端后面加的一小段：博客 `layouts/partials/blog/sgx-inherit.html`；奇趣、日刻、书库 `assets/<站>/js/sgx/ui-inherit-run.js`；音乐、游戏用奇趣那一份 `assets/curio/js/sgx/ui-inherit-run.js`（`layouts/<站>/baseof.html`）。
 
 9.2 博客 `sgx-inherit.html` 有三个 `<script>`：① `lang-boot.js`；② `ui-cookie-read.js`；③ 博客胶水（只管外观）。（子站不加载 `palette-scheme.js`。）
 
 9.3 博客自己加的：`<html data-theme="light|dark">` 与 `color-scheme`（博客 `one-ui.css` 的样式钩子）；每次加载删除旧本地键 `navfolio-theme`、`sgx-theme-at`、`sgx-theme-mode`、`sgx-accent`、`sgx-accent-css`；收到 `sgx-theme-changed` 时重落。博客的强调色 `--sgx-accent` / `--sgx-on-accent` 用于分段滑块指示器、抽屉当前项、阅读进度线、目录当前节、选中芯片与系列徽标。
 
 9.4 测试：`tests/blog/sgx-inherit.test.mjs` 用共享夹具逐条跑「共享读端 + 博客胶水」，系统浅色 / 深色两遍 `<html>` 状态都要与夹具一致（且两遍相同）；e2e `tests/blog/e2e/sgx-inherit.spec.js`、`app-topbar.spec.js`；主站 `tests/space/e2e/topbar/ui-cookie-reader.spec.js`。
-
-## 10. 修订记录
-
-| 版本 | 日期 | 内容 |
-|---|---|---|
-| 3.1 | 2026-11-24 | 预设套数改成 25、浅套改成 11 套 |
-| 3.0 | 2026-11-12 | 删 `mode` / `accent` / `mat`；深浅随调色板；默认 terra；`paint()`；首帧清旧键与旧缓存 |
-| 2.0 | 2026-11-09 | 合站后整理 |

@@ -3,22 +3,23 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-ARCH-001 |
-| 版本 | 2.5 |
+| 版本 | 3.0 |
 | 日期 | 2026-12-01 |
 | 状态 | 现行 |
-| 取代 | `docs/architecture.md`（2026-11-06） |
 
 ## 1. 范围
 
-本文描述 `styrigx.com` 的运行时结构：一次请求经过哪些组件、每个 Worker 管什么、前端代码怎样分层，以及 CI 守住的边界规则。目录结构见 SGX-ARCH-002，cookie 与状态机见 SGX-SPEC-001，安全模型见 SGX-SEC-001。
+本文描述 `styrigx.com` 的运行时结构：一次请求经过哪些组件、每个 Worker 管什么、身份怎样判定、前端代码怎样分层，以及 CI 守住的边界规则。目录结构见 SGX-ARCH-002；身份的设计见 [ADR-0006](../decisions/ADR-0006-identity-v6.md)、[ADR-0007](../decisions/ADR-0007-groups-use-manage.md)（历史）；每条路由的档见 SGX-SPEC-004（[`v6-route-inventory.md`](v6-route-inventory.md)）；每个 Worker 的路由、绑定、表见 `workers/<名字>/README.md`。
 
 ## 2. 模型
 
-2.1 主站（`/`）相当于操作系统的桌面与系统设置；子站 `/blog/`、`/curio/`、`/daymark/` 相当于其中的应用。进站属于系统层：v5 起页面对所有人公开，进站会话只管 AI、听歌、监控三处部件与要进站的接口（ADR-0005）。
+2.1 主站（`/`）相当于操作系统的桌面与系统设置；子站 `/blog/`、`/curio/`、`/daymark/`、`/music/`、`/games/`、`/book/` 相当于其中的应用（`workers/space-core/src/gate.js` `SUBSITES`）。页面与静态文件对所有人公开、内容相同；要身份的只有部件与接口，按组授权。
 
-2.2 **门归网站，账号管授权**。「能不能进来」只由进站会话回答；「能不能写、能不能读私密内容」只由账号 Worker 回答。两者是两套独立的票据（SGX-SEC-001）。
+2.2 **一个签发者**。身份只由账号 Worker `styrigx-account` 签发与管理：用户（`root` uid 0；站长 `styrigx` uid 1000；普通用户 uid 1001 起）、组、密码、通行密钥、会话与身份栈（su / sudo / exit / idle / lock）、救援会话（`workers/account/README.md`「职责」）。站点核心 `styrigx-space-core` 不签发身份、不读账号库，只经服务绑定 `ACCOUNT_VERIFIER` 调 `admit()` 问「这个会话能不能走这条路由」。
 
-2.3 **唯一状态源**。是否已进站，只由站点核心签发并验签的 `sgx-space-session`（`Domain=.styrigx.com; Path=/`）决定。任何站点、任何页面 MUST NOT 用 sessionStorage、localStorage、前端内存或标签页状态另做判断（`space/scripts/check/check-layers.mjs` 规则 7–9）。
+2.3 **权限 = 组**。每条路由一档：`public` / `user`（任一已登录身份）/ 组名 / `webmaster`（站长 + root）/ `root`；未列入一律拒（fail closed）。档登记在 `workers/account/src/core/route-access.js` `ROUTE_ACCESS`，判断全站只有一处：`workers/account/src/core/groups.js` `permits()`。组：特殊组 `wheel`、`sudoers`；产品组 `<产品>-use`（用这个产品、看它的私密行）与 `<产品>-manage`（管它的内容，包含 use），产品为 music、curio、daymark、status、ai、games、book（status、ai 只有 use 组）。
+
+2.4 **唯一状态源**。是否已登录，只由账号 Worker 签发的会话 cookie `sgx-session`（不透明随机令牌，HttpOnly、Secure、SameSite=Lax、Path=/；库里存令牌的 SHA-256，`workers/account/src/core/identity-stack.js`）决定。前端看到的只有两样显示用的东西：站点核心注入的 `<html data-sgx-lock-session="valid|locked">`，和随会话写的非 HttpOnly 标记 `sgx-id=1`；服务端从不读 `sgx-id`。任何页面 MUST NOT 用 sessionStorage、localStorage、前端内存或标签页状态另做判断（`space/scripts/check/check-layers.mjs` 规则 7–9）。
 
 ## 3. 请求路径
 
@@ -26,61 +27,65 @@
 浏览器
   │  https://styrigx.com/*
   ▼
-styrigx-space-core（路由 styrigx.com/*）
+styrigx-space-core（路由 styrigx.com/*，workers/space-core/src/app.js）
+  ├─ 第一步：剥掉全部入站 x-styrigx-* / x-sgx-* 头
   ├─ 静态资源（/css/ /js/ /fonts/ /fav/ /images/、子站静态后缀）→ 原样回源 Pages
-  ├─ /api/csp-report → 只记日志，204
-  ├─ /s/<码>、/api/share → 分享链接
-  ├─ 子站页面 /blog/ /curio/ /daymark/ → handleSubsite：页面公开，注入 data-sgx-lock-session → 回源 Pages
-  ├─ 主站页面 → onRequest：页面公开，注入 data-sgx-lock-session、no-store → 回源 Pages
+  ├─ POST /api/csp-report → 只记日志，204
+  ├─ 子站页面 /blog/ /curio/ /daymark/ /music/ /games/ /book/ → handleSubsite ┐
+  ├─ 主站页面 → onRequest                                                 ├─ 同一个放行函数 admit（gate.js）
+  │     页面：公开，注入 data-sgx-lock-session、private no-store → 回源 Pages ┘
   └─ /api/*
-       ├─ 访问表 ROUTE_ACCESS（gate.js）：公开清单之外一律要进站会话，否则 401
-       ├─ API_ROUTES（进站凭证、分享、find、geo、status、ai …）→ 本 Worker 处理
-       ├─ FORWARDING（/api/account* /api/prefs* /api/avatar* /api/profile*、/avatar/*）
+       ├─ gate.js ROUTE_ACCESS 的公开条目 → 放行；其余带 sgx-session 问 ACCOUNT_VERIFIER.admit：
+       │     够档 → 放行；有身份但档不够 → 403 forbidden；没有身份 → 401
+       ├─ FORWARDING（/api/account /api/prefs /api/avatar /api/profile /api/identity、/avatar/）
        │     → 服务绑定 ACCOUNT（AccountService）→ styrigx-account
-       ├─ /api/ai → 服务绑定 AI_SERVICE → styrigx-ai（SSE 原样流回）
-       └─ /api/status → 服务绑定 STATUS → styrigx-status
+       └─ API_ROUTES（router.js）
+             /api/ai → AI_SERVICE → styrigx-ai（SSE 原样流回）
+             /api/find → AI_SERVICE → styrigx-ai GET /find
+             /api/status → STATUS → styrigx-status GET /summary
+             /api/geo、/api/space-audit → 本 Worker
 
-styrigx.com/curio/api/*   ─┐→ styrigx-atlas-core  服务绑定 SPACE（SpaceVerifier）
-styrigx.com/daymark/api/* ─┘   回问站点核心：v6 会话的档
-proxy.styrigx.com   → styrigx-proxy（自定义域名，不经站点核心）
+styrigx.com/<产品>/api/*（curio daymark music games book）
+  → styrigx-atlas-core；门经服务绑定 SPACE（SpaceVerifier.admit）→ 站点核心 → ACCOUNT_VERIFIER.admit
+proxy.styrigx.com → styrigx-proxy（自定义域名，不经站点核心）
 ```
 
-3.1 Cloudflare 按最具体的路由匹配：`styrigx.com/curio/api/*`、`styrigx.com/daymark/api/*` 归接口 Worker，其余 `styrigx.com/*` 都归站点核心。不带 `*` 的路由遇到查询串不命中，所以站点核心 MUST 使用整站通配路由（`space/scripts/lib/cf-routes.mjs` 按线上实测建模，`check-worker-routes.mjs` 在 CI 核对）。
+3.1 Cloudflare 按最具体的路由匹配：`styrigx.com/<产品>/api/*` 的五条归 `styrigx-atlas-core`（`workers/atlas-core/wrangler.toml`），其余 `styrigx.com/*` 都归站点核心。不带 `*` 的路由遇到查询串不命中，所以站点核心 MUST 使用整站通配路由（`space/scripts/lib/cf-routes.mjs` 按线上实测建模，`space/scripts/check/check-worker-routes.mjs` 在 CI 核对，部署后 `space/scripts/check/verify-core-routes.mjs` 只读核对）。
 
-3.2 Pages 项目 `styrigx-space` 只放静态文件，生产环境 MUST NOT 持有任何变量、绑定或钥匙（`space/web/wrangler.toml`）。
+3.2 Pages 项目 `styrigx-space` 只放静态文件，生产环境 MUST NOT 持有任何变量、绑定或钥匙（`space/web/wrangler.toml` 只有给 passkey-e2e 预览的 `[env.preview]`）。
 
-3.3 账号 Worker MUST NOT 有路由（`check-layers.mjs` 规则 17）；它的路径归站点核心，经转发表 `workers/space-core/src/router.js` 的 `FORWARDING` 进入。
+3.3 账号 Worker MUST NOT 有路由（`check-layers.mjs` 规则 17）；它的路径归站点核心，经转发表 `workers/space-core/src/router.js` `FORWARDING` 进入。
 
 ## 4. Worker 分工
 
 | Worker | 管什么 | 进入方式 |
 |---|---|---|
-| `styrigx-space-core` | 进站会话、进站凭证、reauth / reset 票、分享链接（含链接会话）、关键词搜索 `/api/find`、访问表与接口路由转发、安全响应头、CSP 报告 | 路由 `styrigx.com/*` |
-| `styrigx-account` | 账号密码 / 通行密钥、账号 session / reauth / reset、已登录设备、应用授权、头像与个人资料、设置云同步（数字健康 v6 P4 删除） | 服务绑定 `ACCOUNT`（AccountService）、`ACCOUNT_VERIFIER`（AccountVerifier.authorize）、`JOB_ACCOUNT`（AccountJanitor，status 每日一轮）、`ALERT`（AccountAlert，邮件提醒） |
-| `styrigx-ai` | 站内对话：召回（关键词 + Vectorize 语义 + 奇趣只读查询）+ 模型流式回答 | 服务绑定 `AI_SERVICE` |
-| `styrigx-status` | 站点监测（每分钟）、Cloudflare 用量（每小时）、每日任务（经服务绑定 `JOB_SPACE` 清理过期 / 作废的分享链接；`JOB_ACCOUNT` 删到期满 30 天的用户，v6 P2c） | 服务绑定 `STATUS` |
-| `styrigx-atlas-core` | 奇趣、日刻数据接口（2026-11-14 由 curio-core、daymark-core 合并而来） | 路由 `styrigx.com/curio/api/*`、`styrigx.com/daymark/api/*`；服务绑定 `CURIO` / `DAYMARK`（ai）、`JOB_ATLAS`（status） |
-| `styrigx-proxy` | 规则集加速反代（来源：MetaCubeX/meta-rules-dat、自有仓 styrigx/mihomo-rules release）+ 代理订阅（`/s/<令牌>/<来源名>`，age 加密；管理经 account `/api/account/proxy` → 服务绑定 ProxyAdmin） | 自定义域名 `proxy.styrigx.com` |
+| `styrigx-space-core` | 整站入口：剥头、页面会话标记、访问表、接口路由与转发、AI 两档限流、关键词搜索转发、`/api/geo`、root 审计卡 `/api/space-audit`、安全响应头、CSP 报告；不签发身份、不绑私密值 | 路由 `styrigx.com/*`；命名入口 `SpaceVerifier`（atlas-core 的 `SPACE`） |
+| `styrigx-account` | 全站唯一身份签发者：用户、组、密码 / 通行密钥、会话与身份栈、救援、身份审计；设备会话、头像、个人资料、设置云同步；代理订阅管理转发；邮件提醒 | 服务绑定 `ACCOUNT`（`AccountService`）、`ACCOUNT_VERIFIER`（`AccountVerifier`）；`JOB_ACCOUNT`（`AccountJanitor`）、`ALERT`（`AccountAlert`） |
+| `styrigx-ai` | 站内对话：召回（奇趣只读查询 + 今日一句 + Vectorize 语义 + 关键词）+ 模型流式回答；关键词搜索；语义索引同步 | 服务绑定 `AI_SERVICE`（space-core、status）、`JOB_AI`（status） |
+| `styrigx-status` | 站点监测（每分钟）、Cloudflare 用量与额度、每小时任务（`JOB_ATLAS`、`JOB_AI`）、每日任务（`JOB_ACCOUNT` 删到期满 30 天的用户）、故障与任务失败交给 `ALERT` 发邮件 | 服务绑定 `STATUS`；Cron `* * * * *`、`41 * * * *` |
+| `styrigx-atlas-core` | 内容接口：奇趣、音乐、游戏、日刻、书库的 `/<产品>/api/*`；全站搜索索引重建 | 路由 `styrigx.com/{curio,daymark,music,games,book}/api/*`；命名入口 `CurioReader` / `DaymarkReader`（ai）、`HourlyJob`（status） |
+| `styrigx-proxy` | 规则集加速反代 + 代理订阅（`/s/<令牌>/<来源名>`，age 加密；管理只经命名入口 `ProxyAdmin`） | 自定义域名 `proxy.styrigx.com`；account 的 `PROXY` |
 
-绑定、数据库与 Secret 名见 SGX-OPS-002；每个 Worker 的细节见 `workers/<名字>/README.md`。
+资源名与 Secret 名见 SGX-OPS-002；每个 Worker 的细节见 `workers/<名字>/README.md`。
 
 ## 5. 后端分层（站点核心）
 
 | 层 | 位置 | 职责 |
 |---|---|---|
-| 入口 | `src/index.js` → `src/app.js`、`src/rpc/*` | 只接线；`SpaceVerifier` 是给接口 Worker 的 RPC 入口 |
-| 路由 | `src/router.js` | `API_ROUTES`、`FORWARDING`、`routeShare` |
-| 关口（L1） | `src/gate.js` | 访问表 `ROUTE_ACCESS` 与放行函数 `admit`：判断「要不要进站会话」的唯一位置；主站 `onRequest`、子站 `handleSubsite`、分享链接共用，都调 L0 的同一个 `verifyLockSession` |
-| 接口（L2） | `src/api/*.js` | 一个接口一个文件；可以按需再验（如 reauth 票），但 MUST 使用 `core/` 的同一份实现 |
-| 内核（L0） | `src/core/` | 票据、会话、凭证、限流、分享链接与链接会话、账号 RPC |
-| 通用件 | `src/lib/` | crypto、cookies、http、security-headers、csp-hashes |
+| 入口 | `src/index.js` → `src/app.js`、`src/rpc/space-verifier.js` | 只接线；`SpaceVerifier` 的 `admit` / `sudoAdmit` / `auditRoot` 原样转给账号 Worker |
+| 路由 | `src/router.js` | `API_ROUTES`、`FORWARDING`、回源 |
+| 关口 | `src/gate.js` | 访问表 `ROUTE_ACCESS` 与放行函数 `admit`：主站 `onRequest`、子站 `handleSubsite` 共用；页面注入会话标记 |
+| 接口 | `src/api/*.js` | 一个接口一个文件：`ai`、`find`、`geo`、`space-audit`、`status` |
+| 内核 | `src/core/` | 问账号 Worker（`identity-admit.js`）、AI 结论头（`conclusion.js`）、剥头与客户端上下文（`forward.js`、`lock-identity.js`）、限流（`ai-limit.js`、`find-limit.js`、`d1-state.js`）、CSP 报告 |
+| 通用件 | `src/lib/` | cookies、http、security-headers、csp-hashes |
 
 5.1 依赖 MUST 沿 `index → app/rpc → router → gate → api → core → lib` 单向进行，可以跳层，不可反向。Worker 内部方向不进 CI，靠评审守住；骨架契约见 `workers/README.md`。
 
-5.2 关口规则（`src/gate.js`，v5 S3 整站放开）：
-- 页面与静态文件一律公开，注入 `<html data-sgx-lock-session="valid|locked">`（两态内容相同），HTML 带 `Cache-Control: private, no-store`。
-- `/api/*` 只有访问表里逐条写出的「方法 + 路径」公开；其余一律要进站会话，没有回 401 JSON（fail closed，精确匹配，从不按前缀）。表在 `tests/workers/space-core/route-access.test.mjs` 里整张快照。
-- 首页带 `return` 且会话有效时 302 到 `resolveReturn(return)`；其余情况不跳转。
+5.2 关口规则（`src/gate.js`）：
+- 页面与静态文件一律公开，HTML 注入 `<html data-sgx-lock-session="valid|locked">`（v6 会话有效为 valid，`core/identity-admit.js` `newSessionSignedIn`；两态内容相同），带 `Cache-Control: private, no-store`。
+- `/api/*` 只有访问表里逐条写出的「方法 + 路径」公开（`POST /api/identity`、`GET /api/geo`、`GET /api/profile`、`GET /api/find`）；其余问账号 Worker，没有身份回 401 JSON，有身份但档不够回 403 `forbidden`（fail closed，精确匹配，从不按前缀）。表在 `tests/workers/space-core/route-access.test.mjs` 里整张快照。
+- 旧英文前缀 `/en/…`、`/<站>/en/…` 回该站自己的 404 页，状态 404、不跳转。
 
 ## 6. 前端分层
 
@@ -88,9 +93,11 @@ proxy.styrigx.com   → styrigx-proxy（自定义域名，不经站点核心）
 
 6.1 位置与分组：Platform 前端代码在 `space/web/assets/common/js/`，库按功能分组，外壳在 `frame/` 下；产品自己的 JS 在 `space/web/assets/<产品>/js/`（`space/README.md`「骨架」「`assets/common/js/` 分组」）。
 
-6.2 依赖规矩与检查：Platform 不依赖产品、产品之间不互相引用、common 的库不依赖 `frame/`，以及规则 1–9（分组方向、基础层不含鉴权、会话 cookie 与解锁状态不进前端存储）——见 `space/README.md` 「约定」「检查」，由 `space/scripts/check/check-layers.mjs` 规则 1–9、23–28 执行，CI 必过。
+6.2 依赖规矩与检查：Platform 不依赖产品、产品之间不互相引用、common 的库不依赖 `frame/`，以及规则 1–9（分组方向、基础层不含鉴权、会话 cookie 与登录状态不进前端存储）——见 `space/README.md` 「约定」「检查」，由 `space/scripts/check/check-layers.mjs` 规则 1–9、23–28 执行，CI 必过。
 
-6.3 打包：所有入口在 `layouts/partials/common/js-batch.html` 里一次 `js.Batch`（esbuild ESM + 代码分割）；首帧前必须执行的主题、语言、布局、提示符脚本是 `<head>` 里的同步内联脚本，其 sha256 进 CSP（`space/scripts/gen/gen-csp.mjs`）。
+6.3 身份在前端只有一个判断点：终端身份 `frame/term/core/who.js`，由服务端 `POST /api/identity` `{ action: 'whoami' }` 回答；会话守卫 `auth/guard.js` 在页面标记为 valid 时绑自动回锁（回到前台再问 whoami，身份没了就重载）。
+
+6.4 打包：所有入口在 `layouts/partials/common/js-batch.html` 里一次 `js.Batch`（esbuild ESM + 代码分割）；首帧前必须执行的主题、语言、布局、提示符脚本是 `<head>` 里的同步内联脚本，其 sha256 进 CSP（`space/scripts/gen/gen-csp.mjs`）。
 
 ## 7. Worker 边界（`space/scripts/check/check-layers.mjs`，CI 必过）
 
@@ -100,50 +107,39 @@ proxy.styrigx.com   → styrigx-proxy（自定义域名，不经站点核心）
 |---|---|
 | 14 | 每个 Worker MUST 只相对 import 自己目录下的文件；非相对 import 只认 `cloudflare:workers` |
 | 15 | MUST NOT 存在 `workers/shared` |
-| 16 | 站点核心源码（去注释）MUST NOT 出现账号鉴权标识（`SGX_ACCOUNT_*`、`D1_ACCOUNT`、账号票名等，完整列表见脚本 `GATEWAY_ACCOUNT_AUTH_RE`） |
+| 16 | 站点核心源码（去注释）MUST NOT 出现账号鉴权标识（完整列表见脚本 `GATEWAY_ACCOUNT_AUTH_RE`） |
 | 17 | 账号 Worker 的 `wrangler.toml` MUST NOT 有路由 |
 | 18–21 | Services 骨架防回退：无 `functions/`、`_kernel/`；`main = "src/index.js"`；有 `README.md`；`package.json` 有 `name` |
 | 22 | 退役名单 `space/scripts/check/retired-names.json` 里的账号旧名 MUST NOT 出现在账号 Worker 与账号前端（含注释） |
 
-## 8. 网关结论（授权）
+## 8. 身份在 Worker 之间怎么传
 
-8.1 站点核心只验门；需要授权结论时经 `ACCOUNT_VERIFIER.authorize()` 问账号 Worker（`workers/account/src/core/authorize.js`），再把结论交给下游。账号 Worker 不调站点核心，站点核心不读账号库。
+8.1 站点核心只传方法、路径和 Cookie 头，判断在账号 Worker：`ACCOUNT_VERIFIER.admit(cookie, method, pathname, { action? })` 回 `{ allowed, uid, root, rescue, action, … }`，站点核心只认 `allowed === true` 且有 uid（`workers/space-core/src/core/identity-admit.js` `normalizeAdmit`）。绑定缺失、RPC 出错、回答看不懂一律不放行。账号 Worker 不调站点核心。
 
-8.2 HTTP 下游（`styrigx-account`、`styrigx-ai`）收到的身份头。站点核心在 fetch 第一步 MUST 剥掉全部入站 `x-styrigx-*`、`x-sgx-*` 头，再按验证结果重写，只写白名单值，没有就不写：
+8.2 HTTP 下游收到的头。站点核心在 fetch 第一步 MUST 剥掉全部入站 `x-styrigx-*`、`x-sgx-*` 头，再只写下表的值，没有就不写：
 
 | 头 | 值 | 写给 |
 |---|---|---|
-| `X-Styrigx-Space-Session` | `1` | 账号 Worker |
-| `X-Styrigx-Space-By` | `password` \| `passkey` \| `link` | 账号 Worker（只作审计） |
-| `X-Styrigx-Space-Link-Id` | 分享链接 id | 账号 Worker（只在 by=link 时，只作审计） |
-| `X-Styrigx-Account-Session` / `-Device` / `-Scopes` / `-Reauth` | `1` / 设备 id / 作用域 / `1` | 只写给 `styrigx-ai` |
-| `X-Styrigx-Client-Address` / `-Country` / `-City` | — | 客户端上下文 |
+| `X-Styrigx-Client-Address` / `-Country` / `-City` | CF-Connecting-IP、`request.cf` 的国家城市 | `styrigx-account`（`FORWARDING` 转发，`core/forward.js`） |
+| `X-Styrigx-Account-Session` | `1` | `styrigx-ai`：只在 v6 身份够 `POST /api/ai` 的 action `private`（webmaster）时写，决定私密召回与能不能切模型（`core/conclusion.js`） |
 
-8.3 RPC 下游（接口 Worker）调 `SpaceVerifier.conclusion(cookie, clientContext, opts)`，得到 `{ space: { ok, by, linkId, reason }, account: { ok, deviceId, scopes, reauth, reason } }`；`space.ok=false` 时不问账号；账号绑定缺失或 RPC 出错 → `account.ok=false`。
+账号 Worker 收到转发后自己从 `sgx-session` 判身份；`styrigx-status` 收到的请求不带身份头。
 
-8.4 作用域表（`workers/account/src/core/scopes.js`，数据在 `account_grant`）：
-
-| 作用域 | 应用 | 取消后 |
-|---|---|---|
-| `curio.write` | 奇趣 | 写接口 403 `scope`；读不变 |
-| `daymark.write` | 日刻 | 同上 |
-| `prefs.sync` | 设置同步 | `/api/prefs` 403 `scope`，只存本机 |
-| `avatar.write` | 头像 | `PUT` / `DELETE /api/avatar` 403 `scope` |
-| `profile.write` | 个人资料 | `PUT /api/profile` 403 `scope` |
+8.3 RPC 下游（atlas-core）调 `SpaceVerifier`：`admit(cookie, method, pathname, { action })`（路由档，或读接口的 action `private` / `manage`，`workers/atlas-core/src/common/visibility.js`）、`sudoAdmit(cookie, ticket, method, pathname, { action })`（一次性 sudo 票核销）、`auditRoot(cookie, command, address)`（root 特权操作留痕）。三者都原样转给账号 Worker。
 
 ## 9. 一致性规则
 
-9.1 主站与子站的任意页面 MUST 对所有人返回同一份内容；没有进站会话时，只有三处上锁部件（AI 窗口、听歌播放、状态页监控卡）与要进站的接口不可用，它们 MUST 由服务端拒绝（401），前端遮罩只是外观。
+9.1 主站与子站的任意页面 MUST 对所有人返回同一份内容；没有够档的身份时，要身份的部件（AI 窗口的模型档 `ai-use`、听歌 `music-use`、状态页监控卡 `status-use`、各产品的私密行与管理入口）与接口不可用，它们 MUST 由服务端拒绝（401 / 403），前端的锁卡与提示只是外观。
 
-9.2 有效时，四站上锁部件与接口 MUST 直接可用；新标签页、刷新不要求重新进站。
+9.2 会话有效时，各站的部件与接口按身份的组直接可用；新标签页、刷新不要求重新登录。
 
-9.3 同一浏览器同一时刻 MUST NOT 出现一个站认为已进站、另一个站认为未进站的情况（四站同一个 cookie、同一份验签）。
+9.3 同一浏览器同一时刻各站看到的是同一个身份（同一个 `sgx-session` cookie，同一个账号 Worker 判定）。
 
-9.4 会话过期时间对所有站点一致，由站点核心签发时决定；子站只验签，不延长。
+9.4 会话时长由账号 Worker 决定（`workers/account/src/core/identity-session.js` `SESSION_TTL_MS`：普通用户层 30 天滑动续期、root 层上限 1 小时并 15 分钟空闲弹回、救援 15 分钟）；站点核心与子站只问、不延长。
 
 ## 10. 安全响应头
 
-10.1 值在 `workers/space-core/src/lib/security-headers.js`；账号 Worker 有一份同值副本（单测核对）。Pages 静态文件的同一套头写在 `space/web/static/_headers`，由 `gen-csp.mjs` 生成。
+10.1 值在 `workers/space-core/src/lib/security-headers.js`；账号 Worker 有一份同值副本 `workers/account/src/lib/security-headers.js`（单测核对）。Pages 静态文件的同一套头写在 `space/web/static/_headers`，由 `gen-csp.mjs` 生成。
 
 10.2 强制 CSP 只含 `frame-ancestors`、`object-src`、`base-uri`、`form-action`；完整 CSP 以 `Content-Security-Policy-Report-Only` 下发，报告送 `POST /api/csp-report`（`core/csp-report.js`：只 `console.log`，回 204，正文超 16 KB 丢弃，一次最多记 5 条）。
 
