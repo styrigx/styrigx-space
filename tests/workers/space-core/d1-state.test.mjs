@@ -1,6 +1,6 @@
 /**
  * src/core/d1-state.js 与 D1 上的网关状态（2026-10-27 全部从 KV 搬来；网关不再绑定 KV，运行时不读 KV、没有回落）。
- * - 迁移账本（migrations/）：空库从头跑完只剩 attempt_limit 与 audit，与 workers/space-core/README.md「现状表」一致；0003 只删表
+ * - 迁移账本（migrations/）：空库从头跑完只剩 attempt_limit，与 workers/space-core/README.md「现状表」一致；0003、0004 只删表
  * - 代码不建表：表不存在 → 照常抛错（fail closed）
  * - 出错一律抛（D1 没绑）；网关只有锁屏域：只经 D1_SPACE，'account' / 'root' 一律 bad realm
  * - 源码扫描：网关和共享模块 workers/space-core/src/lib/ 任何源码都不用 withSession（安全读只走主库）
@@ -37,18 +37,27 @@ function readmeTables() {
   return sec.split('\n').filter((l) => /^\| `[a-z_]+` \|/.test(l)).map((l) => /^\| `([a-z_]+)`/.exec(l)[1]).sort();
 }
 
-test('账本：三份迁移；空库跑完只剩 attempt_limit 与 audit（含索引 audit_ts），与 README「现状表」一致', () => {
-  assert.deepEqual(readdirSync(MIG_DIR).filter((f) => f.endsWith('.sql')).sort(), ['0001_baseline.sql', '0002_drop_tempkey.sql', '0003_drop_legacy.sql']);
+test('账本：四份迁移；空库跑完只剩 attempt_limit（无索引），与 README「现状表」一致', () => {
+  assert.deepEqual(readdirSync(MIG_DIR).filter((f) => f.endsWith('.sql')).sort(), ['0001_baseline.sql', '0002_drop_tempkey.sql', '0003_drop_legacy.sql', '0004_drop_audit.sql']);
   const db = makeAuthD1();
   const tables = db.raw.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all().map((r) => r.name);
-  assert.deepEqual(tables, ['attempt_limit', 'audit']);
+  assert.deepEqual(tables, ['attempt_limit']);
   assert.deepEqual(readmeTables(), tables);
   const idx = db.raw.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND name NOT LIKE 'sqlite_%'").all().map((r) => r.name);
-  assert.deepEqual(idx, ['audit_ts']);
-  for (const t of ['attempt_limit', 'audit']) {
-    const cols = db.raw.prepare('PRAGMA table_info(' + t + ')').all().map((c) => c.name);
-    assert.ok(cols.includes('realm'), t + ' 缺 realm 列');
-  }
+  assert.deepEqual(idx, []);
+  const cols = db.raw.prepare('PRAGMA table_info(attempt_limit)').all().map((c) => c.name);
+  assert.ok(cols.includes('realm'), 'attempt_limit 缺 realm 列');
+});
+
+test('0004_drop_audit.sql：只有 DROP TABLE IF EXISTS audit；在有 audit（含索引）的库上跑完只剩 attempt_limit，再跑一次是空操作', async () => {
+  const sql = readFileSync(new URL('0004_drop_audit.sql', MIG_DIR), 'utf8');
+  assert.deepEqual(statements(sql), ['DROP TABLE IF EXISTS audit']);
+  const { DatabaseSync } = await import('node:sqlite');
+  const raw = new DatabaseSync(':memory:');
+  raw.exec('CREATE TABLE attempt_limit (x); CREATE TABLE audit (ts INTEGER); CREATE INDEX audit_ts ON audit (ts);');
+  raw.exec(sql);
+  raw.exec(sql);
+  assert.deepEqual(raw.prepare("SELECT name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY name").all().map((r) => r.name), ['attempt_limit']);
 });
 
 test('0003_drop_legacy.sql：只有 DROP TABLE IF EXISTS，列的是线上手工删过的那些表；线上再跑是空操作', async () => {
@@ -88,7 +97,7 @@ test('v5 收尾 0002_drop_tempkey.sql：在装了 0001 且有数据的库上跑�
 
 test('代码不建表：表不存在照常抛错（fail closed），不会自己把表建出来', async () => {
   const db = makeAuthD1({ migrations: false });
-  await assert.rejects(onAuthDb(envOf(db), REALM_LOCK, async (d) => d.prepare('SELECT COUNT(*) AS n FROM audit').first()), /no such table/);
+  await assert.rejects(onAuthDb(envOf(db), REALM_LOCK, async (d) => d.prepare('SELECT COUNT(*) AS n FROM attempt_limit').first()), /no such table/);
   assert.deepEqual(db.raw.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all(), []);
 });
 

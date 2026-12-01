@@ -84,9 +84,6 @@ test('space-audit 跑一遍：D1 一行不碰，D1_ACCOUNT_AUTH / D1_ROOT_AUTH �
     /* space-audit 的门问账号 Worker（v6 会话的路由档）：账号侧只给个替身，D1 一行不碰 */
     ACCOUNT_VERIFIER: Object.assign(v6Space({}), { auditList: async () => ({ ok: true, items: [{ ts: 7, ipPrefix: 'v6', ok: true, uid: 1000, command: 'su root' }] }) }),
   };
-  /* 库里遗留的行：锁屏审计一条（P4 之前写的）、账号域一条（拆分前写的，网关不该读到） */
-  d1.db.raw.prepare("INSERT INTO audit (realm, id, ts, ip_prefix, ok, expires_at) VALUES ('lock', 'a1', 5, '198.51.100', 1, 9e15)").run();
-  d1.db.raw.prepare("INSERT INTO audit (realm, id, ts, ip_prefix, ok, expires_at) VALUES ('account', 'a2', 6, '203.0.113', 0, 9e15)").run();
   const call = async (mod, method, req) => (await import(API + mod))[method]({ request: req, env, waitUntil() {} });
 
   let r = await call('space-audit.js', 'onRequestGet', get('/api/space-audit'));
@@ -96,7 +93,7 @@ test('space-audit 跑一遍：D1 一行不碰，D1_ACCOUNT_AUTH / D1_ROOT_AUTH �
   r = await call('space-audit.js', 'onRequestGet', get('/api/space-audit', 'sgx-session=root'));
   assert.equal(r.status, 200, JSON.stringify(await r.clone().json()));
   const body = await r.json();
-  assert.deepEqual(body.items.map((x) => x.ipPrefix), ['v6'], '只来自 auditList，库里的旧行不出现');
+  assert.deepEqual(body.items.map((x) => x.ipPrefix), ['v6'], '只来自 auditList');
 
   assert.equal(d1.used.lock, 0, JSON.stringify(d1.used));
   assert.deepEqual(d1.violations, []);
