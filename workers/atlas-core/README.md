@@ -15,7 +15,7 @@
 | `src/games/` | 游戏：`routes.js`、`api/`（复用 `src/curio/api/_items.js`、`_items-post.js`、`_photo.js`） |
 | `src/daymark/` | 日刻：`index.js`、`routes.js`、`api/`、`search-index.js` |
 | `src/book/` | 书库：`app.js`、`routes.js`、`api/` |
-| `src/common/` | `visibility.js` |
+| `src/common/` | `visibility.js`、`freeze.js` |
 
 每小时任务（`HourlyJob.run`）：先奇趣后日刻重建 KV 搜索索引（内容没变不写）；UTC 19 点那一轮另扫无人引用的游戏照片（`src/curio/photo-sweep.js`）并跑音乐空记录清理。
 
@@ -28,6 +28,14 @@
 - **删的时候**：每条一个 `db.batch`，DELETE 里再核一遍上面的条件（扫完之后有人传了歌 / 换了封面 / 在听就删 0 行、跳过）；连带删它的过期令牌；D1 提交后才删 R2 封面（要在 `music/` 下、没有别的记录或歌手头像引用）；每轮最多 20 条（单曲、专辑合计），多的下一轮。
 - **只报不删**：`report` 下的全部空记录、`singles` 下的空专辑；建了 24 小时以上、音频不在 R2 的曲目（`r2_key` 空或 `music/` 下列不到），日志里报数量和曲目 id。
 - D1 读不到整轮不删；R2 列不到只是缺音频那项报不出来。单测 `tests/workers/atlas-core/music-janitor.test.mjs`。
+
+### 写入冻结（搬库窗口用）
+
+`src/common/freeze.js`，命名设计稿 0c 把 D1 与 R2 从 `styrigx-atlas-core` 搬到 `styrigx-atlas` 时用：窗口里旧库和旧桶不能再有写入。
+
+- **开关** `ATLAS_WRITE_FREEZE`（Worker secret，`wrangler secret put`，`wrangler.toml` 不写）：值不为空 = 冻结；没设或为空 = 不冻结，行为与没有这个开关时一样。
+- **冻结时**：Atlas 接口除 GET / HEAD 外一律 `503 {ok:false, error:'frozen'}`，带 `Retry-After: 900`，不进产品；每小时任务（`HourlyJob.run`、`scheduled`）整轮跳过、照报成功；两个会顺手写的读接口改成只读：今日一句（`GET /daymark/api/today`、`DaymarkReader`）不回写 `daily_pick`，图标（`GET /curio/api/icon`）照抓照回、不写 R2 缓存也不记 miss。
+- 窗口结束删掉 secret 即恢复。单测 `tests/workers/atlas-core/write-freeze.test.mjs`。
 
 ## 入口
 
@@ -60,6 +68,7 @@
 | KV | `KV_SEARCH_INDEX` | `styrigx-space-core` 的全站搜索索引（奇趣写 `site:curio`、日刻写 `site:daymark`） |
 | Cron | 无 | 每小时任务由 styrigx-status 调 `HourlyJob` |
 | 变量 | `MUSIC_JANITOR` | 不写在 `wrangler.toml`，见「音乐空记录清理」 |
+| secret | `ATLAS_WRITE_FREEZE` | 只在搬库窗口临时设，不写在 `wrangler.toml`，见「写入冻结」 |
 
 ## 钥匙
 

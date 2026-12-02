@@ -8,6 +8,7 @@
 import { WorkerEntrypoint } from 'cloudflare:workers';
 import { dayInShanghai } from '../daymark/api/_quotes.js';
 import { resolveDay, publicQuote } from '../daymark/api/_today.js';
+import { isFrozen } from '../common/freeze.js';
 
 /**
  * 纯函数版（单测直接测）。永不抛错：出错 → { ok:false }。
@@ -18,7 +19,7 @@ export async function todayPick(env, now = Date.now()) {
     const db = env && env.D1_QUOTES;
     if (!db) return { ok: false, error: 'db-binding-missing' };
     const day = dayInShanghai(now);
-    const row = await resolveDay(db, day, { persist: true, now });
+    const row = await resolveDay(db, day, { persist: !isFrozen(env), now });
     return { ok: true, day, quote: publicQuote(row) };
   } catch (e) {
     console.error('[atlas] daymark today rpc failed', e && /** @type {any} */ (e).name);
