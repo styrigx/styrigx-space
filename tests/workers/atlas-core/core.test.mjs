@@ -206,7 +206,7 @@ test('wrangler.toml：挂 /curio/api/*、/daymark/api/*、/music/api/*（music �
   assert.equal(new Set(bindings(t, 'd1_databases').map((b) => b.database_id)).size, 1);
   assert.deepEqual([...new Set(bindings(t, 'r2_buckets').map((b) => b.bucket_name))], ['styrigx-atlas-core']);
   assert.deepEqual(bindings(t, 'services'), [{ binding: 'SPACE', service: 'styrigx-space-core', entrypoint: 'SpaceVerifier' }]);
-  assert.equal(bindings(t, 'kv_namespaces')[0].id, '4bcdb84f205541b9b6c8d230bc2b106f', '全站搜索索引 KV（styrigx-space-core），ai 读的同一个');
+  assert.equal(bindings(t, 'kv_namespaces')[0].id, '4bcdb84f205541b9b6c8d230bc2b106f', '全站搜索索引 KV（styrigx-search），ai 读的同一个');
   assert.doesNotMatch(t, /secret|api_key|token/i, '不持钥匙');
 });
 

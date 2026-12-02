@@ -3,8 +3,8 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-OPS-002 |
-| 版本 | 1.3 |
-| 日期 | 2026-12-01 |
+| 版本 | 1.4 |
+| 日期 | 2026-12-02 |
 | 状态 | 现行 |
 
 ## 1. 范围与规则
@@ -54,7 +54,7 @@
 
 | 命名空间 | 绑定（Worker） | 内容 |
 |---|---|---|
-| `styrigx-space-core` | `KV_SEARCH_INDEX`（ai、atlas-core） | 搜索索引 `site:space`、`site:blog`、`site:curio`、`site:daymark`；模型登记 `ai:models`；语义同步状态 `ai:recall:<站>` |
+| `styrigx-search` | `KV_SEARCH_INDEX`（ai、atlas-core） | 搜索索引 `site:space`、`site:blog`、`site:curio`、`site:daymark`；模型登记 `ai:models`；语义同步状态 `ai:recall:<站>` |
 | `styrigx-account` | `KV_PROFILE`（account） | 只放公开数据：头像 `avatar:*`、个人资料 `profile` |
 
 ### 4.3 R2
