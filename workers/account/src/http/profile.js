@@ -11,7 +11,7 @@
  *   访客不在加载时问，打开登录小展示卡时才问（R-33）。接口本身不挡。
  *
  * PUT（JSON，任意几个字段：{ name?, nickname?, motto?, email? }）
- * - v6 会话、路由档 webmaster（src/gate.js scopeDenial → core/route-access.js）；必须同源。没有 → 401 session。
+ * - v6 会话、路由档 webmaster（src/gate.js scopeDenial → access/route-access.js）；必须同源。没有 → 401 session。
  *   v6 P4（定稿 v5.2 §十三）起旧进站会话 + 账号会话 + 作用域 profile.write 删除。
  * - 每个字段按 lib/profile.js 的字段表校验：字符串去首尾空白；姓名 ≤40、昵称 ≤32、签名不限长度（只受请求体 4 KB 上限）、邮箱 ≤254 个字符；
  *   单行（不收控制字符 / 换行）；姓名、昵称、邮箱不能为空串，签名可以为空；邮箱要像邮箱；值为 null = 清掉回默认值。
@@ -19,15 +19,15 @@
  * - 与已存的合并后写回一个键 `profile`；回 { ok:true, profile, avatar, updatedAt }（同 GET）。
  *
  * v6（P2，定稿 v4 §五）：PUT 的档是 webmaster——站长（styrigx）+ root（root 由 permits 放行），其余 uid 一律拒（v6 新会话按
- * core/route-access.js 判）。root 改名片写身份审计（profile，root 的特权内容操作都留痕）。
+ * access/route-access.js 判）。root 改名片写身份审计（profile，root 的特权内容操作都留痕）。
  * GET：公开（P2c 起，见上）。
  */
 import { isSameOrigin, originDenied, json, apiError, clientIp } from '../lib/http.js';
 import { KEY_VER, NO_STORE } from '../lib/avatar.js';
 import { PROFILE_FIELD_IDS, PROFILE_BODY_MAX, checkField, publicView, profileKv, readStored, writeStored } from '../lib/profile.js';
 import { scopeDenial } from '../gate.js';
-import { ROOT_UID } from '../core/groups.js';
-import { writeUserAudit } from '../core/user-audit.js';
+import { ROOT_UID } from '../access/groups.js';
+import { writeUserAudit } from '../users/audit.js';
 
 /** 本接口的作用域名（只作标注：scopeDenial 只看 v6 身份；作用域表 core/scopes.js 随应用授权删除，定稿 v5.3 §十二） */
 const SCOPE = 'profile.write';

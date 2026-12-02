@@ -1,6 +1,6 @@
 /**
  * @fileoverview 个人资料（2026-11-07 Gray 定）：姓名、昵称、签名、对外联系邮箱的定义、校验和 KV 读写。
- * GET / PUT /api/profile（src/api/profile.js）共用。头像不在这里（图片在 avatar:*，见 lib/avatar.js），GET 只顺带回头像版本号。
+ * GET / PUT /api/profile（src/http/profile.js）共用。头像不在这里（图片在 avatar:*，见 lib/avatar.js），GET 只顺带回头像版本号。
  *
  * - 存储：KV_PROFILE（styrigx-account KV，和头像同库）一个键 `profile`，值是 JSON
  *   `{"v":1,"name","nickname","motto","email","updatedAt"}`；只存改过的字段，没存的字段 = 用默认值。

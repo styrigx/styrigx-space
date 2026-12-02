@@ -16,7 +16,7 @@ import { admitFor } from '../_v6admit.mjs';
 const REPO = new URL('../../../', import.meta.url).pathname;
 const worker = (await import(REPO + 'workers/space-core/src/app.js')).default;
 const IA = await import(REPO + 'workers/space-core/src/core/identity-admit.js');
-const RA = await import(REPO + 'workers/account/src/core/route-access.js');
+const RA = await import(REPO + 'workers/account/src/access/route-access.js');
 
 const ctx = { waitUntil() {} };
 const HTML = '<!DOCTYPE html><html lang="en"><body>x</body></html>';

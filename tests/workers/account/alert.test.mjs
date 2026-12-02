@@ -1,5 +1,5 @@
 /**
- * 邮件提醒（core/alert.js、rpc/account-alert.js；设计稿 space-tasks「2026-11-30 邮件提醒设计稿-v1.0」），真 SQL（node:sqlite）。
+ * 邮件提醒（alert/alert.js、rpc/account-alert.js；设计稿 space-tasks「2026-11-30 邮件提醒设计稿-v1.0」），真 SQL（node:sqlite）。
  *
  * 覆盖：
  * - 没有 EMAIL 绑定 → 不发、不写库、不抛错
@@ -21,11 +21,11 @@ import { makeAccountD1 } from './_d1.mjs';
 
 const REPO = new URL('../../../', import.meta.url).pathname;
 const SRC = REPO + 'workers/account/src/';
-const A = await import(SRC + 'core/alert.js');
+const A = await import(SRC + 'alert/alert.js');
 const { AccountAlert } = await import(SRC + 'rpc/account-alert.js');
 const { serviceFetch } = await import(SRC + 'rpc/account-service.js');
 const { _resetSecretCache } = await import(SRC + 'secrets.js');
-const { makePasswordRecord } = await import(SRC + 'core/password.js');
+const { makePasswordRecord } = await import(SRC + 'identity/password.js');
 
 const T0 = Date.UTC(2026, 10, 30, 2, 0, 0); /* 2026-11-30 10:00 CST */
 const MIN = 60 * 1000;

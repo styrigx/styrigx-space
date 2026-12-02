@@ -2,7 +2,7 @@
  * @fileoverview 账号 Worker 的命名入口 AccountVerifier（WorkerEntrypoint，RPC；只有网关绑定，服务绑定 ACCOUNT_VERIFIER）：
  * - （命名 v2 删掉 session()：唯一的调用方网关首帧提示随旧账号整页一起删了；临时钥匙管理、短链只认进站会话 + 锁侧复验）
  * - （v6 P4，定稿 v5.2 §十三：authorize() 随旧账号会话与作用域授权删除）
- * - admit(cookieHeader, method, pathname, opts?)：v6 新会话的放行结论（P1 新增，逻辑在 core/admit.js；只读，一次 D1 查询）。
+ * - admit(cookieHeader, method, pathname, opts?)：v6 新会话的放行结论（P1 新增，逻辑在 access/admit.js；只读，一次 D1 查询）。
  *   网关只在请求带 v6 会话 cookie（sgx-session）时问。
  *   割接（v6 cutover）：opts.action 给了就按那个 action 的档判（levelOf / rescueOf 同一张表），回答里回同一个 action（调用方核对，
  *   旧版本不认 action 时回的是路由档，不能当 action 的结论）；子站接口 Worker 经网关 SpaceVerifier.admit 转来问。
@@ -10,7 +10,7 @@
  *   在账号侧身份审计（account_user_audit）留一行。会话由这里重新判定（只认真 root 层，救援不算），调用方给的身份一概不认。
  * - auditList(cookieHeader, opts)：状态页审计卡（GET /api/space-audit，网关）读 v6 的 su / sudo 审计（定稿 v5.5 §四「恢复写入」、§十 审计条）。
  *   会话由这里重新判定（GET /api/space-audit 的路由档 root，救援不在白名单）；不够 → { ok:false }。
- * - sudoAdmit(cookieHeader, ticket, method, pathname, opts?)：D-3 a′ 一次性 sudo 票的核销（core/sudo-ticket.js）。atlas-core 收到带
+ * - sudoAdmit(cookieHeader, ticket, method, pathname, opts?)：D-3 a′ 一次性 sudo 票的核销（identity/sudo-ticket.js）。atlas-core 收到带
  *   X-Sgx-Sudo 头的请求，经 space-core SpaceVerifier.sudoAdmit 转来；会话由这里重新判定（栈顶身份、sudoers 档、非救援），
  *   票对得上（同 uid、同会话、同方法、同路径、同 action、没过期）就作废并回 root 结论 { allowed, root:true, sudo:true, sudoBy }。
  *   凭据从不经这里（发票时已在 POST /api/identity sudo-grant 验过）。
@@ -21,12 +21,12 @@ import { WorkerEntrypoint } from 'cloudflare:workers';
 import { MAX_COOKIE_HEADER } from '../lib/cookies.js';
 import { CLIENT_CONTEXT_HEADERS } from '../lib/gateway.js';
 import { resolveSecrets } from '../secrets.js';
-import { admitRoute } from '../core/admit.js';
-import { admitRequest } from '../core/identity-session.js';
-import { ruleOf } from '../core/route-access.js';
-import { ROOT_UID, permits } from '../core/groups.js';
-import { ticketTarget, consumeSudoTicket } from '../core/sudo-ticket.js';
-import { writeUserAudit, listSuAudit } from '../core/user-audit.js';
+import { admitRoute } from '../access/admit.js';
+import { admitRequest } from '../identity/session.js';
+import { ruleOf } from '../access/route-access.js';
+import { ROOT_UID, permits } from '../access/groups.js';
+import { ticketTarget, consumeSudoTicket } from '../identity/sudo-ticket.js';
+import { writeUserAudit, listSuAudit } from '../users/audit.js';
 
 const MAX_UA = 512;
 
@@ -97,7 +97,7 @@ export async function checkAuditRoot(env, cookieHeader, command, address) {
   }
 }
 
-/** 审计卡一次最多给几条（同网关 api/space-audit.js AUDIT_SHOW） */
+/** 审计卡一次最多给几条（同网关 http/space-audit.js AUDIT_SHOW） */
 const AUDIT_LIST_MAX = 50;
 /** 审计卡只看最近 7 天（卡片文案「最近 7 天」） */
 const AUDIT_LIST_DAYS = 7;
@@ -145,7 +145,7 @@ export async function checkSudoAdmit(env, cookieHeader, ticket, method, pathname
 /** 放行结论与 root 留痕（服务绑定 ACCOUNT_VERIFIER：只有网关） */
 export class AccountVerifier extends WorkerEntrypoint {
   /**
-   * v6 新会话的放行结论（core/admit.js）：{ allowed, reason, level, uid, name, groups, root, rescue, via, renew, action }。
+   * v6 新会话的放行结论（access/admit.js）：{ allowed, reason, level, uid, name, groups, root, rescue, via, renew, action }。
    * @param {string} cookieHeader @param {string} method @param {string} pathname @param {{action?: string}} [opts]
    */
   async admit(cookieHeader, method, pathname, opts) {

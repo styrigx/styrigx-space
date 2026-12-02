@@ -23,7 +23,7 @@ const DR = await import(SRC + 'daymark/routes.js');
 const MR = await import(SRC + 'music/routes.js');
 const GR = await import(SRC + 'games/routes.js');
 const BR = await import(SRC + 'book/routes.js');
-const RA = await import(REPO + '/workers/account/src/core/route-access.js');
+const RA = await import(REPO + '/workers/account/src/access/route-access.js');
 
 const ctxOf = (route, answers, log = []) => ({
   data: { route, ask: async (_c, action) => { log.push(action); if (answers === 'throw') throw new Error('down'); return { allowed: !!answers[action] }; } },

@@ -16,7 +16,7 @@ import { withAuthD1 } from '../_harness.mjs';
 const REPO = new URL('../../../', import.meta.url).pathname;
 const AI = await import(REPO + 'workers/space-core/src/api/ai.js');
 const IA = await import(REPO + 'workers/space-core/src/core/identity-admit.js');
-const RA = await import(REPO + 'workers/account/src/core/route-access.js');
+const RA = await import(REPO + 'workers/account/src/access/route-access.js');
 
 const SESSION = 'X-Styrigx-Account-Session';
 /** @param {{ throws?: boolean }} [o] */

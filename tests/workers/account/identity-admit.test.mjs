@@ -1,5 +1,5 @@
 /**
- * v6 新路径的放行结论（workers/account/src/core/admit.js admitRoute、rpc/account-verifier.js AccountVerifier.admit）与身份审计（core/user-audit.js）：
+ * v6 新路径的放行结论（workers/account/src/access/admit.js admitRoute、rpc/account-verifier.js AccountVerifier.admit）与身份审计（users/audit.js）：
  * - 不在表里 → not-listed（不查库）；public 不要会话
  * - styrigx：组档放行、root 档拒（need-root）；su root 层：root 档放行、via = styrigx
  * - 临时用户只有给的组；救援会话只走 rescue 路由

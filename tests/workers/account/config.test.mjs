@@ -1,5 +1,5 @@
 /**
- * 账号 Worker 的命名与配置（core/config.js、lib/db.js、secrets.js、wrangler.toml 的 Secrets Store / D1 绑定）：
+ * 账号 Worker 的命名与配置（config.js、lib/db.js、secrets.js、wrangler.toml 的 Secrets Store / D1 绑定）：
  * - challenge 用途、Secrets 名钉死字面量（命名 v2；v6 P4 删三张票 / 两个纪元 / by）
  * - 账号 Worker 不自己建表（表只由 migrations 建）；0007 / 0008 只加列
  * - secrets：四个名字；wrangler.toml 正式段恰好这四个 Secrets Store 绑定（binding = secret_name，store 同网关），预览不绑
@@ -15,7 +15,7 @@ import { makeAccountD1, ACCOUNT_TABLES, IDENTITY_TABLES } from './_d1.mjs';
 
 const REPO = new URL('../../../', import.meta.url).pathname;
 const SRC = REPO + 'workers/account/src/';
-const config = await import(SRC + 'core/config.js');
+const config = await import(SRC + 'config.js');
 const db = await import(SRC + 'lib/db.js');
 const { SECRET_NAMES, resolveSecrets, _resetSecretCache } = await import(SRC + 'secrets.js');
 

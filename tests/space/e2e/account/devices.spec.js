@@ -15,7 +15,7 @@ test.use({ viewport: { width: 1280, height: 900 } });
 test.beforeEach(async ({ page }) => { await T.zh(page); });
 
 const SINCE = Date.UTC(2026, 10, 11, 8, 30);
-/** 自己的 v6 会话（同 workers/account/src/api/account/devices.js v6Devices list） */
+/** 自己的 v6 会话（同 workers/account/src/http/account/devices.js v6Devices list） */
 const DEVICES = () => [
   { n: 1, path: 'styrigx', since: SINCE, expiresAt: SINCE + 30 * 86400000, current: true },
   { n: 2, path: 'styrigx', since: SINCE - 86400000, expiresAt: SINCE + 29 * 86400000, current: false },

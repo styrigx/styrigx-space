@@ -14,7 +14,7 @@ import assert from 'node:assert/strict';
 import { makeKV, forbiddenKV } from '../_harness.mjs';
 import { makeAccountD1, splitD1 } from './_d1.mjs';
 
-const PREFS = '../../../workers/account/src/api/prefs.js';
+const PREFS = '../../../workers/account/src/http/prefs.js';
 
 /** 同一份 kv（一次测试）对应同一个账号库替身（seedV6：styrigx uid 1000 + alice uid 1001 的 v6 会话） */
 const accountD1ByKv = new WeakMap();

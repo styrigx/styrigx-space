@@ -1,6 +1,6 @@
 /**
- * 旧账号审计（account_audit 表）的写入随旧账号会话删除（v6 清理 #11/#12：writeAudit 没有调用方）；v6 的 su / sudo 审计在 core/user-audit.js。
- * 这里只剩共用的 IP 前缀（user-audit.js、rpc/account-verifier.js 用同一份）。
+ * 旧账号审计（account_audit 表）的写入随旧账号会话删除（v6 清理 #11/#12：writeAudit 没有调用方）；v6 的 su / sudo 审计在 users/audit.js。
+ * 这里只剩共用的 IP 前缀（users/audit.js、rpc/account-verifier.js 用同一份）。
  *
  * 不 import 任何模块。
  */

@@ -1,8 +1,8 @@
 /**
  * POST /api/identity —— v6 身份命令（P2，定稿 v4 §六 / §八 / §十；命令手册 docs/archive/architecture/v6-identity-migration@2026-11-21--2026-12-01.md（历史） 与终端 P2b）。
  *
- * 请求：{ action, ... }，JSON，必须同源。每个 action 一档，档在 core/route-access.js 的 /api/identity 行（唯一权限来源），
- * 判断只经 core/groups.js permits（顺序：救援 → root → 档）；救援会话只放 rescueActions 里的几个。
+ * 请求：{ action, ... }，JSON，必须同源。每个 action 一档，档在 access/route-access.js 的 /api/identity 行（唯一权限来源），
+ * 判断只经 access/groups.js permits（顺序：救援 → root → 档）；救援会话只放 rescueActions 里的几个。
  *
  * | action                   | 档      | 做什么 |
  * |--------------------------|---------|--------|
@@ -20,36 +20,36 @@
  * | sudo-challenge / sudo    | sudoers | 每次输自己的凭据，借 root 执行一条（useradd / userdel / usermod / passwd <名> / groups <名> / who）；不发票据、不压栈；
  * |                          |         | 不能动 root 的凭据（passwd / passkey 一律拒） |
  * | sudo-grant（D-3 a′）     | sudoers | command = { method, path, action? }：别的 Worker（atlas-core）上标了 sudoTicket 的 root 接口；验自己的凭据后
- * |                          |         | 发一次性票（core/sudo-ticket.js，60 秒、绑会话 + 方法 + 路径 + action），前端带 X-Sgx-Sudo 头发真请求 |
- * | （sudo，P2c）            | sudoers | command = { method, path, body? }：借 root 执行账号 Worker 里任何一条接口（api/sudo-route.js）；
+ * |                          |         | 发一次性票（identity/sudo-ticket.js，60 秒、绑会话 + 方法 + 路径 + action），前端带 X-Sgx-Sudo 头发真请求 |
+ * | （sudo，P2c）            | sudoers | command = { method, path, body? }：借 root 执行账号 Worker 里任何一条接口（http/sudo-route.js）；
  * |                          |         | 同样每次验自己的凭据、不发票据、不压栈；root 的凭据接口（/api/account/keys、reset）与身份接口本身拒绝 |
- * | useradd / userdel / usermod / passwd-user | root | 用户管理（core/user-admin.js）；passwd-user 对站长 styrigx 拒（protected），
+ * | useradd / userdel / usermod / passwd-user | root | 用户管理（users/admin.js）；passwd-user 对站长 styrigx 拒（protected），
  * |                          |         | 救援会话只能 passwd styrigx（R-34，稿 v3.11 第 8 节） |
- * | rescue（P3）             | public  | 救援入口（定稿 v5.2 §九，core/rescue.js）：访客输恢复钥匙 → 15 分钟一次性 root 会话（rescue 标志、不续期）；
+ * | rescue（P3）             | public  | 救援入口（定稿 v5.2 §九，rescue/rescue.js）：访客输恢复钥匙 → 15 分钟一次性 root 会话（rescue 标志、不续期）；
  * |                          |         | 已登录 → exit-first；救援会话里再调 → permits 第 1 步拒（rescue 不在白名单） |
  *
  * uid 只取服务端会话（ADR-0006 §2.12 (a)）：请求体里的 uid / user 只当命令参数（目标用户名），从不当「我是谁」。
- * 审计（core/user-audit.js）：su / sudo / exit / idle / lock / passwd / passkey / useradd / userdel / usermod、登录失败（login-fail）。
+ * 审计（users/audit.js）：su / sudo / exit / idle / lock / passwd / passkey / useradd / userdel / usermod、登录失败（login-fail）。
  * 密码、一次性密码一律不进审计、不进日志。
- * 邮件提醒（core/alert.js alertForAudit）：每条审计写完后放 waitUntil 判一次要不要发（救援、passwd、passkey 增删、用户管理、登录失败聚集）。
+ * 邮件提醒（alert/alert.js alertForAudit）：每条审计写完后放 waitUntil 判一次要不要发（救援、passwd、passkey 增删、用户管理、登录失败聚集）。
  */
 import { isSameOrigin, originDenied, json, apiError, clientIp } from '../lib/http.js';
 import { readCookie } from '../lib/cookies.js';
-import { levelOf, rescueOf } from '../core/route-access.js';
-import { permits, ROOT_UID, STYRIGX_UID, USER_NAME_RE, ACCESS } from '../core/groups.js';
-import { admitRequest, SESSION_COOKIE, ROOT_IDLE_MS, SESSION_TTL_MS } from '../core/identity-session.js';
-import { getUser, getGroups, isUserActive, credentialsChanged } from '../core/users.js';
-import { writeUserAudit } from '../core/user-audit.js';
-import { alertForAudit } from '../core/alert.js';
-import { verifyUserPassword, savePasswordFor, passwordAcceptable } from '../core/identity-auth.js';
-import { issueSession, pushRootLayer, popRootLayer, hasRootLayer, endSession, endSessionByToken, clearSessionCookie as clearSid, renewSession, markerCookie, clearMarkerCookie } from '../core/identity-stack.js';
-import { useradd, userdel, usermod, passwdReset, groupsOf, whoList, userByName } from '../core/user-admin.js';
-import { V6_PURPOSE, challengeGate, v6AssertionChallenge, v6CheckAssertion, v6RegistrationChallenge, v6AddPasskey, v6PasskeyViews, v6DeletePasskey } from '../core/identity-passkey.js';
-import { rpConfig, rpConfigMissing } from '../core/config.js';
+import { levelOf, rescueOf } from '../access/route-access.js';
+import { permits, ROOT_UID, STYRIGX_UID, USER_NAME_RE, ACCESS } from '../access/groups.js';
+import { admitRequest, SESSION_COOKIE, ROOT_IDLE_MS, SESSION_TTL_MS } from '../identity/session.js';
+import { getUser, getGroups, isUserActive, credentialsChanged } from '../users/users.js';
+import { writeUserAudit } from '../users/audit.js';
+import { alertForAudit } from '../alert/alert.js';
+import { verifyUserPassword, savePasswordFor, passwordAcceptable } from '../identity/auth.js';
+import { issueSession, pushRootLayer, popRootLayer, hasRootLayer, endSession, endSessionByToken, clearSessionCookie as clearSid, renewSession, markerCookie, clearMarkerCookie } from '../identity/stack.js';
+import { useradd, userdel, usermod, passwdReset, groupsOf, whoList, userByName } from '../users/admin.js';
+import { V6_PURPOSE, challengeGate, v6AssertionChallenge, v6CheckAssertion, v6RegistrationChallenge, v6AddPasskey, v6PasskeyViews, v6DeletePasskey } from '../identity/passkey.js';
+import { rpConfig, rpConfigMissing } from '../config.js';
 import { sudoTarget, runSudoRoute } from './sudo-route.js';
-import { ticketTarget, issueSudoTicket } from '../core/sudo-ticket.js';
-import { rescue as rescueIssue } from '../core/rescue.js';
-import { deviceMarkFor, deviceCookie } from '../core/device-mark.js';
+import { ticketTarget, issueSudoTicket } from '../identity/sudo-ticket.js';
+import { rescue as rescueIssue } from '../rescue/rescue.js';
+import { deviceMarkFor, deviceCookie } from '../identity/device-mark.js';
 
 const PATH = '/api/identity';
 const BODY_MAX = 16 * 1024;
@@ -247,7 +247,7 @@ export async function onRequestPost(context) {
     const audit = async (command, okFlag, uid) => {
       const who = uid === undefined ? (identity ? identity.uid : null) : uid;
       const wrote = await writeUserAudit(env, { uid: who, command, ok: okFlag, ip });
-      /* 邮件提醒（core/alert.js）：放 waitUntil，不等、不影响本请求 */
+      /* 邮件提醒（alert/alert.js）：放 waitUntil，不等、不影响本请求 */
       if (typeof context.waitUntil === 'function') context.waitUntil(alertForAudit(env, { command, ok: okFlag, actor: actor || (who === null ? '' : 'uid ' + who), ip }));
       return wrote;
     };
@@ -458,7 +458,7 @@ async function dispatch(c) {
     case 'sudo': {
       const cmd = body.command && typeof body.command === 'object' ? body.command : {};
       if (typeof cmd.path === 'string' || typeof cmd.method === 'string') {
-        /* P2c：sudo 借 root 执行账号 Worker 里任何一条接口（api/sudo-route.js）；同样每次验自己的凭据、不发票据、不压栈 */
+        /* P2c：sudo 借 root 执行账号 Worker 里任何一条接口（http/sudo-route.js）；同样每次验自己的凭据、不发票据、不压栈 */
         const tg = sudoTarget(cmd, c.context && c.context.routes);
         if (!tg.ok) return apiError(tg.status, tg.error);
         const v = await verifyCreds(env, ip, body, { uid: identity.uid }, V6_PURPOSE.sudo);
@@ -479,7 +479,7 @@ async function dispatch(c) {
 
     case 'sudo-grant': {
       /* D-3 a′「先验后发票」：别的 Worker（atlas-core）上 root 档的接口——先在这里验自己的凭据（用途同 sudo），验过发一次性票
-         （core/sudo-ticket.js：绑 uid + 会话 + 方法 + 路径 + action，60 秒，只能用一次）；前端带 X-Sgx-Sudo 头发真请求，
+         （identity/sudo-ticket.js：绑 uid + 会话 + 方法 + 路径 + action，60 秒，只能用一次）；前端带 X-Sgx-Sudo 头发真请求，
          atlas-core 经 space-core 交 AccountVerifier.sudoAdmit 核销。凭据不出本 Worker；票不进审计、不进日志。 */
       const cmd = body.command && typeof body.command === 'object' && !Array.isArray(body.command) ? body.command : {};
       const tg = ticketTarget(cmd);

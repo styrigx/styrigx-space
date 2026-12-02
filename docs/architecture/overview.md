@@ -17,9 +17,9 @@
 
 2.2 **一个签发者**。身份只由账号 Worker `styrigx-account` 签发与管理：用户（`root` uid 0；站长 `styrigx` uid 1000；普通用户 uid 1001 起）、组、密码、通行密钥、会话与身份栈（su / sudo / exit / idle / lock）、救援会话（`workers/account/README.md`「职责」）。站点核心 `styrigx-space-core` 不签发身份、不读账号库，只经服务绑定 `ACCOUNT_VERIFIER` 调 `admit()` 问「这个会话能不能走这条路由」。
 
-2.3 **权限 = 组**。每条路由一档：`public` / `user`（任一已登录身份）/ 组名 / `webmaster`（站长 + root）/ `root`；未列入一律拒（fail closed）。档登记在 `workers/account/src/core/route-access.js` `ROUTE_ACCESS`，判断全站只有一处：`workers/account/src/core/groups.js` `permits()`。组：特殊组 `wheel`、`sudoers`；产品组 `<产品>-use`（用这个产品、看它的私密行）与 `<产品>-manage`（管它的内容，包含 use），产品为 music、curio、daymark、status、ai、games、book（status、ai 只有 use 组）。
+2.3 **权限 = 组**。每条路由一档：`public` / `user`（任一已登录身份）/ 组名 / `webmaster`（站长 + root）/ `root`；未列入一律拒（fail closed）。档登记在 `workers/account/src/access/route-access.js` `ROUTE_ACCESS`，判断全站只有一处：`workers/account/src/access/groups.js` `permits()`。组：特殊组 `wheel`、`sudoers`；产品组 `<产品>-use`（用这个产品、看它的私密行）与 `<产品>-manage`（管它的内容，包含 use），产品为 music、curio、daymark、status、ai、games、book（status、ai 只有 use 组）。
 
-2.4 **唯一状态源**。是否已登录，只由账号 Worker 签发的会话 cookie `sgx-session`（不透明随机令牌，HttpOnly、Secure、SameSite=Lax、Path=/；库里存令牌的 SHA-256，`workers/account/src/core/identity-stack.js`）决定。前端看到的只有两样显示用的东西：站点核心注入的 `<html data-sgx-lock-session="valid|locked">`，和随会话写的非 HttpOnly 标记 `sgx-id=1`；服务端从不读 `sgx-id`。任何页面 MUST NOT 用 sessionStorage、localStorage、前端内存或标签页状态另做判断（`space/scripts/check/check-layers.mjs` 规则 7–9）。
+2.4 **唯一状态源**。是否已登录，只由账号 Worker 签发的会话 cookie `sgx-session`（不透明随机令牌，HttpOnly、Secure、SameSite=Lax、Path=/；库里存令牌的 SHA-256，`workers/account/src/identity/stack.js`）决定。前端看到的只有两样显示用的东西：站点核心注入的 `<html data-sgx-lock-session="valid|locked">`，和随会话写的非 HttpOnly 标记 `sgx-id=1`；服务端从不读 `sgx-id`。任何页面 MUST NOT 用 sessionStorage、localStorage、前端内存或标签页状态另做判断（`space/scripts/check/check-layers.mjs` 规则 7–9）。
 
 2.5 **分层与术语**（[ADR-0008](../decisions/ADR-0008-layers-and-terms.md)）。总准则：API 是内核；规则由后端裁决；终端、GUI、API token 三种调用形态都是 API 的客户端，彼此对等、互不调用。
 
@@ -161,7 +161,7 @@ proxy.styrigx.com → styrigx-proxy（自定义域名，不经站点核心）
 
 9.3 同一浏览器同一时刻各站看到的是同一个身份（同一个 `sgx-session` cookie，同一个账号 Worker 判定）。
 
-9.4 会话时长由账号 Worker 决定（`workers/account/src/core/identity-session.js` `SESSION_TTL_MS`：普通用户层 30 天滑动续期、root 层上限 1 小时并 15 分钟空闲弹回、救援 15 分钟）；站点核心与子站只问、不延长。
+9.4 会话时长由账号 Worker 决定（`workers/account/src/identity/session.js` `SESSION_TTL_MS`：普通用户层 30 天滑动续期、root 层上限 1 小时并 15 分钟空闲弹回、救援 15 分钟）；站点核心与子站只问、不延长。
 
 ## 10. 安全响应头
 

@@ -11,7 +11,7 @@ const { blockExternalRequests } = require('./helpers');
 const json = (o, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(o) });
 
 /**
- * v6 身份视图（同 workers/account/src/api/identity.js view()）：'root'（root via styrigx）/ 'styrigx'（站长，wheel + sudoers）/ 其他名字（无组普通用户）。
+ * v6 身份视图（同 workers/account/src/http/identity.js view()）：'root'（root via styrigx）/ 'styrigx'（站长，wheel + sudoers）/ 其他名字（无组普通用户）。
  * @param {string} [name]
  */
 const V6_USER = (name = 'root') => {

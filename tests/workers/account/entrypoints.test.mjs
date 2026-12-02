@@ -2,7 +2,7 @@
  * 账号 Worker 命名入口（workers/account/src/rpc/account-service.js、rpc/account-verifier.js、gate.js；部署入口 index.js）。
  * v6 P4（定稿 v5.2 §十三）起只认 v6 会话（sgx-session）：旧进站身份头（X-Styrigx-Space-*）、旧账号会话（sgx-account-session）、
  * AccountVerifier.authorize（作用域结论）与 /api/account 状态、session / reauth / reset / keys 四个入口全部删除，对应用例一并删除。
- * - index.js：默认导出 = app.js 的 default（一律 404），另导出 AccountService / AccountVerifier / AccountJanitor / AccountAlert
+ * - index.js：默认导出 = handler.js 的 default（一律 404），另导出 AccountService / AccountVerifier / AccountJanitor / AccountAlert
  * - AccountService：路由表；没有 v6 身份 → /api/* 401 {ok:false}（PUBLIC_API 除外）；旧身份头 / 旧账号 cookie 一律不算；v6 会话照常
  * - 默认 fetch 一律 404、不读 env；账号 Worker 没有回调网关的代码
  * 运行：node --test tests/workers/account/entrypoints.test.mjs
@@ -14,11 +14,11 @@ import { makeAccountD1 } from './_d1.mjs';
 
 const SRC = '../../../workers/account/src/';
 const { WorkerEntrypoint } = await import('cloudflare:workers');
-const app = await import(SRC + 'app.js');
+const app = await import(SRC + 'handler.js');
 const router = await import(SRC + 'router.js');
 const index = { default: app.default, API_ROUTES: router.API_ROUTES };
 const ep = { ...(await import(SRC + 'rpc/account-service.js')), ...(await import(SRC + 'rpc/account-verifier.js')), ...(await import(SRC + 'gate.js')) };
-const stack = await import(SRC + 'core/identity-stack.js');
+const stack = await import(SRC + 'identity/stack.js');
 const { readFileSync } = await import('node:fs');
 const { _resetSecretCache } = await import(SRC + 'secrets.js');
 
@@ -54,9 +54,9 @@ const req = (path, o = {}) => new Request(ORIGIN + path, { method: o.method || '
 
 /* ---------------- 导出 ---------------- */
 
-test('index.js：默认导出就是 app.js 的 default；AccountService / AccountVerifier / AccountJanitor / AccountAlert 是 WorkerEntrypoint 子类；AccountVerifier 没有 authorize（v6 P4）', () => {
+test('index.js：默认导出就是 handler.js 的 default；AccountService / AccountVerifier / AccountJanitor / AccountAlert 是 WorkerEntrypoint 子类；AccountVerifier 没有 authorize（v6 P4）', () => {
   const entry = readFileSync(new URL(SRC + 'index.js', import.meta.url), 'utf8');
-  assert.match(entry, /export \{ default \} from '\.\/app\.js'/);
+  assert.match(entry, /export \{ default \} from '\.\/handler\.js'/);
   assert.match(entry, /export \{ AccountService \} from '\.\/rpc\/account-service\.js'/);
   assert.match(entry, /export \{ AccountVerifier \} from '\.\/rpc\/account-verifier\.js'/);
   assert.match(entry, /export \{ AccountJanitor \} from '\.\/rpc\/account-janitor\.js'/);

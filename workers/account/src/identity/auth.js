@@ -1,7 +1,7 @@
 /**
  * v6 身份统一（P2）：v6 用户的凭据——密码（account_user_password）验证 / 设置、一次性密码、两维限流、防枚举。
  *
- * - 哈希：沿用 core/password.js 的记录格式（PBKDF2-SHA256 + 盐 + pepper，记录里带 iterations）。不用 bcrypt / argon2（Worker CPU）。
+ * - 哈希：沿用 identity/password.js 的记录格式（PBKDF2-SHA256 + 盐 + pepper，记录里带 iterations）。不用 bcrypt / argon2（Worker CPU）。
  * - pepper 方案 a（ADR-0006 §2.12 (b)）：记录的 pepper_id 决定用哪把 pepper——只剩 'account' = SGX_ACCOUNT_PASSWORD_PEPPER。
  *   v6 P4（定稿 v5.2 §十三）起 'space'（SGX_SPACE_PASSWORD_PEPPER，从进站密码迁来的旧哈希）删除：部署前须核对生产库没有 pepper_id = 'space' 的行
  *   （docs/archive/ops/v6-p4-predeploy-check@2026-11-11--2026-11-13.sql（历史），只读）。不认识的 id / 缺 pepper → 验不过（fail closed）。
@@ -18,13 +18,13 @@ import { onDb } from '../lib/db.js';
 import { ipBucket } from '../lib/http.js';
 import { readAttempt, recordAttempt, clearAttempt } from '../lib/attempt-limit.js';
 import { checkPasswordRecord, makePasswordRecord, ITERATIONS } from './password.js';
-import { ROOT_UID } from './groups.js';
+import { ROOT_UID } from '../access/groups.js';
 
 /** pepper_id → Secrets Store 名（方案 a） */
 export const PEPPERS = Object.freeze({ account: 'SGX_ACCOUNT_PASSWORD_PEPPER' });
 /** 新写的哈希一律用这把 */
 export const DEFAULT_PEPPER_ID = 'account';
-/** 自己设的密码最短长度（同 core/password.js） */
+/** 自己设的密码最短长度（同 identity/password.js） */
 export const USER_PASSWORD_MIN = 8;
 /** 一次性密码长度（≥ 16，定稿 v4 §八） */
 export const ONE_TIME_LENGTH = 20;
@@ -176,7 +176,7 @@ export async function verifyUserPassword(env, q) {
 
 /**
  * 写某人的密码（新记录一律用账号 pepper，pepper_id = account）。opts.mustChange：一次性密码（24 小时到期）。出错抛错。
- * 不动 epoch（调用方用 core/users.js credentialsChanged 一起处理）。
+ * 不动 epoch（调用方用 users/users.js credentialsChanged 一起处理）。
  * @param {any} env @param {number} uid @param {string} password @param {{mustChange?:boolean, now?:number}} [opts]
  */
 export async function savePasswordFor(env, uid, password, opts) {

@@ -19,7 +19,7 @@ import { DatabaseSync } from 'node:sqlite';
 
 export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 export const SRC = REPO + '/workers/atlas-core/src';
-const ACC = REPO + '/workers/account/src/core/';
+const ACC = REPO + '/workers/account/src/access/';
 const RA = await import(ACC + 'route-access.js');
 const AD = await import(ACC + 'admit.js');
 const G = await import(ACC + 'groups.js');

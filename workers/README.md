@@ -13,7 +13,7 @@
 | 目录 | Worker | 结构 |
 |---|---|---|
 | `space-core/` | `styrigx-space-core` | 全量骨架：`index.js` / `app.js` / `router.js` / `gate.js` + `api/` `rpc/` `core/` `lib/`；`migrations/` |
-| `account/` | `styrigx-account` | 全量骨架：`index.js` / `app.js` / `router.js` / `gate.js` / `secrets.js` + `api/`（`api/account/` 按入口分文件）`rpc/` `core/` `lib/`；`migrations/` |
+| `account/` | `styrigx-account` | 全量骨架：`index.js` / `handler.js` / `router.js` / `gate.js` / `secrets.js` / `config.js` + `http/`（`http/account/` 按入口分文件）`rpc/` `lib/`，功能目录 `identity/` `access/` `users/` `audit/` `alert/` `rescue/`；`migrations/` |
 | `ai/` | `styrigx-ai` | `index.js` / `app.js` / `router.js` + `api/` `rpc/` `core/` `lib/`；没有关口（只经服务绑定进来） |
 | `proxy/` | `styrigx-proxy` | `index.js` / `app.js` / `router.js` / `secrets.js` + `api/` `rpc/` `core/`（`sources/` 一个来源一个文件、`sub/`）`lib/`；没有关口；`migrations/` |
 | `atlas-core/` | `styrigx-atlas-core` | `index.js` / `app.js`（按 `/curio/api/*`、`/daymark/api/*`、`/music/api/*`、`/games/api/*`、`/book/api/*` 前缀分流）+ `rpc/`；各产品代码在 `src/<产品>/`（各自的 `routes.js`、`api/`，`_` 开头的是接口共用模块），共用件在 `src/common/`；`migrations/` |

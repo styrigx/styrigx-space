@@ -10,12 +10,12 @@
 import { makeAccountD1 } from './_d1.mjs';
 
 const SRC = '../../../workers/account/src/';
-export const groups = await import(SRC + 'core/groups.js');
-export const idSession = await import(SRC + 'core/identity-session.js');
-export const users = await import(SRC + 'core/users.js');
-export const routeAccess = await import(SRC + 'core/route-access.js');
-export const admit = await import(SRC + 'core/admit.js');
-export const userAudit = await import(SRC + 'core/user-audit.js');
+export const groups = await import(SRC + 'access/groups.js');
+export const idSession = await import(SRC + 'identity/session.js');
+export const users = await import(SRC + 'users/users.js');
+export const routeAccess = await import(SRC + 'access/route-access.js');
+export const admit = await import(SRC + 'access/admit.js');
+export const userAudit = await import(SRC + 'users/audit.js');
 
 export const DAY = 86400 * 1000;
 export const NOW = Date.UTC(2026, 10, 11, 12, 0, 0);

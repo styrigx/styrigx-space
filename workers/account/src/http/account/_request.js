@@ -8,7 +8,7 @@
 import { isSameOrigin, originDenied, apiError } from '../../lib/http.js';
 import { dbReady } from '../../lib/db.js';
 import { readClientContext } from '../../lib/gateway.js';
-import { ROOT_UID } from '../../core/groups.js';
+import { ROOT_UID } from '../../access/groups.js';
 
 /** 客户端 IP（网关写的 X-Styrigx-Client-Address）；没有 → 'unknown' @param {any} request */
 export function clientAddress(request) {

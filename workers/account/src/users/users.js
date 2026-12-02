@@ -1,20 +1,20 @@
 /**
  * v6 身份统一（P1）：用户的期限、组成员与 epoch（account_users、account_user_groups；会话行 account_sessions / account_session_stack）。
  *
- * epoch 规则（定稿 §八、Muse 复盘 5）：凭据、组、期限任何变更都让该用户 epoch +1；会话里存快照，严格相等才有效（core/identity-session.js）。
+ * epoch 规则（定稿 §八、Muse 复盘 5）：凭据、组、期限任何变更都让该用户 epoch +1；会话里存快照，严格相等才有效（identity/session.js）。
  * - 自己改自己的密码 / 通行密钥（credentialsChanged(..., { sessionId })）：+1 后把当前这一个会话的快照刷成新值（续命），
  *   该用户的其他会话（含别的会话里压着的这一层）删掉；
  * - root 替别人重置（credentialsChanged(..., {})）、组变更、期限变更：+1 后该用户的会话全部作废（行也删掉，who 才准）。
  * 每次变更是一个 batch（一个事务）：+1 和删会话要么都成、要么都不成。
  *
  * 期限：useradd -e YYYY-MM-DD 按 Linux 语义，该日 00:00（Asia/Shanghai）起失效、可用到前一天结束；存 UTC 毫秒（expiryFromDate）。
- * 普通用户（uid 1001 起，含临时用户；定稿 v5.5 §四）永不进 wheel、sudoers、写组：加组先过 core/groups.js canJoinGroup；给已在这些组里的用户设期限也拒绝。
+ * 普通用户（uid 1001 起，含临时用户；定稿 v5.5 §四）永不进 wheel、sudoers、写组：加组先过 access/groups.js canJoinGroup；给已在这些组里的用户设期限也拒绝。
  *
- * 调用方：core/user-admin.js（useradd / usermod / passwd <名>）、api/identity.js。
- * 只 import lib/db.js 和 core/groups.js。
+ * 调用方：users/admin.js（useradd / usermod / passwd <名>）、http/identity.js。
+ * 只 import lib/db.js 和 access/groups.js。
  */
 import { onDb } from '../lib/db.js';
-import { canJoinGroup, isGuardedGroup, ROOT_UID, STYRIGX_UID } from './groups.js';
+import { canJoinGroup, isGuardedGroup, ROOT_UID, STYRIGX_UID } from '../access/groups.js';
 
 /** Asia/Shanghai 相对 UTC 的偏移（毫秒；中国不实行夏令时） */
 export const SHANGHAI_OFFSET_MS = 8 * 3600 * 1000;
@@ -172,7 +172,7 @@ export async function setUserExpiry(env, uid, expiresAt) {
 }
 
 /**
- * 删一个用户的全部身份数据（userdel 与到期自动删除共用，core/user-expiry.js）：会话、身份栈、密码、通行密钥、组，一个 batch；
+ * 删一个用户的全部身份数据（userdel 与到期自动删除共用，users/expiry.js）：会话、身份栈、密码、通行密钥、组，一个 batch；
  * 用户行改成墓碑（见下，uid 永不复用）。
  * root（0）与 styrigx（1000）在这里再拦一道（调用方已拦）：拒绝 → false，不删任何东西。
  * @param {any} env @param {number} uid

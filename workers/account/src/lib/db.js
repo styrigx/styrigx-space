@@ -5,7 +5,7 @@
  * 这些安全读只走绑定本身（= 主库）；内存和 KV 都不缓存，任何吊销判断都以这一次请求读到的 D1 为准。
  *
  * 表全部由 migrations/ 建（账号部署 job 先 d1 migrations apply 再部署；Worker 不自己建表）；现状表见 workers/account/README.md「现状表」。
- * 同一个库里的 settings_sync（api/prefs.js）也经 D1_ACCOUNT。
+ * 同一个库里的 settings_sync（http/prefs.js）也经 D1_ACCOUNT。
  *
  * 出错一律抛（D1 未绑定、查询失败、表不存在）；调用方按 fail closed 处理（签发 503、验票无效）。
  *

@@ -342,7 +342,7 @@ test('规则 16：注释、ACCOUNT_VERIFIER.admit()、首帧提示属性名不�
   ]) {
     assert.deepEqual(layers.checkFile(REPO, f, code), [], code);
   }
-  assert.deepEqual(layers.checkFile(REPO, join(REPO, AC + 'src/rpc/account-verifier.js'), "import { verifySession } from '../core/identity-session.js';\nconst k = env.SGX_ACCOUNT_RECOVERY_KEY;"), []);
+  assert.deepEqual(layers.checkFile(REPO, join(REPO, AC + 'src/rpc/account-verifier.js'), "import { verifySession } from '../identity/session.js';\nconst k = env.SGX_ACCOUNT_RECOVERY_KEY;"), []);
 });
 
 test('规则 22：账号 Worker / 账号前端里出现退役旧名（含注释）报错；别处不管；名单只在 retired-names.json', () => {

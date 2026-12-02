@@ -21,7 +21,7 @@
  */
 import { json, apiError } from '../../lib/http.js';
 import { readPost, guarded, clientAddress, v6Admitted, auditActor } from './_request.js';
-import { writeUserAudit } from '../../core/user-audit.js';
+import { writeUserAudit } from '../../users/audit.js';
 import { dbReady } from '../../lib/db.js';
 
 export const SUB_BASE = 'https://proxy.styrigx.com/s/';

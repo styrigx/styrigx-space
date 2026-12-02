@@ -2,7 +2,7 @@
  * v6 身份统一 P3：救援入口（定稿 v5.2 §九；命令名 rescue，Gray 2026-11-11 13:17 定）。
  *
  * 访客输恢复钥匙 → 读 Secrets Store 的 SGX_ACCOUNT_RESCUE_KEY（运行时只有 get()，经 secrets.js 换成字符串）→ 恒定时间比对 →
- * 通过则签 15 分钟一次性 root 会话（rescue 标志、不续期；core/identity-stack.js issueRescueSession）。
+ * 通过则签 15 分钟一次性 root 会话（rescue 标志、不续期；identity/stack.js issueRescueSession）。
  *
  * - 指纹（§九）：签发成功时在 D1 account_recovery_key（复用 P1 的表，改作救援指纹表）记该值的哈希（不存明文），永久保留；
  *   同值再用直接拒；指纹写失败则拒绝救援（fail-closed：刚签的会话当场删掉，不发 cookie）。
@@ -22,11 +22,11 @@ import { timingSafeEqual } from '../lib/crypto.js';
 import { onDb } from '../lib/db.js';
 import { ipBucket } from '../lib/http.js';
 import { readAttempt, recordAttempt, clearAttempt } from '../lib/attempt-limit.js';
-import { RESCUE_KEY_SECRET } from './config.js';
-import { IP_LIMIT, UID_BACKOFF_MS } from './identity-auth.js';
-import { ROOT_UID } from './groups.js';
-import { getUser } from './users.js';
-import { issueRescueSession, endSession } from './identity-stack.js';
+import { RESCUE_KEY_SECRET } from '../config.js';
+import { IP_LIMIT, UID_BACKOFF_MS } from '../identity/auth.js';
+import { ROOT_UID } from '../access/groups.js';
+import { getUser } from '../users/users.js';
+import { issueRescueSession, endSession } from '../identity/stack.js';
 
 export { RESCUE_KEY_SECRET };
 

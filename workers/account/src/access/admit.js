@@ -1,6 +1,6 @@
 /**
  * v6 身份统一（P1）：新路径的放行结论——「这个新会话能不能走这条路由」。
- * 路由要哪一档查 core/route-access.js；当前身份由 core/identity-session.js 一次 D1 查询判定；够不够由 core/groups.js permits 判断。
+ * 路由要哪一档查 access/route-access.js；当前身份由 identity/session.js 一次 D1 查询判定；够不够由 access/groups.js permits 判断。
  * 只读、不签发、不写库（续期只回 renew 标志）。永不抛错，出错 fail closed（allowed:false）。
  *
  * 调用方：rpc/account-verifier.js AccountVerifier.admit（站点核心 core/identity-admit.js 在请求带 sgx-session 时问）、gate.js。
@@ -9,7 +9,7 @@
  */
 import { levelOf, ruleOf, rescueOf } from './route-access.js';
 import { permits, precedence, ACCESS, ACCESS_LEVELS, ROOT_UID } from './groups.js';
-import { admitRequest } from './identity-session.js';
+import { admitRequest } from '../identity/session.js';
 
 /**
  * @typedef {{ allowed: boolean, reason: string, level: string|null, uid: number|null, name: string, groups: string[],

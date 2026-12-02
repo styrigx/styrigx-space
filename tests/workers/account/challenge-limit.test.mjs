@@ -17,8 +17,8 @@ const REPO = new URL('../../../', import.meta.url).pathname;
 const SRC = REPO + 'workers/account/src/';
 const { serviceFetch } = await import(SRC + 'rpc/account-service.js');
 const { _resetSecretCache } = await import(SRC + 'secrets.js');
-const { makePasswordRecord } = await import(SRC + 'core/password.js');
-const { CHALLENGE_IP_LIMIT, CHALLENGE_OUTSTANDING_MAX } = await import(SRC + 'core/config.js');
+const { makePasswordRecord } = await import(SRC + 'identity/password.js');
+const { CHALLENGE_IP_LIMIT, CHALLENGE_OUTSTANDING_MAX } = await import(SRC + 'config.js');
 const { bumpWindow } = await import(SRC + 'lib/attempt-limit.js');
 
 const ORIGIN = 'https://styrigx.com';

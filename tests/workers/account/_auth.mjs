@@ -9,8 +9,8 @@
  * - serviceCall(request, env)：账号 Worker 的 AccountService（serviceFetch）
  */
 import './_cf-workers.mjs';
-import { STYRIGX_DEFAULT_GROUPS } from '../../../workers/account/src/core/groups.js';
-import { sessionIdOf } from '../../../workers/account/src/core/identity-session.js';
+import { STYRIGX_DEFAULT_GROUPS } from '../../../workers/account/src/access/groups.js';
+import { sessionIdOf } from '../../../workers/account/src/identity/session.js';
 
 /* rpc/*.js 静态 import 了 cloudflare:workers：替身（_cf-workers.mjs）注册好之后再动态 import */
 const { headerAuth } = await import('../../../workers/account/src/gate.js');

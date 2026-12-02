@@ -2,22 +2,22 @@
  * v6 身份统一（P2c，定稿 v5 §六 / §十）：sudo <命令> 借 root 执行一条——不只身份命令，账号 Worker 里任何一条接口都行。
  *
  * 请求（POST /api/identity，action = sudo）：{ action:'sudo', password | {cid, credential}, command:{ method, path, body? } }
- * - 先验「自己」的凭据（每次都验，sudoers 档由 api/identity.js 的 permits 判过），再在本 Worker 里直接调那条接口的处理函数，
+ * - 先验「自己」的凭据（每次都验，sudoers 档由 http/identity.js 的 permits 判过），再在本 Worker 里直接调那条接口的处理函数，
  *   这一次调用里 context.auth.v6() 的结论是 root（uid 0，sudo:true，sudoBy = 真正执行的人）。
  * - 不发票据、不压栈、不写会话：借来的 root 只活在这一次函数调用里，处理函数返回就没了；下一条照样要 sudo。
- * - 目标只认路由表（core/route-access.js）里 worker = account 的行；方法 + 路径 + body.action 必须查得到一档（levelOf），
+ * - 目标只认路由表（access/route-access.js）里 worker = account 的行；方法 + 路径 + body.action 必须查得到一档（levelOf），
  *   查不到 → 400 action。别的 Worker 的接口（space-core / atlas-core）不在本 Worker，sudo 够不到 → 400 not-here。
  * - 拒绝（SUDO_ROUTE_DENY）：
- *   · /api/identity：身份命令走 command.action 的写法（api/identity.js SUDO_COMMANDS），不能套娃。
+ *   · /api/identity：身份命令走 command.action 的写法（http/identity.js SUDO_COMMANDS），不能套娃。
  *   （v6 P4 删除的旧账号接口 /api/account/keys、/reset、/session、/reauth 不在路由表里，查不到档 → 400 action。）
  * - 处理函数自己的判断照旧（同源、参数、作用域……）；它认不认 v6 会话由它自己决定（还只认旧账号会话的接口在 v6 下本来就进不去，
  *   sudo 也一样进不去——割接时那些接口接上 v6，sudo 自动生效）。
  *
- * 审计由调用方（api/identity.js）写：sudo <方法> <路径> [action]，uid = 真正执行的人。
+ * 审计由调用方（http/identity.js）写：sudo <方法> <路径> [action]，uid = 真正执行的人。
  * 只 import lib/、core/ 与 gate.js（不 import router.js：路由表从 context.routes 来，免得循环依赖）。
  */
-import { ruleOf, levelOf } from '../core/route-access.js';
-import { ROOT_UID } from '../core/groups.js';
+import { ruleOf, levelOf } from '../access/route-access.js';
+import { ROOT_UID } from '../access/groups.js';
 import { headerAuth } from '../gate.js';
 import { apiError } from '../lib/http.js';
 

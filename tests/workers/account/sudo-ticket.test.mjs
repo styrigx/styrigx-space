@@ -17,9 +17,9 @@ const SRC = REPO + 'workers/account/src/';
 const { serviceFetch } = await import(SRC + 'rpc/account-service.js');
 const { checkSudoAdmit } = await import(SRC + 'rpc/account-verifier.js');
 const { _resetSecretCache } = await import(SRC + 'secrets.js');
-const { makePasswordRecord } = await import(SRC + 'core/password.js');
-const T = await import(SRC + 'core/sudo-ticket.js');
-const RA = await import(SRC + 'core/route-access.js');
+const { makePasswordRecord } = await import(SRC + 'identity/password.js');
+const T = await import(SRC + 'identity/sudo-ticket.js');
+const RA = await import(SRC + 'access/route-access.js');
 
 const ORIGIN = 'https://styrigx.com';
 const PEP_A = 'pepper-account-test';

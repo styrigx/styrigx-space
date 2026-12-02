@@ -1,5 +1,5 @@
 /**
- * v6 路由全量盘点（workers/account/src/core/route-access.js ROUTE_ACCESS）：
+ * v6 路由全量盘点（workers/account/src/access/route-access.js ROUTE_ACCESS）：
  * - 全量：网关 API_ROUTES / 转发表、账号 API_ROUTES / 头像、奇趣、日刻、代理订阅的每个「方法 + 路径」都在表里，表里每一行都有处理函数
  *   （新加接口不进表 → 这里红；删接口不删表 → 这里也红）
  * - 只经服务绑定的入口（ai、status）不进表，列在 SERVICE_ONLY
@@ -37,8 +37,8 @@ function handled() {
   const out = [];
   const add = (path, mod, file, host = RA.MAIN_HOST) => out.push({ host, path, methods: methodsOf(mod), generic: typeof mod.onRequest === 'function', file });
   for (const [p, mod] of gw.API_ROUTES) add(p, mod, 'space-core/src/api' + p.slice(4) + '.js');
-  for (const [p, mod] of acc.API_ROUTES) add(p, mod, 'account/src/api/' + (p.startsWith('/api/account/') ? 'account/' + p.slice(13) : p.slice(5)) + '.js');
-  out.push({ host: RA.MAIN_HOST, path: '/avatar/:file', methods: ['GET'], generic: false, file: 'account/src/api/avatar-file.js' });
+  for (const [p, mod] of acc.API_ROUTES) add(p, mod, 'account/src/http/' + (p.startsWith('/api/account/') ? 'account/' + p.slice(13) : p.slice(5)) + '.js');
+  out.push({ host: RA.MAIN_HOST, path: '/avatar/:file', methods: ['GET'], generic: false, file: 'account/src/http/avatar-file.js' });
   for (const [p, mod] of curio.API_ROUTES) add('/curio' + p, mod, 'atlas-core/src/curio/api' + p.slice(4) + '.js');
   /* 音乐：/music/api/*（atlas-core/src/music/routes.js；handler 在 music/api/music*.js）；music 搬家第 4 步起旧 /curio/api/music* 不再挂 */
   for (const [p, mod] of music.API_ROUTES) add('/music' + p, mod, 'atlas-core/src/curio/api' + p.slice(4) + '.js');
@@ -116,8 +116,8 @@ test('action：源码里出现的 action / op 都在表里；没写 action 用�
     return new Set([...src.matchAll(/action (?:===|!==) '([a-z0-9-]+)'/g)].map((m) => m[1]));
   };
   const files = {
-    '/api/account/devices': 'account/src/api/account/devices.js',
-    '/api/account/proxy': 'account/src/api/account/proxy.js',
+    '/api/account/devices': 'account/src/http/account/devices.js',
+    '/api/account/proxy': 'account/src/http/account/proxy.js',
   };
   for (const [p, f] of Object.entries(files)) {
     const r = RA.ruleOf('POST', p);

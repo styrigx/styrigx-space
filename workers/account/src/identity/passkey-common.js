@@ -1,6 +1,6 @@
 /**
  * 通行密钥的共用件：AAGUID → 密码管理器 id、给前端的一把（passkeyView）、验一次注册（verifyRegistration）。
- * v6 用户通行密钥（core/identity-passkey.js）用；旧账号通行密钥（account_passkey / account_user_handle 与四个入口）随旧账号会话删除。
+ * v6 用户通行密钥（identity/passkey.js）用；旧账号通行密钥（account_passkey / account_user_handle 与四个入口）随旧账号会话删除。
  *
  * provider：存中性 id（samsung-pass、google-password-manager…），显示名由前端按语言取。
  *
@@ -54,7 +54,7 @@ export function passkeyView(k) {
 }
 
 /**
- * 验一次注册（clientData / attestation，UV 必须），回要存的记录（不存）。v6 用户通行密钥（core/identity-passkey.js）用。失败抛错（message = 原因；uv-required 单独认）。
+ * 验一次注册（clientData / attestation，UV 必须），回要存的记录（不存）。v6 用户通行密钥（identity/passkey.js）用。失败抛错（message = 原因；uv-required 单独认）。
  * @param {{rpId:string, origin:string}} rp @param {string} challenge 已消费的 challenge @param {any} body { credential, name? }
  */
 export async function verifyRegistration(rp, challenge, body) {

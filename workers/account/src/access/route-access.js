@@ -1,5 +1,5 @@
 /**
- * v6 身份统一（P1）：全站路由访问表——每条路由要哪一档（core/groups.js ACCESS_LEVELS：public / user / 组名 / root）。
+ * v6 身份统一（P1）：全站路由访问表——每条路由要哪一档（access/groups.js ACCESS_LEVELS：public / user / 组名 / root）。
  *
  * 规则：
  * 1. 只认表里逐条写出的「主机 + 方法 + 路径」；不在表里的接口一律拒绝（fail closed）。页面和静态文件（不在 /api/、/<子站>/api/ 下）
@@ -22,7 +22,7 @@
  *    2c：POST /api/ai 也挂 private（= webmaster：站长 styrigx + root，覆盖产品推导，见 overrideWhy）——AI 回答召回私密条目、能切模型
  *    （GET /api/ai 的 canChoose 问同一条）；跨奇趣 / 日刻 / 博客的私密内容，对应旧「账号会话」（= 站长本人），不按某一个产品组。
  *
- * 12. product / kind（组权限 v1.1 §八「路由表写 product，组名由它推出」）：产品组的组名不再手写——行上写 product（core/groups.js PRODUCTS）
+ * 12. product / kind（组权限 v1.1 §八「路由表写 product，组名由它推出」）：产品组的组名不再手写——行上写 product（access/groups.js PRODUCTS）
  *    和 kind，R() 推出组名：
  *    - kind 'read'（公开读、带私密行）：level = public，actions.private = `<产品>-use`，actions.manage = `<产品>-manage`（产品有 manage 组时）
  *    - kind 'use'：level = `<产品>-use`
@@ -31,13 +31,13 @@
  *    只标明归哪个产品。推出来的仍是组名，permits() 看到的东西不变。
  *
  * 11. sudoTicket（D-3 a′，偏离稿 v3.12 第 9 节）：别的 Worker（atlas-core）上 root 档的接口，sudoers 经 POST /api/identity sudo-grant
- *    先在账号 Worker 验自己的凭据、领一次性票，再带 X-Sgx-Sudo 头发真请求（core/sudo-ticket.js）。只有标了的行能发票，
+ *    先在账号 Worker 验自己的凭据、领一次性票，再带 X-Sgx-Sudo 头发真请求（identity/sudo-ticket.js）。只有标了的行能发票，
  *    且这一档（带 action 的按 action）必须是 root；表自检兜住。
  *
- * 判断不在这里：这张表只回答「要哪一档」，够不够由 core/groups.js permits() 判断（全站唯一一处）。
+ * 判断不在这里：这张表只回答「要哪一档」，够不够由 access/groups.js permits() 判断（全站唯一一处）。
  * 没有公开地址、只经服务绑定 / RPC 进来的入口不进表，列在 SERVICE_ONLY（盘点用）。
  *
- * 只 import core/groups.js。
+ * 只 import access/groups.js。
  */
 import { ACCESS_LEVELS, PRODUCTS, useGroupOf, manageGroupOf } from './groups.js';
 
@@ -106,7 +106,7 @@ export const ROUTE_ACCESS = Object.freeze([
   R({ method: 'GET', path: '/api/find', level: 'public', worker: 'space-core', why: '关键词搜索，只回公开页面元数据（IP 限流）' }),
   R({ method: 'GET', path: '/api/geo', level: 'public', worker: 'space-core', why: '只回调用者自己的城市 / 时区' }),
   R({ method: 'GET', path: '/api/status', product: 'status', kind: 'use', worker: 'space-core', why: '旷野状态卡 / 监测页（转 styrigx-status /summary）' }),
-  R({ method: 'GET', path: '/api/space-audit', level: 'root', worker: 'space-core', why: '状态页审计卡：v6 su / sudo 身份审计（含 IP 前缀；网关经 AccountVerifier.auditList 读，core/user-audit.js）' }),
+  R({ method: 'GET', path: '/api/space-audit', level: 'root', worker: 'space-core', why: '状态页审计卡：v6 su / sudo 身份审计（含 IP 前缀；网关经 AccountVerifier.auditList 读，users/audit.js）' }),
 
   /* ---------- 账号 styrigx-account（网关 FORWARDING 转来；workers/account/src/router.js API_ROUTES） ---------- */
   R({ method: 'POST', path: '/api/identity', level: 'public', worker: 'account', why: 'v6 身份命令（P2）：whoami / su / sudo / exit / lock / passwd / passkey（R-34 起先验证，self-challenge） / groups / who / useradd / userdel / usermod / passwd <名>；P3 救援入口 rescue；每个 action 一档',
@@ -119,7 +119,7 @@ export const ROUTE_ACCESS = Object.freeze([
       'sudo-challenge': 'sudoers', sudo: 'sudoers', 'sudo-grant': 'sudoers',
       useradd: 'root', userdel: 'root', usermod: 'root', 'passwd-user': 'root',
     },
-    /* R-34：救援白名单加 passwd-user（passwd styrigx），服务端只收站长 styrigx（core/user-admin.js passwdReset rescue，按 uid 判） */
+    /* R-34：救援白名单加 passwd-user（passwd styrigx），服务端只收站长 styrigx（users/admin.js passwdReset rescue，按 uid 判） */
     rescue: true, rescueActions: ['whoami', 'exit', 'lock', 'passwd', 'passwd-user', 'passkey-list', 'passkey-add-challenge', 'passkey-add', 'passkey-delete', 'groups'] }),
   /* v6 P4：旧账号会话（GET /api/account、/session、/reauth、/reset、/keys）删除 */
   R({ method: 'POST', path: '/api/account/devices', level: 'webmaster', worker: 'account', why: '设备会话（全站视图：列出全站会话，2g 按 sgx-device 合并同一台设备）',

@@ -6,27 +6,27 @@
  *   /proxy（代理订阅管理：经服务绑定 PROXY 转给 styrigx-proxy 的 ProxyAdmin）。v6 P4（定稿 v5.2 §十三）起旧账号会话的
  *   GET /api/account（状态）、/session（sudo root 登录）、/reauth、/reset（旧恢复密钥）、/keys 删除；
  *   应用授权 /grants 删除（定稿 v5.3 §十二）。
- * - 头像：GET /avatar/<尺寸>.webp（公开）、PUT / DELETE /api/avatar（v6 会话，档见 core/route-access.js）→ KV_PROFILE
+ * - 头像：GET /avatar/<尺寸>.webp（公开）、PUT / DELETE /api/avatar（v6 会话，档见 access/route-access.js）→ KV_PROFILE
  * - 个人资料（2026-11-07）：GET /api/profile（公开）、PUT /api/profile（v6 会话，webmaster 档）→ KV_PROFILE 的 profile 键
  * - 设置云同步：GET / POST /api/prefs（v6 会话）→ D1_ACCOUNT 的 settings_sync
  * - v6 身份命令（P2）：POST /api/identity（whoami / su / sudo / exit / lock / passwd / passkey / groups / who / useradd / userdel / usermod；
- *   公开入口，每个 action 的档在 core/route-access.js，判断只经 core/groups.js permits）→ D1_ACCOUNT 的 account_users / account_sessions …
+ *   公开入口，每个 action 的档在 access/route-access.js，判断只经 access/groups.js permits）→ D1_ACCOUNT 的 account_users / account_sessions …
  * - 数字健康（/api/wellbeing）v6 P4 随数字健康整套删除（定稿 v5.5 §四）。
  *
  * 请求只经网关进来（浏览器 → 网关剥外部 x-styrigx-* 头、写客户端上下文头 → 服务绑定 ACCOUNT → 命名入口 AccountService，
- * 见 rpc/account-service.js）。默认 fetch（app.js）一律 404，不经这里。
+ * 见 rpc/account-service.js）。默认 fetch（handler.js）一律 404，不经这里。
  *
  * 默认头像（没上传过）：读 Pages 上的静态文件 static/avatar/<尺寸>.webp。生产没有 env.ASSETS，发子请求到同一地址
  * （Worker 发往同一 zone 的子请求不再进任何 Worker，直接到 Pages）。
  */
 import { apiError } from './lib/http.js';
-import * as avatar from './api/avatar.js';
-import * as avatarFile from './api/avatar-file.js';
-import * as prefs from './api/prefs.js';
-import * as profile from './api/profile.js';
-import * as identity from './api/identity.js';
-import * as accountDevices from './api/account/devices.js';
-import * as accountProxy from './api/account/proxy.js';
+import * as avatar from './http/avatar.js';
+import * as avatarFile from './http/avatar-file.js';
+import * as prefs from './http/prefs.js';
+import * as profile from './http/profile.js';
+import * as identity from './http/identity.js';
+import * as accountDevices from './http/account/devices.js';
+import * as accountProxy from './http/account/proxy.js';
 
 /** 接口路由表（只经 AccountService 用；网关转发表 workers/space-core/src/router.js FORWARDING 里的 /api/* 路径与这里一一对应） */
 /** @type {Map<string, Record<string, Function>>} */
@@ -82,7 +82,7 @@ function makeContext(request, env, ctx, auth, functionPath, params, routes) {
     request,
     env,
     auth,
-    /* 接口路由表（v6 P2c：sudo 借 root 在本 Worker 里调另一条接口用，api/sudo-route.js；不 import 本文件免得循环依赖） */
+    /* 接口路由表（v6 P2c：sudo 借 root 在本 Worker 里调另一条接口用，http/sudo-route.js；不 import 本文件免得循环依赖） */
     routes: routes || API_ROUTES,
     params: params || {},
     data: {},

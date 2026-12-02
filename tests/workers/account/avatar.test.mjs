@@ -20,8 +20,8 @@ import { makeAccountD1 } from './_d1.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(__dirname, '../../..');
-const { onRequestGet } = await import(REPO + '/workers/account/src/api/avatar-file.js');
-const avatarApi = await import(REPO + '/workers/account/src/api/avatar.js');
+const { onRequestGet } = await import(REPO + '/workers/account/src/http/avatar-file.js');
+const avatarApi = await import(REPO + '/workers/account/src/http/avatar.js');
 const onRequestPut = wrap(avatarApi.onRequestPut);
 const onRequestDelete = wrap(avatarApi.onRequestDelete);
 const { sniffImage, sizeOfFile } = await import(REPO + '/workers/account/src/lib/avatar.js');

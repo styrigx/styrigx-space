@@ -6,16 +6,16 @@
  * - userHandle：断言带回的 userHandle 必须等于这把钥匙的 user_handle 或 legacy_handle（迁移照抄，逐字节；RP 不变）。
  * - 注册：user.id = 这个用户已有钥匙的 user_handle（第一把时新生成 32 字节随机，同 docs/archive/architecture/v6-identity-migration@2026-11-21--2026-12-01.md（历史） §3）；user.name / displayName = 用户名
  *   （密码管理器里 styrigx / root 分得开，定稿 v4 §二）。UV 必须。
- * - 通行密钥不计入用户名冷却（core/identity-auth.js）。
+ * - 通行密钥不计入用户名冷却（identity/auth.js）。
  *
  * 只 import lib/ 和 core/。
  */
 import { onDb } from '../lib/db.js';
 import { randB64, issueChallenge, consumeChallenge, verifyAssertion, rpIdHashOf } from '../lib/webauthn.js';
-import { CHALLENGE_TTL, CHALLENGE_IP_LIMIT, CHALLENGE_OUTSTANDING_MAX } from './config.js';
+import { CHALLENGE_TTL, CHALLENGE_IP_LIMIT, CHALLENGE_OUTSTANDING_MAX } from '../config.js';
 import { ipBucket } from '../lib/http.js';
 import { bumpWindow } from '../lib/attempt-limit.js';
-import { verifyRegistration, passkeyView } from './passkey.js';
+import { verifyRegistration, passkeyView } from './passkey-common.js';
 
 /** challenge 用途（account_challenge.purpose；和旧账号的 session / reauth / keys-add / reset-add 分开） */
 /** 通行密钥 challenge 的用途：su、sudo、self（自己改凭据前验证，R-34）、add（注册）各自分开，防止串用 */
