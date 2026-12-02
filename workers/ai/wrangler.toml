@@ -47,14 +47,14 @@ service = "styrigx-atlas-core"
 entrypoint = "DaymarkReader"
 
 # 全站搜索索引（KV styrigx-search；2026-12-02 前叫 styrigx-space-core，ID 不变）。读：site:space / site:blog / site:curio / site:daymark（各站 CI 与 atlas-core 每小时任务写），
-# 模型登记 ai:models（手写的值，core/models.js；换模型改这个 KV 值即可）。写：只有向量同步状态 ai:recall:<站名>。
+# 模型登记 ai:models（手写的值，model/models.js；换模型改这个 KV 值即可）。写：只有向量同步状态 ai:recall:<站名>。
 [[kv_namespaces]]
 binding = "KV_SEARCH_INDEX"
 id = "4bcdb84f205541b9b6c8d230bc2b106f"
 
 [vars]
 # 模型登记的退路（KV ai:models 没有 / 坏时用）：自营 Gemma 4（默认）+ GPT-OSS 20B 走 Workers AI；外部 Gemini 走 Gemini API：
-# 3.5 Flash Lite（主力）+ 3.8 Flash（429 时自动换 Lite 一次）。KV 里的退役 id 由 core/gemini.js RETIRED_GEMINI 展开。
+# 3.5 Flash Lite（主力）+ 3.8 Flash（429 时自动换 Lite 一次）。KV 里的退役 id 由 model/gemini.js RETIRED_GEMINI 展开。
 # 默认模型以真实站内内容的中文能力实测为准（Gray 实测后改 KV 的 default）。
 AI_MODELS = '{"default":"@cf/google/gemma-4-26b-a4b-it","models":[{"id":"@cf/google/gemma-4-26b-a4b-it","label":"Gemma 4","provider":"workers-ai"},{"id":"@cf/openai/gpt-oss-20b","label":"GPT-OSS 20B","provider":"workers-ai"},{"id":"gemini-3.5-flash-lite","label":"Gemini 3.5 Flash Lite","provider":"gemini"},{"id":"gemini-3.8-flash","label":"Gemini 3.8 Flash","provider":"gemini"}]}'
 AI_MAX_TOKENS = "1024"
@@ -65,7 +65,7 @@ AI_RECALL_MIN_SCORE = "0.42"
 AI_GEMINI_SEARCH = "1"
 
 # ---- 密钥：Secrets Store（与站点核心同一个 store；store_id 是存储的编号，不是密值）----
-# 外部模型钥匙（Gemini API key）。只有选中 gemini 模型且要调用时才读（core/gemini.js）。
+# 外部模型钥匙（Gemini API key）。只有选中 gemini 模型且要调用时才读（model/gemini.js）。
 # 本段必须留在文件最后：deploy.yml 的退路部署按「从第一个 [[secrets_store_secrets]] 到文件末尾」整段删掉。
 [[secrets_store_secrets]]
 binding = "SGX_CHAT_API_KEY"

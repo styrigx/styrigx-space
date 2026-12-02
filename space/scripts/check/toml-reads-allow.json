@@ -4,7 +4,7 @@
   "undeclared": {
     "workers/account/wrangler.toml#ASSETS": "Pages 运行时给 _worker.js 的静态资源绑定：只在 passkey-e2e 预览（组合入口跑在 Pages 上）与单测里有；生产 Worker 没有，router.js fromOrigin 改发子请求",
     "workers/space-core/wrangler.toml#ASSETS": "同上：预览里站点核心作为 Pages 的 _worker.js 运行时才有；生产走子请求（router.js fromOrigin）",
-    "workers/ai/wrangler.toml#GEMINI_API_BASE": "只给单测指向替身服务器；生产不配，core/gemini.js 用默认地址 GEMINI_BASE",
+    "workers/ai/wrangler.toml#GEMINI_API_BASE": "只给单测指向替身服务器；生产不配，model/gemini.js 用默认地址 GEMINI_BASE",
     "workers/atlas-core/wrangler.toml#MUSIC_JANITOR": "音乐清扫开关，toml 不写 = report（只报不删）；要删时临时在后台加，见 src/music/janitor.js",
     "workers/status/wrangler.toml#CF_ACCOUNT_ID": "普通 Worker secret（wrangler secret put CF_ACCOUNT_ID），不进 toml；src/usage.js readSecret",
     "workers/atlas-core/wrangler.toml#ATLAS_WRITE_FREEZE": "写入冻结开关，普通 Worker secret（wrangler secret put ATLAS_WRITE_FREEZE），只在命名稿二 0c 搬库窗口里临时设、用完删；不进 toml，见 src/common/freeze.js"

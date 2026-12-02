@@ -3,7 +3,7 @@
  * 只经网关 /api/ai 的服务绑定 AI_SERVICE 进来。
  *
  * 请求：POST { q, lang?: 'zh'|'en', history?: [{ role:'user'|'assistant', text }], model?: '<id>' }，JSON，最多 BODY_MAX 字节。
- *   头 X-Styrigx-Account-Session: 1（网关写的账号结论头）→ 私密条目进召回，且 model 生效（只认登记里的 id，见 core/models.js）；
+ *   头 X-Styrigx-Account-Session: 1（网关写的账号结论头）→ 私密条目进召回，且 model 生效（只认登记里的 id，见 model/models.js）；
  *   没有 / 别的值 → 只召回公开条目，model 忽略，一律默认模型（切模型只能登账号）。
  * 回答：200 text/event-stream，事件顺序固定（2026-11-06 起不再发 event: hits：召回只作模型上下文，不给浏览器来源列表；2026-11-23 起也不再发 event: sources，链接只由模型在正文里给出）：
  *   event: delta    data: { text }                                         （0 到多次）
@@ -15,26 +15,26 @@
  *   外部模型出错时 code 也可能是 rate_limited / model_unavailable（Gemini 429 / 404 等）。
  *   模型正常结束但一个字正文都没有 → event: error { code: 'empty' }（日志 [ai] empty answer 带 finish_reason 和思考字数；
  *   gemini 是 [ai] gemini empty，带 finishReason 和 usageMetadata 的计数）。
- *   gemini 首字前的重试见 core/gemini.js geminiOpen（5xx 退避 2 次、每次首字 20 秒、总共 60 秒；搜索被拒不带工具重试一次；
+ *   gemini 首字前的重试见 model/gemini.js geminiOpen（5xx 退避 2 次、每次首字 20 秒、总共 60 秒；搜索被拒不带工具重试一次；
  *   3.x Flash 429 → 换 Flash-Lite 一次，Lite 也 429 → error { code: 'daily_limit' }，明确是每分钟限额才是 rate_limited）；
  *   首字一直不来 → error { code: 'timeout' }。
  * 错误（还没开始流）：405 method · 400 bad_request / too-long / bad_model · 413 too-large ·
  *   503 config（选中自营模型但没绑 AI）/ no_key（选中外部模型但钥匙没绑 / 读不到）/ index（索引读不了）。
  *
  * 召回（2026-11 AI 语义召回）：三路并行，合成给模型的上下文——
- *   固定查询（core/fixed.js，问句认出「某专辑曲目」等 → 奇趣的服务绑定 CURIO，只读、参数化）放最前；
- *   语义召回（core/semantic.js，问句嵌入 → Vectorize topK）在前、关键词召回（core/recall.js，KV 索引）补后，去重后最多 AI_CONTEXT_HITS 条。
+ *   固定查询（recall/fixed.js，问句认出「某专辑曲目」等 → 奇趣的服务绑定 CURIO，只读、参数化）放最前；
+ *   语义召回（recall/semantic.js，问句嵌入 → Vectorize topK）在前、关键词召回（recall/recall.js，KV 索引）补后，去重后最多 AI_CONTEXT_HITS 条。
  *   语义召回出错（没建索引、嵌入失败…）只打日志，退回关键词召回；KV 也读不了才 503 index。
  * 浏览器断开：网关把浏览器请求的 signal 带进服务绑定请求；这里 request.signal abort 或流被取消时，取消上游的流。
- * 不存对话。不写 KV（写只在 Cron 同步向量时，见 core/vector-sync.js）。
+ * 不存对话。不写 KV（写只在 Cron 同步向量时，见 vector/vector-sync.js）。
  */
-import { loadIndexes, recall } from '../core/recall.js';
-import { semanticRecall, mergeHits } from '../core/semantic.js';
-import { fixedHits } from '../core/fixed.js';
-import { buildMessages, Q_MAX, AI_LANGS } from '../core/prompt.js';
-import { thinkFilter } from '../core/think.js';
-import { loadModels, pickModel } from '../core/models.js';
-import { readKey, hasKeyBinding, geminiOpen, geminiChunk, geminiMeta, geminiMaxTokens, redact, UPSTREAM_TIMEOUT_MS } from '../core/gemini.js';
+import { loadIndexes, recall } from '../recall/recall.js';
+import { semanticRecall, mergeHits } from '../recall/semantic.js';
+import { fixedHits } from '../recall/fixed.js';
+import { buildMessages, Q_MAX, AI_LANGS } from '../model/prompt.js';
+import { thinkFilter } from '../model/think.js';
+import { loadModels, pickModel } from '../model/models.js';
+import { readKey, hasKeyBinding, geminiOpen, geminiChunk, geminiMeta, geminiMaxTokens, redact, UPSTREAM_TIMEOUT_MS } from '../model/gemini.js';
 import { apiError, SSE_HEADERS, sseEvent, sseData } from '../lib/http.js';
 
 export const BODY_MAX = 16 * 1024;
@@ -55,7 +55,7 @@ export function aiConfig(env) {
   return {
     maxTokens: intVar(env && env.AI_MAX_TOKENS, 1024, 64, 2048),
     contextHits: intVar(env && env.AI_CONTEXT_HITS, 5, 1, 10),
-    /** 语义召回的最低相似度（余弦，0–1）；没配 / 坏的用 core/semantic.js MIN_SCORE */
+    /** 语义召回的最低相似度（余弦，0–1）；没配 / 坏的用 recall/semantic.js MIN_SCORE */
     minScore: Number.isFinite(ms) && ms >= 0 && ms <= 1 ? ms : undefined,
     /** gemini 模型带 Google 搜索（默认开；AI_GEMINI_SEARCH = "0" 关） */
     geminiSearch: String((env && env.AI_GEMINI_SEARCH) == null ? '1' : env.AI_GEMINI_SEARCH) !== '0',

@@ -13,13 +13,13 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 const W = '../../../workers/ai/src/';
-const app = (await import(W + 'app.js')).default;
-const R = await import(W + 'core/recall.js');
-const P = await import(W + 'core/prompt.js');
-const T = await import(W + 'core/think.js');
-const ASK = await import(W + 'api/ask.js');
-const M = await import(W + 'core/models.js');
-const G = await import(W + 'core/gemini.js');
+const app = (await import(W + 'handler.js')).default;
+const R = await import(W + 'recall/recall.js');
+const P = await import(W + 'model/prompt.js');
+const T = await import(W + 'model/think.js');
+const ASK = await import(W + 'http/ask.js');
+const M = await import(W + 'model/models.js');
+const G = await import(W + 'model/gemini.js');
 
 const IX = {
   space: { items: [
@@ -166,7 +166,7 @@ test('prompt：有召回时仍要求只按站内答、列站内链接；本站�
 });
 
 /* rank.js 的分词和打分（搬自已删的 tests/workers/search-index/search.test.mjs；P4-2b 起这里是唯一一份） */
-const K = await import(W + 'core/rank.js');
+const K = await import(W + 'recall/rank.js');
 const RIX = [
   { site: 'space', items: [
     { id: 'a', type: 'setting', lang: 'zh', title: '壁纸和主题', subtitle: '', url: 'https://styrigx.com/theme/' },
@@ -402,7 +402,7 @@ test('wrangler.toml：没有公开地址、绑定 AI、索引 KV、Vectorize、�
   assert.match(toml, /^crons = \[\]$/m, '不自带 Cron：每小时同步由 status 经 JOB_AI 调 HourlyJob（2026-11-10）');
   assert.ok(toml.indexOf('[[secrets_store_secrets]]') > toml.indexOf('[[vectorize]]'), '钥匙段仍在文件最后（deploy.yml 退路整段删）');
   const idx = readFileSync(new URL(W + 'index.js', import.meta.url), 'utf8');
-  assert.match(idx, /export \{ default \} from '\.\/app\.js';/);
+  assert.match(idx, /export \{ default \} from '\.\/handler\.js';/);
 });
 
 test('check-worker-routes：styrigx-ai 登记为没有公开地址的 Worker，当前配置 0 条路由；加路由会报错', async () => {

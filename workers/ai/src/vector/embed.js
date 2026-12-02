@@ -1,5 +1,5 @@
 /**
- * @fileoverview 文本嵌入（Workers AI，2026-11 AI 语义召回）。写入（Cron，core/vector-sync.js）和查询（core/semantic.js）用同一个模型。
+ * @fileoverview 文本嵌入（Workers AI，2026-11 AI 语义召回）。写入（Cron，vector/vector-sync.js）和查询（recall/semantic.js）用同一个模型。
  *
  * 模型 @cf/baai/bge-m3：中英双语（多语言），1024 维，Vectorize 索引按余弦（cosine）建（PR 正文「需在 Cloudflare 新建的资源」）。
  * 输入 { text: string[] }，输出 { shape: [n, 1024], data: number[][] }（文档示例同）；也认 { response: number[][] } 以防格式变化。

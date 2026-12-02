@@ -1,6 +1,6 @@
 /**
  * @fileoverview 模型登记（P4-2）：可用模型列表 + 默认模型，从 KV 读；加减模型、换默认改 KV 值即可。
- * Gemini 退役 id 的映射在代码里（core/gemini.js RETIRED_GEMINI，ADR-0004 §2.6）：新退役一个 id 要改代码部署，不靠改 KV。
+ * Gemini 退役 id 的映射在代码里（model/gemini.js RETIRED_GEMINI，ADR-0004 §2.6）：新退役一个 id 要改代码部署，不靠改 KV。
  *
  * KV：KV_SEARCH_INDEX（和索引同一个命名空间，本 Worker 只读）键 MODELS_KEY = 'ai:models'，值 JSON：
  *   { "default": "<id>", "models": [{ "id", "label", "provider": "workers-ai" | "gemini" }] }
@@ -11,7 +11,7 @@
  *
  * 谁能选：只有带账号结论头（X-Styrigx-Account-Session: 1）的请求，body.model 才生效；没带的一律默认模型。
  * 读 KV 带 60 秒 isolate 内缓存（同索引），不多吃读额度。
- * 2026-11-09：gemini 的退役 id（gemini-2.5-flash 等，core/gemini.js RETIRED_GEMINI）在解析时展开成当前的两条
+ * 2026-11-09：gemini 的退役 id（gemini-2.5-flash 等，model/gemini.js RETIRED_GEMINI）在解析时展开成当前的两条
  * （Gemini 3.5 Flash Lite 主力 + Gemini 3.8 Flash），标签是旧版本号的换成新标签；KV 里只登记了旧 id 也能两条都选。
  * 浏览器里存的旧选择（sgx-ai-model）在 pickModel 按主力（Flash-Lite）认，不报 bad_model。
  */

@@ -8,16 +8,16 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 
 const W = '../../../workers/ai/src/';
-const app = (await import(W + 'app.js')).default;
-const R = await import(W + 'core/recall.js');
-const M = await import(W + 'core/models.js');
-const C = await import(W + 'core/chunk.js');
-const E = await import(W + 'core/embed.js');
-const V = await import(W + 'core/vector-sync.js');
-const S = await import(W + 'core/semantic.js');
-const F = await import(W + 'core/fixed.js');
-const G = await import(W + 'core/gemini.js');
-const ASK = await import(W + 'api/ask.js');
+const app = (await import(W + 'handler.js')).default;
+const R = await import(W + 'recall/recall.js');
+const M = await import(W + 'model/models.js');
+const C = await import(W + 'vector/chunk.js');
+const E = await import(W + 'vector/embed.js');
+const V = await import(W + 'vector/vector-sync.js');
+const S = await import(W + 'recall/semantic.js');
+const F = await import(W + 'recall/fixed.js');
+const G = await import(W + 'model/gemini.js');
+const ASK = await import(W + 'http/ask.js');
 
 beforeEach(() => { R._resetCache(); M._resetModelsCache(); G._resetGeminiState(); });
 

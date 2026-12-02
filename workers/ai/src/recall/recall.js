@@ -1,10 +1,10 @@
 /**
- * @fileoverview 站内召回（/ask 的内部函数；读索引 loadIndexes 也给 v5 S4 的关键词搜索 GET /find 用，见 api/find.js）。两档过滤在这里（方案 5.4、风险 R-8）：
+ * @fileoverview 站内召回（/ask 的内部函数；读索引 loadIndexes 也给 v5 S4 的关键词搜索 GET /find 用，见 http/find.js）。两档过滤在这里（方案 5.4、风险 R-8）：
  * - 没有账号会话（网关没写 X-Styrigx-Account-Session: 1）→ 只召回公开条目；
  * - 有账号会话 → 公开 + 私密。
  * 过滤在召回阶段做，不靠提示词：私密条目进不了 hits，也进不了给模型的上下文。
  *
- * 索引：KV KV_SEARCH_INDEX，每个站一条 site:<站名>，值 { site, generated, items: Item[] }（格式见 core/rank.js 文件头）。
+ * 索引：KV KV_SEARCH_INDEX，每个站一条 site:<站名>，值 { site, generated, items: Item[] }（格式见 recall/rank.js 文件头）。
  * 读索引带 60 秒 isolate 内缓存（同 search-index），不多吃 KV 读额度。
  */
 import { tokenize } from './rank.js';

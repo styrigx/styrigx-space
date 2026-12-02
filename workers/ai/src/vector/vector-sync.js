@@ -8,7 +8,7 @@
  * 每个站：
  *   1. 读 KV site:<站名>；没有 / 坏的 → 跳过（不删向量：可能只是这一轮没读到）。
  *   2. 内容指纹 sha256({items}) 和上次写成功时记下的状态 KV ai:recall:<站名> = { v:1, sha, ids, at } 一样 → 跳过（不花嵌入、不写 KV）。
- *   3. 切段（core/chunk.js）→ 嵌入（core/embed.js）→ upsert（每批最多 UPSERT_BATCH）→ 删掉上次有、这次没有的 id → 写状态。
+ *   3. 切段（vector/chunk.js）→ 嵌入（vector/embed.js）→ upsert（每批最多 UPSERT_BATCH）→ 删掉上次有、这次没有的 id → 写状态。
  *      中途失败不写状态，下一轮整站重来（upsert 幂等）。
  * KV 写只发生在站点内容变了的那一轮（每站一次），不吃紧账号共享的写额度。
  * 每轮最多嵌入 RUN_CHUNK_BUDGET 段：超了的站留到下一轮（第一个站不受限，免得大站永远轮不上）。
@@ -16,7 +16,7 @@
  */
 import { chunkItems, sha256Hex } from './chunk.js';
 import { embed } from './embed.js';
-import { SITES } from './recall.js';
+import { SITES } from '../recall/recall.js';
 
 export const STATE_PREFIX = 'ai:recall:';
 export const UPSERT_BATCH = 500;

@@ -1,8 +1,8 @@
 /**
  * @fileoverview 给模型的消息：系统提示 + 站内内容（召回结果）+ 截断后的历史 + 这次的问题（方案 5.2）。纯函数。
  *
- * 封顶（方案 5.6 单次封顶）：问题 q 最长 Q_MAX 字（超了由 api/ask.js 回 400）；历史最多 HISTORY_MAX 条、
- * 总长 HISTORY_CHARS 字（从最近的往回取，取满为止）；上下文条数和每条长度在 core/recall.js。
+ * 封顶（方案 5.6 单次封顶）：问题 q 最长 Q_MAX 字（超了由 http/ask.js 回 400）；历史最多 HISTORY_MAX 条、
+ * 总长 HISTORY_CHARS 字（从最近的往回取，取满为止）；上下文条数和每条长度在 recall/recall.js。
  * 系统提示（P4-3 PR-2，改法 1）：站内内容能答就只按站内答、末尾列用到的链接；本站功能 / 设置 / 账号的问题只按站内答，
  * 站内没有就直说、不凭通用知识猜路径；其他问题站内答不了（含召回为空）用通用知识直接答（不加前缀句，2026-11-06 起），
  * 不列链接、不编站内地址。条目标题后「 — 」之后是站内位置（索引副标题 = 面包屑），用来说出页面路径。
@@ -94,7 +94,7 @@ export function contextBlock(hits, lang) {
 
 /**
  * @param {{q: string, lang: 'zh'|'en', history?: any, hits: Array<{title: string, subtitle?: string, url: string, text?: string}>, web?: boolean}} o
- *   web：这次带 Google 搜索（只有 gemini 模型，api/ask.js 决定）
+ *   web：这次带 Google 搜索（只有 gemini 模型，http/ask.js 决定）
  * @returns {Array<{role: 'system'|'user'|'assistant', content: string}>}
  */
 export function buildMessages(o) {
@@ -104,7 +104,7 @@ export function buildMessages(o) {
   return [
     { role: 'system', content: sys + '\n\n' + contextBlock(o.hits, lang) },
     ...normalizeHistory(o.history),
-    /* 模型若输出思考段，由 core/think.js 的过滤去掉 */
+    /* 模型若输出思考段，由 model/think.js 的过滤去掉 */
     { role: 'user', content: o.q },
   ];
 }

@@ -11,10 +11,10 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 
 const W = '../../../workers/ai/src/';
-const app = (await import(W + 'app.js')).default;
-const R = await import(W + 'core/recall.js');
-const M = await import(W + 'core/models.js');
-const G = await import(W + 'core/gemini.js');
+const app = (await import(W + 'handler.js')).default;
+const R = await import(W + 'recall/recall.js');
+const M = await import(W + 'model/models.js');
+const G = await import(W + 'model/gemini.js');
 
 const SPACE = { items: [{ id: 's1', type: 'setting', lang: 'zh', title: '主题模式', text: '深色和浅色主题切换。', url: '/theme/' }] };
 const kvOf = (map) => ({ async get(k, t) { const v = map[k]; return v == null ? null : t === 'json' ? JSON.parse(v) : v; } });

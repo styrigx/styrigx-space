@@ -14,7 +14,7 @@
  *     截到 TEXT_MAX 字；只给 AI 读（召回里正文权重最低，rank.js / recall.js 不改）
  *   - data/common/features.yaml 里用户能改的开关（user: true、build: true、有 section 页）：名字 + 选项名（字符串表 features.<id>），跳到所在设置页
  *   - 功能开关的副标题 = 所在旷野子页的面包屑 + 页名（「旷野 › 显示」）
- * 格式见 workers/ai/src/core/rank.js 顶部。deploy.yml 的 deploy-ai-worker 把它写进 KV。
+ * 格式见 workers/ai/src/recall/rank.js 顶部。deploy.yml 的 deploy-ai-worker 把它写进 KV。
  *
  * 用法：node space/scripts/build/build-search-index.mjs [--out <文件>]（默认 space/web/public/search-index.json）
  */
