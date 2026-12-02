@@ -913,7 +913,7 @@ jobs:
         # 部署 preview 前对测试专用库 styrigx-test-preview 跑迁移（--env preview），绝不碰 production；失败要让 CI 红。
         # 2026-10-29 起所有 Worker 的预览共用这一个库：站点核心（space/web/wrangler.toml [env.preview]：D1_SPACE 迁移目录 workers/space-core/migrations，
         # 进站 v3 L2b 起进站 + 分享链接一份基线 0001_baseline.sql）、账号 Worker（workers/account [env.preview]）两套迁移都在这里跑。
-        # 表名互不重叠；迁移记录表分开：站点核心 d1_migrations_core（同正式），账号 d1_migrations_account。
+        # 表名互不重叠；迁移记录表分开：站点核心 d1_migrations_core（正式 2026-12-02 起是新库 styrigx-janus 的 d1_migrations_janus；预览库已有账本，0003 不可重放，故不改名），账号 d1_migrations_account。
         # 基线全部 IF NOT EXISTS：预览库里旧迁移（记录在 d1_migrations / d1_migrations_share，只留史）建好的表遇到它是空操作。
         # 库是空的也没关系：第一次运行两套迁移全部应用，之后只补新的。跑完列一次两张记录表。
         working-directory: space/web
@@ -1676,7 +1676,7 @@ jobs:
     # 路由见 workers/space-core/wrangler.toml（整站通配 styrigx.com/*，按路径分；workers_dev=false；分享短链 /s/*、/api/share v6 P4 删除）。
     # 账号路径 /api/account、/api/prefs*、/api/avatar*、/api/profile、/avatar/* 验门后经服务绑定 ACCOUNT 转给账号 Worker（src/router.js FORWARDING）。
     # 部署顺序：ai → status → 账号 → 本 Worker → 奇趣 / 日刻接口 Worker → Pages。服务绑定指向的 ai / status / styrigx-account 要先在。
-    # D1：进站 v3 L2b 起是 styrigx-space-core（一个绑定 D1_SPACE、一份基线、记录表 d1_migrations_core）。本 job 自己跑迁移，
+    # D1：2026-12-02（命名稿二 0b）起是 styrigx-janus（一个绑定 D1_SPACE、一份基线、记录表 d1_migrations_janus；预览库仍记 d1_migrations_core）。本 job 自己跑迁移，
     # 再查记录表和表确认真的在库里（只看到 No migrations to apply 不算数）。
     # 进站 v3 L3（2026-11-09）：旧 Worker styrigx-auth-gateway / styrigx-share、旧库 styrigx-space-gateway 已删，一次性的路由接管和 resync 步骤随之去掉。
     # v6 P4（定稿 v5.3 §九 / §十三）起不绑任何 Secrets Store 密钥（SGX_SPACE_* 全部删除），CI 不传任何密值。
@@ -1697,7 +1697,7 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
 
-      - name: Apply D1 migrations (D1_SPACE → styrigx-space-core, d1_migrations_core)
+      - name: Apply D1 migrations (D1_SPACE → styrigx-janus, d1_migrations_janus)
         uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3.15.0
         with:
           apiToken: ${{ secrets.STYRIGX_SPACE_CORE_DEPLOY }}
@@ -1706,23 +1706,23 @@ jobs:
           wranglerVersion: ${{ env.WRANGLER_VERSION }}
           command: d1 migrations apply D1_SPACE --remote
 
-      - name: Confirm migrations are really in the database (styrigx-space-core)
+      - name: Confirm migrations are really in the database (styrigx-janus)
         working-directory: workers/space-core
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.STYRIGX_SPACE_CORE_DEPLOY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_STYRIGX_ACCOUNT_ID }}
         run: |
           set -u
-          out=$(npx --yes "wrangler@$WRANGLER_VERSION" d1 execute D1_SPACE --remote --json --command "SELECT 'core:' || name AS n FROM d1_migrations_core UNION ALL SELECT 'table:' || name FROM sqlite_master WHERE type = 'table'")
+          out=$(npx --yes "wrangler@$WRANGLER_VERSION" d1 execute D1_SPACE --remote --json --command "SELECT 'core:' || name AS n FROM d1_migrations_janus UNION ALL SELECT 'table:' || name FROM sqlite_master WHERE type = 'table'")
           echo "$out"
           ok=0
           # 账本四份都执行过、运行时的表 attempt_limit 在（migrations/README.md：现状表见 workers/space-core/README.md）
           for need in '"core:0001_baseline.sql"' '"core:0002_drop_tempkey.sql"' '"core:0003_drop_legacy.sql"' '"core:0004_drop_audit.sql"' '"table:attempt_limit"'; do
-            if ! printf '%s' "$out" | grep -q "$need"; then echo "::error::D1 styrigx-space-core 里没有 $need"; ok=1; fi
+            if ! printf '%s' "$out" | grep -q "$need"; then echo "::error::D1 styrigx-janus 里没有 $need"; ok=1; fi
           done
           # 账本终态之外的表不该在（0002、0003、0004 删掉的）
           for gone in tempkey epoch passkey password kv_migration user_handle challenge device lock_reset_switch share_link share_fail audit; do
-            if printf '%s' "$out" | grep -q "\"table:$gone\""; then echo "::error::D1 styrigx-space-core 里还有 $gone 表"; ok=1; fi
+            if printf '%s' "$out" | grep -q "\"table:$gone\""; then echo "::error::D1 styrigx-janus 里还有 $gone 表"; ok=1; fi
           done
           exit $ok
 

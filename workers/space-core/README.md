@@ -49,7 +49,7 @@
 | 服务 | `AI_SERVICE` | styrigx-ai |
 | 限流 | `AI_LIMITER` | 每 IP 每 60 秒 6 次 |
 | 限流 | `FIND_LIMITER` | 每 IP 每 60 秒 10 次 |
-| D1 | `D1_SPACE` | `styrigx-space-core` |
+| D1 | `D1_SPACE` | `styrigx-janus` |
 | 变量 | `SGX_ENV`、`SGX_SITE` | 值见 `wrangler.toml` `[vars]` |
 
 ## 钥匙
@@ -58,7 +58,7 @@
 
 ## 数据与迁移
 
-D1 `styrigx-space-core`，一个绑定 `D1_SPACE`，读写都经 `src/core/d1-state.js`（只有 `src/core/ai-limit.js` 用）（只读主库，不开 read replication / session API）。表只由迁移建，代码不建表（表不存在就照常报错）。迁移账本在 `migrations/`（见 `migrations/README.md`）：`0001_baseline.sql`、`0002_drop_tempkey.sql`、`0003_drop_legacy.sql`、`0004_drop_audit.sql`。
+D1 `styrigx-janus`（2026-12-02 由 `styrigx-space-core` 迁来），一个绑定 `D1_SPACE`，读写都经 `src/core/d1-state.js`（只有 `src/core/ai-limit.js` 用）（只读主库，不开 read replication / session API）。表只由迁移建，代码不建表（表不存在就照常报错）。迁移账本在 `migrations/`（见 `migrations/README.md`）：`0001_baseline.sql`、`0002_drop_tempkey.sql`、`0003_drop_legacy.sql`、`0004_drop_audit.sql`。
 
 ### 现状表
 
@@ -68,4 +68,4 @@ D1 `styrigx-space-core`，一个绑定 `D1_SPACE`，读写都经 `src/core/d1-st
 
 ## 部署
 
-deploy.yml 的 `deploy-space-core`（token `STYRIGX_SPACE_CORE_DEPLOY`）：先 `wrangler d1 migrations apply D1_SPACE --remote`，查记录表 `d1_migrations_core` 四份迁移都在、`attempt_limit` 在、账本删掉的表都不在；再部署；部署后核对路由。顺序上 ai、监测、账号先于本 Worker，atlas-core 与 Pages 在后。冒烟失败时自动 `wrangler rollback` 到部署前的版本（`space/scripts/deploy/deploy-rollback.mjs`，只换代码，D1 和路由不回滚）。Pages 上没有后端代码，不能靠删路由回滚。
+deploy.yml 的 `deploy-space-core`（token `STYRIGX_SPACE_CORE_DEPLOY`）：先 `wrangler d1 migrations apply D1_SPACE --remote`，查记录表 `d1_migrations_janus` 四份迁移都在、`attempt_limit` 在、账本删掉的表都不在；再部署；部署后核对路由。顺序上 ai、监测、账号先于本 Worker，atlas-core 与 Pages 在后。冒烟失败时自动 `wrangler rollback` 到部署前的版本（`space/scripts/deploy/deploy-rollback.mjs`，只换代码，D1 和路由不回滚）。Pages 上没有后端代码，不能靠删路由回滚。

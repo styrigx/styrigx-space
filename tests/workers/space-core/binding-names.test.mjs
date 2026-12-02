@@ -34,7 +34,7 @@ const OLD = /\b(OWNER_KV|ACCOUNT_KV|SGX_D1|SEARCH_KV|STATUS_DB)\b|"CF_USAGE_TOKE
 /** 去掉 # 注释（注释里可以提旧名字，绑定里不行） */
 const code = (toml) => toml.split('\n').map((l) => l.replace(/#.*$/, '')).join('\n');
 
-test('styrigx-space-core 正式只绑 D1_SPACE（进站 v3 L2b：进站 + 分享链接一个绑定，库 styrigx-space-core）；Pages 预览（组合入口）另绑 D1_ACCOUNT，同一个库；没有任何 KV；不绑 D1_ROOT_AUTH / 账号资料库', () => {
+test('styrigx-space-core 正式只绑 D1_SPACE（库 styrigx-janus，命名稿二 0b）；Pages 预览（组合入口）另绑 D1_ACCOUNT，同一个库；没有任何 KV；不绑 D1_ROOT_AUTH / 账号资料库', () => {
   for (const p of ['workers/space-core/wrangler.toml', 'space/web/wrangler.toml']) {
     const toml = read(p);
     const src = code(toml);
@@ -44,8 +44,8 @@ test('styrigx-space-core 正式只绑 D1_SPACE（进站 v3 L2b：进站 + 分享
     assert.deepEqual(d1.slice().sort(), AUTH[p].slice().sort(), p + '：D1 绑定恰好是这几个');
     for (const n of AUTH[p]) assert.equal(m[n], m.D1_SPACE, p + '：' + n + ' 与 D1_SPACE 同一个库');
     assert.equal(m.D1_ROOT_AUTH, undefined, p + '：D1_ROOT_AUTH 已删（根域并入锁屏域）');
-    /* 正式 = styrigx-space-core（进站 v3 L2b，前身 styrigx-space-gateway / styrigx-auth-gateway）；Pages 预览 = 所有 Worker 预览共用的测试库 styrigx-test-preview（2026-10-29） */
-    const dbName = p === 'space/web/wrangler.toml' ? 'styrigx-test-preview' : 'styrigx-space-core';
+    /* 正式 = styrigx-janus（2026-12-02 命名稿二 0b 由 styrigx-space-core 迁来）；Pages 预览 = 所有 Worker 预览共用的测试库 styrigx-test-preview（2026-10-29） */
+    const dbName = p === 'space/web/wrangler.toml' ? 'styrigx-test-preview' : 'styrigx-janus';
     assert.match(src, new RegExp('^database_name = "' + dbName + '"$', 'm'), p);
     for (const db of src.match(/^database_name = ".*"$/gm) || []) assert.equal(db, 'database_name = "' + dbName + '"', p + ' ' + db);
     /* 没有 KV：不绑 kv_namespaces，也没有任何 KV_* 绑定名 */
@@ -98,7 +98,7 @@ test('搜索 / 监测：KV_SEARCH_INDEX（P4-2b 起只在 ai）、D1_UPTIME_MONI
 test('预览统一用测试资源（2026-10-29）：站点核心 / 账号的预览 D1 都是 styrigx-test-preview，迁移记录表各不相同，CI 两套迁移都跑', () => {
   const TEST_D1 = '43a59672-58f2-451c-8a4c-6067f93b2e0b';
   const files = { 'space/web/wrangler.toml': 'workers/space-core/wrangler.toml', 'workers/account/wrangler.toml': null };
-  /* 每个文件预览块用到的迁移记录表（进站 v3 L2b：站点核心一份基线、记录表 d1_migrations_core，同正式） */
+  /* 每个文件预览块用到的迁移记录表（站点核心预览库记 d1_migrations_core；正式 2026-12-02 起是 d1_migrations_janus，预览库已有账本、0003 不可重放，所以不跟改） */
   const WANT_TABLES = { 'space/web/wrangler.toml': ['d1_migrations_core'], 'workers/account/wrangler.toml': ['d1_migrations_account'] };
   const tables = new Set();
   for (const [p, prodPath] of Object.entries(files)) {
@@ -121,10 +121,10 @@ test('预览统一用测试资源（2026-10-29）：站点核心 / 账号的预�
       assert.ok(!tables.has(t), p + '：迁移记录表 ' + t + ' 和别的 Worker 重了');
       tables.add(t);
     }
-    /* 正式块：不出现测试库。迁移记录表：账号（独立库 styrigx-account）不设；站点核心 d1_migrations_core（进站 v3 L2b） */
+    /* 正式块：不出现测试库。迁移记录表：账号（独立库 styrigx-account）不设；站点核心 d1_migrations_janus（命名稿二 0b） */
     const prodTop = prod.split(/^\[env\.preview\]$/m)[0];
     assert.ok(!prodTop.includes(TEST_D1), p + '：正式不许指向测试库');
-    const wantProdTable = { 'space/web/wrangler.toml': 'd1_migrations_core', 'workers/account/wrangler.toml': null }[p];
+    const wantProdTable = { 'space/web/wrangler.toml': 'd1_migrations_janus', 'workers/account/wrangler.toml': null }[p];
     if (wantProdTable) assert.match(prodTop, new RegExp('^migrations_table = "' + wantProdTable + '"$', 'm'), p);
     else assert.doesNotMatch(prodTop, /^migrations_table = /m, p + '：正式不设 migrations_table');
   }
@@ -142,13 +142,13 @@ test('预览统一用测试资源（2026-10-29）：站点核心 / 账号的预�
   for (const t of tables) assert.ok(step.includes('FROM ' + t + ' '), 'CI 列出 ' + t);
 });
 
-test('进站 v3 L2b：站点核心 D1 / KV = styrigx-space-core（网关 + 分享链接一个绑定、记录表 d1_migrations_core），监测 D1 = 自己的 styrigx-status；搜索索引 KV 读写两边一起换；账号 D1 / KV 不动；旧库只剩脚本里的来源', () => {
-  const CORE_D1 = '38082c1c-9619-4461-9cd4-a9820bf0e784';
+test('站点核心 D1 = styrigx-janus（命名稿二 0b，记录表 d1_migrations_janus）、搜索索引 KV = styrigx-search，监测 D1 = 自己的 styrigx-status；搜索索引 KV 读写两边一起换；账号 D1 / KV 不动；旧库只剩脚本里的来源', () => {
+  const CORE_D1 = '00566475-b85f-4ea0-98f7-1a64372b45a5';
   const STATUS_D1 = 'ee1246de-2233-431a-8819-ba2931347a32';
   const CORE_KV = '4bcdb84f205541b9b6c8d230bc2b106f';
   const OLD_SPACE = /39d037fe-6ab3-410d-a090-4d7ce8d48d83|608cf3e27184481cbca2922950506d87|styrigx-space-gateway/;
   const top = (p) => code(read(p)).split(/^\[env\.preview\]$/m)[0];
-  const want = [['workers/space-core/wrangler.toml', 'D1_SPACE', 'styrigx-space-core', CORE_D1, 'migrations', 'd1_migrations_core'],
+  const want = [['workers/space-core/wrangler.toml', 'D1_SPACE', 'styrigx-janus', CORE_D1, 'migrations', 'd1_migrations_janus'],
     ['workers/status/wrangler.toml', 'D1_UPTIME_MONITOR', 'styrigx-status', STATUS_D1, 'migrations', 'd1_migrations_status']];
   for (const [p, first, name, id, dir, table] of want) {
     const src = top(p);
@@ -168,7 +168,7 @@ test('进站 v3 L2b：站点核心 D1 / KV = styrigx-space-core（网关 + 分�
   }
   /* 账号独立：D1 styrigx-account、KV_PROFILE 不动 */
   const acct = top('workers/account/wrangler.toml');
-  assert.doesNotMatch(acct, new RegExp(CORE_D1 + '|' + STATUS_D1 + '|' + CORE_KV + '|styrigx-space-core|styrigx-space-gateway'));
+  assert.doesNotMatch(acct, new RegExp(CORE_D1 + '|' + STATUS_D1 + '|' + CORE_KV + '|styrigx-janus|styrigx-space-core|styrigx-space-gateway'));
   assert.equal(bindings(acct).D1_ACCOUNT, '03f60d23-9c2f-4f3d-a692-764ccaac6f5d');
   assert.equal(bindings(acct).KV_PROFILE, 'b20701f5f48e498e897bc6f0bd81643f');
   /* 两个新库的表不重名（搬迁脚本按表名分来源） */
