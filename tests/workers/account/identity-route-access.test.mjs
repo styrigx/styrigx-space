@@ -36,7 +36,7 @@ function handled() {
   /** @type {Array<{host:string, path:string, methods:string[], generic:boolean, file:string}>} */
   const out = [];
   const add = (path, mod, file, host = RA.MAIN_HOST) => out.push({ host, path, methods: methodsOf(mod), generic: typeof mod.onRequest === 'function', file });
-  for (const [p, mod] of gw.API_ROUTES) add(p, mod, 'space-core/src/api' + p.slice(4) + '.js');
+  for (const [p, mod] of gw.API_ROUTES) add(p, mod, 'space-core/src/http' + p.slice(4) + '.js');
   for (const [p, mod] of acc.API_ROUTES) add(p, mod, 'account/src/http/' + (p.startsWith('/api/account/') ? 'account/' + p.slice(13) : p.slice(5)) + '.js');
   out.push({ host: RA.MAIN_HOST, path: '/avatar/:file', methods: ['GET'], generic: false, file: 'account/src/http/avatar-file.js' });
   for (const [p, mod] of curio.API_ROUTES) add('/curio' + p, mod, 'atlas-core/src/curio/api' + p.slice(4) + '.js');

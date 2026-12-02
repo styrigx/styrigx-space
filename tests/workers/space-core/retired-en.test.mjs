@@ -22,7 +22,7 @@ import { makeAuthD1 } from '../_harness.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(__dirname, '../../..');
-const worker = (await import(REPO + '/workers/space-core/src/app.js')).default;
+const worker = (await import(REPO + '/workers/space-core/src/handler.js')).default;
 const { isRetiredEnPath, retiredEnSitePrefix, NOT_FOUND_PROBE_PATH } = await import(REPO + '/workers/space-core/src/gate.js');
 
 const CTX = { waitUntil() {} };

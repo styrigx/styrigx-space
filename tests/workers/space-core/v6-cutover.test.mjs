@@ -13,10 +13,10 @@ import { makeAuthD1 } from '../_harness.mjs';
 import { admitFor, whoOf } from '../_v6admit.mjs';
 
 const REPO = new URL('../../../', import.meta.url).pathname;
-const worker = (await import(REPO + 'workers/space-core/src/app.js')).default;
-const IA = await import(REPO + 'workers/space-core/src/core/identity-admit.js');
+const worker = (await import(REPO + 'workers/space-core/src/handler.js')).default;
+const IA = await import(REPO + 'workers/space-core/src/admit/identity-admit.js');
 const { SpaceVerifier } = await import(REPO + 'workers/space-core/src/rpc/space-verifier.js');
-const SA = await import(REPO + 'workers/space-core/src/api/space-audit.js');
+const SA = await import(REPO + 'workers/space-core/src/http/space-audit.js');
 
 const ctx = { waitUntil() {} };
 

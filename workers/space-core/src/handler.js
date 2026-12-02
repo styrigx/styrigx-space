@@ -3,11 +3,11 @@
  *
  * 承接 styrigx.com 整站（路由见 wrangler.toml）：/api/*、全部页面。
  * fetch 第一步剥掉入站请求里所有 x-styrigx-* 和 x-sgx-*（主站、子站回源、静态直通都剥）。
- * 客户端上下文（IP、cf 国家城市）从原请求取（core/forward.js clientContextOf），放进关口 context.data.clientContext。
+ * 客户端上下文（IP、cf 国家城市）从原请求取（forward.js clientContextOf），放进关口 context.data.clientContext。
  * 顺序：
  *   1. 主站静态直通（isMainStaticPassthrough：静态资源目录 MAIN_STATIC_PREFIXES 与根目录几张公开图），不验会话、不改响应
  *   2. 子站前缀（gate.js subsiteOf）的静态后缀 → 原样回源（只补 HSTS、nosniff）；/<站>/en/… 除外（交给子站关口判 404）
- *   3. POST /api/csp-report（core/csp-report.js）：Report-Only CSP 的违规报告，只记日志、204，不经关口、不存东西
+ *   3. POST /api/csp-report（csp-report.js）：Report-Only CSP 的违规报告，只记日志、204，不经关口、不存东西
  *   4. 子站前缀的页面：gate.js handleSubsite（子站关口）
  *   5. 主站其余路径：gate.js onRequest（主站关口：域名、会话、访问表 ROUTE_ACCESS、no-store），放行后交给 router.js route：
  *      转发表（账号路径经服务绑定 ACCOUNT 转给 styrigx-account，写客户端上下文头；账号的响应保留 X-SGX-Runtime: account）
@@ -28,8 +28,8 @@ import { onRequest as middleware, subsiteOf, handleSubsite, isStaticAsset as isS
 import { route, fromOrigin, makeContext } from './router.js';
 import { applyMainSiteHeaders, applySubsiteHeaders, applySubsiteStaticHeaders, applyBookReaderHeaders, isBookReaderPath } from './lib/security-headers.js';
 import { apiError } from './lib/http.js';
-import { stripRequest, clientContextOf } from './core/forward.js';
-import { isCspReportPath, handleCspReport } from './core/csp-report.js';
+import { stripRequest, clientContextOf } from './forward.js';
+import { isCspReportPath, handleCspReport } from './csp-report.js';
 
 /* 主站静态资源目录：内容带指纹或公开（css/js/字体/收藏图标），不含任何正文。
    2026-10-21 路由改成整站通配前这些路径不过 Worker；现在进来也原样回源，行为不变。 */
@@ -81,7 +81,7 @@ export default {
     if (sub && isSubsiteStaticAsset(url0.pathname) && !isRetiredEnPath(url0.pathname)) {
       return applySubsiteStaticHeaders(await fromOrigin(request, rawEnv));
     }
-    /* Report-Only CSP 的违规报告（core/csp-report.js）：只记日志、回 204、不存东西；不经主站关口（访客页面也会报），不用密钥 */
+    /* Report-Only CSP 的违规报告（csp-report.js）：只记日志、回 204、不存东西；不经主站关口（访客页面也会报），不用密钥 */
     if (!sub && isCspReportPath(url0)) return applyMainSiteHeaders(tagRuntime(await handleCspReport(request)));
     /* v6 P4（定稿 v5.2 §十三）：本 Worker 不再绑任何 Secrets Store 私密值（进站签发、SGX_SPACE_* 删除），env 原样用；
        分享链接 /s/<码>、/api/share 整套删除（§二第 19 行），/s/<码> 走主站关口当普通页面路径（Pages 回 404） */

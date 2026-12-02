@@ -4,14 +4,14 @@
  * - stripRequest(request)：网关 fetch 第一步，删掉入站请求里所有 x-styrigx-* 和 x-sgx-*（之后的主站、子站回源、静态直通、转发用的都是剥过的请求）
  * - clientContextOf(request)：客户端上下文（IP 用 lib/http.js clientIp() 读 CF-Connecting-IP，国家城市读 request.cf）
  * - forwardToService(svc, target, clientContext)：用 target（浏览器的请求，fetch 第一步已剥过头）构造一个新请求，
- *   再剥一次头、写客户端上下文头（core/lock-identity.js writeClientContext；v6 P4 起进站身份头删除），交给服务绑定 svc.fetch。
+ *   再剥一次头、写客户端上下文头（admit/lock-identity.js writeClientContext；v6 P4 起进站身份头删除），交给服务绑定 svc.fetch。
  *   URL、方法、正文、Cookie、Origin 原样（账号侧 isSameOrigin 在转发后仍成立）。出错原样抛给调用方（router.js forward 映射成 503 upstream）。
  *
  * 用户：只有 router.js forward()（router.js 转发表 FORWARDING → 服务绑定 ACCOUNT）。ai / status 不经这里：
- * api/ai.js 自己新建内部请求并写账号结论头（core/conclusion.js）；api/status.js 不写身份头。（P4-2 起 /api/search、/api/chat 退役。）
+ * http/ai.js 自己新建内部请求并写账号结论头（admit/conclusion.js）；http/status.js 不写身份头。（P4-2 起 /api/search、/api/chat 退役。）
  */
-import { clientIp } from '../lib/http.js';
-import { stripInternalHeaders, writeClientContext } from './lock-identity.js';
+import { clientIp } from './lib/http.js';
+import { stripInternalHeaders, writeClientContext } from './admit/lock-identity.js';
 
 /**
  * 剥掉入站请求里的内部头。没有要剥的 → 原对象；有 → 新 Request（cf 一并带上）。

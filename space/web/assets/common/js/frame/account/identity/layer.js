@@ -104,7 +104,7 @@ export function mountIdentityLayer(o) {
     if (e === 'permission' && j.need === 'root' && cmd) C.note(t('trySudo'), 'sudo ' + cmd);
   }
   function net() { C.err(t('network')); C.toCmd(); }
-  /** 命令里第一个只给站长的组（wheel、sudoers、<产品>-manage；同服务端 core/groups.js isGuardedGroup） @param {any} obj @returns {string} */
+  /** 命令里第一个只给站长的组（wheel、sudoers、<产品>-manage；同服务端 access/groups.js isGuardedGroup） @param {any} obj @returns {string} */
   function guardedOf(obj) {
     const gs = obj && Array.isArray(obj.groups) ? obj.groups : [];
     for (let i = 0; i < gs.length; i++) if (/^(?:wheel|sudoers|[a-z]+-manage)$/.test(String(gs[i]))) return String(gs[i]);

@@ -48,7 +48,7 @@
 
 ### 2.5 时长（Gray 2026-11-11 03:24 定稿）
 
-- styrigx（普通用户）层 **30 天滑动续期**。admit 只读；**只在剩余有效期低于一半时才续写，每会话每天至多一次**（`core/identity-session.js` `shouldRenew`）。
+- styrigx（普通用户）层 **30 天滑动续期**。admit 只读；**只在剩余有效期低于一半时才续写，每会话每天至多一次**（`identity/session.js` `shouldRenew`）。
 - root 层最长 **1 小时**；**前台空闲 15 分钟**弹回到 styrigx（Page Visibility：页面隐藏 / 锁屏时暂停计时；实现太重则放宽到 30 分钟）。
 - 救援会话 **15 分钟**，不续期。
 
@@ -63,7 +63,7 @@
 
 ### 2.7 epoch
 
-凭据、组、期限任何变更都让该用户 epoch +1，会话里存快照，严格相等才有效。**自己改密码 / 通行密钥时当前会话续命**（快照刷新，其他会话作废）；**root 替别人重置则该用户会话全部作废**（`core/users.js`）。
+凭据、组、期限任何变更都让该用户 epoch +1，会话里存快照，严格相等才有效。**自己改密码 / 通行密钥时当前会话续命**（快照刷新，其他会话作废）；**root 替别人重置则该用户会话全部作废**（`users/users.js`）。
 
 ### 2.8 恢复（救援，P3 实现）
 
@@ -121,10 +121,10 @@
 
 - 名片 `GET /api/profile` 真正公开（§五）：网关访问表与账号 `PUBLIC_API` 都列为 public，接口不再要任何会话；只回名片四项 + 头像版本号 + 时间。PUT 不变（站长 + root）。
 - `sudo <命令>`（§六）：除身份命令外，`command = { method, path, body? }` 可借 root 执行**账号 Worker 内**任何一条路由表里的接口（`api/sudo-route.js`，同进程直接调处理函数，这一次调用里 v6 结论是 root、`sudoBy` = 真正执行的人）。仍是每次验自己的凭据、不发票据、不压栈。拒绝：`/api/identity` 本身、`/api/account/keys` / `reset`（root 凭据，`root-creds`；sudo 不能动 root 的凭据，栈顶必须是 root）、`/api/account/session` / `reauth`（旧登录 / 复验票）。别的 Worker 的接口（站点核心、奇趣、日刻）不在账号 Worker，sudo 够不到（`not-here`）；它们和 `/api/account/grants`、`/proxy` 还只认旧会话，割接时接上 v6 后 sudo 才对它们生效。
-- 到期（§八）：到期满 **30 天**宽限期（`core/user-expiry.js` 的 `EXPIRED_USER_GRACE_MS`，定稿没给数，Hark 定）自动删除，删法同 userdel；永不删 root / styrigx。不加 Cron：styrigx-status 每日一轮（03:41 CST）经服务绑定 `JOB_ACCOUNT` 调 `AccountJanitor.purgeExpiredUsers`，另在 useradd 前懒清理一次。
+- 到期（§八）：到期满 **30 天**宽限期（`users/expiry.js` 的 `EXPIRED_USER_GRACE_MS`，定稿没给数，Hark 定）自动删除，删法同 userdel；永不删 root / styrigx。不加 Cron：styrigx-status 每日一轮（03:41 CST）经服务绑定 `JOB_ACCOUNT` 调 `AccountJanitor.purgeExpiredUsers`，另在 useradd 前懒清理一次。
 - userdel / 到期删除的用户行改留墓碑（`#deleted-<uid>`、禁用）：**uid 永不复用**，免得新用户继承旧 uid 下的头像 / 偏好等数据（数字健康 v6 P4 已删，定稿 v5.5 §八）；名字可再 useradd。
 - 审计（§十）：sudo 借 root 的每一条写 `sudo <方法> <路径> [action]`（uid = 真正执行的人）；root 改名片写 `profile set …`（sudo 借来的记执行人并标 `via sudo`）；到期删除写 `expire userdel <名>`（uid null）。
-- admit 先拒不认识的档，再做 root 快速放行（与 permits 第 0 步一致，`core/admit.js admitDecision`）。
+- admit 先拒不认识的档，再做 root 快速放行（与 permits 第 0 步一致，`access/admit.js admitDecision`）。
 
 ### 2.15 割接（2026-11-11）
 

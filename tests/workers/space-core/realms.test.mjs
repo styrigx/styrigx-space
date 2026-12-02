@@ -1,5 +1,5 @@
 /**
- * 凭证域配置（src/core/realms.js）钉死测试。v6 P4（定稿 v5.2 §十三）起进站签发删除：
+ * 凭证域配置（src/admit/realms.js）钉死测试。v6 P4（定稿 v5.2 §十三）起进站签发删除：
  * 三张锁屏票、签名钥匙对 SGX_SPACE_PRIVATE / PUBLIC、旧恢复钥匙 SGX_SPACE_RECOVERY_KEY、旧 pepper SGX_SPACE_PASSWORD_PEPPER、
  * 进站 cookie sgx-space-session、锁屏凭证（解锁密码 / 锁屏通行密钥）都从网关删掉；剩下的只有 realm='lock' 行标签和它的 D1 绑定。
  *
@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 
-import * as R from '../../../workers/space-core/src/core/realms.js';
+import * as R from '../../../workers/space-core/src/admit/realms.js';
 
 const { REALMS, REALM_LOCK } = R;
 const REPO = new URL('../../../', import.meta.url).pathname;

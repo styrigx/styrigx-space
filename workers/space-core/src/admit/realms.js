@@ -1,6 +1,6 @@
 /**
  * 网关 D1 的域描述（realm 列）。存储：D1 styrigx-space-core，只经 D1_SPACE。
- * 运行时读写的只有 AI 全站总闸（attempt_limit realm='ai'，core/ai-limit.js 自己的域描述）；REALM_LOCK 是 d1-state.js 认的默认域。
+ * 运行时读写的只有 AI 全站总闸（attempt_limit realm='ai'，limit/ai-limit.js 自己的域描述）；REALM_LOCK 是 d1-state.js 认的默认域。
  * 叶子模块：不 import 任何东西。
  */
 

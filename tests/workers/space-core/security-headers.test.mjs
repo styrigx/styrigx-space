@@ -22,7 +22,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(__dirname, '../../..');
 const SH = await import(REPO + '/workers/space-core/src/lib/security-headers.js');
 const { INLINE_SCRIPT_HASHES } = await import(REPO + '/workers/space-core/src/lib/csp-hashes.js');
-const worker = (await import(REPO + '/workers/space-core/src/app.js')).default;
+const worker = (await import(REPO + '/workers/space-core/src/handler.js')).default;
 const { parseHeaders, headersFor, matchPattern } = await import(REPO + '/space/scripts/lib/pages-headers.mjs');
 const gen = await import(REPO + '/space/scripts/gen/gen-csp.mjs');
 

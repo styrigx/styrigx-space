@@ -3,7 +3,7 @@
  * workers/account/src/lib/lock-identity.js（readClientContext，同一份白名单）。
  *
  * v6 P4（定稿 v5.2 §十三）起进站会话删除，锁屏身份头（X-Styrigx-Space-Session / By / Link-Id）不再写；只剩客户端上下文头，
- * 只用在 router.js 转发表里的路径（router.js forward → core/forward.js forwardToService）。
+ * 只用在 router.js 转发表里的路径（router.js forward → forward.js forwardToService）。
  * 头名大小写不敏感（Headers 会统一小写）；剥离外来同名头时按 INTERNAL_HEADER_PREFIX（小写）匹配前缀。
  *
  * - stripInternalHeaders(headers)：删掉所有 x-styrigx-* 和旧前缀 x-sgx-*（网关 fetch 第一步剥浏览器带来的；writeClientContext 写之前再剥一次）

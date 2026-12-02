@@ -14,8 +14,8 @@ import { makeAuthD1 } from '../_harness.mjs';
 import { admitFor } from '../_v6admit.mjs';
 
 const REPO = new URL('../../../', import.meta.url).pathname;
-const worker = (await import(REPO + 'workers/space-core/src/app.js')).default;
-const IA = await import(REPO + 'workers/space-core/src/core/identity-admit.js');
+const worker = (await import(REPO + 'workers/space-core/src/handler.js')).default;
+const IA = await import(REPO + 'workers/space-core/src/admit/identity-admit.js');
 const RA = await import(REPO + 'workers/account/src/access/route-access.js');
 
 const ctx = { waitUntil() {} };
@@ -116,7 +116,7 @@ test('/api/status（status-use 组）：纯 v6 styrigx 200，不在 status-use �
   assert.equal((await get('')).status, 401);
   assert.equal((await get('sgx-session=expired')).status, 401);
   /* 接口直接调（没有关口结论）：自己问 */
-  const S = await import(REPO + 'workers/space-core/src/api/status.js');
+  const S = await import(REPO + 'workers/space-core/src/http/status.js');
   const d = await S.onRequestGet({ request: new Request('https://styrigx.com/api/status', { headers: { Cookie: 'sgx-session=temp' } }), env, data: {} });
   assert.equal(d.status, 403);
 });

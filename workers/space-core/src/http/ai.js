@@ -5,12 +5,12 @@
  * 顺序：
  *   1. 只接受同源 POST（lib/http.js isSameOrigin）→ 否则 403 origin；别的方法 405 method（router 的 pickHandler）
  *   2. 要 v6 身份（ai 组，账号 Worker 判）→ 没有身份 401 unauthorized、不在组 403 forbidden；私密内容另看第 4 步
- *   3. AI 限流（core/ai-limit.js）：每 IP 每分钟 6 次 → 429 cooldown；全站总闸每分钟 60 次 → 429 busy（D1 出错也 busy）
+ *   3. AI 限流（limit/ai-limit.js）：每 IP 每分钟 6 次 → 429 cooldown；全站总闸每分钟 60 次 → 429 busy（D1 出错也 busy）
  *   4. 私密范围（aiConclusionHeaders，2c）：按 v6 身份——问账号 Worker POST /api/ai 的 action private（ROUTE_ACCESS = webmaster，permits() 判），
- *      够就写 X-Styrigx-Account-Session: 1（core/conclusion.js writeV6PrivateConclusion）；不够 / 没有 v6 会话 / 出错 → 不写 = 只给公开内容
+ *      够就写 X-Styrigx-Account-Session: 1（admit/conclusion.js writeV6PrivateConclusion）；不够 / 没有 v6 会话 / 出错 → 不写 = 只给公开内容
  *      （v6 P4 起旧账号会话的回退删了，定稿 v5.2 §十三）
  *   5. 转给 AI_SERVICE：新建的请求只带 Content-Type 和结论头，不转 cookie、不转浏览器的任何别的头（浏览器伪造的
- *      X-Styrigx-Account-* 在 app.js 第一步已剥掉，这里也不会带过去）；带上浏览器请求的 signal，断开时一起取消
+ *      X-Styrigx-Account-* 在 handler.js 第一步已剥掉，这里也不会带过去）；带上浏览器请求的 signal，断开时一起取消
  * 请求体最多 BODY_MAX 字节（超了 413 too-large；styrigx-ai 自己再校验 q / history）。
  * 网关这边的错误：403 origin · 401 unauthorized · 429 cooldown / busy · 413 too-large · 400 bad_request（读不出请求体）·
  *   503 upstream（没绑 AI_SERVICE）· 502 upstream（调 styrigx-ai 抛错）。
@@ -19,9 +19,9 @@
  *   要进门（否则 401）；不计 AI 限流（只读 KV，不调模型）；同样写结论头（aiConclusionHeaders；canChoose 跟它走，和 POST 的私密范围同一个结论）。
  *   POST 的 body.model 由 styrigx-ai 只在有账号结论头时采纳（没有账号结论头一律默认模型）。
  */
-import { v6Gate, v6AiPrivate } from '../core/identity-admit.js';
-import { stripAccountConclusion, writeV6PrivateConclusion } from '../core/conclusion.js';
-import { aiIpLimit, aiGlobalGate } from '../core/ai-limit.js';
+import { v6Gate, v6AiPrivate } from '../admit/identity-admit.js';
+import { stripAccountConclusion, writeV6PrivateConclusion } from '../admit/conclusion.js';
+import { aiIpLimit, aiGlobalGate } from '../limit/ai-limit.js';
 import { isSameOrigin, originDenied, apiError, NO_STORE } from '../lib/http.js';
 
 /**

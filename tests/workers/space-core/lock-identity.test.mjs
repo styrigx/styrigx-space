@@ -1,21 +1,21 @@
 /**
  * 网关写身份头的一侧（账号拆分 PR3，方案第 3 节）：
- * - src/core/lock-identity.js：头名常量、stripInternalHeaders、writeLockIdentity（只写白名单里的值）
+ * - src/admit/lock-identity.js：头名常量、stripInternalHeaders、writeLockIdentity（只写白名单里的值）
  * - 授权骨架 P2-1：有身份时额外写 X-Styrigx-Space-Session: 1（与 X-Styrigx-Space-Level 并存）；没身份不写；浏览器伪造的同名头剥掉
- * - src/app.js 第一步剥掉外来的 x-styrigx-* / x-sgx-legacy；账号路径（src/router.js 的 FORWARDING）门过了才经 ACCOUNT 转发，
+ * - src/handler.js 第一步剥掉外来的 x-styrigx-* / x-sgx-legacy；账号路径（src/router.js 的 FORWARDING）门过了才经 ACCOUNT 转发，
  *   身份头由网关按验过的进站会话写；ACCOUNT 没绑 / 出错 → 503 upstream（fail closed）。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import * as mod from '../../../workers/space-core/src/core/lock-identity.js';
+import * as mod from '../../../workers/space-core/src/admit/lock-identity.js';
 import {
   CLIENT_CONTEXT_HEADERS, INTERNAL_HEADER_PREFIX, stripInternalHeaders, writeClientContext,
-} from '../../../workers/space-core/src/core/lock-identity.js';
+} from '../../../workers/space-core/src/admit/lock-identity.js';
 import { FORWARDING, matchForwarding } from '../../../workers/space-core/src/router.js';
 import { v6Space } from '../_v6admit.mjs';
 import { authD1For, makeKV } from '../_harness.mjs';
 
-const worker = (await import('../../../workers/space-core/src/app.js')).default;
+const worker = (await import('../../../workers/space-core/src/handler.js')).default;
 const CTX = { waitUntil() {} };
 
 test('导出：客户端上下文头名 + stripInternalHeaders / writeClientContext（网关只写不读；v6 P4 起锁屏身份头随进站会话删除）', () => {

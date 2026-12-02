@@ -8,7 +8,7 @@
  *   （线上实测的匹配规则：不带 * 的规则遇到查询串不命中；多条命中取最具体的）决定这次请求走站点核心 Worker 还是直达 Pages。
  *   账号 Worker 账号拆分 PR3 起没有路由（读到有就照样挂上，测试会因此红），只经网关的服务绑定 ACCOUNT / ACCOUNT_VERIFIER 进来。
  *   这样「路由表漏了某种 URL」在本地也能复现，不再被 http-server + page.route 的 mock 掩盖。
- * - 网关 = 仓库里真实的 workers/space-core/src/app.js，env 只给正式网关绑的东西（D1_SPACE、站点变量；v6 P4 起没有任何 SGX_SPACE_* 钥匙）；
+ * - 网关 = 仓库里真实的 workers/space-core/src/handler.js，env 只给正式网关绑的东西（D1_SPACE、站点变量；v6 P4 起没有任何 SGX_SPACE_* 钥匙）；
  *   服务绑定 ACCOUNT / ACCOUNT_VERIFIER 接账号 Worker 命名入口的实现（workers/account/src/rpc/account-service.js serviceFetch /
  *   rpc/account-verifier.js checkAdmit / checkAuditRoot，AccountService / AccountVerifier 里跑的同一份代码）。
  *   账号 Worker 自己的账号密码 pepper 和库（tests/workers/account/_d1.mjs：account_* 表 + 云同步），
@@ -137,7 +137,7 @@ async function startEdge() {
   const accountRoutes = readRoutes(fs.readFileSync(path.join(REPO, 'workers/account/wrangler.toml'), 'utf8'));
   const allRoutes = routes.concat(accountRoutes);
   const OTHER_WORKER_ROUTES = OTHER_WORKER_TOMLS.flatMap((f) => readRoutes(fs.readFileSync(path.join(REPO, f), 'utf8')));
-  const gateway = (await mod('workers/space-core/src/app.js')).default;
+  const gateway = (await mod('workers/space-core/src/handler.js')).default;
   await mod('tests/workers/account/_cf-workers.mjs'); /* cloudflare:workers 替身，要在 import rpc/*.js 之前 */
   const accountEntry = { ...(await mod('workers/account/src/rpc/account-service.js')), ...(await mod('workers/account/src/rpc/account-verifier.js')) };
   const account = (await mod('workers/account/src/handler.js')).default; /* 默认 fetch：一律 404（只在 toml 里还有路由时用到） */

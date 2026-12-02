@@ -1,5 +1,5 @@
 /**
- * src/core/d1-state.js 与 D1 上的网关状态（2026-10-27 全部从 KV 搬来；网关不再绑定 KV，运行时不读 KV、没有回落）。
+ * src/d1-state.js 与 D1 上的网关状态（2026-10-27 全部从 KV 搬来；网关不再绑定 KV，运行时不读 KV、没有回落）。
  * - 迁移账本（migrations/）：空库从头跑完只剩 attempt_limit，与 workers/space-core/README.md「现状表」一致；0003、0004 只删表
  * - 代码不建表：表不存在 → 照常抛错（fail closed）
  * - 出错一律抛（D1 没绑）；网关只有锁屏域：只经 D1_SPACE，'account' / 'root' 一律 bad realm
@@ -12,8 +12,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { onAuthDb, realmOf, sweepExpired } from '../../../workers/space-core/src/core/d1-state.js';
-import { REALM_LOCK } from '../../../workers/space-core/src/core/realms.js';
+import { onAuthDb, realmOf, sweepExpired } from '../../../workers/space-core/src/d1-state.js';
+import { REALM_LOCK } from '../../../workers/space-core/src/admit/realms.js';
 import { makeAuthD1, forbiddenKV } from '../_harness.mjs';
 
 const MIG_DIR = new URL('../../../workers/space-core/migrations/', import.meta.url);
@@ -140,7 +140,7 @@ const stripComments = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'
 test('源码扫描：网关和 workers/space-core/src/lib/ 任何源码都不用 withSession（纪元 / 吊销 / challenge / 计数只读主库）', () => {
   const files = gatewaySources();
   assert.ok(files.length > 20, '扫到了网关源码：' + files.length);
-  assert.ok(files.some((f) => f.endsWith(path.join('core', 'd1-state.js'))), '扫到了 workers/space-core/src/core/d1-state.js');
+  assert.ok(files.some((f) => f.endsWith(path.join('src', 'd1-state.js'))), '扫到了 workers/space-core/src/d1-state.js');
   const bad = [];
   for (const f of files) {
     const src = readFileSync(f, 'utf8');

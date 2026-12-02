@@ -45,7 +45,7 @@ STYRIGX_DEFAULT_GROUPS = GROUPS
 
 ### 2.5 路由表写 product，组名由它推出
 
-`core/route-access.js` 的行写 `product`（和 `kind`），`R()` 推组名：`kind: 'read'` → 档 public、`private` = `<产品>-use`、`manage` = `<产品>-manage`；`kind: 'use'` → `<产品>-use`；`kind: 'manage'` → `<产品>-manage`。手写的档 / action 仍可覆盖，覆盖处写 `overrideWhy`（表自检兜住；目前只有 `POST /api/ai`）。单测断言推出的组都在 `GROUPS` 里，带 product 的行只用本产品的组。
+`access/route-access.js` 的行写 `product`（和 `kind`），`R()` 推组名：`kind: 'read'` → 档 public、`private` = `<产品>-use`、`manage` = `<产品>-manage`；`kind: 'use'` → `<产品>-use`；`kind: 'manage'` → `<产品>-manage`。手写的档 / action 仍可覆盖，覆盖处写 `overrideWhy`（表自检兜住；目前只有 `POST /api/ai`）。单测断言推出的组都在 `GROUPS` 里，带 product 的行只用本产品的组。
 
 ### 2.6 一个公用入口、一个公用过滤
 

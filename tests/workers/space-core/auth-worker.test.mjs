@@ -18,7 +18,7 @@ import { authD1For } from '../_harness.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(__dirname, '../../..');
-const worker = (await import(REPO + '/workers/space-core/src/app.js')).default;
+const worker = (await import(REPO + '/workers/space-core/src/handler.js')).default;
 const { routeKey, pickHandler } = await import(REPO + '/workers/space-core/src/router.js');
 const { API_ROUTES } = await import(REPO + '/workers/space-core/src/router.js');
 const pagesMw = await import(REPO + '/workers/space-core/src/gate.js');
@@ -42,7 +42,7 @@ function baseEnv() {
 const CTX = { waitUntil() {} };
 
 test('路由表与 src/api/*.js 一一对应（v6 P4：/api/share 与进站 / 锁屏接口随分享短链、进站签发删除）', () => {
-  const files = readdirSync(REPO + '/workers/space-core/src/api').filter(f => f.endsWith('.js')).map(f => '/api/' + f.slice(0, -3)).sort();
+  const files = readdirSync(REPO + '/workers/space-core/src/http').filter(f => f.endsWith('.js')).map(f => '/api/' + f.slice(0, -3)).sort();
   assert.deepEqual([...API_ROUTES.keys()].sort(), files);
   for (const gone of ['/api/share', '/api/space-auth', '/api/lock-now', '/api/lock-session-check', '/api/lock-password', '/api/lock-passkey', '/api/lock-reset', '/api/lock-reauth', '/api/lock-entry', '/api/lock-credentials', '/api/lock-all-devices']) {
     assert.ok(!files.includes(gone), gone);

@@ -79,8 +79,8 @@ test('进站 v3 L1：安全页（security.html / security.js）删了，旧地�
 
 test('v6 P4：网关的 /api/lock-now 接口随进站会话删除', () => {
   let gone = false;
-  try { readFileSync(join(root, 'workers/space-core/src/api/lock-now.js'), 'utf8'); } catch (e) { gone = true; }
-  assert.ok(gone, 'workers/space-core/src/api/lock-now.js 已删');
+  try { readFileSync(join(root, 'workers/space-core/src/http/lock-now.js'), 'utf8'); } catch (e) { gone = true; }
+  assert.ok(gone, 'workers/space-core/src/http/lock-now.js 已删');
 });
 
 test('lock.js：v5 S5 起没有锁屏界面；已解锁页面在 visibilitychange/focus/pageshow 时重查会话（自动回锁，节流）', () => {
