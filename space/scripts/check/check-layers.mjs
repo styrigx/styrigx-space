@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * @fileoverview 分层与骨架检查：前端分组与 space 骨架（规则 1–9、23–28，space/README.md「约定」「检查」），Worker 边界（规则 14–22，docs/architecture/overview.md §7）。
+ * @fileoverview 分层与骨架检查：前端分组与 UI 骨架（规则 1–9、23–28，space/README.md「约定」「检查」），Worker 边界（规则 14–22，docs/architecture/overview.md §7）。
  *
  * 每个相对 import 都解析成真实文件，再按目标文件所在目录判层（不再按文件名猜）。
  * 解析不到文件的相对 import 直接报错：以前这种情况记成 'unknown' 并且放行，
@@ -42,7 +42,7 @@
  * 17. 账号 Worker 的 workers/account/wrangler.toml 不许有路由：[[routes]] / [[env.*.routes]]、route = …、非空的 routes = [...]
  *     （[env.preview] 的 routes = [] 允许）；账号请求只经网关的服务绑定 ACCOUNT / ACCOUNT_VERIFIER 进来。
  *
- * Services 骨架防回退（骨架契约见 workers/README.md）：
+ * Core 模块的必需文件与防回退（骨架约定见 workers/README.md）：
  * 18. workers/** 下不许有 functions/ 或 _kernel/ 目录（Pages Functions 时代的旧目录，网关 2026-11-02 已全部并进 src/）
  * 19. 每个 Worker 的 wrangler.toml 顶层 main 必须是 "src/index.js"
  * 20. 每个 Worker 目录必须有 README.md
@@ -54,9 +54,9 @@
  *     （19–21 的 Worker 目录 = workers/ 下有 wrangler.toml 的子目录；workers/ 下每个子目录都得有 wrangler.toml，
  *     tests/space/ui/build/check-layers.test.mjs 核对。只管这四条，依赖方向不在这里查）
  *
- * space 骨架契约（space/README.md，《space 架构规范 v1.8》，2026-11-13）：
- * 23. Platform 不依赖 Products：Platform 的 JS / CSS / 模板不许 import、@import、partial、resources.Get、site.Data.<产品> 任何产品的东西
- * 24. Products 之间不互相引用（判的是被引用对象属于哪个产品）
+ * UI 骨架契约（space/README.md）：
+ * 23. Framework 不依赖 Product UI：Framework 的 JS / CSS / 模板不许 import、@import、partial、resources.Get、site.Data.<产品> 任何产品的东西
+ * 24. Product UI 之间不互相引用（判的是被引用对象属于哪个产品）
  * 25. 前端（space/web/assets/** 的 JS / CSS）不许引用 space/web/assets/ 以外的文件；相对引用必须解析到真实文件
  *     （规则 5 的扩展：规则 5 只管 assets/js/，迁移完 assets/js/ 后两条合一）
  * 26. 落点：space/web/{assets,layouts,data}、space/scripts 下每个文件必须在 ALLOWED_PLACES 里
@@ -439,7 +439,7 @@ export function checkFile(root, abs, srcOverride) {
 export const LEGACY_WORKER_DIRS = Object.freeze(['functions', '_kernel']);
 
 /**
- * 规则 18–21：Services 骨架防回退。
+ * 规则 18–21：Core 模块的必需文件与防回退。
  * @param {string} root 仓库根
  * @returns {string[]}
  */
@@ -488,7 +488,7 @@ export function checkWorkerSkeleton(root) {
 }
 
 
-/* ───────────── space 骨架契约（规则 23–28，space/README.md） ───────────── */
+/* ───────────── UI 骨架契约（规则 23–28，space/README.md） ───────────── */
 
 /* music：music 搬家第 3 步（2026-11-21，搬家设计稿 v1.1 3.1 第 2 条）升为第四个产品 / 子站；games：奇趣重组 PR 2（2026-11-22）第五个；
    book：书库（设计稿 space-tasks「2026-11-28 书库并入 space 设计稿-v1.0」第 2 个 PR）第六个 */
@@ -516,7 +516,7 @@ export const COMMON_LIB_RE = /^space\/web\/assets\/common\/js\/(?!frame\/)/;
 export const EXCEPTIONS_FILE = 'space/scripts/check/layers-exceptions.json';
 
 /**
- * 文件归谁：某个产品，或 platform；不在 space/web 下 → null。
+ * 文件归谁：某个产品，或 Framework（返回值 'platform'）；不在 space/web 下 → null。
  * @param {string} rel 仓库相对路径
  */
 export function ownerOf(rel) {
@@ -598,7 +598,7 @@ export function loadExceptions(root) {
 }
 
 /**
- * 23–27：space 骨架契约。
+ * 23–27：UI 骨架契约。
  * @param {string} root
  * @param {{files?: string[]}} [opts] files：参与落点检查的仓库相对路径（默认 git ls-files，失败就扫目录）
  * @returns {{files:number, errors:string[]}}
@@ -693,8 +693,8 @@ export function checkSpace(root, opts = {}) {
 
 function crossMsg(rule, where, from, to, what) {
   return rule === '23'
-    ? `${where}: Platform 不许依赖产品 ${to}（规则 23），发现 ${what}`
-    : `${where}: 产品 ${from} 不许引用产品 ${to}（规则 24），发现 ${what}`;
+    ? `${where}: Framework 不许依赖 Product UI ${to}（规则 23），发现 ${what}`
+    : `${where}: Product UI ${from} 不许引用 Product UI ${to}（规则 24），发现 ${what}`;
 }
 
 /** git 里的文件（仓库相对路径）；不是 git 仓库就扫目录 @param {string} root */
@@ -738,7 +738,7 @@ export function checkRepo(root, opts = {}) {
   let n = files.length;
   const space = opts.space ?? existsSync(join(root, 'space/README.md'));
   if (space) {
-    if (!existsSync(join(root, 'space/README.md'))) errors.push('space/README.md: 缺 space 骨架契约（规则 23–27 的依据）');
+    if (!existsSync(join(root, 'space/README.md'))) errors.push('space/README.md: 缺 UI 骨架契约（规则 23–27 的依据）');
     const r = checkSpace(root);
     errors.push(...r.errors);
     n += r.files;

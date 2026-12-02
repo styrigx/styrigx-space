@@ -205,7 +205,7 @@ test('音乐子站：部件都在；脚本 music-ui.js → music-core.js → mus
   assert.ok(!hasId(music, 'mu-denied'), 'v5 S3：没有「仅本人可见」卡');
   assert.equal((music.match(/class="mu-ic-lock"/g) || []).length, 1, '「播放整张」带锁标（只看模式）；播放条随页内播放删了');
   assert.match(music, /id="mu-app" class="hidden"/);
-  // 2026-11 第 7 步：共用核进 Platform（assets/common/js/music/，对外 /js/music/）
+  // 2026-11 第 7 步：共用核进 Framework（assets/common/js/music/，对外 /js/music/）
   assert.match(music, /resources\.Get "common\/js\/music\/music-core\.js" \| resources\.Copy "js\/music\/music-core\.js"/);
   /* 打磨 6.2：确认框、提示条、sudo / sudoTicket 在本站 music-ui.js（+ partials/music/common.html），不再加载奇趣的 curio.js */
   assert.ok(music.indexOf('js/curio.js') < 0, '不再加载 curio.js');
@@ -219,7 +219,7 @@ test('音乐子站：部件都在；脚本 music-ui.js → music-core.js → mus
   assert.match(musicBase, /errorf "合站：中文页 %s 的地址 %s 不在 \/music\/zh\/ 下/);
 });
 
-test('弹出播放器页（音乐第二步 2b；2026-11 第 7 步进 Platform；music 搬家第 3 步起 /music/player/、/music/zh/player/）：部件都在；脚本 music-core.js → music-player.js，不再借奇趣的 curio.js；不管上传 / 删除', () => {
+test('弹出播放器页（音乐第二步 2b；2026-11 第 7 步进 Framework；music 搬家第 3 步起 /music/player/、/music/zh/player/）：部件都在；脚本 music-core.js → music-player.js，不再借奇趣的 curio.js；不管上传 / 删除', () => {
   const player = read('space/web/layouts/common/player.html');
   assert.ok(!existsSync(path.join(REPO, 'space/web/layouts/curio/player.html')), '奇趣下没有播放器模板了');
   for (const f of ['music-player.md', 'music-player.zh.md']) assert.ok(!existsSync(path.join(REPO, 'space/web/content/curio', f)), '奇趣下没有 ' + f);
@@ -243,7 +243,7 @@ test('弹出播放器页（音乐第二步 2b；2026-11 第 7 步进 Platform；
   assert.match(player, /<dialog id="mp-more" class="sgx-qp mp-dlg mp-more"/);
   assert.equal((player.match(/class="mu-ic-lock"/g) || []).length, 2, '两颗播放键（播放页 + 歌词页小播放条）都带锁标（没进站 / 登录过期）');
   for (const id of ['mu-upload', 'mu-up-wrap', 'mu-album-del']) assert.ok(!hasId(player, id), '播放器不管理：' + id);
-  assert.doesNotMatch(player, /curio\/js\/|partial "curio\//, 'Platform 页不引产品的脚本 / partial（规则 23）');
+  assert.doesNotMatch(player, /curio\/js\/|partial "curio\//, 'Framework 页不引 Product UI 的脚本 / partial（规则 23）');
   const b = player.indexOf('js/music/music-core.js'), c = player.indexOf('js/music/music-player.js');
   assert.ok(b > 0 && b < c, '共用核在 music-player.js 之前');
   assert.match(player, /<script id="sgx-i18n-curioPlayer"/);

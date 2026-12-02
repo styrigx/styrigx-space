@@ -428,7 +428,7 @@ test('stripComments：字符串里的 // 和 /* 不当注释', () => {
   assert.equal(frontend.stripComments("x = '//'; // c"), "x = '//';     ");
 });
 
-/* ---------------- 规则 18–21：Services 骨架防回退 ---------------- */
+/* ---------------- 规则 18–21：Core 模块的必需文件与防回退 ---------------- */
 
 /** 一个合规的最小 Worker（wrangler.toml main = src/index.js、README.md、带 name 的 package.json） */
 const okWorker = (w) => ({
@@ -525,7 +525,7 @@ test('本仓库：workers/ 下每个子目录都有 wrangler.toml（规则 19–
   for (const d of dirs) assert.ok(existsSync(join(REPO, 'workers', d, 'wrangler.toml')), `workers/${d} 缺 wrangler.toml`);
 });
 
-/* ───────── 规则 23–27：space 骨架契约（space/README.md，规范 v1.8） ───────── */
+/* ───────── 规则 23–27：UI 骨架契约（space/README.md） ───────── */
 
 /** 带 space/README.md 和例外表的最小仓库 */
 function spaceFixture(files, { exceptions = [] } = {}) {
@@ -537,7 +537,7 @@ function spaceFixture(files, { exceptions = [] } = {}) {
 }
 const W = 'space/web/';
 
-test('check-layers 23/24：Platform 不依赖产品、产品之间不互相引用（JS、CSS、模板都查）；产品用 Platform 可以', () => {
+test('check-layers 23/24：Framework 不依赖 Product UI、Product UI 之间不互相引用（JS、CSS、模板都查）；Product UI 用 Framework 可以', () => {
   const root = spaceFixture({
     [W + 'assets/common/js/a.js']: "import { c } from '../../curio/js/c.js';",
     [W + 'assets/curio/js/c.js']: "import { a } from '../../common/js/a.js';\nimport { d } from '../../daymark/js/d.js';",
@@ -551,14 +551,14 @@ test('check-layers 23/24：Platform 不依赖产品、产品之间不互相引�
   try {
     const { errors } = layers.checkSpace(root, { files: [] });
     const want = [
-      [/assets\/common\/js\/a\.js: Platform 不许依赖产品 curio（规则 23）/],
-      [/assets\/curio\/js\/c\.js: 产品 curio 不许引用产品 daymark（规则 24）/],
-      [/assets\/blog\/css\/x\.css: 产品 blog 不许引用产品 curio（规则 24）/],
-      [/layouts\/index\.html:1: Platform 不许依赖产品 curio（规则 23）.*partial "curio\/x\.html"/],
-      [/layouts\/index\.html:1: Platform 不许依赖产品 daymark（规则 23）.*resources\.Get/],
-      [/layouts\/index\.html:1: Platform 不许依赖产品 blog（规则 23）.*site\.Data\.blog/],
-      [/partials\/common\/ok\.html:1: Platform 不许依赖产品 curio（规则 23）.*index site\.Data "curio"/],
-      [/partials\/curio\/x\.html:1: 产品 curio 不许引用产品 blog（规则 24）/],
+      [/assets\/common\/js\/a\.js: Framework 不许依赖 Product UI curio（规则 23）/],
+      [/assets\/curio\/js\/c\.js: Product UI curio 不许引用 Product UI daymark（规则 24）/],
+      [/assets\/blog\/css\/x\.css: Product UI blog 不许引用 Product UI curio（规则 24）/],
+      [/layouts\/index\.html:1: Framework 不许依赖 Product UI curio（规则 23）.*partial "curio\/x\.html"/],
+      [/layouts\/index\.html:1: Framework 不许依赖 Product UI daymark（规则 23）.*resources\.Get/],
+      [/layouts\/index\.html:1: Framework 不许依赖 Product UI blog（规则 23）.*site\.Data\.blog/],
+      [/partials\/common\/ok\.html:1: Framework 不许依赖 Product UI curio（规则 23）.*index site\.Data "curio"/],
+      [/partials\/curio\/x\.html:1: Product UI curio 不许引用 Product UI blog（规则 24）/],
     ];
     for (const [re] of want) assert.ok(errors.some((e) => re.test(e)), '缺：' + re + '\n' + errors.join('\n'));
     assert.equal(errors.length, want.length, errors.join('\n'));
