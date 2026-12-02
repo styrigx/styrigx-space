@@ -3,7 +3,7 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-OPS-002 |
-| 版本 | 1.4 |
+| 版本 | 1.5 |
 | 日期 | 2026-12-02 |
 | 状态 | 现行 |
 
@@ -43,7 +43,7 @@
 
 | 数据库 | 绑定（Worker） | 内容 |
 |---|---|---|
-| `styrigx-space-core` | `D1_SPACE`（space-core） | AI 全站总闸计数 `attempt_limit`。迁移表 `d1_migrations_core` |
+| `styrigx-janus` | `D1_SPACE`（space-core） | AI 全站总闸计数 `attempt_limit`。迁移表 `d1_migrations_core`（库改名时沿用，内部账本名不改） |
 | `styrigx-account` | `D1_ACCOUNT`（account） | `account_*` 表、`settings_sync` |
 | `styrigx-status` | `D1_UPTIME_MONITOR`、`D1_CLOUDFLARE_USAGE`（status） | `status_*` 表。迁移表 `d1_migrations_status` |
 | `styrigx-atlas-core` | `D1_FINDS`、`D1_GAMES`、`D1_MUSIC`、`D1_QUOTES`、`D1_BOOKS`（atlas-core，同一个库） | 收藏、游戏、音乐；句子、专题、`daily_pick`；书库 `book_items`、`book_progress`、`book_upload_sessions` |

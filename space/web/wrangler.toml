@@ -27,7 +27,7 @@ SGX_SITE = "space"
 [env.preview]
 # 预览 D1：Styrigx-Test 账号里的测试专用库 styrigx-test-preview（所有 Worker 的预览共用；绝不指向正式库）。
 # 绑定名同正式：D1_SPACE（站点核心）、D1_ACCOUNT（账号 Worker），同一个库两个名字，表名互不重叠；
-# 迁移账本就是各 Worker 的 migrations/，记录表各记各的（d1_migrations_core / d1_migrations_account）。
+# 迁移账本就是各 Worker 的 migrations/，记录表各记各的（d1_migrations_core / d1_migrations_account）。站点核心正式库 2026-12-02 改为 styrigx-janus，记录表名同样不改。
 [[env.preview.d1_databases]]
 binding = "D1_SPACE"
 database_name = "styrigx-test-preview"

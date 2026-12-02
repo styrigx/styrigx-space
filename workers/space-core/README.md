@@ -49,7 +49,7 @@
 | 服务 | `AI_SERVICE` | styrigx-ai |
 | 限流 | `AI_LIMITER` | 每 IP 每 60 秒 6 次 |
 | 限流 | `FIND_LIMITER` | 每 IP 每 60 秒 10 次 |
-| D1 | `D1_SPACE` | `styrigx-space-core` |
+| D1 | `D1_SPACE` | `styrigx-janus` |
 | 变量 | `SGX_ENV`、`SGX_SITE` | 值见 `wrangler.toml` `[vars]` |
 
 ## 钥匙
@@ -58,7 +58,7 @@
 
 ## 数据与迁移
 
-D1 `styrigx-space-core`，一个绑定 `D1_SPACE`，读写都经 `src/core/d1-state.js`（只有 `src/core/ai-limit.js` 用）（只读主库，不开 read replication / session API）。表只由迁移建，代码不建表（表不存在就照常报错）。迁移账本在 `migrations/`（见 `migrations/README.md`）：`0001_baseline.sql`、`0002_drop_tempkey.sql`、`0003_drop_legacy.sql`、`0004_drop_audit.sql`。
+D1 `styrigx-janus`（2026-12-02 由 `styrigx-space-core` 迁来），一个绑定 `D1_SPACE`，读写都经 `src/core/d1-state.js`（只有 `src/core/ai-limit.js` 用）（只读主库，不开 read replication / session API）。表只由迁移建，代码不建表（表不存在就照常报错）。迁移账本在 `migrations/`（见 `migrations/README.md`）：`0001_baseline.sql`、`0002_drop_tempkey.sql`、`0003_drop_legacy.sql`、`0004_drop_audit.sql`。
 
 ### 现状表
 
