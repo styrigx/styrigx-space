@@ -98,7 +98,7 @@ test('搜索 / 监测：KV_SEARCH_INDEX（P4-2b 起只在 ai）、D1_UPTIME_MONI
 test('预览统一用测试资源（2026-10-29）：站点核心 / 账号的预览 D1 都是 styrigx-test-preview，迁移记录表各不相同，CI 两套迁移都跑', () => {
   const TEST_D1 = '43a59672-58f2-451c-8a4c-6067f93b2e0b';
   const files = { 'space/web/wrangler.toml': 'workers/space-core/wrangler.toml', 'workers/account/wrangler.toml': null };
-  /* 每个文件预览块用到的迁移记录表（站点核心预览库记 d1_migrations_core；正式 2026-12-02 起是 d1_migrations_janus，预览库已有账本、0003 不可重放，所以不跟改） */
+  /* 每个文件预览块用到的迁移记录表（站点核心一份基线、记录表 d1_migrations_core，同正式；2026-12-02 库改名 styrigx-janus，记录表名不改） */
   const WANT_TABLES = { 'space/web/wrangler.toml': ['d1_migrations_core'], 'workers/account/wrangler.toml': ['d1_migrations_account'] };
   const tables = new Set();
   for (const [p, prodPath] of Object.entries(files)) {
@@ -121,10 +121,10 @@ test('预览统一用测试资源（2026-10-29）：站点核心 / 账号的预�
       assert.ok(!tables.has(t), p + '：迁移记录表 ' + t + ' 和别的 Worker 重了');
       tables.add(t);
     }
-    /* 正式块：不出现测试库。迁移记录表：账号（独立库 styrigx-account）不设；站点核心 d1_migrations_janus（命名稿二 0b） */
+    /* 正式块：不出现测试库。迁移记录表：账号（独立库 styrigx-account）不设；站点核心 d1_migrations_core（库名 2026-12-02 改 styrigx-janus，记录表名不改） */
     const prodTop = prod.split(/^\[env\.preview\]$/m)[0];
     assert.ok(!prodTop.includes(TEST_D1), p + '：正式不许指向测试库');
-    const wantProdTable = { 'space/web/wrangler.toml': 'd1_migrations_janus', 'workers/account/wrangler.toml': null }[p];
+    const wantProdTable = { 'space/web/wrangler.toml': 'd1_migrations_core', 'workers/account/wrangler.toml': null }[p];
     if (wantProdTable) assert.match(prodTop, new RegExp('^migrations_table = "' + wantProdTable + '"$', 'm'), p);
     else assert.doesNotMatch(prodTop, /^migrations_table = /m, p + '：正式不设 migrations_table');
   }
@@ -142,13 +142,13 @@ test('预览统一用测试资源（2026-10-29）：站点核心 / 账号的预�
   for (const t of tables) assert.ok(step.includes('FROM ' + t + ' '), 'CI 列出 ' + t);
 });
 
-test('站点核心 D1 = styrigx-janus（命名稿二 0b，记录表 d1_migrations_janus）、搜索索引 KV = styrigx-search，监测 D1 = 自己的 styrigx-status；搜索索引 KV 读写两边一起换；账号 D1 / KV 不动；旧库只剩脚本里的来源', () => {
+test('站点核心 D1 = styrigx-janus（命名稿二 0b，记录表沿用 d1_migrations_core）、搜索索引 KV = styrigx-search，监测 D1 = 自己的 styrigx-status；搜索索引 KV 读写两边一起换；账号 D1 / KV 不动；旧库只剩脚本里的来源', () => {
   const CORE_D1 = '00566475-b85f-4ea0-98f7-1a64372b45a5';
   const STATUS_D1 = 'ee1246de-2233-431a-8819-ba2931347a32';
   const CORE_KV = '4bcdb84f205541b9b6c8d230bc2b106f';
   const OLD_SPACE = /39d037fe-6ab3-410d-a090-4d7ce8d48d83|608cf3e27184481cbca2922950506d87|styrigx-space-gateway/;
   const top = (p) => code(read(p)).split(/^\[env\.preview\]$/m)[0];
-  const want = [['workers/space-core/wrangler.toml', 'D1_SPACE', 'styrigx-janus', CORE_D1, 'migrations', 'd1_migrations_janus'],
+  const want = [['workers/space-core/wrangler.toml', 'D1_SPACE', 'styrigx-janus', CORE_D1, 'migrations', 'd1_migrations_core'],
     ['workers/status/wrangler.toml', 'D1_UPTIME_MONITOR', 'styrigx-status', STATUS_D1, 'migrations', 'd1_migrations_status']];
   for (const [p, first, name, id, dir, table] of want) {
     const src = top(p);

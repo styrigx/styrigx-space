@@ -89,7 +89,7 @@ namespace_id = "2804"
 simple = { limit = 10, period = 60 }
 
 # ---- 数据绑定（正式 D1）----
-# D1 styrigx-janus（WNAM；2026-12-02 命名稿二 0b 由 styrigx-space-core 迁来，新库从迁移账本建表），一个绑定 D1_SPACE。读写的表只有 attempt_limit（AI 全站总闸），见 README.md「现状表」。
+# D1 styrigx-janus（WNAM；2026-12-02 命名稿二 0b 由 styrigx-space-core 迁来，新库从迁移账本建表；记录表名沿用 d1_migrations_core，不随库改名），一个绑定 D1_SPACE。读写的表只有 attempt_limit（AI 全站总闸），见 README.md「现状表」。
 # 表只由迁移建（migrations/ 是执行账本），代码不建表。deploy.yml 的 deploy-space-core 部署前跑：
 #   cd workers/space-core && wrangler d1 migrations apply D1_SPACE --remote
 # （token styrigx-space-core-deploy 有 D1 编辑）。只读主库：代码不开 read replication / withSession。不绑 KV。
@@ -98,4 +98,4 @@ binding = "D1_SPACE"
 database_name = "styrigx-janus"
 database_id = "00566475-b85f-4ea0-98f7-1a64372b45a5"
 migrations_dir = "migrations"
-migrations_table = "d1_migrations_janus"
+migrations_table = "d1_migrations_core"
