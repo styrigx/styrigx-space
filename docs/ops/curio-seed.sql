@@ -1,7 +1,7 @@
 -- 奇趣空库种子：6 个分类 + 20 条链接。
--- 用途：只给空库（本地开发 / 测试 / 重建）用，不要对线上库跑；不放 workers/atlas-core/migrations/（deploy.yml 会对线上库跑那个目录）。
--- 可重复执行：分类 INSERT OR IGNORE（按 id），链接按 url WHERE NOT EXISTS。结构要求：先跑 workers/atlas-core/migrations/ 全部迁移。
---   npx wrangler d1 execute styrigx-atlas-core --local --file docs/ops/curio-seed.sql
+-- 用途：只给空库（本地开发 / 测试 / 重建）用，不要对线上库跑；不放 workers/atlas/migrations/（deploy.yml 会对线上库跑那个目录）。
+-- 可重复执行：分类 INSERT OR IGNORE（按 id），链接按 url WHERE NOT EXISTS。结构要求：先跑 workers/atlas/migrations/ 全部迁移。
+--   npx wrangler d1 execute styrigx-atlas --local --file docs/ops/curio-seed.sql
 INSERT OR IGNORE INTO cats (id, name_zh, name_en, private, pos, created_at) VALUES (1, '我的主页', 'My profiles', 0, 0, 1792512000000);
 INSERT OR IGNORE INTO cats (id, name_zh, name_en, private, pos, created_at) VALUES (2, '我的项目', 'My projects', 0, 1, 1792512000000);
 INSERT OR IGNORE INTO cats (id, name_zh, name_en, private, pos, created_at) VALUES (3, 'AI 资讯与 Agent', 'AI News & Agents', 0, 2, 1792512000000);

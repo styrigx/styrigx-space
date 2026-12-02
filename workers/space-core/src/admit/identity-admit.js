@@ -152,7 +152,7 @@ export async function newSessionSignedIn(env, request) {
   return normalizeAdmit(r).allowed;
 }
 
-/* ---------------- D-3 a′：一次性 sudo 票核销（atlas-core → SpaceVerifier.sudoAdmit → 这里 → 账号 Worker） ---------------- */
+/* ---------------- D-3 a′：一次性 sudo 票核销（atlas → SpaceVerifier.sudoAdmit → 这里 → 账号 Worker） ---------------- */
 
 /** 票的写法（同账号 Worker identity/sudo-ticket.js SUDO_TICKET_RE） */
 const SUDO_TICKET_RE = /^[A-Za-z0-9_-]{43}$/;

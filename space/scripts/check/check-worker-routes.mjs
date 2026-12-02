@@ -14,7 +14,7 @@
  * 3. 路由不重复，只登记 styrigx.com（旧图志域名的 301 和接口 Worker 的旧路由已于 P4-3 PR-1 删除，别的域名一律报错）
  * 4. 子站（SUBSITES：styrigx.com/blog/ /curio/ /daymark/ /music/ /games/ /book/）必须登记的路径（含各站首页 + 查询串、RSS、站点地图）和各子站产物里的每个页面
  *    都归网关（页面公开，网关按路径前缀注入会话标记）
- * 5. 子站接口 Worker styrigx-atlas-core（workers/atlas-core/wrangler.toml；2026-11-14 由 curio-core、daymark-core 合并而来）：
+ * 5. 子站接口 Worker styrigx-atlas（workers/atlas/wrangler.toml；2026-11-14 由 curio-core、daymark-core 合并而来）：
  *    styrigx.com/curio/api/*、styrigx.com/daymark/api/*、styrigx.com/music/api/*（music 搬家设计稿 v1.0 第 2 步）、styrigx.com/games/api/*（奇趣重组 PR 1）、
  *    styrigx.com/book/api/*（书库）必须登记、归它，只许登记这五条；
  *    网关不得有更具体的规则抢走，
@@ -61,15 +61,15 @@ const SUBSITE_MUST = ['/blog/', '/blog/?utm=1', '/blog/post/x/', '/blog/post/x/?
   '/music/', '/music/?artist=1', '/music/zh/', '/music/player/', '/music/player/?album=1&t=0', '/music/zh/player/', '/music/sitemap.xml', '/music/sitemap.xml?a',
   /* 奇趣重组 PR 2：游戏子站页面；旧 /curio/games/、/curio/finds/ 留在上面（301 由 Pages _redirects 回，也要过网关） */
   '/games/', '/games/?game=1', '/games/zh/', '/games/zh/?game=1', '/games/sitemap.xml',
-  /* 书库页面（设计稿 space-tasks「2026-11-28 书库并入 space 设计稿-v1.0」第 2 个 PR）：书架、阅读器、上传；接口 /book/api/* 归 atlas-core（见 CORE_WORKERS） */
+  /* 书库页面（设计稿 space-tasks「2026-11-28 书库并入 space 设计稿-v1.0」第 2 个 PR）：书架、阅读器、上传；接口 /book/api/* 归 atlas（见 CORE_WORKERS） */
   '/book/', '/book/zh/', '/book/read/?id=x', '/book/zh/read/?id=x', '/book/admin/', '/book/zh/admin/', '/book/sitemap.xml'];
 /* 子站接口 Worker：必须登记的路由（每个站一条 /<站>/api/*）和归它的样例路径（主域名） */
 export const CORE_WORKERS = [
-  { name: 'atlas-core', label: '内容层接口 Worker（styrigx-atlas-core）', dir: 'workers/atlas-core', sites: ['curio', 'daymark', 'music', 'games', 'book'],
+  { name: 'atlas', label: '内容层接口 Worker（styrigx-atlas）', dir: 'workers/atlas', sites: ['curio', 'daymark', 'music', 'games', 'book'],
     samples: ['/curio/api/links', '/curio/api/icon?id=1', '/curio/api/import', '/curio/api/export', '/curio/api/preview?url=x',
-      /* 奇趣重组 PR 3 删掉了 /curio/api/items、/curio/api/movies、/curio/api/photo（地址仍落在 /curio/api/* 上、由 atlas-core 当表外路径回 401） */
+      /* 奇趣重组 PR 3 删掉了 /curio/api/items、/curio/api/movies、/curio/api/photo（地址仍落在 /curio/api/* 上、由 atlas 当表外路径回 401） */
       '/daymark/api/quotes', '/daymark/api/today', '/daymark/api/today?x=1', '/daymark/api/collections', '/daymark/api/days',
-      /* 音乐接口只在 /music/api/*（music 搬家第 4 步删掉旧 /curio/api/music*，那些地址落在 /curio/api/* 上、由 atlas-core 当表外路径回 401） */
+      /* 音乐接口只在 /music/api/*（music 搬家第 4 步删掉旧 /curio/api/music*，那些地址落在 /curio/api/* 上、由 atlas 当表外路径回 401） */
       '/music/api/music', '/music/api/music-upload?album=1&kind=track', '/music/api/music-play', '/music/api/music-stream?t=x&id=1', '/music/api/music-cover?album=1',
       /* 游戏接口（奇趣重组设计稿 v1.0 第三节 PR 1） */
       '/games/api/games', '/games/api/cover?id=1',
@@ -164,7 +164,7 @@ export function checkSplit(gateway, workers, gatewayApis, pagePaths) {
 }
 
 /**
- * 子站接口 Worker（合并 PR3；2026-11-14 起是 styrigx-atlas-core 一个）：它负责的每个站 styrigx.com/<站>/api/* 必须登记且归它；
+ * 子站接口 Worker（合并 PR3；2026-11-14 起是 styrigx-atlas 一个）：它负责的每个站 styrigx.com/<站>/api/* 必须登记且归它；
  * 只许登记这些站的接口前缀（不许写宽）；网关、别的接口 Worker 都不得抢它的路径；它也不得抢网关的接口、主站页面、子站页面、
  * 子站必须过网关的路径。
  * @param {string[]} gateway 网关的路由

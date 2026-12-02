@@ -35,7 +35,7 @@
 
 首页与状态页归 Framework 的判据：归 Product UI 的是某个具体产品的界面；首页是整站门面与外壳宿主，状态页是平台运维面，都是平台自有页面。
 
-2.6 **Core 内的角色**（角色不是层）：裁决（`account`：分档判定 `ROUTE_ACCESS` + `permits()`）、接入（`space-core`：整站入口与关口）、领域（`atlas-core`、`ai`、`proxy`、`status`）。见第 4 节「角色」列。
+2.6 **Core 内的角色**（角色不是层）：裁决（`account`：分档判定 `ROUTE_ACCESS` + `permits()`）、接入（`space-core`：整站入口与关口）、领域（`atlas`、`ai`、`proxy`、`status`）。见第 4 节「角色」列。
 
 2.7 **内核调用不是必选项**。完全不调内核 API 的只有两样：静态资源原样回源、客户端的表现状态（主题、语言、布局等外观偏好）。
 
@@ -43,7 +43,7 @@
 
 2.9 **存储纪律**：
 - 一张表、一个桶前缀、一个 KV 键前缀只有一个主人；别的模块要用，走主人的 API 或 RPC。
-- 同库同桶靠前缀分域：atlas-core 一库一桶五个产品，表前缀与桶前缀分域（如 `book_` 表、`book/` 键）；全站搜索索引 KV（站点核心不绑）由 ai、atlas-core、CI 按前缀分写：`site:<站>`、`ai:models`、`ai:recall:<站>`，一个前缀一个写入者。
+- 同库同桶靠前缀分域：atlas 一库一桶五个产品，表前缀与桶前缀分域（如 `book_` 表、`book/` 键）；全站搜索索引 KV（站点核心不绑）由 ai、atlas、CI 按前缀分写：`site:<站>`、`ai:models`、`ai:recall:<站>`，一个前缀一个写入者。
 - 结构只经 `migrations/` 建，已执行的迁移不改。
 - 接入角色只存自己的计数与限流：站点核心的 D1 只有 `attempt_limit`（AI 全站总闸），不碰业务数据。
 
@@ -72,11 +72,11 @@ styrigx-space-core（路由 styrigx.com/*，workers/space-core/src/handler.js）
              /api/geo、/api/space-audit → 本 Worker
 
 styrigx.com/<产品>/api/*（curio daymark music games book）
-  → styrigx-atlas-core；门经服务绑定 SPACE（SpaceVerifier.admit）→ 站点核心 → ACCOUNT_VERIFIER.admit
+  → styrigx-atlas；门经服务绑定 SPACE（SpaceVerifier.admit）→ 站点核心 → ACCOUNT_VERIFIER.admit
 proxy.styrigx.com → styrigx-proxy（自定义域名，不经站点核心）
 ```
 
-3.1 Cloudflare 按最具体的路由匹配：`styrigx.com/<产品>/api/*` 的五条归 `styrigx-atlas-core`（`workers/atlas-core/wrangler.toml`），其余 `styrigx.com/*` 都归站点核心。不带 `*` 的路由遇到查询串不命中，所以站点核心 MUST 使用整站通配路由（`space/scripts/lib/cf-routes.mjs` 按线上实测建模，`space/scripts/check/check-worker-routes.mjs` 在 CI 核对，部署后 `space/scripts/check/verify-core-routes.mjs` 只读核对）。
+3.1 Cloudflare 按最具体的路由匹配：`styrigx.com/<产品>/api/*` 的五条归 `styrigx-atlas`（`workers/atlas/wrangler.toml`），其余 `styrigx.com/*` 都归站点核心。不带 `*` 的路由遇到查询串不命中，所以站点核心 MUST 使用整站通配路由（`space/scripts/lib/cf-routes.mjs` 按线上实测建模，`space/scripts/check/check-worker-routes.mjs` 在 CI 核对，部署后 `space/scripts/check/verify-core-routes.mjs` 只读核对）。
 
 3.2 Pages 项目 `styrigx-space` 只放静态文件，生产环境 MUST NOT 持有任何变量、绑定或钥匙（`space/web/wrangler.toml` 只有给 passkey-e2e 预览的 `[env.preview]`）。
 
@@ -86,11 +86,11 @@ proxy.styrigx.com → styrigx-proxy（自定义域名，不经站点核心）
 
 | Worker | 角色 | 管什么 | 进入方式 |
 |---|---|---|---|
-| `styrigx-space-core` | 接入 | 整站入口：剥头、页面会话标记、访问表、接口路由与转发、AI 两档限流、关键词搜索转发、`/api/geo`、root 审计卡 `/api/space-audit`、安全响应头、CSP 报告；不签发身份、不绑私密值 | 路由 `styrigx.com/*`；命名入口 `SpaceVerifier`（atlas-core 的 `SPACE`） |
+| `styrigx-space-core` | 接入 | 整站入口：剥头、页面会话标记、访问表、接口路由与转发、AI 两档限流、关键词搜索转发、`/api/geo`、root 审计卡 `/api/space-audit`、安全响应头、CSP 报告；不签发身份、不绑私密值 | 路由 `styrigx.com/*`；命名入口 `SpaceVerifier`（atlas 的 `SPACE`） |
 | `styrigx-account` | 裁决 | 全站唯一身份签发者：用户、组、密码 / 通行密钥、会话与身份栈、救援、身份审计；设备会话、头像、个人资料、设置云同步；代理订阅管理转发；邮件提醒 | 服务绑定 `ACCOUNT`（`AccountService`）、`ACCOUNT_VERIFIER`（`AccountVerifier`）；`JOB_ACCOUNT`（`AccountJanitor`）、`ALERT`（`AccountAlert`） |
 | `styrigx-ai` | 领域 | 站内对话：召回（奇趣只读查询 + 今日一句 + Vectorize 语义 + 关键词）+ 模型流式回答；关键词搜索；语义索引同步 | 服务绑定 `AI_SERVICE`（space-core、status）、`JOB_AI`（status） |
 | `styrigx-status` | 领域 | 站点监测（每分钟）、Cloudflare 用量与额度、每小时任务（`JOB_ATLAS`、`JOB_AI`）、每日任务（`JOB_ACCOUNT` 删到期满 30 天的用户）、故障与任务失败交给 `ALERT` 发邮件 | 服务绑定 `STATUS`；Cron `* * * * *`、`41 * * * *` |
-| `styrigx-atlas-core` | 领域 | 内容接口：奇趣、音乐、游戏、日刻、书库的 `/<产品>/api/*`；全站搜索索引重建 | 路由 `styrigx.com/{curio,daymark,music,games,book}/api/*`；命名入口 `CurioReader` / `DaymarkReader`（ai）、`HourlyJob`（status） |
+| `styrigx-atlas` | 领域 | 内容接口：奇趣、音乐、游戏、日刻、书库的 `/<产品>/api/*`；全站搜索索引重建 | 路由 `styrigx.com/{curio,daymark,music,games,book}/api/*`；命名入口 `CurioReader` / `DaymarkReader`（ai）、`HourlyJob`（status） |
 | `styrigx-proxy` | 领域 | 规则集加速反代 + 代理订阅（`/s/<令牌>/<来源名>`，age 加密；管理只经命名入口 `ProxyAdmin`） | 自定义域名 `proxy.styrigx.com`；account 的 `PROXY` |
 
 资源名与 Secret 名见 SGX-OPS-002；每个 Worker 的细节见 `workers/<名字>/README.md`。
@@ -151,7 +151,7 @@ proxy.styrigx.com → styrigx-proxy（自定义域名，不经站点核心）
 
 账号 Worker 收到转发后自己从 `sgx-session` 判身份；`styrigx-status` 收到的请求不带身份头。
 
-8.3 RPC 下游（atlas-core）调 `SpaceVerifier`：`admit(cookie, method, pathname, { action })`（路由档，或读接口的 action `private` / `manage`，`workers/atlas-core/src/common/visibility.js`）、`sudoAdmit(cookie, ticket, method, pathname, { action })`（一次性 sudo 票核销）、`auditRoot(cookie, command, address)`（root 特权操作留痕）。三者都原样转给账号 Worker。
+8.3 RPC 下游（atlas）调 `SpaceVerifier`：`admit(cookie, method, pathname, { action })`（路由档，或读接口的 action `private` / `manage`，`workers/atlas/src/common/visibility.js`）、`sudoAdmit(cookie, ticket, method, pathname, { action })`（一次性 sudo 票核销）、`auditRoot(cookie, command, address)`（root 特权操作留痕）。三者都原样转给账号 Worker。
 
 ## 9. 一致性规则
 

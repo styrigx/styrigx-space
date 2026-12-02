@@ -311,7 +311,7 @@ test('Worker 名字（语言包化第二部分）：服务状态站名接口只�
   assert.ok(!existsSync(path.join(REPO, 'space/web/assets/common/js/lib/wb-view.js')), 'lib/wb-view.js 已删');
   assert.ok(!Object.keys(en.space).some((k) => k.startsWith('wb')) && !Object.keys(zh.space || {}).some((k) => k.startsWith('wb')), '字符串表里不留 wb*');
   /* 奇趣搜索索引的页签 / 类型标签：英文底 + 中文层，缺键回退英文 */
-  const { labels } = await import('../../../../workers/atlas-core/src/curio/search-index.js');
+  const { labels } = await import('../../../../workers/atlas/src/curio/search-index.js');
   assert.equal(labels('zh').status.done, '通关');
   assert.equal(labels('en').status.done, 'Finished');
   assert.equal(labels('zh').kinds, undefined, '设备类型标签随设备删了（奇趣重组 PR 3）');
@@ -320,11 +320,11 @@ test('Worker 名字（语言包化第二部分）：服务状态站名接口只�
 
 test('全仓不再按语言二选一写文案（语言包化第二部分）：没有 en ? / isEn ? 三元、没有 {zh: …} 文案对象（内容数据与语言路由除外，见白名单）', () => {
   /* 白名单（不是界面文案）：
-     - workers/atlas-core/src/curio/api：收藏的名字 / 简介是内容，库里本来就是 name_zh / name_en 两列（导入导出照列取；导入的「未归类」分类名两列都写）
-     - workers/atlas-core/src/daymark/search-index.js：按语言拼地址和索引 id（语言路由，不是文案）
+     - workers/atlas/src/curio/api：收藏的名字 / 简介是内容，库里本来就是 name_zh / name_en 两列（导入导出照列取；导入的「未归类」分类名两列都写）
+     - workers/atlas/src/daymark/search-index.js：按语言拼地址和索引 id（语言路由，不是文案）
      - workers/ai/src/model/prompt.js：AI 的系统提示词按语言各一份（提示词是给模型的，不是界面）
      - space/web/assets/common/js/ui/palette-scheme.js：调色板名 / 情绪描述（调色板数据，与 gen-palettes 同一份，另行整理） */
-  const ALLOW = /^(workers\/atlas-core\/src\/curio\/api\/|workers\/atlas-core\/src\/daymark\/search-index\.js$|workers\/ai\/src\/core\/prompt\.js$|space\/web\/assets\/common\/js\/ui\/palette-scheme\.js$)/;
+  const ALLOW = /^(workers\/atlas\/src\/curio\/api\/|workers\/atlas\/src\/daymark\/search-index\.js$|workers\/ai\/src\/model\/prompt\.js$|space\/web\/assets\/common\/js\/ui\/palette-scheme\.js$)/;
   const SKIP = /^(tests\/|dist\/)|\/vendor\/|\/public\/|\/node_modules\//;
   const TERN = /(?<![\w.$])(?:en|isEn|isZh|zh|ctx\.en|opts\.en)\s*\?(?![.?])/;
   const ZHOBJ = /\{\s*zh\s*:/;

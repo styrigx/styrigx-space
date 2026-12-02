@@ -9,15 +9,15 @@
 
 ## 1. 范围
 
-两个带数据的子站：页面在 `space/web/` 的 Hugo 站里，数据接口同在一个 Worker `styrigx-atlas-core`。两站结构相同，本文合并描述，差异分列；书库见 3.6、3.7。音乐（`/music/`）、游戏（`/games/`）两个子站的接口与档见 SGX-SPEC-004 和 `workers/atlas-core/README.md`。
+两个带数据的子站：页面在 `space/web/` 的 Hugo 站里，数据接口同在一个 Worker `styrigx-atlas`。两站结构相同，本文合并描述，差异分列；书库见 3.6、3.7。音乐（`/music/`）、游戏（`/games/`）两个子站的接口与档见 SGX-SPEC-004 和 `workers/atlas/README.md`。
 
 | | 奇趣 | 日刻 |
 |---|---|---|
 | 地址 | `https://styrigx.com/curio/`，中文 `/curio/zh/` | `https://styrigx.com/daymark/`，中文 `/daymark/zh/` |
-| 接口 | `styrigx.com/curio/api/*` → `styrigx-atlas-core` | `styrigx.com/daymark/api/*` → `styrigx-atlas-core` |
-| Worker 代码 | `workers/atlas-core/src/curio/` | `workers/atlas-core/src/daymark/` |
-| 数据 | D1 `styrigx-atlas-core`；R2 `styrigx-atlas-core`（两站共用） | D1 `styrigx-atlas-core`（两站共用） |
-| 测试 | `tests/curio/`、`tests/workers/atlas-core/curio*.test.mjs` | `tests/daymark/`、`tests/workers/atlas-core/daymark*.test.mjs` |
+| 接口 | `styrigx.com/curio/api/*` → `styrigx-atlas` | `styrigx.com/daymark/api/*` → `styrigx-atlas` |
+| Worker 代码 | `workers/atlas/src/curio/` | `workers/atlas/src/daymark/` |
+| 数据 | D1 `styrigx-atlas`；R2 `styrigx-atlas`（两站共用） | D1 `styrigx-atlas`（两站共用） |
+| 测试 | `tests/curio/`、`tests/workers/atlas/curio*.test.mjs` | `tests/daymark/`、`tests/workers/atlas/daymark*.test.mjs` |
 
 ## 2. 页面
 
@@ -35,7 +35,7 @@
 
 ## 3. 接口
 
-3.1 两站的接口各在 `workers/atlas-core/src/<站>/routes.js` 登记，与同目录 `api/` 一一对应（单测核对）；`_` 开头的是接口共用模块。
+3.1 两站的接口各在 `workers/atlas/src/<站>/routes.js` 登记，与同目录 `api/` 一一对应（单测核对）；`_` 开头的是接口共用模块。
 
 | 奇趣 `/curio/api/*` | 档 |
 |---|---|
@@ -52,13 +52,13 @@
 
 3.2 访问档：每站的 `src/<站>/routes.js` 有自己的 `ROUTE_ACCESS`（方法 + 路径精确匹配，`public` / `entry`；表里没有的一律 `entry`，fail closed；单测对整张表快照）。`entry` 的接口经服务绑定 `SPACE`（`SpaceVerifier.admit()`）问站点核心、由账号 Worker 按它的路由表与 `permits()` 判档：没有身份 401 `unauthorized`，档不够 403 `forbidden`。公开读不拒绝，只在要私密行 / `canManage` 时经公用 `src/common/visibility.js` 的 `visibility()` 分别问 action `private`（= `<产品>-use`）、`manage`（= `<产品>-manage`）（ADR-0007，历史）。每条路由的档见 SGX-SPEC-004。
 
-3.3 搜索索引：写接口成功后重建、每小时兜底（styrigx-status 的 41 分 Cron 经服务绑定 `JOB_ATLAS` 调 atlas-core 的 `HourlyJob`，先奇趣后日刻），写 KV `KV_SEARCH_INDEX` 的 `site:curio` / `site:daymark`（内容没变不写；私密条目标 `private`）。
+3.3 搜索索引：写接口成功后重建、每小时兜底（styrigx-status 的 41 分 Cron 经服务绑定 `JOB_ATLAS` 调 atlas 的 `HourlyJob`，先奇趣后日刻），写 KV `KV_SEARCH_INDEX` 的 `site:curio` / `site:daymark`（内容没变不写；私密条目标 `private`）。
 
-3.4 奇趣另有 RPC 入口 `CurioReader`（atlas-core `src/curio/rpc/reader.js`），给 `styrigx-ai` 做只读固定查询（专辑曲目），模型不写 SQL。日刻另有 `DaymarkReader`（atlas-core `src/rpc/daymark-reader.js`）：问句带「今天 + 日刻」时给 `styrigx-ai` 今日一句（只出公开句子，同 `GET /daymark/api/today`）。
+3.4 奇趣另有 RPC 入口 `CurioReader`（atlas `src/curio/rpc/reader.js`），给 `styrigx-ai` 做只读固定查询（专辑曲目），模型不写 SQL。日刻另有 `DaymarkReader`（atlas `src/rpc/daymark-reader.js`）：问句带「今天 + 日刻」时给 `styrigx-ai` 今日一句（只出公开句子，同 `GET /daymark/api/today`）。
 
 3.5 奇趣图片响应 `private, no-cache` + ETag + `Vary: Cookie`，304 排在会话与可见性检查之后。
 
-3.6 书库接口 `/book/api/*`（设计稿 space-tasks「2026-11-28 书库并入 space 设计稿-v1.0」；页面见 3.7）。同一个 Worker `styrigx-atlas-core`：代码 `workers/atlas-core/src/book/`（`app.js` 分流、`routes.js` 路由表与访问表、`api/` 一一对应），由 `src/app.js` 按前缀 `/book/api/` 交给 `book/app.js`（响应头 `X-Book-Runtime: worker`）。product `book`，组 `book-use` / `book-manage` 由账号 Worker 路由表按 product 推出。
+3.6 书库接口 `/book/api/*`（设计稿 space-tasks「2026-11-28 书库并入 space 设计稿-v1.0」；页面见 3.7）。同一个 Worker `styrigx-atlas`：代码 `workers/atlas/src/book/`（`app.js` 分流、`routes.js` 路由表与访问表、`api/` 一一对应），由 `src/app.js` 按前缀 `/book/api/` 交给 `book/app.js`（响应头 `X-Book-Runtime: worker`）。product `book`，组 `book-use` / `book-manage` 由账号 Worker 路由表按 product 推出。
 
 | 书库 `/book/api/*` | 鉴权 |
 |---|---|
@@ -67,7 +67,7 @@
 | `private/books`、`private/file`、`private/cover`、`private/me`、`private/progress`（GET / PUT） | `book-use`：全部书 + 阅读进度、按 id / key 取文件和封面、读写进度（PUT 另要同源） |
 | `admin/books`、`admin/book`（PUT / DELETE）、`admin/books/backfill-covers`、`admin/cover`、`admin/upload/init`、`part`、`complete`、`abort` | `book-manage` + 同源：管理列表、改信息 / 可见性 / 书单 / 封面、删一本（R2 文件和封面、进度一起）、补封面、上传封面、分片上传（单本 ≤ 500 MB；上传会话 `book_upload_sessions` 2 小时内有效，同一个 uploadId 可续传） |
 
-数据：D1 绑定 `D1_BOOKS`（库 `styrigx-atlas-core`，表 `book_items`、`book_progress`、`book_upload_sessions`，迁移 `0003_book`）；R2 绑定 `R2_BOOKS`（桶 `styrigx-atlas-core`，书文件 `book/files/<uuid>.epub|pdf`、封面 `book/covers/<uuid>.webp`）。书库不进全站搜索索引，没有每小时任务。测试：`tests/workers/atlas-core/book.test.mjs`（路由表、权限两档、私密 404、读接口、进度、管理）、`book-upload.test.mjs`（分片上传、续传、会话、补封面）。
+数据：D1 绑定 `D1_BOOKS`（库 `styrigx-atlas`，表 `book_items`、`book_progress`、`book_upload_sessions`，迁移 `0003_book`）；R2 绑定 `R2_BOOKS`（桶 `styrigx-atlas`，书文件 `book/files/<uuid>.epub|pdf`、封面 `book/covers/<uuid>.webp`）。书库不进全站搜索索引，没有每小时任务。测试：`tests/workers/atlas/book.test.mjs`（路由表、权限两档、私密 404、读接口、进度、管理）、`book-upload.test.mjs`（分片上传、续传、会话、补封面）。
 
 3.7 书库页面：子站 `https://styrigx.com/book/`，中文 `/book/zh/`，和其他子站同一个 Hugo 站、同一套共享外壳（顶栏、页脚、调色板、`lang-boot.js`、`ui-cookie-read.js`）；导航面板里是 06 书库。
 
@@ -84,14 +84,14 @@
 - 阅读器：EPUB 用 `<foliate-view>`，PDF 逐页画 canvas（只画看得见的前后两页，双指缩放）；上栏目录、书内搜索（EPUB）、设置（阅读模式、字号、页边距、行距；PDF 适应宽度 / 整页 / 自定义缩放），下栏进度条；正文左右三分之一翻页、中间显隐上下栏，← → 翻页。没有阅读器自己的主题：EPUB 正文底色 / 字色 / 链接色取共享外壳调色板当前值（调色板变了跟着变），PDF 页在深色调色板下反色。进度：localStorage `sgx-book-progress-<id>`，`book-use` 时 2 秒合并一次 `PUT private/progress {id, location, percent}`（EPUB 位置是 CFI、PDF 是页码），离开页面 keepalive 补发；打开时本地和接口取新的。设置存 `sgx-book-reader`。
 - 上传页：存储没接上（`status` 的 `storage_enabled: false`）显示「暂未开放」；没有 `book-manage` 只显示提示，页面上没有上传入口。选文件 / 拖放 → 本地校验和解析 → 每本一张卡填信息 → 10 MB 一片分片上传；单片网络错误自动重试，重试用完保留续传状态，「续传」从断开的那片接着传。
 - CSP：书架、上传页同其他子站（SGX-ARCH-001 10.3）。阅读器 `/book/read/`、`/book/zh/read/` 强制 `script-src 'self' <全站内联脚本哈希>`（不含 `blob:`、`unsafe-*`）：EPUB 章节在 `blob:` iframe 里、继承页面 CSP，书里的脚本不执行；其余指令是阅读器自己的 Report-Only（SGX-ARCH-001 10.4）。pdf.js 关掉 `isEvalSupported`，worker 是同源文件。e2e 的阅读器页面按部署产物的 `_headers` 补头（`tests/book/e2e/_harness.mjs`），`reader-csp.spec.mjs` 测页面零违规、章节脚本被拦。
-- 测试：`tests/book/*.test.mjs`（纯逻辑、页面接线、字符串表、外观继承、vendor 白名单、上传流程对真接口）进 `npm run test:sites`；e2e `tests/book/e2e/`（`deploy.yml` 的 `e2e-sites (book)`）：接口用 `page.route` 转给真的 atlas-core 书库代码（`tests/workers/atlas-core/_book-env.mjs` 的内存 D1 / R2），测空书架、访客看不到管理与上传、EPUB / PDF 打开与进度、断网后续传；视觉 `book-visual.spec.mjs` 只在有基线目录或 `SGX_SHOTS=1` 时截图，基线由 `update-snapshots.yml` 生成。
+- 测试：`tests/book/*.test.mjs`（纯逻辑、页面接线、字符串表、外观继承、vendor 白名单、上传流程对真接口）进 `npm run test:sites`；e2e `tests/book/e2e/`（`deploy.yml` 的 `e2e-sites (book)`）：接口用 `page.route` 转给真的 atlas 书库代码（`tests/workers/atlas/_book-env.mjs` 的内存 D1 / R2），测空书架、访客看不到管理与上传、EPUB / PDF 打开与进度、断网后续传；视觉 `book-visual.spec.mjs` 只在有基线目录或 `SGX_SHOTS=1` 时截图，基线由 `update-snapshots.yml` 生成。
 
 ## 4. 迁移
 
 4.1 迁移文件 `NNNN_snake_case.sql`，已上线的文件 MUST NOT 改名、重新编号或修改；只进不退，新迁移 MUST 兼容旧代码（部署回滚不回滚 D1）。
 
-4.2 迁移账本与现状表见 `workers/atlas-core/README.md`「数据与迁移」。首批种子在 `docs/ops/curio-seed.sql`、`docs/ops/daymark-seed.sql`，只给空库用，MUST NOT 放进 `migrations/`。
+4.2 迁移账本与现状表见 `workers/atlas/README.md`「数据与迁移」。首批种子在 `docs/ops/curio-seed.sql`、`docs/ops/daymark-seed.sql`，只给空库用，MUST NOT 放进 `migrations/`。
 
 ## 5. 部署
 
-由 `.github/workflows/deploy.yml` 的 `deploy-atlas-core` 部署，排在 `deploy-space-core` 之后（服务绑定 `SPACE` 要它先在）。见 SGX-OPS-001。
+由 `.github/workflows/deploy.yml` 的 `deploy-atlas` 部署，排在 `deploy-space-core` 之后（服务绑定 `SPACE` 要它先在）。见 SGX-OPS-001。

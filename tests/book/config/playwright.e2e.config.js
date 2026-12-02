@@ -1,6 +1,6 @@
 /* 书库 E2E（设计稿 space-tasks「2026-11-28 书库并入 space 设计稿-v1.0」第 2 个 PR）：对着生产构建 space/web/public（主站和各子站同一个 Hugo 站），
  * 起模拟 Pages 的静态服务器（space/scripts/blog/serve-static.mjs），书库在 /book/ 下，阅读器第三方库在 /book/vendor/。
- * 接口不连线上：spec 用 page.route 把 /book/api/* 转给真的 atlas-core 书库代码（tests/book/e2e/_harness.mjs，内存 D1 / R2）。
+ * 接口不连线上：spec 用 page.route 把 /book/api/* 转给真的 atlas 书库代码（tests/book/e2e/_harness.mjs，内存 D1 / R2）。
  * 设备：手机 412×915 / 360×800（isMobile + hasTouch），桌面 1440×900。
  * book-visual.spec.mjs 是视觉回归：只在基线目录 book-visual.spec.mjs-snapshots/ 存在或 SGX_SHOTS=1 时截图比对（基线只在 CI 生成：update-snapshots.yml），
  * 平时只跑同一用例里的布局断言。CI 见仓库根 .github/workflows/deploy.yml 的 e2e-sites (book)。

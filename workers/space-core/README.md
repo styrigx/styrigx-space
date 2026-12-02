@@ -31,13 +31,13 @@
 | 导出 | 文件 | 做什么 | 调用方 |
 |---|---|---|---|
 | `default` | `src/handler.js` | 请求总流程（见「职责」） | `styrigx.com/*` 路由 |
-| `SpaceVerifier` | `src/rpc/space-verifier.js` | `admit`、`sudoAdmit`、`auditRoot` 原样转给账号 Worker 的 `AccountVerifier` | styrigx-atlas-core（服务绑定 `SPACE`） |
+| `SpaceVerifier` | `src/rpc/space-verifier.js` | `admit`、`sudoAdmit`、`auditRoot` 原样转给账号 Worker 的 `AccountVerifier` | styrigx-atlas（服务绑定 `SPACE`） |
 
 ## 路由
 
 | pattern | 做什么 |
 |---|---|
-| `styrigx.com/*` | 整站一条通配。更具体的 `styrigx.com/<子站>/api/*` 归 styrigx-atlas-core（`../atlas-core/wrangler.toml`）。部署后 `space/scripts/check/verify-core-routes.mjs` 只读核对正好一条、归本 Worker |
+| `styrigx.com/*` | 整站一条通配。更具体的 `styrigx.com/<子站>/api/*` 归 styrigx-atlas（`../atlas/wrangler.toml`）。部署后 `space/scripts/check/verify-core-routes.mjs` 只读核对正好一条、归本 Worker |
 
 ## 绑定
 
@@ -68,4 +68,4 @@ D1 `styrigx-janus`（2026-12-02 由 `styrigx-space-core` 迁来），一个绑�
 
 ## 部署
 
-deploy.yml 的 `deploy-space-core`（token `STYRIGX_SPACE_CORE_DEPLOY`）：先 `wrangler d1 migrations apply D1_SPACE --remote`，查记录表 `d1_migrations_core` 四份迁移都在、`attempt_limit` 在、账本删掉的表都不在；再部署；部署后核对路由。顺序上 ai、监测、账号先于本 Worker，atlas-core 与 Pages 在后。冒烟失败时自动 `wrangler rollback` 到部署前的版本（`space/scripts/deploy/deploy-rollback.mjs`，只换代码，D1 和路由不回滚）。Pages 上没有后端代码，不能靠删路由回滚。
+deploy.yml 的 `deploy-space-core`（token `STYRIGX_SPACE_CORE_DEPLOY`）：先 `wrangler d1 migrations apply D1_SPACE --remote`，查记录表 `d1_migrations_core` 四份迁移都在、`attempt_limit` 在、账本删掉的表都不在；再部署；部署后核对路由。顺序上 ai、监测、账号先于本 Worker，atlas 与 Pages 在后。冒烟失败时自动 `wrangler rollback` 到部署前的版本（`space/scripts/deploy/deploy-rollback.mjs`，只换代码，D1 和路由不回滚）。Pages 上没有后端代码，不能靠删路由回滚。

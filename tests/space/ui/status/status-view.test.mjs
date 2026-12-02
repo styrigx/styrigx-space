@@ -252,7 +252,7 @@ test('unitList：正常数据 → 五个 up，延迟取各自最近一次检查�
   assert.equal(l.length, 5);
   assert.deepEqual(l.map((u) => u.state), ['up', 'up', 'up', 'up', 'up']);
   assert.deepEqual(l.map((u) => u.ms), [123, 45, 38, 61, 140]);
-  assert.equal(l[1].host, 'atlas-core');
+  assert.equal(l[1].host, 'atlas');
   const none = unitList(null, null);
   assert.deepEqual(none.map((u) => u.state), ['pending', 'pending', 'pending', 'pending', 'pending']);
   assert.deepEqual(none.map((u) => u.ms), [null, null, null, null, null]);

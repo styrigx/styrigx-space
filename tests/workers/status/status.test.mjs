@@ -67,7 +67,7 @@ test('地址：2 个公开（主站首页 + 规则集 healthz）+ 1 个服务绑
   assert.deepEqual(TARGETS.map((t) => t.site), ['space', 'proxy', 'ai', 'atlas', 'account']);
   assert.deepEqual(TARGETS.filter((t) => t.binding).map((t) => [t.site, t.binding, new URL(t.url).pathname]),
     [['ai', 'AI_SERVICE', '/healthz']]);
-  /* P4 R-07：atlas-core、account 走现有命名入口绑定的 ping()，不加绑定 */
+  /* P4 R-07：atlas、account 走现有命名入口绑定的 ping()，不加绑定 */
   assert.deepEqual(TARGETS.filter((t) => t.rpc).map((t) => [t.site, t.rpc]), [['atlas', 'JOB_ATLAS'], ['account', 'JOB_ACCOUNT']]);
   /* 公开地址都是 styrigx.com 的；服务绑定的主机名不是公网域名（只给绑定用） */
   for (const t of TARGETS.filter((x) => !x.rpc)) assert.equal(/styrigx\.com$/.test(new URL(t.url).host), !t.binding, t.site);

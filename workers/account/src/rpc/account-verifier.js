@@ -10,7 +10,7 @@
  *   在账号侧身份审计（account_user_audit）留一行。会话由这里重新判定（只认真 root 层，救援不算），调用方给的身份一概不认。
  * - auditList(cookieHeader, opts)：状态页审计卡（GET /api/space-audit，网关）读 v6 的 su / sudo 审计（定稿 v5.5 §四「恢复写入」、§十 审计条）。
  *   会话由这里重新判定（GET /api/space-audit 的路由档 root，救援不在白名单）；不够 → { ok:false }。
- * - sudoAdmit(cookieHeader, ticket, method, pathname, opts?)：D-3 a′ 一次性 sudo 票的核销（identity/sudo-ticket.js）。atlas-core 收到带
+ * - sudoAdmit(cookieHeader, ticket, method, pathname, opts?)：D-3 a′ 一次性 sudo 票的核销（identity/sudo-ticket.js）。atlas 收到带
  *   X-Sgx-Sudo 头的请求，经 space-core SpaceVerifier.sudoAdmit 转来；会话由这里重新判定（栈顶身份、sudoers 档、非救援），
  *   票对得上（同 uid、同会话、同方法、同路径、同 action、没过期）就作废并回 root 结论 { allowed, root:true, sudo:true, sudoBy }。
  *   凭据从不经这里（发票时已在 POST /api/identity sudo-grant 验过）。
@@ -161,7 +161,7 @@ export class AccountVerifier extends WorkerEntrypoint {
   }
 
   /**
-   * D-3 a′ 一次性 sudo 票核销（atlas-core → space-core → 这里）。
+   * D-3 a′ 一次性 sudo 票核销（atlas → space-core → 这里）。
    * @param {string} cookieHeader @param {string} ticket @param {string} method @param {string} pathname @param {{action?: string}} [opts]
    */
   async sudoAdmit(cookieHeader, ticket, method, pathname, opts) {

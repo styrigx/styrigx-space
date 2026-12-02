@@ -1,5 +1,5 @@
-// 书库分片上传流程（space/web/assets/book/js/upload-core.js）对着真的接口代码跑：atlas-core 书库（workers/atlas-core/src/book/）
-// + 内存 D1 / R2（tests/workers/atlas-core/_book-env.mjs），身份 keeper = 只有 book-manage。
+// 书库分片上传流程（space/web/assets/book/js/upload-core.js）对着真的接口代码跑：atlas 书库（workers/atlas/src/book/）
+// + 内存 D1 / R2（tests/workers/atlas/_book-env.mjs），身份 keeper = 只有 book-manage。
 // - EPUB、PDF 各一本：多片 + 封面 + 元数据入库；进度回调到 1
 // - 中途断网：同一片网络错误按次数重试后成功；重试用完 → networkOnly 失败、保留 uploadId / 已传分片，再调一次从断开那片续传（不重新 init、不重传已传的片）
 // - 会话没了（接口 403 upload-session-invalid）→ 自动从 init 重来一次；不是网络错误的失败清掉续传状态
@@ -7,7 +7,7 @@
 // 运行：node --test tests/book/upload-core.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { REPO, worker, bookSpace, makeD1, makeR2, ORIGIN, CTX } from '../workers/atlas-core/_book-env.mjs';
+import { REPO, worker, bookSpace, makeD1, makeR2, ORIGIN, CTX } from '../workers/atlas/_book-env.mjs';
 
 const U = await import(REPO + '/space/web/assets/book/js/upload-core.js');
 

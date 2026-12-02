@@ -19,11 +19,11 @@ const REPO = new URL('../../../', import.meta.url).pathname;
 const W = REPO + 'workers/';
 const gw = await import(W + 'space-core/src/router.js');
 const acc = await import(W + 'account/src/router.js');
-const curio = await import(W + 'atlas-core/src/curio/routes.js');
-const music = await import(W + 'atlas-core/src/music/routes.js');
-const games = await import(W + 'atlas-core/src/games/routes.js');
-const book = await import(W + 'atlas-core/src/book/routes.js');
-const daymark = await import(W + 'atlas-core/src/daymark/routes.js');
+const curio = await import(W + 'atlas/src/curio/routes.js');
+const music = await import(W + 'atlas/src/music/routes.js');
+const games = await import(W + 'atlas/src/games/routes.js');
+const book = await import(W + 'atlas/src/book/routes.js');
+const daymark = await import(W + 'atlas/src/daymark/routes.js');
 const proxy = await import(W + 'proxy/src/router.js');
 const ai = await import(W + 'ai/src/router.js');
 
@@ -39,14 +39,14 @@ function handled() {
   for (const [p, mod] of gw.API_ROUTES) add(p, mod, 'space-core/src/http' + p.slice(4) + '.js');
   for (const [p, mod] of acc.API_ROUTES) add(p, mod, 'account/src/http/' + (p.startsWith('/api/account/') ? 'account/' + p.slice(13) : p.slice(5)) + '.js');
   out.push({ host: RA.MAIN_HOST, path: '/avatar/:file', methods: ['GET'], generic: false, file: 'account/src/http/avatar-file.js' });
-  for (const [p, mod] of curio.API_ROUTES) add('/curio' + p, mod, 'atlas-core/src/curio/api' + p.slice(4) + '.js');
-  /* 音乐：/music/api/*（atlas-core/src/music/routes.js；handler 在 music/api/music*.js）；music 搬家第 4 步起旧 /curio/api/music* 不再挂 */
-  for (const [p, mod] of music.API_ROUTES) add('/music' + p, mod, 'atlas-core/src/curio/api' + p.slice(4) + '.js');
-  for (const [p, mod] of daymark.API_ROUTES) add('/daymark' + p, mod, 'atlas-core/src/daymark/api' + p.slice(4) + '.js');
-  /* 游戏：/games/api/*（奇趣重组 PR 1；atlas-core/src/games/routes.js，handler 在 games/api/，复用奇趣的数据层与照片规则） */
-  for (const [p, mod] of games.API_ROUTES) add('/games' + p, mod, 'atlas-core/src/games/api' + p.slice(4) + '.js');
-  /* 书库：/book/api/*（atlas-core/src/book/routes.js，handler 在 book/api/） */
-  for (const [p, mod] of book.API_ROUTES) add('/book' + p, mod, 'atlas-core/src/book/api' + p.slice(4) + '.js');
+  for (const [p, mod] of curio.API_ROUTES) add('/curio' + p, mod, 'atlas/src/curio/api' + p.slice(4) + '.js');
+  /* 音乐：/music/api/*（atlas/src/music/routes.js；handler 在 music/api/music*.js）；music 搬家第 4 步起旧 /curio/api/music* 不再挂 */
+  for (const [p, mod] of music.API_ROUTES) add('/music' + p, mod, 'atlas/src/curio/api' + p.slice(4) + '.js');
+  for (const [p, mod] of daymark.API_ROUTES) add('/daymark' + p, mod, 'atlas/src/daymark/api' + p.slice(4) + '.js');
+  /* 游戏：/games/api/*（奇趣重组 PR 1；atlas/src/games/routes.js，handler 在 games/api/，复用奇趣的数据层与照片规则） */
+  for (const [p, mod] of games.API_ROUTES) add('/games' + p, mod, 'atlas/src/games/api' + p.slice(4) + '.js');
+  /* 书库：/book/api/*（atlas/src/book/routes.js，handler 在 book/api/） */
+  for (const [p, mod] of book.API_ROUTES) add('/book' + p, mod, 'atlas/src/book/api' + p.slice(4) + '.js');
   return out;
 }
 
@@ -124,7 +124,7 @@ test('action：源码里出现的 action / op 都在表里；没写 action 用�
     assert.ok(r && r.actions, p + ' 要列 actions');
     for (const a of pick(f)) assert.ok(Object.prototype.hasOwnProperty.call(r.actions, a), p + ' 漏了 action ' + a);
   }
-  const musicSrc = readFileSync(W + 'atlas-core/src/curio/api/_music.js', 'utf8');
+  const musicSrc = readFileSync(W + 'atlas/src/curio/api/_music.js', 'utf8');
   for (const m of musicSrc.matchAll(/case '([a-z]+\.[a-z]+)'/g)) assert.ok(RA.levelOf('POST', '/music/api/music', { action: m[1] }), 'music ' + m[1]);
   assert.equal(RA.levelOf('POST', '/music/api/music', { action: 'album.del' }), 'root');
   assert.equal(RA.levelOf('POST', '/music/api/music', { action: 'track.del' }), 'music-manage');
@@ -261,7 +261,7 @@ test('music 搬家第 4 步：旧 /curio/api/music* 7 行删掉（不留别名�
   for (const m of ['GET /curio/api/music', 'POST /curio/api/music', 'GET /curio/api/music-cover', 'POST /curio/api/music-play', 'GET /curio/api/music-stream', 'HEAD /curio/api/music-stream', 'POST /curio/api/music-upload']) {
     const [method, path] = m.split(' ');
     assert.equal(RA.ruleOf(method, path), null, m);
-    assert.equal(RA.levelOf(method, path), null, m + '（不在表里 = admit 回 not-listed，atlas-core 一律 401）');
+    assert.equal(RA.levelOf(method, path), null, m + '（不在表里 = admit 回 not-listed，atlas 一律 401）');
   }
   const NEW = '/music/api/music';
   const news = RA.ROUTE_ACCESS.filter((r) => r.path.startsWith(NEW));
@@ -288,7 +288,7 @@ test('奇趣重组 PR 1：/games/api/* 5 行，product games 推出 games-use / 
   ]);
   for (const r of rows) {
     assert.equal(r.product, 'games', r.path);
-    assert.equal(r.worker, 'atlas-core', r.path);
+    assert.equal(r.worker, 'atlas', r.path);
     assert.equal(r.sudoTicket, undefined, '没有 root 档，不发票');
   }
   for (const p of ['/games/api/games', '/games/api/cover']) {
@@ -308,7 +308,7 @@ test('书库：/book/api/* 23 行，product book 推出 book-use / book-manage�
   assert.equal(rows.length, 23);
   for (const r of rows) {
     assert.equal(r.product, 'book', r.path);
-    assert.equal(r.worker, 'atlas-core', r.path);
+    assert.equal(r.worker, 'atlas', r.path);
     assert.equal(r.sudoTicket, undefined, '没有 root 档，不发票');
     if (r.path.startsWith('/book/api/private/')) assert.equal(r.level, 'book-use', r.method + ' ' + r.path);
     else if (r.path.startsWith('/book/api/admin/')) assert.equal(r.level, 'book-manage', r.method + ' ' + r.path);

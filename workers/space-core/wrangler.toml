@@ -30,7 +30,7 @@ head_sampling_rate = 1
 # - 通配后新增页面目录不会漏登记（fail closed）。静态资源（/css/ /js/ /fonts/ /fav/ /images/）也进 Worker，
 #   但在 src/app.js 第一步就原样回源，不验会话、不改响应。
 # - 子站（/blog/ /curio/ /daymark/ /music/ /games/ /book/）由本 Worker 按路径前缀验会话（src/gate.js 子站关口 handleSubsite）；
-#   更具体的 styrigx.com/<子站>/api/* 归接口 Worker styrigx-atlas-core（workers/atlas-core/wrangler.toml 登记），这里不登记。
+#   更具体的 styrigx.com/<子站>/api/* 归接口 Worker styrigx-atlas（workers/atlas/wrangler.toml 登记），这里不登记。
 # 注意：Pages 上已经没有后端代码，删掉路由 = 页面不验会话，不能靠删路由回滚；出问题时 revert 对应提交重新部署。
 # 部署后 deploy.yml 用 space/scripts/check/verify-core-routes.mjs 只读核对：styrigx.com/* 正好一条、归本 Worker，没有单独的短链路由。
 [[routes]]

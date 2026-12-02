@@ -1,5 +1,5 @@
 // 阅读器 /book/read/?id=：小 EPUB（foliate-js）和小 PDF（pdf.js，worker 在 /book/vendor/pdfjs/）都能打开、翻页；
-// 有 book-use 时进度 PUT 到 /book/api/private/progress（真的 atlas-core 书库代码，进度落进内存库），访客只记在本地。
+// 有 book-use 时进度 PUT 到 /book/api/private/progress（真的 atlas 书库代码，进度落进内存库），访客只记在本地。
 import { test, expect } from '@playwright/test';
 import { backend, routeBook, seedBook } from './_harness.mjs';
 import { tinyEpub, tinyPdf } from './_fixtures.mjs';

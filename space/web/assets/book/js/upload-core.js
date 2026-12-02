@@ -1,6 +1,6 @@
 /**
  * @fileoverview 分片上传（接口 /book/api/admin/upload/init → part → complete，取消 abort；book-manage + 同源）。
- * 只有流程，没有 DOM：上传页 upload-queue.js 调它；单测（tests/book/upload-core.test.mjs）拿真的接口代码（atlas-core 书库 + 内存 D1 / R2）
+ * 只有流程，没有 DOM：上传页 upload-queue.js 调它；单测（tests/book/upload-core.test.mjs）拿真的接口代码（atlas 书库 + 内存 D1 / R2）
  * 当 fetch 跑全流程，断网、续传、会话失效都在那里测。
  *
  * 一本书一次上传（item 上记着续传要的状态：uploadId、key、已传完的 parts）：

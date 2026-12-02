@@ -161,8 +161,8 @@ test('站点核心 D1 = styrigx-janus（命名稿二 0b，记录表沿用 d1_mig
   }
   /* 旧库 id 不再出现在任何绑定里 */
   for (const p of want.map((w) => w[0])) assert.doesNotMatch(code(read(p)), /6931d1da-3502-480d-b0bd-de1bc4829d1d|59bddcea-17cb-466a-90c9-16606d5b4b7e|31970da7-4b8f-4180-ad93-c170649188dc/, p);
-  /* 搜索索引 KV：读的 ai 和写的 atlas-core（奇趣 / 日刻）都在 KV styrigx-search（ID 4bcdb84f，2026-12-02 前叫 styrigx-space-core；只换一边会读写两个命名空间） */
-  for (const p of ['workers/ai/wrangler.toml', 'workers/atlas-core/wrangler.toml']) {
+  /* 搜索索引 KV：读的 ai 和写的 atlas（奇趣 / 日刻）都在 KV styrigx-search（ID 4bcdb84f，2026-12-02 前叫 styrigx-space-core；只换一边会读写两个命名空间） */
+  for (const p of ['workers/ai/wrangler.toml', 'workers/atlas/wrangler.toml']) {
     assert.equal(bindings(code(read(p))).KV_SEARCH_INDEX, CORE_KV, p);
     assert.doesNotMatch(code(read(p)), /bd1babcc3fe74d58994e254c74d34ced|608cf3e27184481cbca2922950506d87/, p);
   }

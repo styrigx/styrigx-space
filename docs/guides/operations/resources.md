@@ -11,7 +11,7 @@
 
 1.1 本表只列**名字**（资源名、绑定名、Secret 名），来源是各 `wrangler.toml`。资源 id、namespace id、Secrets Store id、token 值 MUST NOT 出现在文档里；需要时查对应的 `wrangler.toml` 或 Cloudflare 后台。
 
-1.2 命名约定：站点 = Pages 项目 + `<站>-core` Worker + 同名 D1（`styrigx-space` / `styrigx-space-core`；奇趣、日刻、音乐、游戏、书库共用 `styrigx-atlas-core`）。绑定名 = `<类型前缀>_<存放的内容>`（`D1_QUOTES`、`R2_PHOTOS`、`KV_SEARCH_INDEX`）。
+1.2 命名约定：站点 = Pages 项目 + `<站>-core` Worker + 同名 D1（`styrigx-space` / `styrigx-space-core`；奇趣、日刻、音乐、游戏、书库共用 `styrigx-atlas`）。绑定名 = `<类型前缀>_<存放的内容>`（`D1_QUOTES`、`R2_PHOTOS`、`KV_SEARCH_INDEX`）。
 
 1.3 预览 / 测试资源所有 Worker 只用一个 `styrigx-test-preview`（`tests/workers/space-core/preview-resources.test.mjs` 守卫）。它和预览 Pages 项目 `styrigx-space-test` 都在测试空间 Styrigx-Test，主空间 Styrigx 只放生产资源；测试跑满免费额度只影响测试空间。CI 预览侧只用测试空间的账号级 token `styrigx-test-ci-deploy`（GitHub secret `STYRIGX_TEST_CI_DEPLOY`）。
 
@@ -32,7 +32,7 @@
 | `styrigx-account` | 无路由；命名入口 `AccountService`、`AccountVerifier`、`AccountJanitor`、`AccountAlert` | —（每日到期用户清理由 status 经 `JOB_ACCOUNT` 调） |
 | `styrigx-ai` | 无路由；命名入口 `HourlyJob`；placement `gcp:us-east4` | —（语义索引同步由 status 经 `JOB_AI` 每小时调） |
 | `styrigx-status` | 无路由 | `* * * * *`（监测）、`41 * * * *`（用量、每小时任务；03:41 CST 那一轮加每日任务） |
-| `styrigx-atlas-core` | 路由 `styrigx.com/curio/api/*`、`styrigx.com/daymark/api/*`、`styrigx.com/music/api/*`、`styrigx.com/games/api/*`、`styrigx.com/book/api/*`；命名入口 `CurioReader`、`DaymarkReader`、`HourlyJob` | —（每小时由 status 经 `JOB_ATLAS` 调） |
+| `styrigx-atlas` | 路由 `styrigx.com/curio/api/*`、`styrigx.com/daymark/api/*`、`styrigx.com/music/api/*`、`styrigx.com/games/api/*`、`styrigx.com/book/api/*`；命名入口 `CurioReader`、`DaymarkReader`、`HourlyJob` | —（每小时由 status 经 `JOB_ATLAS` 调） |
 | `styrigx-proxy` | 自定义域名 `proxy.styrigx.com`；命名入口 `ProxyAdmin`、`ProxyRefresher` | `0 */6 * * *`（代理订阅刷新） |
 
 全部 Worker：`workers_dev = false`、`preview_urls = false`，开启 observability。
@@ -46,7 +46,7 @@
 | `styrigx-janus` | `D1_SPACE`（space-core） | AI 全站总闸计数 `attempt_limit`。迁移表 `d1_migrations_core`（库改名时沿用，内部账本名不改） |
 | `styrigx-account` | `D1_ACCOUNT`（account） | `account_*` 表、`settings_sync` |
 | `styrigx-status` | `D1_UPTIME_MONITOR`、`D1_CLOUDFLARE_USAGE`（status） | `status_*` 表。迁移表 `d1_migrations_status` |
-| `styrigx-atlas-core` | `D1_FINDS`、`D1_GAMES`、`D1_MUSIC`、`D1_QUOTES`、`D1_BOOKS`（atlas-core，同一个库） | 收藏、游戏、音乐；句子、专题、`daily_pick`；书库 `book_items`、`book_progress`、`book_upload_sessions` |
+| `styrigx-atlas` | `D1_FINDS`、`D1_GAMES`、`D1_MUSIC`、`D1_QUOTES`、`D1_BOOKS`（atlas，同一个库） | 收藏、游戏、音乐；句子、专题、`daily_pick`；书库 `book_items`、`book_progress`、`book_upload_sessions` |
 | `styrigx-proxy` | `D1_PROXY`（proxy） | 代理订阅：`meta`（公钥、令牌哈希与封存的令牌、UA）、`sources`（机场链接与节点密文、成品 age 密文）、`lock` |
 | `styrigx-test-preview` | 各 Worker 的 `env.preview` | 预览 / 测试共用（在测试空间 Styrigx-Test） |
 
@@ -54,14 +54,14 @@
 
 | 命名空间 | 绑定（Worker） | 内容 |
 |---|---|---|
-| `styrigx-search` | `KV_SEARCH_INDEX`（ai、atlas-core） | 搜索索引 `site:space`、`site:blog`、`site:curio`、`site:daymark`；模型登记 `ai:models`；语义同步状态 `ai:recall:<站>` |
+| `styrigx-search` | `KV_SEARCH_INDEX`（ai、atlas） | 搜索索引 `site:space`、`site:blog`、`site:curio`、`site:daymark`；模型登记 `ai:models`；语义同步状态 `ai:recall:<站>` |
 | `styrigx-account` | `KV_PROFILE`（account） | 只放公开数据：头像 `avatar:*`、个人资料 `profile` |
 
 ### 4.3 R2
 
 | 桶 | 绑定（Worker） | 内容 |
 |---|---|---|
-| `styrigx-atlas-core` | `R2_PHOTOS`、`R2_MUSIC`、`R2_BOOKS`（atlas-core，同一个桶） | 照片 `photos/`、音乐 `music/`、书库 `book/`（书文件 `book/files/`、封面 `book/covers/`）、书签导入备份 |
+| `styrigx-atlas` | `R2_PHOTOS`、`R2_MUSIC`、`R2_BOOKS`（atlas，同一个桶） | 照片 `photos/`、音乐 `music/`、书库 `book/`（书文件 `book/files/`、封面 `book/covers/`）、书签导入备份 |
 
 ### 4.4 其他
 
@@ -83,15 +83,15 @@
 | space-core | `STATUS` | `styrigx-status` |
 | space-core | `AI_SERVICE` | `styrigx-ai` |
 | status | `AI_SERVICE` | `styrigx-ai` |
-| ai | `CURIO` | `styrigx-atlas-core`（`CurioReader`） |
-| ai | `DAYMARK` | `styrigx-atlas-core`（`DaymarkReader`，R-35 今日一句） |
-| status | `JOB_ATLAS` | `styrigx-atlas-core`（`HourlyJob`） |
+| ai | `CURIO` | `styrigx-atlas`（`CurioReader`） |
+| ai | `DAYMARK` | `styrigx-atlas`（`DaymarkReader`，R-35 今日一句） |
+| status | `JOB_ATLAS` | `styrigx-atlas`（`HourlyJob`） |
 | status | `JOB_AI` | `styrigx-ai`（`HourlyJob`） |
 | status | `JOB_ACCOUNT` | `styrigx-account`（`AccountJanitor`） |
 | status | `ALERT` | `styrigx-account`（`AccountAlert`） |
 | account | `PROXY` | `styrigx-proxy`（`ProxyAdmin`） |
 | proxy | `SELF` | `styrigx-proxy`（`ProxyRefresher`） |
-| atlas-core | `SPACE` | `styrigx-space-core`（`SpaceVerifier`） |
+| atlas | `SPACE` | `styrigx-space-core`（`SpaceVerifier`） |
 
 ## 5. Secrets Store
 

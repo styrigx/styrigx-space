@@ -95,10 +95,10 @@ const grant = (env, tok, command, pw) => id(env, { action: 'sudo-grant', passwor
 const ck = (tok) => 'sgx-session=' + tok;
 const EXPORT = { method: 'GET', path: '/curio/api/export' };
 
-test('路由表：只有 atlas-core 的四条 root 接口（音乐搬家第 4 步起只剩 /music/api/music）标了 sudoTicket；sudo-grant 是 sudoers 档、不在救援白名单', () => {
+test('路由表：只有 atlas 的四条 root 接口（音乐搬家第 4 步起只剩 /music/api/music）标了 sudoTicket；sudo-grant 是 sudoers 档、不在救援白名单', () => {
   const marked = RA.ROUTE_ACCESS.filter((r) => r.sudoTicket).map((r) => r.method + ' ' + r.path).sort();
   assert.deepEqual(marked, ['DELETE /daymark/api/collections', 'GET /curio/api/export', 'POST /curio/api/import', 'POST /music/api/music']);
-  for (const r of RA.ROUTE_ACCESS.filter((x) => x.sudoTicket)) assert.equal(r.worker, 'atlas-core', r.path);
+  for (const r of RA.ROUTE_ACCESS.filter((x) => x.sudoTicket)) assert.equal(r.worker, 'atlas', r.path);
   assert.equal(RA.levelOf('POST', '/api/identity', { action: 'sudo-grant' }), 'sudoers');
   assert.equal(RA.rescueOf('POST', '/api/identity', { action: 'sudo-grant' }), false);
 });

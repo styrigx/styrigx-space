@@ -1,0 +1,88 @@
+# styrigx-atlas：内容层接口 Worker（CI 部署）。奇趣、音乐、游戏、日刻、书库的 /<产品>/api/*；职责、入口、绑定、表见 README.md。
+# 不开 workers.dev、不开预览地址。
+
+name = "styrigx-atlas"
+main = "src/index.js"
+compatibility_date = "2026-10-21"
+workers_dev = false
+preview_urls = false
+
+# 路由：本文件是本 Worker 路由的唯一登记处（space/scripts/check/check-worker-routes.mjs 核对）。五个产品各一条：
+[[routes]]
+pattern = "styrigx.com/curio/api/*"
+zone_name = "styrigx.com"
+
+[[routes]]
+pattern = "styrigx.com/daymark/api/*"
+zone_name = "styrigx.com"
+
+[[routes]]
+pattern = "styrigx.com/music/api/*"
+zone_name = "styrigx.com"
+
+[[routes]]
+pattern = "styrigx.com/games/api/*"
+zone_name = "styrigx.com"
+
+[[routes]]
+pattern = "styrigx.com/book/api/*"
+zone_name = "styrigx.com"
+
+[observability]
+enabled = true
+head_sampling_rate = 1
+
+# D1 styrigx-atlas（WNAM；命名稿二 0c 由旧库迁来）：五个绑定名指同一个库，各产品用自己的名字取；迁移配在 D1_FINDS 上（migrations/ 是执行账本，现状表见 README.md）。
+[[d1_databases]]
+binding = "D1_FINDS"
+database_name = "styrigx-atlas"
+database_id = "5d86b612-b1a4-4d96-bb61-8abd83c1ed0a"
+migrations_dir = "migrations"
+
+[[d1_databases]]
+binding = "D1_GAMES"
+database_name = "styrigx-atlas"
+database_id = "5d86b612-b1a4-4d96-bb61-8abd83c1ed0a"
+
+[[d1_databases]]
+binding = "D1_MUSIC"
+database_name = "styrigx-atlas"
+database_id = "5d86b612-b1a4-4d96-bb61-8abd83c1ed0a"
+
+[[d1_databases]]
+binding = "D1_QUOTES"
+database_name = "styrigx-atlas"
+database_id = "5d86b612-b1a4-4d96-bb61-8abd83c1ed0a"
+
+[[d1_databases]]
+binding = "D1_BOOKS"
+database_name = "styrigx-atlas"
+database_id = "5d86b612-b1a4-4d96-bb61-8abd83c1ed0a"
+
+# R2 styrigx-atlas（ENAM，0c 偏离见命名稿二实施记录；由旧桶迁来）：三个绑定名指同一个桶（键前缀 icons/、imports/、photos/game/、music/、book/）。
+[[r2_buckets]]
+binding = "R2_PHOTOS"
+bucket_name = "styrigx-atlas"
+
+[[r2_buckets]]
+binding = "R2_MUSIC"
+bucket_name = "styrigx-atlas"
+
+[[r2_buckets]]
+binding = "R2_BOOKS"
+bucket_name = "styrigx-atlas"
+
+# 门：站点核心的 SpaceVerifier（admit / sudoAdmit / auditRoot 原样转给账号 Worker）。
+[[services]]
+binding = "SPACE"
+service = "styrigx-space-core"
+entrypoint = "SpaceVerifier"
+
+# 全站搜索索引（KV styrigx-search；奇趣写 site:curio、日刻写 site:daymark）。
+[[kv_namespaces]]
+binding = "KV_SEARCH_INDEX"
+id = "4bcdb84f205541b9b6c8d230bc2b106f"
+
+# 不自带 Cron：每小时任务由 styrigx-status 经 JOB_ATLAS 调 HourlyJob。crons = [] 显式写空。
+[triggers]
+crons = []
