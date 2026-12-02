@@ -1,12 +1,12 @@
-# workers/：Services（Cloudflare Workers）骨架契约
+# workers/：Core 模块（Cloudflare Workers）骨架约定
 
-> 范围：`workers/` 下各 Worker 共用的骨架、依赖链、防回退规则与新增步骤；各 Worker 自己的路由、绑定、数据写在 `workers/<名字>/README.md`，系统分层写在 `docs/architecture/overview.md`；Platform 不在这里（见 `space/README.md`）。
+> 范围：`workers/`（Core 层，ADR-0008）下各 Worker 共用的推荐骨架、依赖纪律、防回退规则与新增步骤；各 Worker 自己的路由、绑定、数据写在 `workers/<名字>/README.md`，分层与术语写在 `docs/architecture/overview.md`；UI 不在这里（见 `space/README.md`）。
 > 依据：各 `workers/<名字>/` 的实际目录与 `wrangler.toml`；`space/scripts/check/check-layers.mjs`（规则 14–21）、`space/scripts/check/check-worker-routes.mjs`、`space/scripts/check/check-toml-reads.mjs`。
-> 对账：2026-12-01（#538）
+> 对账：2026-12-02（#546）
 
 ## 职责
 
-一个 Worker 一个子目录，目录名 = Cloudflare 上的 Worker 名去掉 `styrigx-` 前缀（`workers/space-core/` ↔ `styrigx-space-core`）。本文件是 Services 骨架的唯一出处：新 Worker 照它起步，大 Worker 照它对齐。
+一个 Worker 一个子目录，目录名 = Cloudflare 上的 Worker 名去掉 `styrigx-` 前缀（`workers/space-core/` ↔ `styrigx-space-core`）。每个 Worker 是 Core 里平级的独立模块，在 Core 内承担一个角色：裁决（`account`）、接入（`space-core`）、领域（`atlas-core`、`ai`、`proxy`、`status`），见 `docs/architecture/overview.md` 2.6。本文件是 Core 模块骨架约定的唯一出处，分两部分：**纪律**（必须守）与**推荐形状**（新模块照它起步，已有模块不强求对齐）。
 
 ## 目录结构
 
@@ -19,11 +19,13 @@
 | `atlas-core/` | `styrigx-atlas-core` | `index.js` / `app.js`（按 `/curio/api/*`、`/daymark/api/*`、`/music/api/*`、`/games/api/*`、`/book/api/*` 前缀分流）+ `rpc/`；各产品代码在 `src/<产品>/`（各自的 `routes.js`、`api/`，`_` 开头的是接口共用模块），共用件在 `src/common/`；`migrations/` |
 | `status/` | `styrigx-status` | `index.js` 与顶层模块（`monitor.js`、`quota.js`、`targets.js`、`usage.js`、`hourly.js`、`daily.js`、`alert.js`）；读 Secrets Store 不经 `secrets.js`；`migrations/` |
 
-小 Worker 什么时候按骨架对齐：要加第二个接口或第二个入口、要加关口或 RPC 类、单个文件大到要拆、或者要加 `migrations/` 的时候，顺手搬一次（同一个提交里只搬结构，不改行为）。在那之前不为对齐而搬。
+各 Worker 的现行摆法都有效：status 的 `index.js` + 顶层模块、atlas-core 的 `src/<产品>/` 都合约定。
 
 ## 约定
 
-### 骨架
+### 推荐骨架
+
+推荐形状，不是检查项：新 Worker 照它起步；CI 只核其中的必需文件（规则 18–21）。
 
 ```
 workers/<name>/
@@ -46,9 +48,14 @@ workers/<name>/
 ```
 
 - 同一个 Worker 里，一个概念只有一个文件。不同 Worker 里同名的 `lib/*.js` 必须同名同义（安全头、CSP 由 `space/scripts/gen/gen-csp.mjs` 生成或单测做同值核对）。
-- 单测在 `tests/workers/<name>/`。按骨架对齐的 Worker，单测 import `app.js`、`router.js`、`gate.js` 和 `api/ rpc/ core/ lib/` 里的文件，不 import `src/index.js`（入口只核对源码里的再导出，例如 `tests/workers/space-core/verifier.test.mjs`）；逻辑在 `index.js` 或顶层文件的小 Worker，单测直接 import 它们。`rpc/` 里的类 import 了 `cloudflare:workers`，单测先装替身 `tests/workers/account/_cf-workers.mjs`。
+- 单测在 `tests/workers/<name>/`。按推荐骨架摆的 Worker，单测 import `app.js`、`router.js`、`gate.js` 和 `api/ rpc/ core/ lib/` 里的文件，不 import `src/index.js`（入口只核对源码里的再导出，例如 `tests/workers/space-core/verifier.test.mjs`）；逻辑在 `index.js` 或顶层文件的小 Worker，单测直接 import 它们。`rpc/` 里的类 import 了 `cloudflare:workers`，单测先装替身 `tests/workers/account/_cf-workers.mjs`。
 
-### 依赖链
+### 依赖纪律
+
+两条纪律：
+
+1. **禁止跨 Worker import**：只 import 自己目录下的文件（规则 14、15，CI 拦）。
+2. **Worker 内单向依赖**：沿下面的链往右，不许往左（靠评审守，不进 CI）。
 
 ```
 index.js → app.js / rpc/* → router.js → gate.js → api/ → core/ → lib/
@@ -60,7 +67,7 @@ index.js → app.js / rpc/* → router.js → gate.js → api/ → core/ → lib
 - 服务绑定：`api/` 可以经 `core/` 调，也可以直接用 `env` 上的绑定。站点核心 `api/ai.js`、`api/status.js` 直接调 `AI_SERVICE` / `STATUS`；`ACCOUNT_VERIFIER` 经 `core/identity-admit.js`（`api/space-audit.js` 直接调 `auditList`）；`ACCOUNT` 由 `router.js` 经 `core/forward.js` 转发。
 - `gate.js` 是粗粒度的门（有没有会话、哪些路径公开）；handler 里可以再验。
 - 同层的横向 import：没有。
-- 依赖方向不进 CI（`check-layers.mjs` 不查 Worker 内部的方向），靠评审守住。
+- 第 2 条不进 CI（`check-layers.mjs` 不查 Worker 内部的方向），靠评审守住；目录形状也不进 CI。
 
 ### 新增 Worker
 

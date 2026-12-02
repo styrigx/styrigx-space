@@ -3,8 +3,8 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-ARCH-002 |
-| 版本 | 2.4 |
-| 日期 | 2026-12-01 |
+| 版本 | 2.5 |
+| 日期 | 2026-12-02 |
 | 状态 | 现行 |
 | 取代 | 根目录 `STRUCTURE.md` |
 
@@ -53,12 +53,12 @@ space/web/
 ├─ wrangler.toml      Pages 项目配置（生产无变量；preview 环境只给 passkey-e2e）
 ├─ archetypes/        hugo new 的模板（blog.md）
 ├─ content/           主站英文在根、中文在 zh/；子站在 blog/ curio/ daymark/ music/ games/ book/；标签页 tags/
-├─ layouts/           _default/ 主站；common/ Platform 页面模板（共用播放器页）；blog/ curio/ daymark/ music/ games/ book/ 子站；partials/common/ Platform 片段，partials/<站>/ 子站片段（book 没有）
+├─ layouts/           _default/ 主站；common/ Framework 页面模板（共用播放器页）；blog/ curio/ daymark/ music/ games/ book/ 子站；partials/common/ Framework 片段，partials/<站>/ 子站片段（book 没有）
 ├─ assets/
-│  ├─ common/         Platform：css/（input.css、tw-input.css 源；main.css、tokens.css、frame.css 生成）、js/（库按功能分组，外壳在 frame/ 下；见 space/README.md「`assets/common/js/` 分组」）
+│  ├─ common/         Framework：css/（input.css、tw-input.css 源；main.css、tokens.css、frame.css 生成）、js/（库按功能分组，外壳在 frame/ 下；见 space/README.md「`assets/common/js/` 分组」）
 │  └─ blog/ curio/ daymark/ music/ games/ book/   子站的 css/ 与 js/（发布路径 /<站>/css/…、/<站>/js/…）
 ├─ static/            原样复制：字体、_redirects、_headers、robots.txt、_worker.js；static/<站>/ 子站静态文件（blog/ curio/ daymark/ book/）
-├─ data/              common/ Platform 数据（i18n、frame/i18n、调色板、导航、版本号……；nav.json、palette-list.json 等生成）；curio/ daymark/ music/ games/ book/ 各产品数据
+├─ data/              common/ Framework 数据（i18n、frame/i18n、调色板、导航、版本号……；nav.json、palette-list.json 等生成）；curio/ daymark/ music/ games/ book/ 各产品数据
 ├─ i18n/              Hugo 字符串表（博客用）
 └─ public/            构建产物，不进仓库
 ```

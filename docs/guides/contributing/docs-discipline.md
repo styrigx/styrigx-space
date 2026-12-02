@@ -7,8 +7,8 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-CON-003 |
-| 版本 | 1.4 |
-| 日期 | 2026-12-01 |
+| 版本 | 1.5 |
+| 日期 | 2026-12-02 |
 | 状态 | 现行 |
 
 ## 范围
@@ -46,7 +46,7 @@
 | 账本 | 只追加、不改写的记录 | `docs/decisions/`、各 `migrations/`、`docs/archive/` |
 | 项目介绍 | 仓库门面：网站是什么、有哪些站、怎么跑起来 | 仓库根 `README.md` / `README.en.md` |
 
-一个事实只写在一处，别处只链接：Worker 的绑定、表、路由只在该 Worker 的 README；Services 骨架只在 `workers/README.md`、Platform 骨架只在 `space/README.md`；系统分层只在 `docs/architecture/overview.md`；目录划分只在上一级 README。
+一个事实只写在一处，别处只链接：Worker 的绑定、表、路由只在该 Worker 的 README；Core 模块骨架只在 `workers/README.md`、UI 骨架只在 `space/README.md`；系统分层与术语只在 `docs/architecture/overview.md`；目录划分只在上一级 README。
 
 ## 5. 哪些目录有 README
 

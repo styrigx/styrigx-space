@@ -30,7 +30,7 @@
 
 | 编号 | 文档 | 类型 | 内容 |
 |---|---|---|---|
-| SGX-ARCH-001 | [`architecture/overview.md`](architecture/overview.md) | 规范 | 系统总览：请求路径、Worker 分工、依赖规则（前端分层见 `space/README.md`） |
+| SGX-ARCH-001 | [`architecture/overview.md`](architecture/overview.md) | 规范 | 系统总览：分层与术语、请求路径、Worker 分工、依赖规则（前端分层见 `space/README.md`） |
 | SGX-ARCH-002 | [`architecture/repo-structure.md`](architecture/repo-structure.md) | 参考 | 仓库顶层结构（`space/` 内部见 `space/README.md`） |
 | SGX-ARCH-010 | [`architecture/space.md`](architecture/space.md) | 参考 | 主站：首页、状态页、外壳组件 |
 | SGX-ARCH-011 | [`architecture/blog.md`](architecture/blog.md) | 参考 | 博客子站 |
@@ -46,6 +46,7 @@
 | ADR-0005 | [`decisions/ADR-0005-terminal-entry-v5.md`](decisions/ADR-0005-terminal-entry-v5.md) | 决策 | v5 终端与进站：一个终端、唯一入口 `sudo styrigx`、三处上锁、提示符按 by |
 | ADR-0006 | [`decisions/ADR-0006-identity-v6.md`](decisions/ADR-0006-identity-v6.md) | 决策 | v6 身份统一：account worker 唯一签发者、root / 普通用户、权限 = 组、服务端身份栈 |
 | ADR-0007 | [`decisions/ADR-0007-groups-use-manage.md`](decisions/ADR-0007-groups-use-manage.md) | 决策 | v6 组权限重设计 v1.1：三类权限、产品组 `<产品>-use` / `<产品>-manage`、路由表写 product 推组名、私密行给 use、`canManage` |
+| ADR-0008 | [`decisions/ADR-0008-layers-and-terms.md`](decisions/ADR-0008-layers-and-terms.md) | 决策 | 分层与术语：Platform 指整站，UI 分 Framework / Product UI，Core 是一个统一层，骨架留纪律、放形状 |
 | SGX-DOC-001 | [`guides/glossary.md`](guides/glossary.md) | 参考 | 术语表 |
 | SGX-CON-001 | [`guides/contributing/pr-and-commits.md`](guides/contributing/pr-and-commits.md) | 规范 | 分支、提交、PR、合并 |
 | SGX-CON-002 | [`guides/contributing/blog-writing.md`](guides/contributing/blog-writing.md) | 规范 | 写博客 |
@@ -55,7 +56,7 @@
 | — | [`archive/README.md`](archive/README.md) | 归档索引 | 被替换的规范书旧版、停止执行的旧迁移与运维 SQL（历史） |
 | — | [`assets/screenshots/`](assets/screenshots/) | 资源 | 根 README 用的截图 |
 
-Worker 的职责、路由、绑定、数据与迁移在 `workers/<名字>/README.md`，Services 骨架在 [`workers/README.md`](../workers/README.md)，Platform 骨架在 [`space/README.md`](../space/README.md)，CI 与部署在 [`guides/operations/deploy.md`](guides/operations/deploy.md)。
+Worker 的职责、路由、绑定、数据与迁移在 `workers/<名字>/README.md`，Core 模块骨架在 [`workers/README.md`](../workers/README.md)，UI 骨架在 [`space/README.md`](../space/README.md)，CI 与部署在 [`guides/operations/deploy.md`](guides/operations/deploy.md)。
 
 ## 约定
 

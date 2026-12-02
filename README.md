@@ -175,7 +175,7 @@ GitHub Actions（[`deploy.yml`](.github/workflows/deploy.yml)）：
 | [终端风格 UI 系统](docs/architecture/ui-system.md) · [调色板](docs/architecture/palette.md) | 界面规则 |
 | [CI 与部署](docs/guides/operations/deploy.md) | 检查作业、部署顺序、回滚 |
 | [PR 与提交](docs/guides/contributing/pr-and-commits.md) · [写博客](docs/guides/contributing/blog-writing.md) | 贡献约定 |
-| [ADR-0001](docs/decisions/ADR-0001-one-repo-one-site.md) · [ADR-0002](docs/decisions/ADR-0002-lock-screen.md) · [ADR-0003](docs/decisions/ADR-0003-account-v3.md) · [ADR-0004](docs/decisions/ADR-0004-ai-models.md) · [ADR-0005](docs/decisions/ADR-0005-terminal-entry-v5.md) · [ADR-0006](docs/decisions/ADR-0006-identity-v6.md) · [ADR-0007](docs/decisions/ADR-0007-groups-use-manage.md) | 决策记录（账本，按时间顺序）：合站、锁屏方案演进、账号 V3、AI 模型、v5 终端、v6 身份、v6 组权限；现行身份模型以 ADR-0006、ADR-0007 为准 |
+| [ADR-0001](docs/decisions/ADR-0001-one-repo-one-site.md) · [ADR-0002](docs/decisions/ADR-0002-lock-screen.md) · [ADR-0003](docs/decisions/ADR-0003-account-v3.md) · [ADR-0004](docs/decisions/ADR-0004-ai-models.md) · [ADR-0005](docs/decisions/ADR-0005-terminal-entry-v5.md) · [ADR-0006](docs/decisions/ADR-0006-identity-v6.md) · [ADR-0007](docs/decisions/ADR-0007-groups-use-manage.md) · [ADR-0008](docs/decisions/ADR-0008-layers-and-terms.md) | 决策记录（账本，按时间顺序）：合站、锁屏方案演进、账号 V3、AI 模型、v5 终端、v6 身份、v6 组权限、分层与术语；现行身份模型以 ADR-0006、ADR-0007 为准 |
 
 ## 许可
 
