@@ -131,10 +131,10 @@ jobs:
         working-directory: workers/proxy
         run: npx --yes "wrangler@$WRANGLER_VERSION" deploy --dry-run --outdir /tmp/styrigx-proxy-dist
 
-      - name: Atlas core Worker bundle check (styrigx-atlas-core, dry-run)
-        # Atlas 后端合并（2026-11-14）：奇趣 + 日刻合成一个 Worker；这里只打包核对（dry-run 不连 Cloudflare），部署见 deploy-atlas-core
-        working-directory: workers/atlas-core
-        run: npx --yes "wrangler@$WRANGLER_VERSION" deploy --dry-run --outdir /tmp/styrigx-atlas-core-dist
+      - name: Atlas Worker bundle check (styrigx-atlas, dry-run)
+        # Atlas 后端合并（2026-11-14）：奇趣 + 日刻合成一个 Worker；这里只打包核对（dry-run 不连 Cloudflare），部署见 deploy-atlas
+        working-directory: workers/atlas
+        run: npx --yes "wrangler@$WRANGLER_VERSION" deploy --dry-run --outdir /tmp/styrigx-atlas-dist
 
       - name: Shared shell derived files in sync (palette-roles / input.css @frame / frame/nav-source)
         # 2026-11 合站：子站直接用主站的外壳源文件（没有副本、没有 sync-shell）；gen-common 只生成派生文件，改了源头忘了重新生成 → 红
@@ -219,7 +219,7 @@ jobs:
           node space/scripts/build/build-search-index.mjs --out "$RUNNER_TEMP/search-index/search-space.json"
           test -s "$RUNNER_TEMP/search-index/search-space.json"
 
-      - name: Subsite unit tests (blog / curio / daymark pages + atlas-core)
+      - name: Subsite unit tests (blog / curio / daymark pages + atlas)
         # 页面（网址、模板、锁屏同步、外观继承、共享外壳副本）+ 接口 Worker（node:sqlite 真跑 D1 的 SQL）+ 博客搜索索引
         run: npm run test:sites
 
@@ -313,7 +313,7 @@ jobs:
         run: node space/scripts/check/check-worker-routes.mjs
 
       - name: Subsite generated files in sync (blog code tokens)
-        # blog：code-tokens.css ← 色彩角色。奇趣 / 日刻的种子 SQL 随 curio-core / daymark-core 删除（2026-11-14 合并进 atlas-core，数据在 D1，atlas-core 迁移只有结构；快照见 docs/ops/*-seed.sql，CI 不跑）。
+        # blog：code-tokens.css ← 色彩角色。奇趣 / 日刻的种子 SQL 随 curio-core / daymark-core 删除（2026-11-14 合并进 atlas，数据在 D1，atlas 迁移只有结构；快照见 docs/ops/*-seed.sql，CI 不跑）。
         # 2026-11 合站：子站直接用主站的外壳源文件，没有副本和 sgx-shell.lock.json，不再核对 sync-shell
         run: node space/scripts/blog/gen-code-tokens.mjs --check
 
@@ -409,7 +409,7 @@ jobs:
           - site: daymark
             config: tests/daymark/config/playwright.e2e.config.js
           - site: book
-            # 书库：接口用 page.route 转给真的 atlas-core 书库代码（内存 D1 / R2，tests/workers/atlas-core/_book-env.mjs）；
+            # 书库：接口用 page.route 转给真的 atlas 书库代码（内存 D1 / R2，tests/workers/atlas/_book-env.mjs）；
             # 视觉 spec 只在有基线目录或 SGX_SHOTS=1 时截图（基线走 update-snapshots.yml 生成）
             config: tests/book/config/playwright.e2e.config.js
     steps:
@@ -1029,7 +1029,7 @@ jobs:
     # Pages 只放静态文件，会话检查全靠网关，所以等网关部署好、线上冒烟通过后再部署 Pages；网关失败就不部署 Pages。
     # !failure() && !cancelled()：passkey-e2e 跳过用例时仍以成功结束；上游任何一个失败 / 取消就不部署
     if: ${{ !failure() && !cancelled() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
-    needs: [quality, passkey-e2e, deploy-space-core, deploy-atlas-core]
+    needs: [quality, passkey-e2e, deploy-space-core, deploy-atlas]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -1309,7 +1309,7 @@ jobs:
     # 2026-11-05 run 42007357284：原 token 没有 Secrets Store 权限，带钥匙部署报 10021，Gray 定改名 + 加权限，一次带钥匙部署成功、不靠退路。
     # Workers AI 绑定要不要额外权限文档没写清：先不加；首次部署若报权限错，Gray 给这把 token 加 Workers AI 权限后重跑（对线上无影响）。
     # 2026-11 AI 语义召回：wrangler.toml 加了 Vectorize 绑定 styrigx-ai-recall（索引要先在 Cloudflare 建好，否则部署失败、退路也失败、回滚）、
-    # 服务绑定 CURIO（styrigx-atlas-core#CurioReader）、[placement] region、每小时 Cron。若部署报 Vectorize 权限错，给这把 token 加 Vectorize 编辑后重跑。
+    # 服务绑定 CURIO（styrigx-atlas#CurioReader）、[placement] region、每小时 Cron。若部署报 Vectorize 权限错，给这把 token 加 Vectorize 编辑后重跑。
     # !failure() && !cancelled()：passkey-e2e 跳过用例时仍以成功结束；上游任何一个失败 / 取消就不部署
     if: ${{ !failure() && !cancelled() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
     needs: [quality, passkey-e2e]
@@ -1472,8 +1472,8 @@ jobs:
     # 步骤：D1 迁移（migrations/；已迁过的跳过，失败要让 job 红）→ 记录线上版本 → 部署 → 冒烟 → 失败回滚（只回代码，不回迁移）。
     # account 的 /api/account/proxy 经服务绑定 PROXY 调本 Worker 的 ProxyAdmin；两边各自部署，本 Worker 没部署完的那一两分钟 account 回 503 upstream。
     # 排在 ai 之后（2026-11-10）：免费账号整个账号只有 5 个 Cron Trigger，ai 先部署（crons = [] 清掉自己的每小时 Cron，改由 status 调）。
-    # 2026-11-14 起不再等 atlas-core：curio-core、daymark-core 已下线，atlas-core 线上本来就 crons = []；
-    # 反过来 account 要等本 Worker（服务绑定 PROXY → styrigx-proxy 的目标得先存在），而 atlas-core 排在 account 之后，再等它就成环。
+    # 2026-11-14 起不再等 atlas：curio-core、daymark-core 已下线，atlas 线上本来就 crons = []；
+    # 反过来 account 要等本 Worker（服务绑定 PROXY → styrigx-proxy 的目标得先存在），而 atlas 排在 account 之后，再等它就成环。
     # !failure() && !cancelled()：passkey-e2e 跳过用例时仍以成功结束；上游任何一个失败 / 取消就不部署
     if: ${{ !failure() && !cancelled() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
     needs: [quality, passkey-e2e, deploy-ai-worker]
@@ -1560,9 +1560,9 @@ jobs:
           PREVIOUS: ${{ steps.live.outputs.version }}
         run: node "$GITHUB_WORKSPACE/space/scripts/deploy/deploy-rollback.mjs" worker-rollback --to "$PREVIOUS"
 
-  deploy-atlas-core:
-    # 内容层接口 Worker styrigx-atlas-core（workers/atlas-core；2026-11-14 Atlas 后端合并：原 deploy-curio-core / deploy-daymark-core 两个 job 合成本 job）。
-    # 奇趣 + 日刻 + 音乐一个 Worker、一个 D1、一个 R2；路由见 workers/atlas-core/wrangler.toml：styrigx.com/curio/api/*、styrigx.com/daymark/api/*、
+  deploy-atlas:
+    # 内容层接口 Worker styrigx-atlas（workers/atlas；2026-11-14 Atlas 后端合并：原 deploy-curio-core / deploy-daymark-core 两个 job 合成本 job）。
+    # 奇趣 + 日刻 + 音乐一个 Worker、一个 D1、一个 R2；路由见 workers/atlas/wrangler.toml：styrigx.com/curio/api/*、styrigx.com/daymark/api/*、
     # styrigx.com/music/api/*（music 搬家第 2 步加；第 4 步删掉旧 /curio/api/music*，旧地址落在 /curio/api/* 上回 401），
     # styrigx.com/games/api/*（奇趣重组设计稿 v1.0 第三节 PR 1；CF 上这条路由第一次由本 job 建，部署要 Gray 单独批；PR 3 删掉旧 /curio/api/items、movies、photo，同样落在 /curio/api/* 上回 401），
     # 比网关的整站通配更具体；workers_dev=false、preview_urls=false。不持任何钥匙：v6 会话经站点核心 SpaceVerifier.admit() 问账号 Worker（服务绑定 SPACE）。
@@ -1592,7 +1592,7 @@ jobs:
         with:
           apiToken: ${{ secrets.STYRIGX_ATLAS_CORE_DEPLOY }}
           accountId: ${{ secrets.CLOUDFLARE_STYRIGX_ACCOUNT_ID }}
-          workingDirectory: workers/atlas-core
+          workingDirectory: workers/atlas
           wranglerVersion: ${{ env.WRANGLER_VERSION }}
           command: d1 migrations apply styrigx-atlas --remote
 
@@ -1600,24 +1600,24 @@ jobs:
         # 部署前记下线上 100% 流量的版本（space/scripts/deploy/deploy-rollback.mjs）。记录失败 → 空，只打 warning、不拦部署：空 = 这次失败不自动回滚
         id: live
         continue-on-error: true
-        working-directory: workers/atlas-core
+        working-directory: workers/atlas
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.STYRIGX_ATLAS_CORE_DEPLOY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_STYRIGX_ACCOUNT_ID }}
         run: node "$GITHUB_WORKSPACE/space/scripts/deploy/deploy-rollback.mjs" worker-snapshot
 
-      - name: Deploy Atlas core Worker (styrigx-atlas-core)
+      - name: Deploy Atlas Worker (styrigx-atlas)
         # wrangler deploy 按 wrangler.toml 的 [[routes]] 整体覆盖线上路由：/curio/api/*、/daymark/api/*、/music/api/*、/games/api/*（奇趣重组 PR 1）四条
         uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3.15.0
         with:
           apiToken: ${{ secrets.STYRIGX_ATLAS_CORE_DEPLOY }}
           accountId: ${{ secrets.CLOUDFLARE_STYRIGX_ACCOUNT_ID }}
-          workingDirectory: workers/atlas-core
+          workingDirectory: workers/atlas
           wranglerVersion: ${{ env.WRANGLER_VERSION }}
           command: deploy
 
       - name: Post-deploy check (live version switched)
-        working-directory: workers/atlas-core
+        working-directory: workers/atlas
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.STYRIGX_ATLAS_CORE_DEPLOY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_STYRIGX_ACCOUNT_ID }}
@@ -1640,7 +1640,7 @@ jobs:
             echo "::error::$1 expected $2 with X-Atlas-Runtime: worker"; return 1
           }
           ok=0
-          # 访问表（workers/atlas-core/src/curio/routes.js、src/music/routes.js、src/daymark/routes.js ROUTE_ACCESS）：读公开；听 / 导出 / 表外路径要进站
+          # 访问表（workers/atlas/src/curio/routes.js、src/music/routes.js、src/daymark/routes.js ROUTE_ACCESS）：读公开；听 / 导出 / 表外路径要进站
           check "https://styrigx.com/curio/api/links" 200 || ok=1
           # music 搬家第 4 步：旧 /curio/api/music* 删掉、不留别名——仍由本 Worker 回答，但是表外路径（401）
           check "https://styrigx.com/curio/api/music" 401 || ok=1
@@ -1663,7 +1663,7 @@ jobs:
       - name: Roll back to the recorded version (deploy or post-deploy check failed)
         # 只换代码版本：D1 迁移、路由不回滚。job 照样红，Pages 不部署
         if: failure() && steps.live.outputs.version != ''
-        working-directory: workers/atlas-core
+        working-directory: workers/atlas
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.STYRIGX_ATLAS_CORE_DEPLOY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_STYRIGX_ACCOUNT_ID }}

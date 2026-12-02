@@ -34,19 +34,19 @@ binding = "AI"
 binding = "VECTORIZE"
 index_name = "styrigx-ai-recall"
 
-# 奇趣只读固定查询：styrigx-atlas-core 的 RPC 入口 CurioReader（workers/atlas-core/src/curio/rpc/reader.js），只有预先写好的参数化查询
+# 奇趣只读固定查询：styrigx-atlas 的 RPC 入口 CurioReader（workers/atlas/src/curio/rpc/reader.js），只有预先写好的参数化查询
 [[services]]
 binding = "CURIO"
-service = "styrigx-atlas-core"
+service = "styrigx-atlas"
 entrypoint = "CurioReader"
 
-# 日刻今日一句：styrigx-atlas-core 的 RPC 入口 DaymarkReader（workers/atlas-core/src/rpc/daymark-reader.js），只读、只出公开句子
+# 日刻今日一句：styrigx-atlas 的 RPC 入口 DaymarkReader（workers/atlas/src/rpc/daymark-reader.js），只读、只出公开句子
 [[services]]
 binding = "DAYMARK"
-service = "styrigx-atlas-core"
+service = "styrigx-atlas"
 entrypoint = "DaymarkReader"
 
-# 全站搜索索引（KV styrigx-search；2026-12-02 前叫 styrigx-space-core，ID 不变）。读：site:space / site:blog / site:curio / site:daymark（各站 CI 与 atlas-core 每小时任务写），
+# 全站搜索索引（KV styrigx-search；2026-12-02 前叫 styrigx-space-core，ID 不变）。读：site:space / site:blog / site:curio / site:daymark（各站 CI 与 atlas 每小时任务写），
 # 模型登记 ai:models（手写的值，model/models.js；换模型改这个 KV 值即可）。写：只有向量同步状态 ai:recall:<站名>。
 [[kv_namespaces]]
 binding = "KV_SEARCH_INDEX"

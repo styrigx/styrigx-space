@@ -20,8 +20,8 @@
 3. 路径参数只有两种：`/s/:token/:source`（代理主机 `proxy.styrigx.com`，代理订阅）、`/avatar/:file`。
 4. 一个接口多个 action 的，「档」是进接口的最低一档，「action 另定」列出更高的档，由接口读完 body 后按同一张表判断。网关 admit 只看路由这一档。
 5. 删除两级：**单条内容删除归 manage 组**；**批量 / 结构删除只属 root**。
-6. 需要再验证的操作一律 **root 档**：sudoers 经 `sudo` 每次输自己的凭据借 root 执行（atlas-core 的 root 档接口用一次性 sudo 票，`sudoTicket`）。
-9. **private / manage**（组权限 v1.1 §七、§八）：公开读接口里的私密行与 canManage 提示分两档。GET 的档是 public（谁都能读公开部分），「action 另定」里的 `private` 是能看私密行的那一档（= `<产品>-use`，v1.1 §七 方案 A），`manage` 是能管内容的那一档（= `<产品>-manage`，前端据此显示管理入口）；atlas-core 的公用 `visibility(context)`（`workers/atlas-core/src/common/visibility.js`）读完路由后分别按 action `private`、`manage` 问 admit，不自己比组。接口回给前端的字段是 `canManage`。
+6. 需要再验证的操作一律 **root 档**：sudoers 经 `sudo` 每次输自己的凭据借 root 执行（atlas 的 root 档接口用一次性 sudo 票，`sudoTicket`）。
+9. **private / manage**（组权限 v1.1 §七、§八）：公开读接口里的私密行与 canManage 提示分两档。GET 的档是 public（谁都能读公开部分），「action 另定」里的 `private` 是能看私密行的那一档（= `<产品>-use`，v1.1 §七 方案 A），`manage` 是能管内容的那一档（= `<产品>-manage`，前端据此显示管理入口）；atlas 的公用 `visibility(context)`（`workers/atlas/src/common/visibility.js`）读完路由后分别按 action `private`、`manage` 问 admit，不自己比组。接口回给前端的字段是 `canManage`。
 10. **product / kind**（组权限 v1.1 §八）：产品组的组名不手写，行上写 `product`（和 `kind`），组名由它推出——`kind: 'read'` → 档 public、`private` = `<产品>-use`、`manage` = `<产品>-manage`；`kind: 'use'` → 档 `<产品>-use`；`kind: 'manage'` → 档 `<产品>-manage`。手写的档 / action 仍可覆盖，覆盖处写 `overrideWhy`（目前只有 `POST /api/ai` 的 `private` = webmaster）。单测断言推出的组都在 `GROUPS` 里。
 
 ## 摘要
@@ -43,7 +43,7 @@
 | root | 5 |
 | **合计** | **76**（另有 11 个只经服务绑定 / RPC 的入口） |
 
-按 Worker：站点核心 6、账号 11、奇趣 6、音乐 7（奇趣、音乐、日刻、游戏都在 atlas-core）、日刻 13、游戏 5、书库 23、代理 6。有 action 另定档的接口 15 个（`POST /music/api/music`、identity；`private`：curio links / icon、music、daymark quotes / collections、games games / cover、book books / file / cover / shelf / shelf/cover 的 GET，这些 GET 另有 `manage`；`POST /api/ai` 的 `private`）。
+按 Worker：站点核心 6、账号 11、奇趣 6、音乐 7（奇趣、音乐、日刻、游戏都在 atlas）、日刻 13、游戏 5、书库 23、代理 6。有 action 另定档的接口 15 个（`POST /music/api/music`、identity；`private`：curio links / icon、music、daymark quotes / collections、games games / cover、book books / file / cover / shelf / shelf/cover 的 GET，这些 GET 另有 `manage`；`POST /api/ai` 的 `private`）。
 
 ### 已定（Gray 2026-11-11）
 
@@ -94,7 +94,7 @@ user 档的硬要求（ADR-0006）：所有 user 档 handler 的 uid 只取服�
 | GET | `/api/prefs` | **user** |  |  | 保留 | 读设置云同步（全站一份配置，归站长 styrigx；普通用户只能看） | Gray 2026-11-11 定 user：P2 加 uid（uid 只取服务端会话） |
 | POST | `/api/prefs` | **webmaster** |  |  | 保留 | 写设置云同步（全站一份配置） | 定稿 v5.5 §五：avatar、prefs 写入 webmaster（站长 + root） |
 
-### 奇趣接口 styrigx-atlas-core（styrigx.com/curio/api/*，不经网关）
+### 奇趣接口 styrigx-atlas（styrigx.com/curio/api/*，不经网关）
 
 | 方法 | 路径 | 档 | action 另定 | 删除 | 去向 | 说明 | 已定 |
 |---|---|---|---|---|---|---|---|
@@ -105,7 +105,7 @@ user 档的硬要求（ADR-0006）：所有 user 档 handler 的 uid 只取服�
 | GET | `/curio/api/export` | **root** |  |  | 保留 | 导出全部收藏（含私密） | Gray 2026-11-11 定 root：导出全部收藏含私密 |
 | POST | `/curio/api/import` | **root** |  |  | 保留 | 批量导入书签（sudo 每次重验 = root） |  |
 
-### 音乐接口 styrigx-atlas-core（styrigx.com/music/api/*，不经网关；路由表 workers/atlas-core/src/music/routes.js，handler 在 src/music/api/music*.js）
+### 音乐接口 styrigx-atlas（styrigx.com/music/api/*，不经网关；路由表 workers/atlas/src/music/routes.js，handler 在 src/music/api/music*.js）
 
 | 方法 | 路径 | 档 | action 另定 | 删除 | 去向 | 说明 | 已定 |
 |---|---|---|---|---|---|---|---|
@@ -117,7 +117,7 @@ user 档的硬要求（ADR-0006）：所有 user 档 handler 的 uid 只取服�
 | HEAD | `/music/api/music-stream` | **music-use** |  |  | 新增（搬家第 2 步） | 同上 |  |
 | POST | `/music/api/music-upload` | **music-manage** |  |  | 新增（搬家第 2 步） | 上传音轨 / 封面 / 歌手头像（kind=avatar，M4） |  |
 
-### 游戏接口 styrigx-atlas-core（styrigx.com/games/api/*，不经网关；路由表 workers/atlas-core/src/games/routes.js，handler 在 src/games/api/，复用 src/curio/api/_items.js、_items-post.js、_photo.js）
+### 游戏接口 styrigx-atlas（styrigx.com/games/api/*，不经网关；路由表 workers/atlas/src/games/routes.js，handler 在 src/games/api/，复用 src/curio/api/_items.js、_items-post.js、_photo.js）
 
 | 方法 | 路径 | 档 | action 另定 | 删除 | 去向 | 说明 | 已定 |
 |---|---|---|---|---|---|---|---|
@@ -127,7 +127,7 @@ user 档的硬要求（ADR-0006）：所有 user 档 handler 的 uid 只取服�
 | POST | `/games/api/cover` | **games-manage** |  |  | 新增（奇趣重组 PR 1） | 上传 / 换游戏封面 |  |
 | DELETE | `/games/api/cover` | **games-manage** |  | 单条 → manage 组 | 新增（奇趣重组 PR 1） | 删一张游戏封面 |  |
 
-### 书库接口 styrigx-atlas-core（styrigx.com/book/api/*，不经网关；路由表 workers/atlas-core/src/book/routes.js，handler 在 src/book/api/）
+### 书库接口 styrigx-atlas（styrigx.com/book/api/*，不经网关；路由表 workers/atlas/src/book/routes.js，handler 在 src/book/api/）
 
 | 方法 | 路径 | 档 | action 另定 | 删除 | 去向 | 说明 | 已定 |
 |---|---|---|---|---|---|---|---|
@@ -155,7 +155,7 @@ user 档的硬要求（ADR-0006）：所有 user 档 handler 的 uid 只取服�
 | POST | `/book/api/admin/upload/complete` | **book-manage** |  |  | 新增（书库） | 合并分片、写书目 |  |
 | POST | `/book/api/admin/upload/abort` | **book-manage** |  |  | 新增（书库） | 取消分片上传 |  |
 
-### 日刻接口 styrigx-atlas-core（styrigx.com/daymark/api/*，不经网关）
+### 日刻接口 styrigx-atlas（styrigx.com/daymark/api/*，不经网关）
 
 | 方法 | 路径 | 档 | action 另定 | 删除 | 去向 | 说明 | 已定 |
 |---|---|---|---|---|---|---|---|
@@ -195,7 +195,7 @@ user 档的硬要求（ADR-0006）：所有 user 档 handler 的 uid 只取服�
 | status | `GET /summary` | space-core GET /api/status（STATUS） | 监测数据（status-use 组） |
 | account | `AccountService.fetch` | space-core FORWARDING（ACCOUNT） | 上表 /api/account*、/api/avatar*、/api/profile、/api/prefs、/api/identity、/avatar/* |
 | account | `AccountVerifier.admit / sudoAdmit / auditRoot / auditList` | space-core（ACCOUNT_VERIFIER） | v6 会话判定（只读）/ 一次性 sudo 票核销 / root 特权操作留痕 / 状态页审计卡 |
-| space-core | `SpaceVerifier.admit / sudoAdmit / auditRoot` | atlas-core（SPACE） | 原样转给账号 Worker |
+| space-core | `SpaceVerifier.admit / sudoAdmit / auditRoot` | atlas（SPACE） | 原样转给账号 Worker |
 | account | `AccountJanitor.purgeExpiredUsers` | styrigx-status 每日一轮（JOB_ACCOUNT） | 到期满 30 天的用户自动删除（定稿 v5 §八） |
 | proxy | `ProxyAdmin.*` | account POST /api/account/proxy（PROXY） | 代理订阅管理（root 档在调用方） |
-| atlas-core / ai | `HourlyJob.run` | styrigx-status 每小时一轮 | 搜索索引 / 照片清理等定时任务 |
+| atlas / ai | `HourlyJob.run` | styrigx-status 每小时一轮 | 搜索索引 / 照片清理等定时任务 |

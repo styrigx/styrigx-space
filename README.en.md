@@ -93,7 +93,7 @@ browser ──► styrigx.com/*             styrigx-space-core   page gate (asks
                                          └─ service binding → styrigx-status    monitoring, usage, scheduled jobs
         ──► styrigx.com/curio/api/*    ┐
         ──► styrigx.com/daymark/api/*  │
-        ──► styrigx.com/music/api/*    ├ styrigx-atlas-core   content APIs (the gate asks back the site core)
+        ──► styrigx.com/music/api/*    ├ styrigx-atlas   content APIs (the gate asks back the site core)
         ──► styrigx.com/games/api/*    │
         ──► styrigx.com/book/api/*     ┘
         ──► proxy.styrigx.com          styrigx-proxy        rule-set accelerating proxy, proxy subscriptions
@@ -156,7 +156,7 @@ space/scripts/deploy/ci-local.sh unit build          # only the named groups
 GitHub Actions ([`deploy.yml`](.github/workflows/deploy.yml)):
 
 - **Pull requests** — `unit`, `build` (including generated-file `--check`, layering and route checks), `e2e-lock`, `e2e-sites`, `visual`, `lighthouse`, rolled up into `quality`; plus `passkey-e2e`. Both must be green and the branch up to date with `main` before merging; merge commits only.
-- **main** — Workers deploy in dependency order (AI, status, account → site core → content APIs atlas-core; the rule-set proxy in parallel), Pages last; every step has post-deploy checks and a smoke test, and rolls back to the pre-deploy version on failure.
+- **main** — Workers deploy in dependency order (AI, status, account → site core → content APIs atlas; the rule-set proxy in parallel), Pages last; every step has post-deploy checks and a smoke test, and rolls back to the pre-deploy version on failure.
 - Every deploy job uses its own least-privilege deploy token, kept in a GitHub environment restricted to `main`; the repository holds no secrets.
 
 Details: [SGX-OPS-001 CI and deployment](docs/guides/operations/deploy.md).
@@ -171,7 +171,7 @@ The specifications live in [`docs/`](docs/README.md) (written in Chinese); the i
 | [System overview](docs/architecture/overview.md) | Request paths, Worker responsibilities, layering rules |
 | [Main site](docs/architecture/space.md) · [Blog](docs/architecture/blog.md) · [Curio and Daymark](docs/architecture/curio-daymark.md) | Pages and code locations per site |
 | [v6 route inventory](docs/architecture/v6-route-inventory.md) | Which level each route needs (public / user / group / root) |
-| [Content APIs atlas-core](workers/atlas-core/README.md) | APIs for the five products: Curio, Daymark, Music, Games, Book |
+| [Content APIs atlas](workers/atlas/README.md) | APIs for the five products: Curio, Daymark, Music, Games, Book |
 | [Terminal-style UI system](docs/architecture/ui-system.md) · [Palette](docs/architecture/palette.md) | Interface rules |
 | [CI and deployment](docs/guides/operations/deploy.md) | Check jobs, deploy order, rollback |
 | [PRs and commits](docs/guides/contributing/pr-and-commits.md) · [Writing posts](docs/guides/contributing/blog-writing.md) | Contribution conventions |

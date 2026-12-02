@@ -2,7 +2,7 @@
  * @fileoverview 服务绑定 RPC 入口 SpaceVerifier（进站 v3 Q17 改名）。
  * 只能通过服务绑定调用（其他 Worker 的 wrangler.toml 写 binding = "SPACE"、service = "styrigx-space-core"、
  * entrypoint = "SpaceVerifier"），公网路由进不来。
- * 调用方：styrigx-atlas-core（workers/atlas-core；原 curio-core、daymark-core 两个接口 Worker 合并而来）：
+ * 调用方：styrigx-atlas（workers/atlas；原 curio-core、daymark-core 两个接口 Worker 合并而来）：
  * - admit() / auditRoot()：v6 会话的放行结论与 root 特权操作留痕，原样转给账号 Worker ACCOUNT_VERIFIER，判断不在这里。
  * - sudoAdmit()：D-3 a′ 一次性 sudo 票的核销，原样转给账号 Worker（票只透传，不进日志；凭据从不经这里）。
  * - conclusion()（旧进站 / 账号结论）随应用授权删除（定稿 v5.3 §十二）；调用方只走 admit()。

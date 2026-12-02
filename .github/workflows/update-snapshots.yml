@@ -51,7 +51,7 @@ jobs:
       - name: Update book snapshots (书库视觉基线；同 deploy.yml 的 e2e-sites (book)，对着生产构建)
         # e2e-sites (book) 比对的是 build 上传的生产构建（site-production），基线也得从生产构建生成：
         # 测试构建（SGX_TEST_NO_LOCK 等）在 book-manage 状态下的手机布局与生产构建不同，会差出一块。
-        # 上一步锁屏基线用的就是同一份生产构建（带构建 SHA），这里直接接着用。接口由 spec 用 page.route 转给真的 atlas-core 书库代码（内存 D1 / R2）。
+        # 上一步锁屏基线用的就是同一份生产构建（带构建 SHA），这里直接接着用。接口由 spec 用 page.route 转给真的 atlas 书库代码（内存 D1 / R2）。
         # SGX_SHOTS=1：基线目录还不存在时也截图（平时 e2e-sites 只在有基线目录时比对截图）
         run: |
           npx playwright test --config=tests/book/config/playwright.e2e.config.js book-visual.spec.mjs --update-snapshots

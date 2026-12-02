@@ -43,8 +43,8 @@
 |---|---|---|
 | Workers AI | `AI` | 自营模型与嵌入模型 |
 | Vectorize | `VECTORIZE` | `styrigx-ai-recall`（1024 维、cosine；元数据索引 `private` 布尔） |
-| 服务 | `CURIO` | styrigx-atlas-core / `CurioReader`（只读固定查询） |
-| 服务 | `DAYMARK` | styrigx-atlas-core / `DaymarkReader`（今日一句） |
+| 服务 | `CURIO` | styrigx-atlas / `CurioReader`（只读固定查询） |
+| 服务 | `DAYMARK` | styrigx-atlas / `DaymarkReader`（今日一句） |
 | KV | `KV_SEARCH_INDEX` | `styrigx-space-core`：读 `site:<站名>`、`ai:models`；只写 `ai:recall:<站名>` |
 | Secrets Store | `SGX_CHAT_API_KEY` | 见「钥匙」 |
 | 变量 | `AI_MODELS`、`AI_MAX_TOKENS`、`AI_CONTEXT_HITS`、`AI_RECALL_MIN_SCORE`、`AI_GEMINI_SEARCH` | 值见 `wrangler.toml` `[vars]` |
@@ -58,7 +58,7 @@ Secrets Store `SGX_CHAT_API_KEY`：外部模型（Gemini）钥匙，用到才读
 
 ## 数据与迁移
 
-没有 D1、R2，没有 `migrations/`。KV 索引 `site:<站名>` 由各站的部署 job 与 atlas-core 的每小时任务写，本 Worker 只读。Vectorize 索引 `styrigx-ai-recall` 须在 Cloudflare 先建好（`wrangler vectorize create styrigx-ai-recall --dimensions=1024 --metric=cosine` 与 `wrangler vectorize create-metadata-index styrigx-ai-recall --property-name=private --type=boolean`），否则部署失败。
+没有 D1、R2，没有 `migrations/`。KV 索引 `site:<站名>` 由各站的部署 job 与 atlas 的每小时任务写，本 Worker 只读。Vectorize 索引 `styrigx-ai-recall` 须在 Cloudflare 先建好（`wrangler vectorize create styrigx-ai-recall --dimensions=1024 --metric=cosine` 与 `wrangler vectorize create-metadata-index styrigx-ai-recall --property-name=private --type=boolean`），否则部署失败。
 
 ## 部署
 

@@ -1,7 +1,7 @@
 /**
- * 书库 e2e 的接口：page.route('**\/book/api/**') 把页面发出的请求原样（方法、查询串、Content-Type、请求体）转给真的 atlas-core 书库代码，
- * 环境是 tests/workers/atlas-core/_book-env.mjs 的内存 D1 / R2 + v6 替身（同书库接口单测）。每个请求按线上同源的样子带
- * Origin https://styrigx.com 和 sgx-session cookie（没有这个 cookie atlas-core 不问网关）；身份由 be.who 定（null 访客 / reader 只有 book-use / keeper 只有 book-manage / styrigx 站长）。
+ * 书库 e2e 的接口：page.route('**\/book/api/**') 把页面发出的请求原样（方法、查询串、Content-Type、请求体）转给真的 atlas 书库代码，
+ * 环境是 tests/workers/atlas/_book-env.mjs 的内存 D1 / R2 + v6 替身（同书库接口单测）。每个请求按线上同源的样子带
+ * Origin https://styrigx.com 和 sgx-session cookie（没有这个 cookie atlas 不问网关）；身份由 be.who 定（null 访客 / reader 只有 book-use / keeper 只有 book-manage / styrigx 站长）。
  * be.fault(url) 返回 true 时这次请求按断网处理（route.abort），上传续传用。主站地址（头像等）一律 204，不出网。
  *
  * 阅读器页面的安全头（设计稿 space-tasks「2026-12-01 书库阅读器 CSP 设计稿」3.3）：serve-static.mjs 不加任何头、网关也不在链路上，
@@ -11,7 +11,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { worker, bookSpace, makeD1, makeR2, ORIGIN, CTX, seedBook, UUID } from '../../workers/atlas-core/_book-env.mjs';
+import { worker, bookSpace, makeD1, makeR2, ORIGIN, CTX, seedBook, UUID } from '../../workers/atlas/_book-env.mjs';
 import { parseHeaders, headersFor } from '../../../space/scripts/lib/pages-headers.mjs';
 
 export { seedBook, UUID, ORIGIN };

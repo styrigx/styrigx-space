@@ -93,7 +93,7 @@ Sloan Gray（styrigx）的个人数字空间：一个终端风格的个人网站
                                         └─ 服务绑定 → styrigx-status    监测、用量、定时任务
        ──► styrigx.com/curio/api/*    ┐
        ──► styrigx.com/daymark/api/*  │
-       ──► styrigx.com/music/api/*    ├ styrigx-atlas-core   内容接口（门回问站点核心）
+       ──► styrigx.com/music/api/*    ├ styrigx-atlas   内容接口（门回问站点核心）
        ──► styrigx.com/games/api/*    │
        ──► styrigx.com/book/api/*     ┘
        ──► proxy.styrigx.com          styrigx-proxy        规则集加速反代、代理订阅
@@ -156,7 +156,7 @@ space/scripts/deploy/ci-local.sh unit build          # 只跑指定分组
 GitHub Actions（[`deploy.yml`](.github/workflows/deploy.yml)）：
 
 - **PR**：`unit`、`build`（含生成物 `--check`、分层与路由检查）、`e2e-lock`、`e2e-sites`、`visual`、`lighthouse`，汇总为 `quality`；另有 `passkey-e2e`。两项都绿、分支与 `main` 同步后才能合并，只允许 merge 提交。
-- **main**：按依赖顺序部署 Worker（AI、监测、账号 → 站点核心 → 内容接口 atlas-core；规则集反代并行），最后部署 Pages；每一步都有部署后核对与冒烟，失败自动回滚到部署前的版本。
+- **main**：按依赖顺序部署 Worker（AI、监测、账号 → 站点核心 → 内容接口 atlas；规则集反代并行），最后部署 Pages；每一步都有部署后核对与冒烟，失败自动回滚到部署前的版本。
 - 每个部署作业使用各自最小权限的部署令牌，放在只允许 `main` 使用的 GitHub environment 里；仓库里没有任何密钥。
 
 细节见 [SGX-OPS-001 CI 与部署](docs/guides/operations/deploy.md)。
@@ -171,7 +171,7 @@ GitHub Actions（[`deploy.yml`](.github/workflows/deploy.yml)）：
 | [系统总览](docs/architecture/overview.md) | 请求路径、Worker 分工、分层规则 |
 | [主站](docs/architecture/space.md) · [博客](docs/architecture/blog.md) · [奇趣与日刻](docs/architecture/curio-daymark.md) | 各站页面与代码位置 |
 | [v6 路由盘点](docs/architecture/v6-route-inventory.md) | 每条路由要哪一档（public / user / 组 / root） |
-| [内容接口 atlas-core](workers/atlas-core/README.md) | 奇趣、日刻、音乐、游戏、书库五个产品的接口 |
+| [内容接口 atlas](workers/atlas/README.md) | 奇趣、日刻、音乐、游戏、书库五个产品的接口 |
 | [终端风格 UI 系统](docs/architecture/ui-system.md) · [调色板](docs/architecture/palette.md) | 界面规则 |
 | [CI 与部署](docs/guides/operations/deploy.md) | 检查作业、部署顺序、回滚 |
 | [PR 与提交](docs/guides/contributing/pr-and-commits.md) · [写博客](docs/guides/contributing/blog-writing.md) | 贡献约定 |

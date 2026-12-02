@@ -29,7 +29,7 @@ API 是内核；规则由后端裁决；终端、GUI、API token 三种调用形
 
 ### 2.3 Core 内的角色（角色不是层）
 
-裁决（`account`）、接入（`space-core`）、领域（`atlas-core`、`ai`、`proxy`、`status`）。
+裁决（`account`）、接入（`space-core`）、领域（`atlas`、`ai`、`proxy`、`status`）。
 
 ### 2.4 首页与状态页归 Framework（Gray 2026-12-02 16:28）
 

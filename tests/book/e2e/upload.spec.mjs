@@ -1,4 +1,4 @@
-// 上传页 /book/admin/ 的断点续传（book-manage，接口是真的 atlas-core 书库代码 + 内存 D1 / R2，见 _harness.mjs）：
+// 上传页 /book/admin/ 的断点续传（book-manage，接口是真的 atlas 书库代码 + 内存 D1 / R2，见 _harness.mjs）：
 // 页面脚本运行前设 window.__sgxBookUpload = { chunk: 1024, retryBase: 0 }（1 KB 一片、不等退避），一本约 5 KB 的书切成 6 片。
 // 第 3 片一直断网 → 同一片重试用完后卡片停在「Stopped at part 2 of 6」、按钮变「续传」；网络恢复后点续传，只从第 3 片接着传（不重新 init、不重传前两片），
 // 传完书进库、文件按序拼回。EPUB、PDF 各一本（本地解析走 /book/vendor/ 下的 foliate-js / pdf.js）。

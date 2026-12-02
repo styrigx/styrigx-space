@@ -17,7 +17,7 @@
  * 9. webmaster：站长档（= styrigx 的 uid；名片属于站长），root 由 permits 第 2 步放行（P2）。
  * 10. private / manage（组权限 v1.1 §七、§八）：公开读接口里的私密行与 canManage 提示分两档问——GET 路由档是 public（谁都能读公开部分），
  *    actions.private 是能看私密行的那一档（= `<产品>-use`，v1.1 §七 方案 A），actions.manage 是能管内容的那一档（= `<产品>-manage`，
- *    前端据此显示管理入口）；atlas-core 的公用 visibility() 读完路由后分别按 action 'private'、'manage' 问 admit（同一张表、同一个 permits），
+ *    前端据此显示管理入口）；atlas 的公用 visibility() 读完路由后分别按 action 'private'、'manage' 问 admit（同一张表、同一个 permits），
  *    不自己比组。
  *    2c：POST /api/ai 也挂 private（= webmaster：站长 styrigx + root，覆盖产品推导，见 overrideWhy）——AI 回答召回私密条目、能切模型
  *    （GET /api/ai 的 canChoose 问同一条）；跨奇趣 / 日刻 / 博客的私密内容，对应旧「账号会话」（= 站长本人），不按某一个产品组。
@@ -30,7 +30,7 @@
  *    手写的 level / actions 仍可覆盖推导，覆盖处必须写 overrideWhy（表自检兜住）；只写 product 不写 kind 的行（public / root 档）不推导，
  *    只标明归哪个产品。推出来的仍是组名，permits() 看到的东西不变。
  *
- * 11. sudoTicket（D-3 a′，偏离稿 v3.12 第 9 节）：别的 Worker（atlas-core）上 root 档的接口，sudoers 经 POST /api/identity sudo-grant
+ * 11. sudoTicket（D-3 a′，偏离稿 v3.12 第 9 节）：别的 Worker（atlas）上 root 档的接口，sudoers 经 POST /api/identity sudo-grant
  *    先在账号 Worker 验自己的凭据、领一次性票，再带 X-Sgx-Sudo 头发真请求（identity/sudo-ticket.js）。只有标了的行能发票，
  *    且这一档（带 action 的按 action）必须是 root；表自检兜住。
  *
@@ -138,75 +138,75 @@ export const ROUTE_ACCESS = Object.freeze([
   R({ method: 'POST', path: '/api/prefs', level: 'webmaster', worker: 'account', why: '写设置云同步（全站一份配置）', decided: '定稿 v5.5 §五：avatar、prefs 写入 webmaster（站长 + root）' }),
   /* v6 P4：数字健康 POST / GET /api/wellbeing 随数字健康整套删除（定稿 v5.5 §四、§五） */
 
-  /* ---------- 奇趣接口 styrigx-atlas-core（styrigx.com/curio/api/*，不经网关；workers/atlas-core/src/curio/routes.js；2026-11-14 由 curio-core 合并进 atlas-core） ---------- */
-  R({ method: 'GET', path: '/curio/api/links', product: 'curio', kind: 'read', worker: 'atlas-core', why: '收藏列表（私密行给 curio-use，管理提示给 curio-manage）', decided: 'Gray 2026-11-11 定 public；组权限 v1.1 §七：私密行给 curio-use' }),
-  R({ method: 'POST', path: '/curio/api/links', product: 'curio', kind: 'manage', worker: 'atlas-core', why: 'cat.* / link.*；link.del 单条；cat.del 只删空分类（非空 409），按单条算', del: 'item' }),
-  R({ method: 'GET', path: '/curio/api/icon', product: 'curio', kind: 'read', worker: 'atlas-core', why: '网站图标缓存（私密收藏的图标只给 curio-use，看不到 = 404）' }),
-  R({ method: 'GET', path: '/curio/api/preview', product: 'curio', kind: 'manage', worker: 'atlas-core', why: '添加收藏时抓标题 / 图标（算在管理里）' }),
-  R({ method: 'GET', path: '/curio/api/export', product: 'curio', level: 'root', worker: 'atlas-core', sudoTicket: true, why: '导出全部收藏（含私密）', decided: 'Gray 2026-11-11 定 root：导出全部收藏含私密' }),
-  R({ method: 'POST', path: '/curio/api/import', product: 'curio', level: 'root', worker: 'atlas-core', sudoTicket: true, why: '批量导入书签（v5 要账号复验 → v6 sudo 每次重验 = root）' }),
-  /* 音乐（组权限 v1.1 §六；music 搬家设计稿 v1.1）：styrigx.com/music/api/*，同一个 Worker（atlas-core）；product 'music'。
+  /* ---------- 奇趣接口 styrigx-atlas（styrigx.com/curio/api/*，不经网关；workers/atlas/src/curio/routes.js；2026-11-14 由 curio-core 合并进 atlas） ---------- */
+  R({ method: 'GET', path: '/curio/api/links', product: 'curio', kind: 'read', worker: 'atlas', why: '收藏列表（私密行给 curio-use，管理提示给 curio-manage）', decided: 'Gray 2026-11-11 定 public；组权限 v1.1 §七：私密行给 curio-use' }),
+  R({ method: 'POST', path: '/curio/api/links', product: 'curio', kind: 'manage', worker: 'atlas', why: 'cat.* / link.*；link.del 单条；cat.del 只删空分类（非空 409），按单条算', del: 'item' }),
+  R({ method: 'GET', path: '/curio/api/icon', product: 'curio', kind: 'read', worker: 'atlas', why: '网站图标缓存（私密收藏的图标只给 curio-use，看不到 = 404）' }),
+  R({ method: 'GET', path: '/curio/api/preview', product: 'curio', kind: 'manage', worker: 'atlas', why: '添加收藏时抓标题 / 图标（算在管理里）' }),
+  R({ method: 'GET', path: '/curio/api/export', product: 'curio', level: 'root', worker: 'atlas', sudoTicket: true, why: '导出全部收藏（含私密）', decided: 'Gray 2026-11-11 定 root：导出全部收藏含私密' }),
+  R({ method: 'POST', path: '/curio/api/import', product: 'curio', level: 'root', worker: 'atlas', sudoTicket: true, why: '批量导入书签（v5 要账号复验 → v6 sudo 每次重验 = root）' }),
+  /* 音乐（组权限 v1.1 §六；music 搬家设计稿 v1.1）：styrigx.com/music/api/*，同一个 Worker（atlas）；product 'music'。
      搬家第 2 步加这 7 行，第 4 步删掉旧路径 /curio/api/music* 的 7 行（不留别名：旧路径不在表里 = 网关当不在表里拒） */
-  R({ method: 'GET', path: '/music/api/music', product: 'music', kind: 'read', worker: 'atlas-core', why: '歌单（不含音频地址；canManage 提示给 music-manage）' }),
-  R({ method: 'POST', path: '/music/api/music', product: 'music', kind: 'manage', worker: 'atlas-core', sudoTicket: true, why: 'album.add / edit、track.edit / del（单条）、artist.edit（改歌手信息）；album.del 连曲目一起删、artist.merge / artist.del（合并 / 删歌手，音乐 v1.19 十二 M4 第 1 条）= 结构删除',
+  R({ method: 'GET', path: '/music/api/music', product: 'music', kind: 'read', worker: 'atlas', why: '歌单（不含音频地址；canManage 提示给 music-manage）' }),
+  R({ method: 'POST', path: '/music/api/music', product: 'music', kind: 'manage', worker: 'atlas', sudoTicket: true, why: 'album.add / edit、track.edit / del（单条）、artist.edit（改歌手信息）；album.del 连曲目一起删、artist.merge / artist.del（合并 / 删歌手，音乐 v1.19 十二 M4 第 1 条）= 结构删除',
     actions: { 'album.add': 'music-manage', 'album.edit': 'music-manage', 'track.edit': 'music-manage', 'track.del': 'music-manage', 'album.del': 'root', 'artist.edit': 'music-manage', 'artist.merge': 'root', 'artist.del': 'root' }, del: 'item' }),
-  R({ method: 'GET', path: '/music/api/music-cover', product: 'music', level: 'public', worker: 'atlas-core', why: '专辑封面 / 歌手头像（?artist=，M4）' }),
-  R({ method: 'POST', path: '/music/api/music-play', product: 'music', kind: 'use', worker: 'atlas-core', why: '签播放令牌（听歌）' }),
-  R({ method: 'GET', path: '/music/api/music-stream', product: 'music', kind: 'use', worker: 'atlas-core', why: '取音频（令牌 + Range）' }),
-  R({ method: 'HEAD', path: '/music/api/music-stream', product: 'music', kind: 'use', worker: 'atlas-core', why: '同上' }),
-  R({ method: 'POST', path: '/music/api/music-upload', product: 'music', kind: 'manage', worker: 'atlas-core', why: '上传音轨 / 封面 / 歌手头像（kind=avatar，M4）' }),
+  R({ method: 'GET', path: '/music/api/music-cover', product: 'music', level: 'public', worker: 'atlas', why: '专辑封面 / 歌手头像（?artist=，M4）' }),
+  R({ method: 'POST', path: '/music/api/music-play', product: 'music', kind: 'use', worker: 'atlas', why: '签播放令牌（听歌）' }),
+  R({ method: 'GET', path: '/music/api/music-stream', product: 'music', kind: 'use', worker: 'atlas', why: '取音频（令牌 + Range）' }),
+  R({ method: 'HEAD', path: '/music/api/music-stream', product: 'music', kind: 'use', worker: 'atlas', why: '同上' }),
+  R({ method: 'POST', path: '/music/api/music-upload', product: 'music', kind: 'manage', worker: 'atlas', why: '上传音轨 / 封面 / 歌手头像（kind=avatar，M4）' }),
 
-  /* 游戏（奇趣重组设计稿 v1.0 第三节 PR 1）：styrigx.com/games/api/*，同一个 Worker（atlas-core；workers/atlas-core/src/games/routes.js）；product 'games'
+  /* 游戏（奇趣重组设计稿 v1.0 第三节 PR 1）：styrigx.com/games/api/*，同一个 Worker（atlas；workers/atlas/src/games/routes.js）；product 'games'
      （组 games-use / games-manage 由 product 推出）。奇趣重组 PR 3 删掉了旧行 /curio/api/items（设备 + 游戏）、/curio/api/photo（照片）和电影 /curio/api/movies 共 7 行
      （不留别名：旧路径不在表里 = 拒绝，同 music 第 4 步） */
-  R({ method: 'GET', path: '/games/api/games', product: 'games', kind: 'read', worker: 'atlas-core', why: '游戏列表（私密行给 games-use，管理提示给 games-manage；不回设备）' }),
-  R({ method: 'POST', path: '/games/api/games', product: 'games', kind: 'manage', worker: 'atlas-core', why: 'game.add / edit / order；game.del 是单条', del: 'item' }),
-  R({ method: 'GET', path: '/games/api/cover', product: 'games', kind: 'read', worker: 'atlas-core', why: '游戏封面（私密游戏的封面只给 games-use，看不到 = 404）' }),
-  R({ method: 'POST', path: '/games/api/cover', product: 'games', kind: 'manage', worker: 'atlas-core', why: '上传 / 换游戏封面' }),
-  R({ method: 'DELETE', path: '/games/api/cover', product: 'games', kind: 'manage', worker: 'atlas-core', why: '删一张游戏封面', del: 'item' }),
+  R({ method: 'GET', path: '/games/api/games', product: 'games', kind: 'read', worker: 'atlas', why: '游戏列表（私密行给 games-use，管理提示给 games-manage；不回设备）' }),
+  R({ method: 'POST', path: '/games/api/games', product: 'games', kind: 'manage', worker: 'atlas', why: 'game.add / edit / order；game.del 是单条', del: 'item' }),
+  R({ method: 'GET', path: '/games/api/cover', product: 'games', kind: 'read', worker: 'atlas', why: '游戏封面（私密游戏的封面只给 games-use，看不到 = 404）' }),
+  R({ method: 'POST', path: '/games/api/cover', product: 'games', kind: 'manage', worker: 'atlas', why: '上传 / 换游戏封面' }),
+  R({ method: 'DELETE', path: '/games/api/cover', product: 'games', kind: 'manage', worker: 'atlas', why: '删一张游戏封面', del: 'item' }),
 
-  /* 书库（设计稿 space-tasks「2026-11-28 书库并入 space 设计稿-v1.0」）：styrigx.com/book/api/*，同一个 Worker（atlas-core；workers/atlas-core/src/book/routes.js）；product 'book'
+  /* 书库（设计稿 space-tasks「2026-11-28 书库并入 space 设计稿-v1.0」）：styrigx.com/book/api/*，同一个 Worker（atlas；workers/atlas/src/book/routes.js）；product 'book'
      （组 book-use / book-manage 由 product 推出）。书目 / 文件 / 封面 / 书单公开读，私密书给 book-use（看不到 = 404）；/private/* 读私密书与阅读进度 = book-use；
      /admin/*（上传、编辑、删除、改可见性、补封面）= book-manage */
-  R({ method: 'GET', path: '/book/api/status', product: 'book', level: 'public', worker: 'atlas-core', why: '存储是否可用（前端据此显示上传入口）' }),
-  R({ method: 'GET', path: '/book/api/books', product: 'book', kind: 'read', worker: 'atlas-core', why: '书目列表（私密书给 book-use）' }),
-  R({ method: 'GET', path: '/book/api/file', product: 'book', kind: 'read', worker: 'atlas-core', why: '书文件（Range；私密书只给 book-use，看不到 = 404）' }),
-  R({ method: 'GET', path: '/book/api/cover', product: 'book', kind: 'read', worker: 'atlas-core', why: '封面（私密书的封面只给 book-use，看不到 = 404）' }),
-  R({ method: 'GET', path: '/book/api/shelf', product: 'book', kind: 'read', worker: 'atlas-core', why: '书单（in_shelf 的书；私密书给 book-use）' }),
-  R({ method: 'OPTIONS', path: '/book/api/shelf', product: 'book', level: 'public', worker: 'atlas-core', why: 'CORS 预检' }),
-  R({ method: 'GET', path: '/book/api/shelf/cover', product: 'book', kind: 'read', worker: 'atlas-core', why: '书单封面（私密书只给 book-use，看不到 = 404）' }),
-  R({ method: 'OPTIONS', path: '/book/api/shelf/cover', product: 'book', level: 'public', worker: 'atlas-core', why: 'CORS 预检' }),
-  R({ method: 'GET', path: '/book/api/private/books', product: 'book', kind: 'use', worker: 'atlas-core', why: '全部书（含私密）+ 阅读进度' }),
-  R({ method: 'GET', path: '/book/api/private/file', product: 'book', kind: 'use', worker: 'atlas-core', why: '按 id 取书文件（不看可见性）' }),
-  R({ method: 'GET', path: '/book/api/private/cover', product: 'book', kind: 'use', worker: 'atlas-core', why: '按 key 取封面（不看可见性）' }),
-  R({ method: 'GET', path: '/book/api/private/me', product: 'book', kind: 'use', worker: 'atlas-core', why: '能不能读私密书、记进度' }),
-  R({ method: 'GET', path: '/book/api/private/progress', product: 'book', kind: 'use', worker: 'atlas-core', why: '读阅读进度' }),
-  R({ method: 'PUT', path: '/book/api/private/progress', product: 'book', kind: 'use', worker: 'atlas-core', why: '记阅读进度（读书本身的一部分，归 use）' }),
-  R({ method: 'GET', path: '/book/api/admin/books', product: 'book', kind: 'manage', worker: 'atlas-core', why: '管理列表 + 统计' }),
-  R({ method: 'PUT', path: '/book/api/admin/book', product: 'book', kind: 'manage', worker: 'atlas-core', why: '改书目信息 / 可见性 / 书单 / 封面' }),
-  R({ method: 'DELETE', path: '/book/api/admin/book', product: 'book', kind: 'manage', worker: 'atlas-core', why: '删一本书（文件、封面、进度一起）', del: 'item' }),
-  R({ method: 'POST', path: '/book/api/admin/books/backfill-covers', product: 'book', kind: 'manage', worker: 'atlas-core', why: '补封面（只写回 cover_key）' }),
-  R({ method: 'POST', path: '/book/api/admin/cover', product: 'book', kind: 'manage', worker: 'atlas-core', why: '上传封面' }),
-  R({ method: 'POST', path: '/book/api/admin/upload/init', product: 'book', kind: 'manage', worker: 'atlas-core', why: '开分片上传（≤ 500 MB）' }),
-  R({ method: 'POST', path: '/book/api/admin/upload/part', product: 'book', kind: 'manage', worker: 'atlas-core', why: '传一个分片（可续传）' }),
-  R({ method: 'POST', path: '/book/api/admin/upload/complete', product: 'book', kind: 'manage', worker: 'atlas-core', why: '合并分片、写书目' }),
-  R({ method: 'POST', path: '/book/api/admin/upload/abort', product: 'book', kind: 'manage', worker: 'atlas-core', why: '取消分片上传' }),
+  R({ method: 'GET', path: '/book/api/status', product: 'book', level: 'public', worker: 'atlas', why: '存储是否可用（前端据此显示上传入口）' }),
+  R({ method: 'GET', path: '/book/api/books', product: 'book', kind: 'read', worker: 'atlas', why: '书目列表（私密书给 book-use）' }),
+  R({ method: 'GET', path: '/book/api/file', product: 'book', kind: 'read', worker: 'atlas', why: '书文件（Range；私密书只给 book-use，看不到 = 404）' }),
+  R({ method: 'GET', path: '/book/api/cover', product: 'book', kind: 'read', worker: 'atlas', why: '封面（私密书的封面只给 book-use，看不到 = 404）' }),
+  R({ method: 'GET', path: '/book/api/shelf', product: 'book', kind: 'read', worker: 'atlas', why: '书单（in_shelf 的书；私密书给 book-use）' }),
+  R({ method: 'OPTIONS', path: '/book/api/shelf', product: 'book', level: 'public', worker: 'atlas', why: 'CORS 预检' }),
+  R({ method: 'GET', path: '/book/api/shelf/cover', product: 'book', kind: 'read', worker: 'atlas', why: '书单封面（私密书只给 book-use，看不到 = 404）' }),
+  R({ method: 'OPTIONS', path: '/book/api/shelf/cover', product: 'book', level: 'public', worker: 'atlas', why: 'CORS 预检' }),
+  R({ method: 'GET', path: '/book/api/private/books', product: 'book', kind: 'use', worker: 'atlas', why: '全部书（含私密）+ 阅读进度' }),
+  R({ method: 'GET', path: '/book/api/private/file', product: 'book', kind: 'use', worker: 'atlas', why: '按 id 取书文件（不看可见性）' }),
+  R({ method: 'GET', path: '/book/api/private/cover', product: 'book', kind: 'use', worker: 'atlas', why: '按 key 取封面（不看可见性）' }),
+  R({ method: 'GET', path: '/book/api/private/me', product: 'book', kind: 'use', worker: 'atlas', why: '能不能读私密书、记进度' }),
+  R({ method: 'GET', path: '/book/api/private/progress', product: 'book', kind: 'use', worker: 'atlas', why: '读阅读进度' }),
+  R({ method: 'PUT', path: '/book/api/private/progress', product: 'book', kind: 'use', worker: 'atlas', why: '记阅读进度（读书本身的一部分，归 use）' }),
+  R({ method: 'GET', path: '/book/api/admin/books', product: 'book', kind: 'manage', worker: 'atlas', why: '管理列表 + 统计' }),
+  R({ method: 'PUT', path: '/book/api/admin/book', product: 'book', kind: 'manage', worker: 'atlas', why: '改书目信息 / 可见性 / 书单 / 封面' }),
+  R({ method: 'DELETE', path: '/book/api/admin/book', product: 'book', kind: 'manage', worker: 'atlas', why: '删一本书（文件、封面、进度一起）', del: 'item' }),
+  R({ method: 'POST', path: '/book/api/admin/books/backfill-covers', product: 'book', kind: 'manage', worker: 'atlas', why: '补封面（只写回 cover_key）' }),
+  R({ method: 'POST', path: '/book/api/admin/cover', product: 'book', kind: 'manage', worker: 'atlas', why: '上传封面' }),
+  R({ method: 'POST', path: '/book/api/admin/upload/init', product: 'book', kind: 'manage', worker: 'atlas', why: '开分片上传（≤ 500 MB）' }),
+  R({ method: 'POST', path: '/book/api/admin/upload/part', product: 'book', kind: 'manage', worker: 'atlas', why: '传一个分片（可续传）' }),
+  R({ method: 'POST', path: '/book/api/admin/upload/complete', product: 'book', kind: 'manage', worker: 'atlas', why: '合并分片、写书目' }),
+  R({ method: 'POST', path: '/book/api/admin/upload/abort', product: 'book', kind: 'manage', worker: 'atlas', why: '取消分片上传' }),
 
-  /* ---------- 日刻接口 styrigx-atlas-core（styrigx.com/daymark/api/*，不经网关；workers/atlas-core/src/daymark/routes.js；2026-11-14 由 daymark-core 合并进 atlas-core） ---------- */
-  R({ method: 'GET', path: '/daymark/api/today', product: 'daymark', level: 'public', worker: 'atlas-core', why: '今日一句（首页跨站读）' }),
-  R({ method: 'HEAD', path: '/daymark/api/today', product: 'daymark', level: 'public', worker: 'atlas-core', why: '同上' }),
-  R({ method: 'OPTIONS', path: '/daymark/api/today', product: 'daymark', level: 'public', worker: 'atlas-core', why: 'CORS 预检' }),
-  R({ method: 'PUT', path: '/daymark/api/today', product: 'daymark', kind: 'manage', worker: 'atlas-core', why: '设为今日' }),
-  R({ method: 'GET', path: '/daymark/api/quotes', product: 'daymark', kind: 'read', worker: 'atlas-core', why: '句子列表（私密句子给 daymark-use，管理提示给 daymark-manage，见 decided）', decided: 'Gray 2026-11-11 定 public；组权限 v1.1 §七：私密句子给 daymark-use' }),
-  R({ method: 'POST', path: '/daymark/api/quotes', product: 'daymark', kind: 'manage', worker: 'atlas-core', why: '新增句子' }),
-  R({ method: 'PUT', path: '/daymark/api/quotes', product: 'daymark', kind: 'manage', worker: 'atlas-core', why: '改句子' }),
-  R({ method: 'DELETE', path: '/daymark/api/quotes', product: 'daymark', kind: 'manage', worker: 'atlas-core', why: '删一句（日记条目）', del: 'item' }),
-  R({ method: 'GET', path: '/daymark/api/collections', product: 'daymark', kind: 'read', worker: 'atlas-core', why: '百味专题列表（含私密句子的部分只给 daymark-use）' }),
-  R({ method: 'POST', path: '/daymark/api/collections', product: 'daymark', kind: 'manage', worker: 'atlas-core', why: '新建专题' }),
-  R({ method: 'PUT', path: '/daymark/api/collections', product: 'daymark', kind: 'manage', worker: 'atlas-core', why: '改专题 / 重排专题里的句子' }),
-  R({ method: 'DELETE', path: '/daymark/api/collections', product: 'daymark', level: 'root', worker: 'atlas-core', sudoTicket: true, why: '删整个专题（句子本身不删）= 结构删除', del: 'bulk',
+  /* ---------- 日刻接口 styrigx-atlas（styrigx.com/daymark/api/*，不经网关；workers/atlas/src/daymark/routes.js；2026-11-14 由 daymark-core 合并进 atlas） ---------- */
+  R({ method: 'GET', path: '/daymark/api/today', product: 'daymark', level: 'public', worker: 'atlas', why: '今日一句（首页跨站读）' }),
+  R({ method: 'HEAD', path: '/daymark/api/today', product: 'daymark', level: 'public', worker: 'atlas', why: '同上' }),
+  R({ method: 'OPTIONS', path: '/daymark/api/today', product: 'daymark', level: 'public', worker: 'atlas', why: 'CORS 预检' }),
+  R({ method: 'PUT', path: '/daymark/api/today', product: 'daymark', kind: 'manage', worker: 'atlas', why: '设为今日' }),
+  R({ method: 'GET', path: '/daymark/api/quotes', product: 'daymark', kind: 'read', worker: 'atlas', why: '句子列表（私密句子给 daymark-use，管理提示给 daymark-manage，见 decided）', decided: 'Gray 2026-11-11 定 public；组权限 v1.1 §七：私密句子给 daymark-use' }),
+  R({ method: 'POST', path: '/daymark/api/quotes', product: 'daymark', kind: 'manage', worker: 'atlas', why: '新增句子' }),
+  R({ method: 'PUT', path: '/daymark/api/quotes', product: 'daymark', kind: 'manage', worker: 'atlas', why: '改句子' }),
+  R({ method: 'DELETE', path: '/daymark/api/quotes', product: 'daymark', kind: 'manage', worker: 'atlas', why: '删一句（日记条目）', del: 'item' }),
+  R({ method: 'GET', path: '/daymark/api/collections', product: 'daymark', kind: 'read', worker: 'atlas', why: '百味专题列表（含私密句子的部分只给 daymark-use）' }),
+  R({ method: 'POST', path: '/daymark/api/collections', product: 'daymark', kind: 'manage', worker: 'atlas', why: '新建专题' }),
+  R({ method: 'PUT', path: '/daymark/api/collections', product: 'daymark', kind: 'manage', worker: 'atlas', why: '改专题 / 重排专题里的句子' }),
+  R({ method: 'DELETE', path: '/daymark/api/collections', product: 'daymark', level: 'root', worker: 'atlas', sudoTicket: true, why: '删整个专题（句子本身不删）= 结构删除', del: 'bulk',
     decided: 'Gray 2026-11-11 定 root：删整个专题 = 结构删除' }),
-  R({ method: 'GET', path: '/daymark/api/days', product: 'daymark', level: 'public', worker: 'atlas-core', why: '按日浏览' }),
+  R({ method: 'GET', path: '/daymark/api/days', product: 'daymark', level: 'public', worker: 'atlas', why: '按日浏览' }),
 
   /* ---------- 代理订阅 / 规则集 styrigx-proxy（proxy.styrigx.com，不经网关；workers/proxy/src/router.js） ---------- */
   R({ host: PROXY_HOST, method: 'GET', path: '/s/:token/:source', level: 'public', worker: 'proxy', why: '代理订阅下载：令牌 + age 密文就是凭证（两段，保留）' }),
@@ -229,11 +229,11 @@ export const SERVICE_ONLY = Object.freeze([
   { worker: 'status', entry: 'GET /summary', caller: 'space-core GET /api/status（STATUS）', why: '监测数据（status-use 组）' },
   { worker: 'account', entry: 'AccountService.fetch', caller: 'space-core FORWARDING（ACCOUNT）', why: '上表 /api/account*、/api/avatar*、/api/profile、/api/prefs、/avatar/*' },
   { worker: 'account', entry: 'AccountVerifier.admit / auditRoot / sudoAdmit', caller: 'space-core（ACCOUNT_VERIFIER）', why: 'v6 会话判定（只读）/ root 特权操作留痕（v6 P4 起 authorize 删除）/ D-3 a′ 一次性 sudo 票核销' },
-  { worker: 'space-core', entry: 'SpaceVerifier.admit / auditRoot / sudoAdmit', caller: 'atlas-core（SPACE）', why: 'admit / auditRoot / sudoAdmit 原样转给账号 Worker（v6 P4 起 session、ShareJanitor、conclusion 删除）' },
+  { worker: 'space-core', entry: 'SpaceVerifier.admit / auditRoot / sudoAdmit', caller: 'atlas（SPACE）', why: 'admit / auditRoot / sudoAdmit 原样转给账号 Worker（v6 P4 起 session、ShareJanitor、conclusion 删除）' },
   { worker: 'account', entry: 'AccountJanitor.purgeExpiredUsers', caller: 'styrigx-status 每日一轮（JOB_ACCOUNT）', why: '到期满 30 天的用户自动删除（v6 P2c）' },
   { worker: 'account', entry: 'AccountAlert.notify / summary', caller: 'styrigx-status 巡检与定时任务（ALERT）', why: '邮件提醒：种类、字段白名单，模板在账号 Worker 内拼' },
   { worker: 'proxy', entry: 'ProxyAdmin.*', caller: 'account POST /api/account/proxy（PROXY）', why: '代理订阅管理（root 档在调用方）' },
-  { worker: 'atlas-core / ai', entry: 'HourlyJob.run', caller: 'styrigx-status 每小时一轮', why: '搜索索引 / 照片清理等定时任务' },
+  { worker: 'atlas / ai', entry: 'HourlyJob.run', caller: 'styrigx-status 每小时一轮', why: '搜索索引 / 照片清理等定时任务' },
 ]);
 
 /* ---------------- 查表 ---------------- */

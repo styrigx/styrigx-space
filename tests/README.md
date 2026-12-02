@@ -12,7 +12,7 @@
 
 | 子目录 | 放什么 | 规则 |
 |---|---|---|
-| `workers/<名字>/` | 对应 `workers/<名字>/` 的单测 | 目录名与 Worker 目录一一对应；`_` 开头的是本 Worker 测试共用的替身；`atlas-core` 由 `test:sites` 跑，其余由 `test:unit` 跑 |
+| `workers/<名字>/` | 对应 `workers/<名字>/` 的单测 | 目录名与 Worker 目录一一对应；`_` 开头的是本 Worker 测试共用的替身；`atlas` 由 `test:sites` 跑，其余由 `test:unit` 跑 |
 | `workers/` 顶层 `_*.mjs` / `_*.cjs` | 跨 Worker 共用的测试替身 | 只放替身，不放用例 |
 | `space/ui/` | 主站前端与构建脚本的单测 | 由 `test:unit` 跑 |
 | `space/e2e/` | 主站端到端、视觉基线、入口终端（`lock` 组）/ 通行密钥用例 | Playwright；配置在 `config/` |

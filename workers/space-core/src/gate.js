@@ -286,7 +286,7 @@ async function handleRequest(context) {
  * 会话检查由网关统一做（合并 PR3，2026-11-03）；v5 S3 起和主站同一套放行（admit + 访问表 accessOf）。
  *
  * 子站 Pages 不持有任何公钥、不带验票代码。网关整站通配 styrigx.com/*（路由见 wrangler.toml）；
- * styrigx.com/curio/api/*、styrigx.com/daymark/api/*、styrigx.com/music/api/*、styrigx.com/games/api/*、styrigx.com/book/api/* 是更具体的路由，归接口 Worker styrigx-atlas-core（workers/atlas-core；奇趣（音乐接口同一张表）、日刻各有自己的访问表），不进网关：
+ * styrigx.com/curio/api/*、styrigx.com/daymark/api/*、styrigx.com/music/api/*、styrigx.com/games/api/*、styrigx.com/book/api/* 是更具体的路由，归接口 Worker styrigx-atlas（workers/atlas；奇趣（音乐接口同一张表）、日刻各有自己的访问表），不进网关：
  *   - 页面、RSS、站点地图、index.json：公开，HTML 注入会话状态（valid / locked）+ private, no-store
  *   - /<站>/api/*（正常归接口 Worker，漏到网关时）：访问表默认 entry，没有 v6 会话 401 JSON、档不够 403
  *   - 静态资源后缀（js/css/字体/图片）直接回源，不验会话；/curio/、/daymark/ 下像图片的回答由 Pages 的 _worker.js 404
@@ -304,13 +304,13 @@ export const SUBSITES = Object.freeze({
   curio: { site: 'curio' },
   daymark: { site: 'daymark' },
   /* music 搬家第 3 步（搬家设计稿 v1.1 3.1，2026-11-21）：音乐从奇趣搬出来成第四个子站（/music/、/music/zh/、/music/player/）；
-     接口 /music/api/* 归 atlas-core（第 2 步登记的路由），漏到网关时和 /curio/api/* 一样按接口判（isApiPath） */
+     接口 /music/api/* 归 atlas（第 2 步登记的路由），漏到网关时和 /curio/api/* 一样按接口判（isApiPath） */
   music: { site: 'music' },
   /* 奇趣重组 PR 2（设计稿 v1.0，2026-11-22）：游戏从奇趣拆出来成第五个子站（/games/、/games/zh/）；
-     接口 /games/api/* 归 atlas-core（PR 1 登记的路由），漏到网关时同 /curio/api/* 按接口判（isApiPath） */
+     接口 /games/api/* 归 atlas（PR 1 登记的路由），漏到网关时同 /curio/api/* 按接口判（isApiPath） */
   games: { site: 'games' },
   /* 书库（设计稿 space-tasks「2026-11-28 书库并入 space 设计稿-v1.0」第 2 个 PR）：第六个子站（/book/、/book/zh/、阅读器 /book/read/、上传 /book/admin/）；
-     接口 /book/api/* 归 atlas-core（第 1 个 PR 登记的路由），漏到网关时同 /curio/api/* 按接口判（isApiPath） */
+     接口 /book/api/* 归 atlas（第 1 个 PR 登记的路由），漏到网关时同 /curio/api/* 按接口判（isApiPath） */
   book: { site: 'book' },
 });
 

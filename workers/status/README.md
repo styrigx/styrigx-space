@@ -6,7 +6,7 @@
 
 ## 职责
 
-站点监测：每分钟检查一轮 `src/targets.js` 的目标（主站、规则集、AI、atlas-core、账号），10 秒超时，连续 3 次失败开一条故障、恢复后关；每小时读一次 Cloudflare 用量；监测页请求时按需查当天免费额度（5 分钟缓存）。同一条每小时 Cron 叫别的 Worker 的每小时任务与每日任务。故障开 / 关、任务失败交给账号 Worker 发邮件提醒。
+站点监测：每分钟检查一轮 `src/targets.js` 的目标（主站、规则集、AI、atlas、账号），10 秒超时，连续 3 次失败开一条故障、恢复后关；每小时读一次 Cloudflare 用量；监测页请求时按需查当天免费额度（5 分钟缓存）。同一条每小时 Cron 叫别的 Worker 的每小时任务与每日任务。故障开 / 关、任务失败交给账号 Worker 发邮件提醒。
 
 ## 入口
 
@@ -26,7 +26,7 @@
 | D1 | `D1_UPTIME_MONITOR` | `styrigx-status`（巡检、故障、状态表；带迁移） |
 | D1 | `D1_CLOUDFLARE_USAGE` | `styrigx-status`（同一个库，用量与额度表） |
 | 服务 | `AI_SERVICE` | styrigx-ai（巡检测它的 `/healthz`） |
-| 服务 | `JOB_ATLAS` | styrigx-atlas-core / `HourlyJob`（每小时任务、巡检 `ping`） |
+| 服务 | `JOB_ATLAS` | styrigx-atlas / `HourlyJob`（每小时任务、巡检 `ping`） |
 | 服务 | `JOB_AI` | styrigx-ai / `HourlyJob`（每小时任务） |
 | 服务 | `JOB_ACCOUNT` | styrigx-account / `AccountJanitor`（每日到期用户清理、巡检 `ping`） |
 | 服务 | `ALERT` | styrigx-account / `AccountAlert`（邮件提醒，`src/alert.js`） |

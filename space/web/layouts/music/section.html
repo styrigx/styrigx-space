@@ -1,7 +1,7 @@
 {{ define "main" }}
 {{ $lang := .Lang }}{{ $tr := partialCached "common/tr.html" (dict "lang" $lang "ns" "music") (printf "music-%s" $lang) }}
 {{/* 音乐（/music/，中文 /music/zh/；music 搬家第 3 步起是第四个子站，原奇趣 › 音乐 /curio/music/）：数字专辑，music-page.js 画。
-   三层（v5 S3；接口档在 workers/atlas-core/src/curio/routes.js ROUTE_ACCESS）：歌单 / 封面谁都能看（GET /music/api/music 不带任何音频地址）；
+   三层（v5 S3；接口档在 workers/atlas/src/curio/routes.js ROUTE_ACCESS）：歌单 / 封面谁都能看（GET /music/api/music 不带任何音频地址）；
    听要进站（没进站 = 只看模式：播放键是锁，点播放发 sgx:sudo，顶栏终端预填 su ，不开播放器）；
    上传 / 删除要 music-manage（接口回 canManage 才显示）。公开页，不带 noindex（R-23）；站点地图 /music/sitemap.xml 只列本页中英两版。
    本页不出声（搬家设计稿 v1.1 3.3，Gray 2026-11-21 02:02–02:09「发声只归 player」）：没有播放条、<audio>、同步歌词；

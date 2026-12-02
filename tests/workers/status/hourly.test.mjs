@@ -1,7 +1,7 @@
 /**
  * status 的每小时任务（2026-11-10）：免费账号只有 5 个 Cron Trigger，ai / curio-core / daymark-core 的每小时 Cron
  * 并进 status 的 "41 * * * *"，经服务绑定调各自的命名入口 HourlyJob.run(at)。
- * Atlas 后端合并（2026-11-14）：curio-core / daymark-core 合成 styrigx-atlas-core，两条绑定合成 JOB_ATLAS。
+ * Atlas 后端合并（2026-11-14）：curio-core / daymark-core 合成 styrigx-atlas，两条绑定合成 JOB_ATLAS。
  */
 import '../account/_cf-workers.mjs'; /* cloudflare:workers 替身：三个 HourlyJob 是 WorkerEntrypoint */
 import { test } from 'node:test';
@@ -66,11 +66,11 @@ test('wrangler：status 绑两个 HourlyJob 入口（atlas、ai），旧 JOB_DAY
   const st = R('workers/status/wrangler.toml');
   assert.doesNotMatch(st, /^binding = "JOB_(DAYMARK|CURIO)"$/m);
   assert.doesNotMatch(st, /^service = "styrigx-(curio|daymark)-core"$/m);
-  for (const [b, s] of [['JOB_ATLAS', 'styrigx-atlas-core'], ['JOB_AI', 'styrigx-ai']]) {
+  for (const [b, s] of [['JOB_ATLAS', 'styrigx-atlas'], ['JOB_AI', 'styrigx-ai']]) {
     assert.match(st, new RegExp(`\\[\\[services\\]\\]\\nbinding = "${b}"\\nservice = "${s}"\\nentrypoint = "HourlyJob"`));
   }
   assert.match(st, /crons = \["\* \* \* \* \*", "41 \* \* \* \*"\]/);
-  for (const w of ['ai', 'atlas-core']) {
+  for (const w of ['ai', 'atlas']) {
     assert.match(R(`workers/${w}/wrangler.toml`), /^\[triggers\]\n(#.*\n)*crons = \[\]$/m, w);
     assert.match(R(`workers/${w}/src/index.js`), /export \{ HourlyJob \} from '\.\/rpc\/hourly-job\.js';/, w);
   }
@@ -83,7 +83,7 @@ test('wrangler：status 绑两个 HourlyJob 入口（atlas、ai），旧 JOB_DAY
 });
 
 test('两个 HourlyJob.run（atlas、ai）：调各自的任务，出错回 { ok:false } 不抛', async () => {
-  const { HourlyJob: T } = await import('../../../workers/atlas-core/src/rpc/hourly-job.js');
+  const { HourlyJob: T } = await import('../../../workers/atlas/src/rpc/hourly-job.js');
   const { HourlyJob: A } = await import('../../../workers/ai/src/rpc/hourly-job.js');
   const errs = console.error; console.error = () => {};
   try {

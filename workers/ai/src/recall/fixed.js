@@ -1,10 +1,10 @@
 /**
- * @fileoverview 只读固定查询（2026-11 AI 语义召回）：问句里认出意图 → 调奇趣的服务绑定 CURIO（atlas-core 的 CurioReader.query）→ 结果当一条上下文。
+ * @fileoverview 只读固定查询（2026-11 AI 语义召回）：问句里认出意图 → 调奇趣的服务绑定 CURIO（atlas 的 CurioReader.query）→ 结果当一条上下文。
  *
- * 模型不写 SQL、也不挑查询：这里用规则认意图，参数只有问句原文 q（atlas-core 那边参数化 bind，见 workers/atlas-core/src/curio/reader.js）。
+ * 模型不写 SQL、也不挑查询：这里用规则认意图，参数只有问句原文 q（atlas 那边参数化 bind，见 workers/atlas/src/curio/reader.js）。
  *   （奇趣重组 PR 3 删掉了电影意图 recentMovies：电影整块删了，问电影走普通召回、召回不到就是没有。）
- *   music { q }：问句提到专辑 / 曲目 / 歌 / 歌手 / album / track / song / artist…；atlas-core 找专辑名或歌手名是问句子串的专辑，回曲目表。
- *   daymarkToday {}：问句同时提到「今天 / 今日 / today」和「日刻 / daymark」（或直接说「今日一句」）→ 日刻的服务绑定 DAYMARK（atlas-core 的 DaymarkReader.today），
+ *   music { q }：问句提到专辑 / 曲目 / 歌 / 歌手 / album / track / song / artist…；atlas 找专辑名或歌手名是问句子串的专辑，回曲目表。
+ *   daymarkToday {}：问句同时提到「今天 / 今日 / today」和「日刻 / daymark」（或直接说「今日一句」）→ 日刻的服务绑定 DAYMARK（atlas 的 DaymarkReader.today），
  *     回北京时间今天的那一句（只出公开句子，同 GET /daymark/api/today）。R-35（2026-11-15）：site:daymark 索引没有日期绑定，问「日刻今天那句是什么」召回不到。
  * 没绑 CURIO / DAYMARK / 调用超时（FIXED_TIMEOUT_MS）/ 出错 → 这一条不要（只打日志），不影响回答。
  * 音乐没有私密列，进门即可问（Gray 2026-11-07），所以这里不看账号会话。
@@ -34,7 +34,7 @@ export function detectIntents(q) {
   return out;
 }
 
-/** 音乐页地址：英文 /music/，其他语言 /music/<语言>/（同 workers/atlas-core/src/curio/search-index.js musicUrl） @param {string} lang */
+/** 音乐页地址：英文 /music/，其他语言 /music/<语言>/（同 workers/atlas/src/curio/search-index.js musicUrl） @param {string} lang */
 function musicUrl(lang) {
   return MUSIC_URL + (lang && lang !== 'en' ? '/' + lang + '/' : '/');
 }
@@ -46,7 +46,7 @@ function dur(s) {
   return Math.floor(n / 60) + ':' + String(Math.floor(n % 60)).padStart(2, '0');
 }
 
-/* 上下文标签：英文是底（EN），其他语言是覆盖层（LAYERS），缺的键回退英文（同 workers/atlas-core/src/curio/search-index.js 的语言包写法） */
+/* 上下文标签：英文是底（EN），其他语言是覆盖层（LAYERS），缺的键回退英文（同 workers/atlas/src/curio/search-index.js 的语言包写法） */
 const EN = {
   today: "Daymark · today's quote", todayWhere: 'Daymark', todayDay: 'Date (Beijing time): ', todayTrans: 'Translation: ', todayBy: 'By: ',
   music: 'Albums and tracks', musicWhere: 'Curio › Music', single: 'single',

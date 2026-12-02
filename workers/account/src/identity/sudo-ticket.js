@@ -2,7 +2,7 @@
  * D-3 a′「先验后发票」（偏离稿 v3.12 第 9 节；Gray 2026-11-15 22:50 选 a、22:53 开工）：跨 Worker sudo 的一次性票。
  *
  * - 凭据只进账号 Worker：sudoers 本人在 POST /api/identity（action sudo-grant）验过自己的凭据，这里才发票；
- *   别的 Worker（atlas-core）只拿到票，经 space-core → AccountVerifier.sudoAdmit 交回这里核销。
+ *   别的 Worker（atlas）只拿到票，经 space-core → AccountVerifier.sudoAdmit 交回这里核销。
  * - 票 = 32 字节随机数的 base64url（43 字符）；库里只存它的 SHA-256（十六进制），票本身不落库、不进日志、不进审计。
  * - 票绑 uid + 会话 id + 方法 + 路径 + action，TTL 60 秒，只能用一次：核销是一条
  *   DELETE … WHERE id = ? AND expires_at > ? RETURNING 绑定字段，再逐项比对；并发两次核销只有一次拿到行，
