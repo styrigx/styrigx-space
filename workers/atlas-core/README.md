@@ -65,7 +65,7 @@
 | D1 | `D1_FINDS`、`D1_GAMES`、`D1_MUSIC`、`D1_QUOTES`、`D1_BOOKS` | 同一个库 `styrigx-atlas-core`（奇趣 / 游戏 / 音乐 / 日刻 / 书库各用自己的名字；迁移配在 `D1_FINDS` 上） |
 | R2 | `R2_PHOTOS`、`R2_MUSIC`、`R2_BOOKS` | 同一个桶 `styrigx-atlas-core`（键前缀 `icons/`、`imports/`、`photos/game/`、`music/`、`book/`） |
 | 服务 | `SPACE` | styrigx-space-core / `SpaceVerifier` |
-| KV | `KV_SEARCH_INDEX` | `styrigx-space-core` 的全站搜索索引（奇趣写 `site:curio`、日刻写 `site:daymark`） |
+| KV | `KV_SEARCH_INDEX` | `styrigx-search` 的全站搜索索引（奇趣写 `site:curio`、日刻写 `site:daymark`） |
 | Cron | 无 | 每小时任务由 styrigx-status 调 `HourlyJob` |
 | 变量 | `MUSIC_JANITOR` | 不写在 `wrangler.toml`，见「音乐空记录清理」 |
 | secret | `ATLAS_WRITE_FREEZE` | 只在搬库窗口临时设，不写在 `wrangler.toml`，见「写入冻结」 |
