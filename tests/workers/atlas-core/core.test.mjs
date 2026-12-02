@@ -185,7 +185,7 @@ function bindings(toml, block) {
   return out;
 }
 
-test('wrangler.toml：挂 /curio/api/*、/daymark/api/*、/music/api/*（music 搬家第 2 步）、/games/api/*（奇趣重组 PR 1）、/book/api/*（书库）五条路由 / 不开 workers.dev / 无 Cron；绑定名沿用旧两个 Worker 的，D1、R2 各一个叫 styrigx-atlas-core', () => {
+test('wrangler.toml：挂 /curio/api/*、/daymark/api/*、/music/api/*（music 搬家第 2 步）、/games/api/*（奇趣重组 PR 1）、/book/api/*（书库）五条路由 / 不开 workers.dev / 无 Cron；绑定名沿用旧两个 Worker 的，D1、R2 各一个叫 styrigx-atlas（命名稿二 0c）', () => {
   const t = readFileSync(A + '/wrangler.toml', 'utf8');
   assert.match(t, /^name = "styrigx-atlas-core"$/m);
   assert.match(t, /^main = "src\/index.js"$/m);
@@ -202,9 +202,9 @@ test('wrangler.toml：挂 /curio/api/*、/daymark/api/*、/music/api/*（music �
   };
   for (const [block, names] of Object.entries(want)) assert.deepEqual(bindings(t, block).map((b) => b.binding).sort(), names, block);
   assert.equal(bindings(t, 'd1_databases').filter((b) => b.migrations_dir).length, 1, 'migrations_dir 只配一次');
-  assert.deepEqual([...new Set(bindings(t, 'd1_databases').map((b) => b.database_name))], ['styrigx-atlas-core']);
-  assert.equal(new Set(bindings(t, 'd1_databases').map((b) => b.database_id)).size, 1);
-  assert.deepEqual([...new Set(bindings(t, 'r2_buckets').map((b) => b.bucket_name))], ['styrigx-atlas-core']);
+  assert.deepEqual([...new Set(bindings(t, 'd1_databases').map((b) => b.database_name))], ['styrigx-atlas']);
+  assert.deepEqual([...new Set(bindings(t, 'd1_databases').map((b) => b.database_id))], ['5d86b612-b1a4-4d96-bb61-8abd83c1ed0a']);
+  assert.deepEqual([...new Set(bindings(t, 'r2_buckets').map((b) => b.bucket_name))], ['styrigx-atlas']);
   assert.deepEqual(bindings(t, 'services'), [{ binding: 'SPACE', service: 'styrigx-space-core', entrypoint: 'SpaceVerifier' }]);
   assert.equal(bindings(t, 'kv_namespaces')[0].id, '4bcdb84f205541b9b6c8d230bc2b106f', '全站搜索索引 KV（styrigx-search），ai 读的同一个');
   assert.doesNotMatch(t, /secret|api_key|token/i, '不持钥匙');

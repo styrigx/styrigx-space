@@ -1586,7 +1586,7 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
 
-      - name: Apply D1 migrations (styrigx-atlas-core)
+      - name: Apply D1 migrations (styrigx-atlas)
         # 按 migrations/ 目录全量应用，已记在 d1_migrations 的跳过（只有新增的编号会执行）
         uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3.15.0
         with:
@@ -1594,7 +1594,7 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_STYRIGX_ACCOUNT_ID }}
           workingDirectory: workers/atlas-core
           wranglerVersion: ${{ env.WRANGLER_VERSION }}
-          command: d1 migrations apply styrigx-atlas-core --remote
+          command: d1 migrations apply styrigx-atlas --remote
 
       - name: Record live Worker version (rollback target)
         # 部署前记下线上 100% 流量的版本（space/scripts/deploy/deploy-rollback.mjs）。记录失败 → 空，只打 warning、不拦部署：空 = 这次失败不自动回滚
