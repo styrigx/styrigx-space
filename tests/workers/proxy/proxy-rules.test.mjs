@@ -6,8 +6,8 @@
  */
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import worker from '../../../workers/proxy/src/app.js';
-import { ALLOW, upstreamUrls } from '../../../workers/proxy/src/core/sources/metacubex.js';
+import worker from '../../../workers/proxy/src/handler.js';
+import { ALLOW, upstreamUrls } from '../../../workers/proxy/src/sources/metacubex.js';
 import { contentType } from '../../../workers/proxy/src/lib/content-type.js';
 import { UPSTREAM_TIMEOUT_MS } from '../../../workers/proxy/src/lib/upstream.js';
 

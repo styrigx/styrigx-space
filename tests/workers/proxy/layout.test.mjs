@@ -19,22 +19,10 @@ const OWN = (f) => !relative(SRC, f).startsWith('lib/vendor/');
 
 test('文件清单：入口、路由、接口、命名入口、业务、通用件各在各的位置', () => {
   assert.deepEqual(walk(SRC).map((f) => relative(SRC, f)).sort(), [
-    'api/healthz.js',
-    'api/rules.js',
-    'api/sub.js',
-    'app.js',
-    'core/sources.js',
-    'core/sources/metacubex.js',
-    'core/sources/own-repo.js',
-    'core/sub/admin.js',
-    'core/sub/airport.js',
-    'core/sub/config.js',
-    'core/sub/lock.js',
-    'core/sub/nodes.js',
-    'core/sub/parse.js',
-    'core/sub/pipeline.js',
-    'core/sub/store.js',
-    'core/sub/ua.js',
+    'handler.js',
+    'http/healthz.js',
+    'http/rules.js',
+    'http/sub.js',
     'index.js',
     'lib/aes.js',
     'lib/age.js',
@@ -49,14 +37,26 @@ test('文件清单：入口、路由、接口、命名入口、业务、通用�
     'rpc/proxy-admin.js',
     'rpc/proxy-refresher.js',
     'secrets.js',
+    'sources/index.js',
+    'sources/metacubex.js',
+    'sources/own-repo.js',
+    'sub/admin.js',
+    'sub/airport.js',
+    'sub/config.js',
+    'sub/lock.js',
+    'sub/nodes.js',
+    'sub/parse.js',
+    'sub/pipeline.js',
+    'sub/store.js',
+    'sub/ua.js',
   ]);
 });
 
-test('index.js 只再导出 app.js 的默认 handler 和命名入口 ProxyAdmin', async () => {
+test('index.js 只再导出 handler.js 的默认 handler 和命名入口 ProxyAdmin', async () => {
   assert.deepEqual(strip(readFileSync(join(SRC, 'index.js'), 'utf8')).trim().split('\n').map((l) => l.trim()),
-    ["export { default } from './app.js';", "export { ProxyAdmin } from './rpc/proxy-admin.js';", "export { ProxyRefresher } from './rpc/proxy-refresher.js';"]);
+    ["export { default } from './handler.js';", "export { ProxyAdmin } from './rpc/proxy-admin.js';", "export { ProxyRefresher } from './rpc/proxy-refresher.js';"]);
   const mod = await import('../../../workers/proxy/src/index.js');
-  const app = (await import('../../../workers/proxy/src/app.js')).default;
+  const app = (await import('../../../workers/proxy/src/handler.js')).default;
   assert.equal(mod.default, app);
   assert.equal(typeof app.fetch, 'function');
   assert.equal(typeof app.scheduled, 'function');
@@ -64,7 +64,7 @@ test('index.js 只再导出 app.js 的默认 handler 和命名入口 ProxyAdmin'
   assert.equal(typeof mod.ProxyRefresher, 'function');
 });
 
-test('依赖方向：只许相对 import（外加 cloudflare:workers、node:crypto）；lib/ 只 import lib/，core/ 不 import api / rpc / router / app', () => {
+test('依赖方向：只许相对 import（外加 cloudflare:workers、node:crypto）；lib/ 只 import lib/，sources/、sub/ 不 import http / rpc / router / handler', () => {
   for (const f of walk(SRC).filter(OWN)) {
     const rel = relative(SRC, f);
     for (const spec of imports(f)) {
@@ -73,8 +73,8 @@ test('依赖方向：只许相对 import（外加 cloudflare:workers、node:cryp
       assert.ok(spec.startsWith('.'), `${rel}: 只许相对 import（${spec}）`);
       const target = relative(SRC, join(f, '..', spec));
       if (rel.startsWith('lib/')) assert.ok(target.startsWith('lib/'), `${rel} → ${target}`);
-      if (rel.startsWith('core/')) assert.ok(target.startsWith('core/') || target.startsWith('lib/') || target === 'secrets.js', `${rel} → ${target}`);
-      if (rel.startsWith('api/')) assert.ok(!['router.js', 'app.js', 'index.js'].includes(target) && !target.startsWith('rpc/'), `${rel} → ${target}`);
+      if (rel.startsWith('sources/') || rel.startsWith('sub/')) assert.ok(target.startsWith('sources/') || target.startsWith('sub/') || target.startsWith('lib/') || target === 'secrets.js', `${rel} → ${target}`);
+      if (rel.startsWith('http/')) assert.ok(!['router.js', 'handler.js', 'index.js'].includes(target) && !target.startsWith('rpc/'), `${rel} → ${target}`);
     }
   }
 });

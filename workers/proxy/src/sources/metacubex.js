@@ -27,7 +27,7 @@ export function upstreamUrls(pathname) {
   ];
 }
 
-/** @type {import('../sources.js').Source} */
+/** @type {import('./index.js').Source} */
 export const metacubex = {
   id: 'metacubex',
   allow: ALLOW,

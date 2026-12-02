@@ -11,10 +11,10 @@ import { airportHost, fetchAirport } from './airport.js';
 import { userAgent } from './ua.js';
 import { extractProxies } from './parse.js';
 import { aad, airportRules } from './pipeline.js';
-import { importDbKey, seal, open } from '../../lib/aes.js';
-import { isX25519Recipient } from '../../lib/age.js';
-import { newToken, hashToken, TOKEN_AAD } from '../../lib/token.js';
-import { readDbKey } from '../../secrets.js';
+import { importDbKey, seal, open } from '../lib/aes.js';
+import { isX25519Recipient } from '../lib/age.js';
+import { newToken, hashToken, TOKEN_AAD } from '../lib/token.js';
+import { readDbKey } from '../secrets.js';
 
 const fail = (error) => ({ ok: false, error });
 

@@ -16,9 +16,9 @@ import { fetchAirport } from './airport.js';
 import { extractProxies, providerText } from './parse.js';
 import { userAgent } from './ua.js';
 import { ERR } from './config.js';
-import { importDbKey, seal, open } from '../../lib/aes.js';
-import { encryptArmor } from '../../lib/age.js';
-import { readDbKey } from '../../secrets.js';
+import { importDbKey, seal, open } from '../lib/aes.js';
+import { encryptArmor } from '../lib/age.js';
+import { readDbKey } from '../secrets.js';
 
 /** 加密附加数据：行 id + 字段 */
 export const aad = (id, field) => id + ':' + field;
