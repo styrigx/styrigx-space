@@ -32,45 +32,45 @@ zone_name = "styrigx.com"
 enabled = true
 head_sampling_rate = 1
 
-# D1 styrigx-atlas-core（WNAM）：五个绑定名指同一个库，各产品用自己的名字取；迁移配在 D1_FINDS 上（migrations/ 是执行账本，现状表见 README.md）。
+# D1 styrigx-atlas（WNAM；命名稿二 0c 由 styrigx-atlas-core 搬来）：五个绑定名指同一个库，各产品用自己的名字取；迁移配在 D1_FINDS 上（migrations/ 是执行账本，现状表见 README.md）。
 [[d1_databases]]
 binding = "D1_FINDS"
-database_name = "styrigx-atlas-core"
-database_id = "0137776d-f8d5-4726-a66c-49cf5778d970"
+database_name = "styrigx-atlas"
+database_id = "5d86b612-b1a4-4d96-bb61-8abd83c1ed0a"
 migrations_dir = "migrations"
 
 [[d1_databases]]
 binding = "D1_GAMES"
-database_name = "styrigx-atlas-core"
-database_id = "0137776d-f8d5-4726-a66c-49cf5778d970"
+database_name = "styrigx-atlas"
+database_id = "5d86b612-b1a4-4d96-bb61-8abd83c1ed0a"
 
 [[d1_databases]]
 binding = "D1_MUSIC"
-database_name = "styrigx-atlas-core"
-database_id = "0137776d-f8d5-4726-a66c-49cf5778d970"
+database_name = "styrigx-atlas"
+database_id = "5d86b612-b1a4-4d96-bb61-8abd83c1ed0a"
 
 [[d1_databases]]
 binding = "D1_QUOTES"
-database_name = "styrigx-atlas-core"
-database_id = "0137776d-f8d5-4726-a66c-49cf5778d970"
+database_name = "styrigx-atlas"
+database_id = "5d86b612-b1a4-4d96-bb61-8abd83c1ed0a"
 
 [[d1_databases]]
 binding = "D1_BOOKS"
-database_name = "styrigx-atlas-core"
-database_id = "0137776d-f8d5-4726-a66c-49cf5778d970"
+database_name = "styrigx-atlas"
+database_id = "5d86b612-b1a4-4d96-bb61-8abd83c1ed0a"
 
-# R2 styrigx-atlas-core：三个绑定名指同一个桶（键前缀 icons/、imports/、photos/game/、music/、book/）。
+# R2 styrigx-atlas（ENAM，0c 偏离见命名稿二实施记录；由 styrigx-atlas-core 搬来）：三个绑定名指同一个桶（键前缀 icons/、imports/、photos/game/、music/、book/）。
 [[r2_buckets]]
 binding = "R2_PHOTOS"
-bucket_name = "styrigx-atlas-core"
+bucket_name = "styrigx-atlas"
 
 [[r2_buckets]]
 binding = "R2_MUSIC"
-bucket_name = "styrigx-atlas-core"
+bucket_name = "styrigx-atlas"
 
 [[r2_buckets]]
 binding = "R2_BOOKS"
-bucket_name = "styrigx-atlas-core"
+bucket_name = "styrigx-atlas"
 
 # 门：站点核心的 SpaceVerifier（admit / sudoAdmit / auditRoot 原样转给账号 Worker）。
 [[services]]
