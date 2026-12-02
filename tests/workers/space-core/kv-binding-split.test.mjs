@@ -14,7 +14,7 @@ import assert from 'node:assert/strict';
 import { v6Space } from '../_v6admit.mjs';
 import { makeAuthD1, forbiddenKV } from '../_harness.mjs';
 
-const API = '../../../workers/space-core/src/api/';
+const API = '../../../workers/space-core/src/http/';
 
 /** 有 realm 列的表（0005 / 0006）；lock_reset_switch、kv_migration 没有 realm 列 */
 const REALM_TABLES = /\b(?:FROM|INTO|UPDATE|JOIN)\s+(epoch|passkey|password|user_handle|challenge|attempt_limit|tempkey|device|audit)\b/i;

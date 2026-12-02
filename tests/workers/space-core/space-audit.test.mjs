@@ -1,5 +1,5 @@
 /**
- * GET /api/space-audit（workers/space-core/src/api/space-audit.js）：
+ * GET /api/space-audit（workers/space-core/src/http/space-audit.js）：
  * - 门是 v6 会话的路由档 root（账号 Worker 判）：没身份 401 session，有身份不是 root 403 forbidden，都不问 auditList
  * - 数据只来自 ACCOUNT_VERIFIER.auditList（账号侧 su / sudo），新的在前、最多 50 条；会话 cookie 原样交过去
  * - auditList 失败 → 503；没绑 / 没有 auditList → 500 config；本 Worker 不碰自己 D1 的审计行；响应不缓存
@@ -9,7 +9,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { onRequestGet, AUDIT_SHOW } from '../../../workers/space-core/src/api/space-audit.js';
+import { onRequestGet, AUDIT_SHOW } from '../../../workers/space-core/src/http/space-audit.js';
 import { v6Space } from '../_v6admit.mjs';
 
 const NOW = Date.now();
@@ -61,7 +61,7 @@ test('auditList 回错 / 抛错 → 503 server；没绑 ACCOUNT_VERIFIER 或没�
 });
 
 test('源码：本接口不碰 D1（不读写 audit 表）', () => {
-  const src = fs.readFileSync(new URL('../../../workers/space-core/src/api/space-audit.js', import.meta.url), 'utf8');
+  const src = fs.readFileSync(new URL('../../../workers/space-core/src/http/space-audit.js', import.meta.url), 'utf8');
   assert.doesNotMatch(src, /D1_SPACE|onAuthDb|FROM audit|INTO audit/);
   assert.equal(fs.existsSync(new URL('../../../workers/space-core/src/core/space-audit.js', import.meta.url)), false);
 });

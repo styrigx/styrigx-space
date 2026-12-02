@@ -10,7 +10,7 @@
  * 只读不验：拿到值以后由各自的 parse / verify 判断格式和签名。
  */
 
-/* 清除 cookie 时追加的过期时间（网关 core/realms.js 原样再导出 COOKIE_EXPIRED） */
+/* 清除 cookie 时追加的过期时间（网关 admit/realms.js 原样再导出 COOKIE_EXPIRED） */
 export const COOKIE_EXPIRED = 'Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT';
 
 /** RPC 转来的 Cookie 头的长度上限（账号 Worker 同一个值） */

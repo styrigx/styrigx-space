@@ -14,7 +14,7 @@
 
 ## 规则
 
-1. 档（`core/groups.js` `ACCESS_LEVELS`）：**public**（谁都行）/ **user**（任一已登录身份，含无组的临时用户）/ **组名**（`core/groups.js` `GROUPS`：特殊组 wheel、sudoers；use 组 music-use、curio-use、daymark-use、status-use、ai-use、games-use、book-use；manage 组 music-manage、curio-manage、daymark-manage、games-manage、book-manage；manage 包含 use，在 permits 一处实现）/ **webmaster**（站长 = styrigx 的 uid）/ **root**。判断全站只有一处：`core/groups.js` `permits()`，顺序固定：① 救援会话只放标了「救援可用」的路由 / action，其余一律拒、不往下走；② root 一律放行；③ 按档。
+1. 档（`access/groups.js` `ACCESS_LEVELS`）：**public**（谁都行）/ **user**（任一已登录身份，含无组的临时用户）/ **组名**（`access/groups.js` `GROUPS`：特殊组 wheel、sudoers；use 组 music-use、curio-use、daymark-use、status-use、ai-use、games-use、book-use；manage 组 music-manage、curio-manage、daymark-manage、games-manage、book-manage；manage 包含 use，在 permits 一处实现）/ **webmaster**（站长 = styrigx 的 uid）/ **root**。判断全站只有一处：`access/groups.js` `permits()`，顺序固定：① 救援会话只放标了「救援可用」的路由 / action，其余一律拒、不往下走；② root 一律放行；③ 按档。
 8. 救援白名单：路由标「救援可用」；一条路由多个 action 的，只放列出的那几个（`rescueActions`，判断用 `rescueOf()`）。
 2. 未列入的接口一律拒绝（fail closed）；页面与静态文件（不在 `/api/`、`/<子站>/api/` 下）一律 public，不进表。
 3. 路径参数只有两种：`/s/:token/:source`（代理主机 `proxy.styrigx.com`，代理订阅）、`/avatar/:file`。

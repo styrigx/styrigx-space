@@ -9,7 +9,7 @@
  * v6 P4：session()（进站会话检查）随进站签发删除。
  */
 import { WorkerEntrypoint } from 'cloudflare:workers';
-import { askAdmit, auditRoot, askSudoAdmit } from '../core/identity-admit.js';
+import { askAdmit, auditRoot, askSudoAdmit } from '../admit/identity-admit.js';
 
 export class SpaceVerifier extends WorkerEntrypoint {
   /**

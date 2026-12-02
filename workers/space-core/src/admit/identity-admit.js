@@ -3,14 +3,14 @@
  * 「这个会话能不能走这条路由」，只认 allowed === true。
  *
  * - 没有 sgx-session cookie → 不问，按访客处理。
- * - 判断不在网关：路由要哪一档、身份够不够，都在账号 Worker（core/route-access.js + core/groups.js permits）；网关只传方法和路径。
+ * - 判断不在网关：路由要哪一档、身份够不够，都在账号 Worker（access/route-access.js + access/groups.js permits）；网关只传方法和路径。
  * - 绑定没配 / RPC 抛错 / 回了看不懂的东西 → 不放行（fail closed）。
  *
  * 不 import 任何账号代码（规则 14）；只用字符串。切 Cookie 头只用 lib/cookies.js。
  */
 import { readCookie, MAX_COOKIE_HEADER } from '../lib/cookies.js';
 
-/** 新会话 cookie 名（同账号 Worker core/identity-session.js SESSION_COOKIE；单测核对两边一致） */
+/** 新会话 cookie 名（同账号 Worker identity/session.js SESSION_COOKIE；单测核对两边一致） */
 export const NEW_SESSION_COOKIE = 'sgx-session';
 
 /**
@@ -154,7 +154,7 @@ export async function newSessionSignedIn(env, request) {
 
 /* ---------------- D-3 a′：一次性 sudo 票核销（atlas-core → SpaceVerifier.sudoAdmit → 这里 → 账号 Worker） ---------------- */
 
-/** 票的写法（同账号 Worker core/sudo-ticket.js SUDO_TICKET_RE） */
+/** 票的写法（同账号 Worker identity/sudo-ticket.js SUDO_TICKET_RE） */
 const SUDO_TICKET_RE = /^[A-Za-z0-9_-]{43}$/;
 
 /**

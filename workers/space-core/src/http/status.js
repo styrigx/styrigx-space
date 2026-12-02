@@ -8,9 +8,9 @@
  *   → 200 { ok, now, today, all_up, sites: [...], incidents: [...], usage, usage_reason, quota, quota_reason }
  *     （字段见 workers/status/src/monitor.js summary、src/usage.js、src/quota.js；原样转发，网关不缓存）
  *   401 没会话 · 403 forbidden（v6 身份不在 status 组，2b）· 503 监测服务不可用（没绑定 / 出错）
- * v6 P4 起旧进站会话删除，只认 v6 会话（core/identity-admit.js v6Gate）。
+ * v6 P4 起旧进站会话删除，只认 v6 会话（admit/identity-admit.js v6Gate）。
  */
-import { v6Gate } from '../core/identity-admit.js';
+import { v6Gate } from '../admit/identity-admit.js';
 import { apiError, NO_STORE } from '../lib/http.js';
 
 

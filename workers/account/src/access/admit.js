@@ -3,7 +3,7 @@
  * 路由要哪一档查 access/route-access.js；当前身份由 identity/session.js 一次 D1 查询判定；够不够由 access/groups.js permits 判断。
  * 只读、不签发、不写库（续期只回 renew 标志）。永不抛错，出错 fail closed（allowed:false）。
  *
- * 调用方：rpc/account-verifier.js AccountVerifier.admit（站点核心 core/identity-admit.js 在请求带 sgx-session 时问）、gate.js。
+ * 调用方：rpc/account-verifier.js AccountVerifier.admit（站点核心 admit/identity-admit.js 在请求带 sgx-session 时问）、gate.js。
  *
  * 只 import core/。
  */

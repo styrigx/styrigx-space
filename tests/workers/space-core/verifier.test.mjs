@@ -20,7 +20,7 @@ test('部署入口只导出 default 和 SpaceVerifier（v6 P4：ShareJanitor 随
   const toml = readFileSync(REPO + '/workers/space-core/wrangler.toml', 'utf8');
   assert.match(toml, /^main = "src\/index\.js"$/m);
   const src = readFileSync(REPO + '/workers/space-core/src/index.js', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-  assert.match(src, /export \{ default \} from '\.\/app\.js'/);
+  assert.match(src, /export \{ default \} from '\.\/handler\.js'/);
   assert.match(src, /export \{ SpaceVerifier \} from '\.\/rpc\/space-verifier\.js'/);
   assert.doesNotMatch(src, /ShareJanitor|ShareIssuer|share-/);
   for (const f of ['rpc/share-issuer.js', 'rpc/auth-verifier.js', 'rpc/share-janitor.js']) {

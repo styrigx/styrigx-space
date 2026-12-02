@@ -1,7 +1,7 @@
 /**
- * GET /api/find（网关，src/api/find.js + core/find-limit.js；v5 S4 关键词搜索）：
+ * GET /api/find（网关，src/http/find.js + limit/find-limit.js；v5 S4 关键词搜索）：
  * - 公开：访客（没有进站会话）经整条网关也能调；只有 GET（POST / 多一段 /x 都不是 public → 401）
- * - 转给 styrigx-ai 的 GET /find：只带 q / lang，不转 cookie、不写账号结论头（伪造的结论头在 app.js 第一步被剥）
+ * - 转给 styrigx-ai 的 GET /find：只带 q / lang，不转 cookie、不写账号结论头（伪造的结论头在 handler.js 第一步被剥）
  * - 每 IP 第 11 次 429 cooldown + Retry-After + 终端能显示的 message；FIND_LIMITER 单独计数（不碰 AI_LIMITER）
  * - 绑定缺失 / 出错：放行
  * - styrigx-ai 没绑 / 抛错 / 非 2xx → 200 degraded（不 5xx）；q 为空 / 太长 400 bad_request（不进限流、不调 styrigx-ai）
@@ -11,13 +11,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import * as findApi from '../../../workers/space-core/src/api/find.js';
-import * as L from '../../../workers/space-core/src/core/find-limit.js';
+import * as findApi from '../../../workers/space-core/src/http/find.js';
+import * as L from '../../../workers/space-core/src/limit/find-limit.js';
 import { API_ROUTES } from '../../../workers/space-core/src/router.js';
 import { withAuthD1 } from '../_harness.mjs';
 
 const REPO = new URL('../../../', import.meta.url).pathname;
-const worker = (await import(REPO + 'workers/space-core/src/app.js')).default;
+const worker = (await import(REPO + 'workers/space-core/src/handler.js')).default;
 const CTX = { waitUntil() {} };
 
 const RESULTS = [{ title: 'Muse tips', url: 'https://styrigx.com/blog/post/muse/', site: 'blog', snippet: 'Blog' }];
@@ -55,7 +55,7 @@ function get(qs, { cookie = '', ip = '203.0.113.9', method = 'GET', path = '/api
 }
 const viaGateway = (r, e) => worker.fetch(r, e, CTX);
 
-test('路由：/api/find 在 API_ROUTES，指向 api/find.js；只有 GET', () => {
+test('路由：/api/find 在 API_ROUTES，指向 http/find.js；只有 GET', () => {
   assert.equal(API_ROUTES.get('/api/find'), findApi);
   assert.deepEqual(Object.keys(findApi).filter((k) => k.startsWith('onRequest')), ['onRequestGet']);
 });

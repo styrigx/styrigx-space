@@ -1,5 +1,5 @@
 /**
- * 网关结论头（workers/space-core/src/core/conclusion.js；方案 2.3、4.3，P2-1）。v6 P4（定稿 v5.2 §十三）起进站会话与旧账号会话删除；
+ * 网关结论头（workers/space-core/src/admit/conclusion.js；方案 2.3、4.3，P2-1）。v6 P4（定稿 v5.2 §十三）起进站会话与旧账号会话删除；
  * 旧 RPC 结论 conclusionFor / SpaceVerifier.conclusion() 随应用授权删除（定稿 v5.3 §十二）：
  * - 结论头只剩 X-Styrigx-Account-Session（writeV6PrivateConclusion 先剥再写 1；stripAccountConclusion 只剥 x-styrigx-account-*）
  * - 浏览器带来的 X-Styrigx-Account-* 在网关第一步被剥掉，不会转到账号 Worker
@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs';
 import { authD1For, makeKV } from '../_harness.mjs';
 
 const GW = '../../../workers/space-core/src/';
-const mod = await import(GW + 'core/conclusion.js');
+const mod = await import(GW + 'admit/conclusion.js');
 const { ACCOUNT_CONCLUSION_HEADERS, ACCOUNT_CONCLUSION_PREFIX, stripAccountConclusion, writeV6PrivateConclusion } = mod;
 const layers = await import('../../../space/scripts/check/check-layers.mjs');
 
@@ -23,7 +23,7 @@ test('导出：结论头常量、前缀、stripAccountConclusion / writeV6Privat
   ]);
 });
 
-test('结论头名逐字固定，冻结，以 x-styrigx-account- 开头（app.js 第一步的剥头也覆盖它）', () => {
+test('结论头名逐字固定，冻结，以 x-styrigx-account- 开头（handler.js 第一步的剥头也覆盖它）', () => {
   assert.deepEqual({ ...ACCOUNT_CONCLUSION_HEADERS }, { session: 'X-Styrigx-Account-Session' });
   assert.ok(Object.isFrozen(ACCOUNT_CONCLUSION_HEADERS));
   assert.equal(ACCOUNT_CONCLUSION_PREFIX, 'x-styrigx-account-');
@@ -42,7 +42,7 @@ test('stripAccountConclusion：只剥 x-styrigx-account-*，别的 x-styrigx-* �
 });
 
 test('浏览器带来的 X-Styrigx-Account-*：网关第一步就剥掉，转到账号 Worker 的请求里一个都没有', async () => {
-  const worker = (await import(GW + 'app.js')).default;
+  const worker = (await import(GW + 'handler.js')).default;
   const seen = [];
   const ACCOUNT = { async fetch(req) { seen.push(Object.fromEntries([...req.headers])); return new Response('{"ok":true}', { headers: { 'Content-Type': 'application/json' } }); } };
   const e = { SGX_ENV: 'production', SGX_SITE: 'space', D1_SPACE: authD1For(makeKV()), ACCOUNT };
@@ -59,7 +59,7 @@ test('浏览器带来的 X-Styrigx-Account-*：网关第一步就剥掉，转到
 });
 
 test('规则 16：结论相关的网关源码没有账号鉴权标识', () => {
-  for (const f of ['core/conclusion.js', 'rpc/space-verifier.js']) {
+  for (const f of ['admit/conclusion.js', 'rpc/space-verifier.js']) {
     const src = readFileSync(new URL(GW + f, import.meta.url), 'utf8');
     assert.deepEqual(layers.checkGatewayAccountAuth('workers/space-core/src/' + f, src), [], f);
   }

@@ -10,7 +10,7 @@
  *
  * 出错一律抛（D1 未绑定、查询失败、表不存在）；调用方按 fail closed 处理。
  */
-import { REALM_LOCK } from './realms.js';
+import { REALM_LOCK } from './admit/realms.js';
 
 
 /**

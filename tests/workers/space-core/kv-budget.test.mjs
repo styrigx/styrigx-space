@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import * as budget from '../../../space/scripts/check/kv-budget.mjs';
-import { REALM_LOCK } from '../../../workers/space-core/src/core/realms.js';
+import { REALM_LOCK } from '../../../workers/space-core/src/admit/realms.js';
 
 const { PER_RUN_ESTIMATE, RESET_D1_TABLES, d1DatabaseId, previewD1Id } = budget;
 const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
@@ -232,7 +232,7 @@ test('deploy.yml：passkey-e2e 的路径过滤是 denylist，做在步骤层，�
   assert.match(sh, /git merge-base "\$a" "\$b"/, 'PR 比 base...head');
   assert.match(sh, /\[ -n "\$changes" \] \|\| verdict false/, '空 diff 照跑');
   /* 照跑名单在跳过规则之前 */
-  const always = sh.indexOf('.github/* | package.json | package-lock.json | space/web/shared/* | space/web/assets/common/js/* | workers/space-core/src/core/* | workers/space-core/src/lib/*)');
+  const always = sh.indexOf('.github/* | package.json | package-lock.json | space/web/shared/* | space/web/assets/common/js/* | workers/space-core/src/admit/* | workers/space-core/src/limit/* | workers/space-core/src/forward.js | workers/space-core/src/csp-report.js | workers/space-core/src/d1-state.js | workers/space-core/src/lib/*)');
   assert.ok(always > 0 && always < sh.indexOf('*.md | *.css)'));
   assert.match(sh, /\[ "\$st" = M \] \|\| \[ "\$st" = A \] \|\| verdict false/, '删除照跑');
   assert.match(sh, /\*\) verdict false "\$f: run"/, '其余任何文件照跑');

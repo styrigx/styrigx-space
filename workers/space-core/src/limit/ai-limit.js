@@ -13,7 +13,7 @@
  *   expires_at = 窗口结束 + 2 分钟；每分钟第一次放行时顺手清掉 realm='ai' 的过期行（d1-state.js sweepExpired，尽力而为）。
  *   D1 出错 → fail closed（429 busy）：总闸的目的就是护成本。
  */
-import { onAuthDb, sweepExpired } from './d1-state.js';
+import { onAuthDb, sweepExpired } from '../d1-state.js';
 import { apiError, clientIp } from '../lib/http.js';
 
 /** 和 wrangler.toml 里 AI_LIMITER 的 simple.period 一致（秒） */

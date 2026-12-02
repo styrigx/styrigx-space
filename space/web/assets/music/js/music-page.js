@@ -2,7 +2,7 @@
  * music 搬家第 3 步（搬家设计稿 v1.1 3.1–3.3，2026-11-21）：原 assets/curio/js/curio-music.js（奇趣「音乐」子页 /curio/music/），音乐升为第四个子站，
  * 接口改走 /music/api/*；本页不再出声——播放条、<audio>、同步歌词、倍速都删了，发声只归弹出播放器 /music/player/（Gray 2026-11-21 02:02–02:09）。
  *
- * 三层（v5 S3；接口档在账号 Worker core/route-access.js 与 workers/atlas-core/src/curio/routes.js ROUTE_ACCESS）：
+ * 三层（v5 S3；接口档在账号 Worker access/route-access.js 与 workers/atlas-core/src/curio/routes.js ROUTE_ACCESS）：
  *   - 看：GET /music/api/music 谁都能调（只有专辑 / 曲目元数据，没有音频地址）；回 canManage（music-manage）才显示上传 / 删除专辑。
  *   - 听：要进站。没进站（网关标记 <html data-sgx-lock-session="locked">，或接口回 401）= 只看模式（html.mu-view-only）：
  *     「播放整张」是锁；点播放、点曲目都发 sgx:sudo（经 music-ui.js SgxMusicUI.sudo；= common/js/auth/sudo.js SUDO_EVENT），顶栏终端预填 su ，不开播放器。

@@ -46,7 +46,7 @@ const V6_ACTION_RE = /^[a-z0-9.-]{1,32}$/;
 export const V6_DENIED = Object.freeze({ allowed: false, signedIn: false, uid: null, root: false });
 
 /**
- * 网关回答 → 四项（白名单；同 space-core core/identity-admit.js normalizeAdmit）：allowed 要 allowed === true 且有 uid，
+ * 网关回答 → 四项（白名单；同 space-core admit/identity-admit.js normalizeAdmit）：allowed 要 allowed === true 且有 uid，
  * 问了 action 的还要回答里带回同一个 action（旧版本不认 action 时回的是路由档，不能当 action 的结论）；root = 非救援的 root。
  * @param {any} r @param {string} [action]
  */

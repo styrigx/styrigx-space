@@ -75,14 +75,14 @@ service = "styrigx-ai"
 # ---- 限流（Workers Rate Limiting）----
 # 计数在边缘，不占存储、不收费。namespace_id 是本账号内自定的整数，别的 Worker 不要复用；用过的号一律不复用。
 
-# /api/ai 第一档：每 IP 每 60 秒 6 次；超了 429 cooldown。代码见 core/ai-limit.js（绑定缺失时放行）。
-# 第二档全站总闸每分钟 60 次不用 Rate Limiting（它按机房计数），走 D1_SPACE 的 attempt_limit（realm='ai'），见 core/ai-limit.js。
+# /api/ai 第一档：每 IP 每 60 秒 6 次；超了 429 cooldown。代码见 limit/ai-limit.js（绑定缺失时放行）。
+# 第二档全站总闸每分钟 60 次不用 Rate Limiting（它按机房计数），走 D1_SPACE 的 attempt_limit（realm='ai'），见 limit/ai-limit.js。
 [[ratelimits]]
 name = "AI_LIMITER"
 namespace_id = "2802"
 simple = { limit = 6, period = 60 }
 
-# /api/find（关键词搜索，访客也能用）：每 IP 每 60 秒 10 次；超了 429 cooldown。代码见 core/find-limit.js（绑定缺失 / 出错时放行）。
+# /api/find（关键词搜索，访客也能用）：每 IP 每 60 秒 10 次；超了 429 cooldown。代码见 limit/find-limit.js（绑定缺失 / 出错时放行）。
 [[ratelimits]]
 name = "FIND_LIMITER"
 namespace_id = "2804"

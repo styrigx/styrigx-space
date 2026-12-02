@@ -2,14 +2,14 @@
  * @fileoverview 网关的访问关口（L1）：谁能进来、页面拿到什么会话标记（主站关口、子站关口、HTML 会话标记、访问表）。
  * 页面一律公开，接口按一张访问表 ROUTE_ACCESS 决定要不要 v6 会话；主站和子站同一个放行函数 admit。
  *
- * 调用点（src/app.js）：
+ * 调用点（handler.js）：
  * - 子站 styrigx.com/blog/ /curio/ /daymark/ /music/ /games/ /book/：handleSubsite(request, env, origin)（按路径前缀）
  * - 主站 styrigx.com 其余路径：onRequest(context)（域名、会话、访问表、no-store），放行后 context.next() 交给 router.js
- * 会话只认 v6 会话（core/identity-admit.js）。
- * 只 import core/、lib/，不 import router / app / api。
+ * 会话只认 v6 会话（admit/identity-admit.js）。
+ * 只 import admit/、lib/，不 import router / handler / http。
  */
 import { withNoStore, json, apiError } from './lib/http.js';
-import { newSessionConclusion, newSessionSignedIn } from './core/identity-admit.js';
+import { newSessionConclusion, newSessionSignedIn } from './admit/identity-admit.js';
 
 /* ================= HTML 会话标记（原 _kernel/html.js） ================= */
 
@@ -58,7 +58,7 @@ export async function injectSessionState(res, state) {
 /* ================= 访问表（唯一决定「要不要 v6 会话」的地方） ================= */
 
 /**
- * 访问档：public = 不要会话；entry = 要 v6 会话，够不够这条路由的档由账号 Worker 按它的路由表判（core/identity-admit.js）。
+ * 访问档：public = 不要会话；entry = 要 v6 会话，够不够这条路由的档由账号 Worker 按它的路由表判（admit/identity-admit.js）。
  */
 export const ACCESS = Object.freeze({ PUBLIC: 'public', ENTRY: 'entry' });
 
@@ -69,7 +69,7 @@ export const ACCESS = Object.freeze({ PUBLIC: 'public', ENTRY: 'entry' });
  *    路径后面多一段 /x）一律 entry（fail closed）。精确匹配，从不按前缀；只把结尾一个 / 当同一条（/api/geo/ = /api/geo）。
  * 3. 表里没有路径参数。
  * 子站接口（/curio/api/*、/daymark/api/*、/music/api/*、/games/api/*、/book/api/*）归各自的接口 Worker，有它们自己的访问表；漏到网关时按第 2 条一律 entry。
- * /api/csp-report 在 app.js 里先于网关回答（只记日志、204），不过这张表。
+ * /api/csp-report 在 handler.js 里先于网关回答（只记日志、204），不过这张表。
  * 改这张表 = 改谁能不登录调接口：tests/workers/space-core/route-access.test.mjs 对整张表做快照，改动在评审里一眼可见。
  * @type {ReadonlyArray<Readonly<{method: string, path: string, access: 'public'|'entry', why: string}>>}
  */
@@ -174,7 +174,7 @@ async function retiredEnNotFound(request, next, prefix, state) {
 
 /**
  * 主站和子站共用的放行（v6 P4 起只认 v6 会话，定稿 v5.2 §十二第 105 行：space-core 不再签发 / 验进站会话）：
- * - 接口（isApiPath）：accessOf = public → 交给 next；否则问账号 Worker 这个 v6 会话够不够这条路由的档（core/identity-admit.js，
+ * - 接口（isApiPath）：accessOf = public → 交给 next；否则问账号 Worker 这个 v6 会话够不够这条路由的档（admit/identity-admit.js，
  *   一次 D1 查询在账号侧）→ 够就交给 next；有 v6 身份但档不够 403 forbidden；没有 v6 身份 401 {ok:false}（不 302，fetch 不跟跳转）
  * - 页面 / 静态文件：一律回源，HTML 注入会话状态（valid / locked，pageStateOf）
  * @param {Request} request
@@ -187,7 +187,7 @@ async function admit(request, next, env, data) {
   if (isApiPath(pathname)) {
     if (accessOf(request.method, pathname) !== ACCESS.PUBLIC) {
       const v6 = await newSessionConclusion(env, request);
-      /* 结论交给接口（core/identity-admit.js v6ConclusionOf：/api/status、/api/ai 不再问一次） */
+      /* 结论交给接口（admit/identity-admit.js v6ConclusionOf：/api/status、/api/ai 不再问一次） */
       if (data) data.v6 = v6;
       /* 有 v6 身份但档不够 → 403 forbidden（同子站接口 Worker），不是 401：前端把 401 当「没登录」（清身份、预填 su） */
       if (!v6.allowed) return v6.signedIn ? apiError(403, 'forbidden') : json(401, { ok: false });
@@ -198,7 +198,7 @@ async function admit(request, next, env, data) {
 }
 
 /**
- * 页面状态（注入 data-sgx-lock-session）：v6 会话有效（core/identity-admit.js newSessionSignedIn）→ valid；否则 locked。
+ * 页面状态（注入 data-sgx-lock-session）：v6 会话有效（admit/identity-admit.js newSessionSignedIn）→ valid；否则 locked。
  * 没带 sgx-session 不问账号 Worker。
  * @param {Record<string, any>} env @param {Request} request
  * @returns {Promise<'valid'|'locked'>}
@@ -382,7 +382,7 @@ export function subsiteOf(url) {
 }
 
 /**
- * 子站请求处理（只在 subsiteOf(url) 命中时调用；app.js 已先把静态后缀直通回源，这里再判一次兜底）。
+ * 子站请求处理（只在 subsiteOf(url) 命中时调用；handler.js 已先把静态后缀直通回源，这里再判一次兜底）。
  * @param {Request} request
  * @param {Record<string, any>} env  已换好密钥字符串的 env
  * @param {(req: Request) => Promise<Response>} origin  回源函数

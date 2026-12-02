@@ -53,7 +53,7 @@
 浏览器
   │  https://styrigx.com/*
   ▼
-styrigx-space-core（路由 styrigx.com/*，workers/space-core/src/app.js）
+styrigx-space-core（路由 styrigx.com/*，workers/space-core/src/handler.js）
   ├─ 第一步：剥掉全部入站 x-styrigx-* / x-sgx-* 头
   ├─ 静态资源（/css/ /js/ /fonts/ /fav/ /images/、子站静态后缀）→ 原样回源 Pages
   ├─ POST /api/csp-report → 只记日志，204
@@ -109,7 +109,7 @@ proxy.styrigx.com → styrigx-proxy（自定义域名，不经站点核心）
 5.1 依赖 MUST 沿 `index → app/rpc → router → gate → api → core → lib` 单向进行，可以跳层，不可反向。这是 Core 模块的纪律之一（另一条是禁止跨 Worker import，规则 14、15）；Worker 内部方向不进 CI，靠评审守住。目录与文件的摆法只是推荐，见 `workers/README.md`。
 
 5.2 关口规则（`src/gate.js`）：
-- 页面与静态文件一律公开，HTML 注入 `<html data-sgx-lock-session="valid|locked">`（v6 会话有效为 valid，`core/identity-admit.js` `newSessionSignedIn`；两态内容相同），带 `Cache-Control: private, no-store`。
+- 页面与静态文件一律公开，HTML 注入 `<html data-sgx-lock-session="valid|locked">`（v6 会话有效为 valid，`admit/identity-admit.js` `newSessionSignedIn`；两态内容相同），带 `Cache-Control: private, no-store`。
 - `/api/*` 只有访问表里逐条写出的「方法 + 路径」公开（`POST /api/identity`、`GET /api/geo`、`GET /api/profile`、`GET /api/find`）；其余问账号 Worker，没有身份回 401 JSON，有身份但档不够回 403 `forbidden`（fail closed，精确匹配，从不按前缀）。表在 `tests/workers/space-core/route-access.test.mjs` 里整张快照。
 - 旧英文前缀 `/en/…`、`/<站>/en/…` 回该站自己的 404 页，状态 404、不跳转。
 
@@ -140,14 +140,14 @@ proxy.styrigx.com → styrigx-proxy（自定义域名，不经站点核心）
 
 ## 8. 身份在 Worker 之间怎么传
 
-8.1 站点核心只传方法、路径和 Cookie 头，判断在账号 Worker：`ACCOUNT_VERIFIER.admit(cookie, method, pathname, { action? })` 回 `{ allowed, uid, root, rescue, action, … }`，站点核心只认 `allowed === true` 且有 uid（`workers/space-core/src/core/identity-admit.js` `normalizeAdmit`）。绑定缺失、RPC 出错、回答看不懂一律不放行。账号 Worker 不调站点核心。
+8.1 站点核心只传方法、路径和 Cookie 头，判断在账号 Worker：`ACCOUNT_VERIFIER.admit(cookie, method, pathname, { action? })` 回 `{ allowed, uid, root, rescue, action, … }`，站点核心只认 `allowed === true` 且有 uid（`workers/space-core/src/admit/identity-admit.js` `normalizeAdmit`）。绑定缺失、RPC 出错、回答看不懂一律不放行。账号 Worker 不调站点核心。
 
 8.2 HTTP 下游收到的头。站点核心在 fetch 第一步 MUST 剥掉全部入站 `x-styrigx-*`、`x-sgx-*` 头，再只写下表的值，没有就不写：
 
 | 头 | 值 | 写给 |
 |---|---|---|
-| `X-Styrigx-Client-Address` / `-Country` / `-City` | CF-Connecting-IP、`request.cf` 的国家城市 | `styrigx-account`（`FORWARDING` 转发，`core/forward.js`） |
-| `X-Styrigx-Account-Session` | `1` | `styrigx-ai`：只在 v6 身份够 `POST /api/ai` 的 action `private`（webmaster）时写，决定私密召回与能不能切模型（`core/conclusion.js`） |
+| `X-Styrigx-Client-Address` / `-Country` / `-City` | CF-Connecting-IP、`request.cf` 的国家城市 | `styrigx-account`（`FORWARDING` 转发，`forward.js`） |
+| `X-Styrigx-Account-Session` | `1` | `styrigx-ai`：只在 v6 身份够 `POST /api/ai` 的 action `private`（webmaster）时写，决定私密召回与能不能切模型（`admit/conclusion.js`） |
 
 账号 Worker 收到转发后自己从 `sgx-session` 判身份；`styrigx-status` 收到的请求不带身份头。
 
@@ -167,7 +167,7 @@ proxy.styrigx.com → styrigx-proxy（自定义域名，不经站点核心）
 
 10.1 值在 `workers/space-core/src/lib/security-headers.js`；账号 Worker 有一份同值副本 `workers/account/src/lib/security-headers.js`（单测核对）。Pages 静态文件的同一套头写在 `space/web/static/_headers`，由 `gen-csp.mjs` 生成。
 
-10.2 强制 CSP 只含 `frame-ancestors`、`object-src`、`base-uri`、`form-action`；完整 CSP 以 `Content-Security-Policy-Report-Only` 下发，报告送 `POST /api/csp-report`（`core/csp-report.js`：只 `console.log`，回 204，正文超 16 KB 丢弃，一次最多记 5 条）。
+10.2 强制 CSP 只含 `frame-ancestors`、`object-src`、`base-uri`、`form-action`；完整 CSP 以 `Content-Security-Policy-Report-Only` 下发，报告送 `POST /api/csp-report`（`csp-report.js`：只 `console.log`，回 204，正文超 16 KB 丢弃，一次最多记 5 条）。
 
 10.3 子站页面经站点核心代理时只补 HSTS、nosniff、`X-Frame-Options`、Referrer-Policy 和最小强制 CSP；不加 Report-Only。
 

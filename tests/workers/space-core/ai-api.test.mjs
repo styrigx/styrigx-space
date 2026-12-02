@@ -1,22 +1,22 @@
 /**
- * /api/ai（网关，src/api/ai.js + core/ai-limit.js；P4-1，方案 5.3 / 5.6）：
+ * /api/ai（网关，src/http/ai.js + limit/ai-limit.js；P4-1，方案 5.3 / 5.6）：
  * 同源、v6 身份（ai 组；v6 P4 起旧进站会话 / 旧账号会话删除）、每 IP 第 7 次 429 cooldown、全站第 61 次 429 busy（跨请求共享计数、超闸不写行）、
  * D1 出错 429 busy（fail closed）、结论头只在 v6 身份够 AI 私密档（站长 / root）时写、转发只带 Content-Type 和结论头（不转 cookie）、
- * 浏览器伪造的 X-Styrigx-Account-* 被剥（整条 app.js 链路）、SSE 原样流回、没绑定 503 / 抛错 502、wrangler.toml 绑定。
+ * 浏览器伪造的 X-Styrigx-Account-* 被剥（整条 handler.js 链路）、SSE 原样流回、没绑定 503 / 抛错 502、wrangler.toml 绑定。
  * 运行：node --test tests/workers/space-core/ai-api.test.mjs
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import * as aiApi from '../../../workers/space-core/src/api/ai.js';
-import * as L from '../../../workers/space-core/src/core/ai-limit.js';
+import * as aiApi from '../../../workers/space-core/src/http/ai.js';
+import * as L from '../../../workers/space-core/src/limit/ai-limit.js';
 import { API_ROUTES } from '../../../workers/space-core/src/router.js';
 import '../account/_cf-workers.mjs';
 import { withAuthD1, makeAuthD1 } from '../_harness.mjs';
 import { admitFor } from '../_v6admit.mjs';
 
 const REPO = new URL('../../../', import.meta.url).pathname;
-const worker = (await import(REPO + 'workers/space-core/src/app.js')).default;
+const worker = (await import(REPO + 'workers/space-core/src/handler.js')).default;
 const CTX = { waitUntil() {} };
 
 /* v6 身份（../_v6admit.mjs）：bob = ai 组、不是站长（只召回公开）；styrigx = 站长（私密）；temp = 无组 */
@@ -71,7 +71,7 @@ const rows = (e) => e.D1_SPACE.raw
   ? e.D1_SPACE.raw.prepare("SELECT realm, kind, bucket, count FROM attempt_limit WHERE realm = 'ai'").all()
   : null;
 
-test('路由：/api/ai 在 API_ROUTES，指向 api/ai.js；POST 问、GET 取模型列表（P4-2）', () => {
+test('路由：/api/ai 在 API_ROUTES，指向 http/ai.js；POST 问、GET 取模型列表（P4-2）', () => {
   assert.equal(API_ROUTES.get('/api/ai'), aiApi);
   assert.deepEqual(Object.keys(aiApi).filter((k) => k.startsWith('onRequest')).sort(), ['onRequestGet', 'onRequestPost']);
 });

@@ -15,7 +15,7 @@ import { v6Space } from '../_v6admit.mjs';
 import { makeAuthD1 } from '../_harness.mjs';
 
 const REPO = new URL('../../../', import.meta.url).pathname;
-const worker = (await import(REPO + 'workers/space-core/src/app.js')).default;
+const worker = (await import(REPO + 'workers/space-core/src/handler.js')).default;
 const { ROUTE_ACCESS, ACCESS, accessOf, isApiPath } = await import(REPO + 'workers/space-core/src/gate.js');
 const { API_ROUTES, FORWARDING } = await import(REPO + 'workers/space-core/src/router.js');
 const { PUBLIC_API: ACCOUNT_PUBLIC_API } = await import(REPO + 'workers/account/src/gate.js');

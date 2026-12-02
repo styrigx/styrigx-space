@@ -590,7 +590,7 @@ jobs:
     # 定规一：缺省或 real 时 PR 与 main 一律走测试空间的真实预览，共用一个别名和一个库，必须串行排队（同一队、不取消）。
     # 定规二：模拟器只许人手动把变量改成 emulator 才走；真实预览任何一步失败都让 job 红，绝不自动回退到模拟器报绿。
     # - emulator（手动）：本地模拟器 tests/space/e2e/helpers/preview-emulator.cjs——同一个组合入口 tests/space/e2e/helpers/preview-worker.js
-    #   （网关 workers/space-core/src/app.js + 账号 Worker 命名入口的实现，账号拆分 PR3；SGX_ENV=preview），
+    #   （网关 workers/space-core/src/handler.js + 账号 Worker 命名入口的实现，账号拆分 PR3；SGX_ENV=preview），
     #   D1 是 node:sqlite 内存库（网关 2026-10-27 起不绑 KV）、Cloudflare D1 / KV REST 也由它在本机模拟；env.ASSETS 读本步骤构建的 space/web/public。
     #   不用任何 Cloudflare secret、不部署预览、不清预览 D1 / 不跑 D1 迁移。
     # - real（缺省）：PR（同仓库分支）、push 到 main、workflow_dispatch 都走真实预览 passkey-e2e.styrigx-space-test.pages.dev + 预览 D1
@@ -633,7 +633,7 @@ jobs:
         #   space/web/content/*.md 只改 title / linkTitle / description / summary / keywords（这里的页面只有 front matter，
         #   url / layout 决定路由，E2E 正好走这些页面，改了就照跑；新增页面也照跑）。
         # 照跑名单优先于上面的跳过规则：.github/**（workflow 本身）、package.json、package-lock.json、space/web/shared/**、
-        #   space/web/assets/common/js/**（含 shell/）、网关内核 workers/space-core/src/core/**、src/lib/**（原 _kernel/**）。删除、类型变化也一律照跑。
+        #   space/web/assets/common/js/**（含 shell/）、网关内核 workers/space-core/src/admit/**、limit/**、forward.js、csp-report.js、d1-state.js、lib/**（原 core/**、_kernel/**）。删除、类型变化也一律照跑。
         # PR 比 base...head（合并基点起 PR 自己的改动）；push 直接比 before 和 after 两棵树（快进时等同 before...after，
         # 强推时把被覆盖掉的改动也算进来）；before 全零（新分支）、workflow_dispatch、拿不到 SHA、fetch / diff 出错、空 diff 都照跑。
         # 本步意外报错也不拦：continue-on-error，拿不到 docs_only=true 就照跑。
@@ -682,8 +682,8 @@ jobs:
           while IFS=$'\t' read -r st f; do
             n=$((n + 1))
             case "$f" in
-              # 照跑名单优先于下面的跳过规则（workflow 自身、依赖、共享外壳、前端 JS、网关内核 src/core/、src/lib/）
-              .github/* | package.json | package-lock.json | space/web/shared/* | space/web/assets/common/js/* | workers/space-core/src/core/* | workers/space-core/src/lib/*)
+              # 照跑名单优先于下面的跳过规则（workflow 自身、依赖、共享外壳、前端 JS、网关内核 src/admit/、limit/、forward.js、csp-report.js、d1-state.js、lib/）
+              .github/* | package.json | package-lock.json | space/web/shared/* | space/web/assets/common/js/* | workers/space-core/src/admit/* | workers/space-core/src/limit/* | workers/space-core/src/forward.js | workers/space-core/src/csp-report.js | workers/space-core/src/d1-state.js | workers/space-core/src/lib/*)
                 verdict false "$f: always run" ;;
             esac
             [ "$st" = M ] || [ "$st" = A ] || verdict false "$st $f (deleted / type change): run"

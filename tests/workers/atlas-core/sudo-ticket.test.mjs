@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const CA = await import(REPO + '/workers/atlas-core/src/curio/api/_auth.js');
 const DA = await import(REPO + '/workers/atlas-core/src/daymark/api/_auth.js');
-const IA = await import(REPO + '/workers/space-core/src/core/identity-admit.js');
+const IA = await import(REPO + '/workers/space-core/src/admit/identity-admit.js');
 const { SpaceVerifier } = await import(REPO + '/workers/space-core/src/rpc/space-verifier.js');
 
 const TICKET = 'T'.repeat(40) + 'abc';
