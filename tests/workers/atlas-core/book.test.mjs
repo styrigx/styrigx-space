@@ -14,7 +14,7 @@ import { SRC, REPO, bookEnv, call, seedBook, UUID } from './_book-env.mjs';
 
 const BR = await import(SRC + '/book/routes.js');
 const BA = await import(SRC + '/book/app.js');
-const RA = await import(REPO + '/workers/account/src/core/route-access.js');
+const RA = await import(REPO + '/workers/account/src/access/route-access.js');
 
 /** src/book/api 下的接口文件 → /api/<路径>（下划线开头不是接口） */
 function apiFiles(dir = SRC + '/book/api', base = '/api') {

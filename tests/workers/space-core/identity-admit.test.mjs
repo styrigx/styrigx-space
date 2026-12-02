@@ -17,7 +17,7 @@ import { makeAuthD1 } from '../_harness.mjs';
 const REPO = new URL('../../../', import.meta.url).pathname;
 const worker = (await import(REPO + 'workers/space-core/src/app.js')).default;
 const { NEW_SESSION_COOKIE, newSessionAdmits } = await import(REPO + 'workers/space-core/src/core/identity-admit.js');
-const { SESSION_COOKIE } = await import(REPO + 'workers/account/src/core/identity-session.js');
+const { SESSION_COOKIE } = await import(REPO + 'workers/account/src/identity/session.js');
 
 const CTX = { waitUntil() {} };
 const TOKEN = 'A'.repeat(43);

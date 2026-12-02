@@ -1,27 +1,27 @@
 # workers/account/：账号 Worker styrigx-account
 
 > 范围：本 Worker 现在的职责、入口、路由、绑定、钥匙、数据与部署；v6 身份的设计见 `docs/decisions/ADR-0006-identity-v6.md`，路由档盘点见 `docs/architecture/v6-route-inventory.md`，骨架见 `../README.md`。
-> 依据：`wrangler.toml`；`src/index.js`、`src/rpc/*.js`、`src/gate.js`、`src/router.js`、`src/secrets.js`、`src/core/route-access.js`、`src/core/groups.js`；deploy.yml 的 deploy-account-worker。
+> 依据：`wrangler.toml`；`src/index.js`、`src/rpc/*.js`、`src/gate.js`、`src/router.js`、`src/secrets.js`、`src/access/route-access.js`、`src/access/groups.js`；deploy.yml 的 deploy-account-worker。
 > 对账：2026-11-30（#533）
 
 ## 职责
 
 全站唯一的身份签发者：v6 用户、组、密码、通行密钥、会话与身份栈（su / sudo / exit / idle / lock）、救援钥匙、身份审计；用户名下的数据（头像、个人资料、设置云同步）；代理订阅管理的转发；邮件提醒。站点核心 styrigx-space-core 里没有任何身份判断代码，只问本 Worker。
 
-- 权限判断只有一处：`src/core/groups.js` 的 `permits(identity, level, { rescue })`；每条路由要哪一档在 `src/core/route-access.js`（public / user / 组名 / root，未列入一律拒）。
-- 身份命令都走 `POST /api/identity`（`src/api/identity.js`），每个 action 一档；sudo 借 root 执行账号 Worker 内的接口（`src/api/sudo-route.js`）或给 atlas-core 发一次性票（`src/core/sudo-ticket.js`）。
-- 身份审计 `account_user_audit`（`src/core/user-audit.js`，90 天，只记命令字和非秘密参数）；每条审计写完后判一次要不要发邮件提醒（`src/core/alert.js` `alertForAudit`）。
+- 权限判断只有一处：`src/access/groups.js` 的 `permits(identity, level, { rescue })`；每条路由要哪一档在 `src/access/route-access.js`（public / user / 组名 / root，未列入一律拒）。
+- 身份命令都走 `POST /api/identity`（`src/http/identity.js`），每个 action 一档；sudo 借 root 执行账号 Worker 内的接口（`src/http/sudo-route.js`）或给 atlas-core 发一次性票（`src/identity/sudo-ticket.js`）。
+- 身份审计 `account_user_audit`（`src/users/audit.js`，90 天，只记命令字和非秘密参数）；每条审计写完后判一次要不要发邮件提醒（`src/alert/alert.js` `alertForAudit`）。
 - 不 import 站点核心或任何别的 Worker（`space/scripts/check/check-layers.mjs` 规则 14）。
 
 ## 入口
 
 | 导出 | 文件 | 做什么 | 调用方 |
 |---|---|---|---|
-| `default` | `src/app.js` | 默认 fetch 一律 404 | 无（没有公开路由） |
+| `default` | `src/handler.js` | 默认 fetch 一律 404 | 无（没有公开路由） |
 | `AccountService` | `src/rpc/account-service.js` | `fetch`：`gate.js`（最小门：不在 `PUBLIC_API` 又没有够档的 v6 身份 → 401）→ `router.js` | styrigx-space-core（`ACCOUNT`） |
 | `AccountVerifier` | `src/rpc/account-verifier.js` | `admit`（v6 会话能不能走这条路由）、`sudoAdmit`（核销一次性 sudo 票）、`auditRoot`（root 特权操作留痕）、`auditList`（状态页审计卡） | styrigx-space-core（`ACCOUNT_VERIFIER`；atlas-core 经站点核心的 `SpaceVerifier` 转来） |
 | `AccountJanitor` | `src/rpc/account-janitor.js` | `purgeExpiredUsers(at)`：到期满 30 天的用户自动删除（永不删 root / styrigx）；`ping()` 给巡检 | styrigx-status（`JOB_ACCOUNT`，03:41 CST） |
-| `AccountAlert` | `src/rpc/account-alert.js` | `notify({ kind, fields })`、`summary()`：邮件提醒（`src/core/alert.js`） | styrigx-status（`ALERT`） |
+| `AccountAlert` | `src/rpc/account-alert.js` | `notify({ kind, fields })`、`summary()`：邮件提醒（`src/alert/alert.js`） | styrigx-status（`ALERT`） |
 
 ## 路由
 
@@ -29,13 +29,13 @@
 
 | 接口（`src/router.js` `API_ROUTES`） | 处理 |
 |---|---|
-| `/api/identity` | `api/identity.js`：身份命令（whoami、su、sudo、exit、idle、lock、passwd、passkey-*、groups、who、useradd、userdel、usermod、passwd-user、rescue 等） |
-| `/api/account/devices` | `api/account/devices.js`：已登录设备列表与踢下线 |
-| `/api/account/proxy` | `api/account/proxy.js`：代理订阅管理，转 `PROXY` |
-| `/api/avatar` | `api/avatar.js`：上传 / 删除头像 |
-| `/api/profile` | `api/profile.js`：站点名片（GET 公开） |
-| `/api/prefs` | `api/prefs.js`：设置云同步 |
-| `/avatar/<尺寸>.webp` | `api/avatar-file.js`：头像文件（公开） |
+| `/api/identity` | `http/identity.js`：身份命令（whoami、su、sudo、exit、idle、lock、passwd、passkey-*、groups、who、useradd、userdel、usermod、passwd-user、rescue 等） |
+| `/api/account/devices` | `http/account/devices.js`：已登录设备列表与踢下线 |
+| `/api/account/proxy` | `http/account/proxy.js`：代理订阅管理，转 `PROXY` |
+| `/api/avatar` | `http/avatar.js`：上传 / 删除头像 |
+| `/api/profile` | `http/profile.js`：站点名片（GET 公开） |
+| `/api/prefs` | `http/prefs.js`：设置云同步 |
+| `/avatar/<尺寸>.webp` | `http/avatar-file.js`：头像文件（公开） |
 
 ## 绑定
 
@@ -72,12 +72,12 @@ D1 `styrigx-account`，一个绑定 `D1_ACCOUNT`（`src/lib/db.js`）；表只�
 | `account_sessions` | v6 会话 |
 | `account_session_stack` | 身份栈（root 层） |
 | `account_user_audit` | 身份审计（90 天） |
-| `account_recovery_key` | 救援钥匙指纹（`src/core/rescue.js`，永久保留） |
-| `account_sudo_tickets` | 一次性 sudo 票（`src/core/sudo-ticket.js`，60 秒） |
+| `account_recovery_key` | 救援钥匙指纹（`src/rescue/rescue.js`，永久保留） |
+| `account_sudo_tickets` | 一次性 sudo 票（`src/identity/sudo-ticket.js`，60 秒） |
 | `account_challenge` | WebAuthn challenge（`src/lib/webauthn.js`） |
 | `account_attempt_limit` | 输错计数与冷却（`src/lib/attempt-limit.js`） |
-| `account_alert_state` | 邮件提醒去重与单日上限（`src/core/alert.js`） |
-| `settings_sync` | 设置云同步（`src/api/prefs.js`） |
+| `account_alert_state` | 邮件提醒去重与单日上限（`src/alert/alert.js`） |
+| `settings_sync` | 设置云同步（`src/http/prefs.js`） |
 | `attempt_limit` | 账号不读写；空库由 `0003` 建出，预览库里是站点核心的现行表，线上 `styrigx-account` 没有 |
 | `audit` | 同上 |
 

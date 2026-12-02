@@ -1,5 +1,5 @@
 /**
- * 个人资料接口（2026-11-07 Gray 定；workers/account/src/api/profile.js、src/lib/profile.js）
+ * 个人资料接口（2026-11-07 Gray 定；workers/account/src/http/profile.js、src/lib/profile.js）
  * - 字段表：姓名 / 昵称 / 签名 / 邮箱四项（头像另走 /avatar/*），与前端 space/web/assets/common/js/prefs/profile.js 同名同序、长度一致
  * - 校验 checkField：去首尾空白；长度上限（按字符）；单行（控制字符、换行不收）；姓名、昵称、邮箱不能为空串，签名可空；邮箱格式；null = 清掉
  * - GET /api/profile：公开（v6 P2c）；KV 没存 / 没绑 / 坏 JSON / 存了不合法的字段 → 对应字段 null（前端回退默认值），照样 200；回头像版本号
@@ -19,7 +19,7 @@ import { makeAccountD1 } from './_d1.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(__dirname, '../../..');
-const api = await import(REPO + '/workers/account/src/api/profile.js');
+const api = await import(REPO + '/workers/account/src/http/profile.js');
 const lib = await import(REPO + '/workers/account/src/lib/profile.js');
 const onGet = wrap(api.onRequestGet);
 const onPut = wrap(api.onRequestPut);

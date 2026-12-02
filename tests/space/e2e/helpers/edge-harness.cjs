@@ -140,9 +140,9 @@ async function startEdge() {
   const gateway = (await mod('workers/space-core/src/app.js')).default;
   await mod('tests/workers/account/_cf-workers.mjs'); /* cloudflare:workers 替身，要在 import rpc/*.js 之前 */
   const accountEntry = { ...(await mod('workers/account/src/rpc/account-service.js')), ...(await mod('workers/account/src/rpc/account-verifier.js')) };
-  const account = (await mod('workers/account/src/app.js')).default; /* 默认 fetch：一律 404（只在 toml 里还有路由时用到） */
-  const { sessionIdOf } = await mod('workers/account/src/core/identity-session.js');
-  const { STYRIGX_DEFAULT_GROUPS } = await mod('workers/account/src/core/groups.js');
+  const account = (await mod('workers/account/src/handler.js')).default; /* 默认 fetch：一律 404（只在 toml 里还有路由时用到） */
+  const { sessionIdOf } = await mod('workers/account/src/identity/session.js');
+  const { STYRIGX_DEFAULT_GROUPS } = await mod('workers/account/src/access/groups.js');
 
   const kv = makeKV();
   const d1 = makeAuthD1(); /* 网关 D1（D1_SPACE） */

@@ -3,18 +3,18 @@
  * 无身份 /api/* 401、头像文件公开）。
  * v6 P4（定稿 v5.2 §十三）起只认 v6 会话（sgx-session）：旧进站会话的身份头（X-Styrigx-Space-*）和旧账号会话（sgx-account-session）
  * 连同作用域授权（core/authorize.js）一并删除，服务端不再接受旧 cookie。
- * 能做什么由 v6 会话 + 路由档决定（core/admit.js admitRoute → core/groups.js permits）。
+ * 能做什么由 v6 会话 + 路由档决定（access/admit.js admitRoute → access/groups.js permits）。
  * 调用方：rpc/account-service.js serviceFetch。
  */
 import { json, apiError } from './lib/http.js';
-import { admitRoute } from './core/admit.js';
-import { SESSION_COOKIE } from './core/identity-session.js';
+import { admitRoute } from './access/admit.js';
+import { SESSION_COOKIE } from './identity/session.js';
 import { readCookie } from './lib/cookies.js';
 
 /**
  * 按 v6 会话回答（context.auth）。
- * - v6(action?)：v6 会话（sgx-session）对这条路由（给了 action 就按那个 action）的放行结论（core/admit.js admitRoute；判断只经
- *   core/groups.js permits）。没带 sgx-session → 不查库，{ allowed:false, reason:'no-cookie' }。同一请求、同一 action 只查一次。
+ * - v6(action?)：v6 会话（sgx-session）对这条路由（给了 action 就按那个 action）的放行结论（access/admit.js admitRoute；判断只经
+ *   access/groups.js permits）。没带 sgx-session → 不查库，{ allowed:false, reason:'no-cookie' }。同一请求、同一 action 只查一次。
  * - dataUid()：这个请求的数据归谁（ADR-0006 §2.12 (a)：uid 只取服务端会话，绝不取客户端参数 / 查询串 / 请求头 / 请求体）：
  *   v6 会话放行 → 会话里的 uid；否则 null。
  * @param {Request} request
@@ -55,7 +55,7 @@ export function headerAuth(request, env) {
 
 /**
  * v6 会话 + 路由档（/api/avatar、/api/prefs、/api/profile 写的门）：放行 → null；否则 401 session。
- * v6 P4 起旧会话的作用域（avatar.write / prefs.sync / profile.write）删除，档只在路由表（core/route-access.js）。
+ * v6 P4 起旧会话的作用域（avatar.write / prefs.sync / profile.write）删除，档只在路由表（access/route-access.js）。
  * @param {ReturnType<typeof headerAuth>} auth context.auth
  * @param {string} [_scope] 旧作用域名（不再使用，调用方签名不变）
  * @param {Record<string, string>} [headers] 错误响应的额外头（头像接口要 no-store）

@@ -1,13 +1,13 @@
 /**
  * v6 身份统一（P2）：身份栈的写操作——签发新会话（su <用户>）、压 root 层（su root）、弹一层（exit / 空闲）、清栈（lock）、
- * 滑动续期的续写。判定（admit，只读）在 core/identity-session.js。
+ * 滑动续期的续写。判定（admit，只读）在 identity/session.js。
  *
  * - 客户端只拿到不透明随机令牌（cookie sgx-session，HttpOnly、Secure、SameSite=Lax、Path=/，只发给 styrigx.com 本主机）；
  *   库里存它的 SHA-256（account_sessions.id）。token 不带 uid、组或栈。
  * - 栈：栈底在 account_sessions（普通用户；救援会话的 root），su root 压的那一层在 account_session_stack（深度 1，只会是 root）。
  *   访客 → 普通用户 → root，最多三层。sudo 不压栈。
- * - root 代码级禁止公开登录：issueSession 拒绝 uid = root；救援会话走 issueRescueSession，唯一调用方是 P3 救援入口 core/rescue.js（验过恢复钥匙才签）。
- * - 时长（identity-session.js SESSION_TTL_MS）：普通用户层 30 天滑动续期（admit 只回 renew 标志，renewSession 按节流续写）；
+ * - root 代码级禁止公开登录：issueSession 拒绝 uid = root；救援会话走 issueRescueSession，唯一调用方是 P3 救援入口 rescue/rescue.js（验过恢复钥匙才签）。
+ * - 时长（identity/session.js SESSION_TTL_MS）：普通用户层 30 天滑动续期（admit 只回 renew 标志，renewSession 按节流续写）；
  *   root 层 ≤ 1 小时（且不超过会话本身）；救援 15 分钟、不续期。
  *
  * 只 import lib/ 和 core/。
@@ -15,8 +15,8 @@
 import { onDb } from '../lib/db.js';
 import { COOKIE_EXPIRED } from '../lib/cookies.js';
 import { b64urlEnc } from '../lib/crypto.js';
-import { ROOT_UID } from './groups.js';
-import { SESSION_COOKIE, SESSION_TTL_MS, sessionIdOf } from './identity-session.js';
+import { ROOT_UID } from '../access/groups.js';
+import { SESSION_COOKIE, SESSION_TTL_MS, sessionIdOf } from './session.js';
 
 /** 新会话 cookie 的属性（主机级：不写 Domain） */
 export const SESSION_COOKIE_ATTRS = 'Path=/; HttpOnly; Secure; SameSite=Lax';
@@ -51,7 +51,7 @@ export function clearSessionCookie() {
 
 /**
  * 签发普通用户会话（su <用户> 成功后）。uid 是 root → 抛错（root 代码级禁止公开登录）。出错抛错。
- * 2g（定稿 v5.5 §十一）：opts.device = 这台设备的标记（core/device-mark.js）；写进 account_sessions.device（没有标记写 NULL）。
+ * 2g（定稿 v5.5 §十一）：opts.device = 这台设备的标记（identity/device-mark.js）；写进 account_sessions.device（没有标记写 NULL）。
  * @param {any} env @param {{uid:number, epoch:number}} user @param {number} [now] @param {{device?: string}} [opts]
  * @returns {Promise<{token:string, id:string, expiresAt:number, cookie:string}>}
  */
@@ -70,7 +70,7 @@ export async function issueSession(env, user, now, opts) {
 }
 
 /**
- * 救援会话（唯一调用方：P3 救援入口 core/rescue.js，定稿 v5.2 §九）：栈底 root、rescue = 1、15 分钟、不续期。出错抛错。
+ * 救援会话（唯一调用方：P3 救援入口 rescue/rescue.js，定稿 v5.2 §九）：栈底 root、rescue = 1、15 分钟、不续期。出错抛错。
  * @param {any} env @param {{epoch:number}} root @param {number} [now]
  */
 export async function issueRescueSession(env, root, now) {

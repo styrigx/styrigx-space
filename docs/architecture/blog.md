@@ -37,7 +37,7 @@
 
 3.4 身份：博客页面公开。站点核心 `handleSubsite`（`workers/space-core/src/gate.js`）经 `admit` 回源，只按 v6 会话注入 `data-sgx-lock-session`（`valid` / `locked`，`pageStateOf`），不拦页面。博客顶栏挂的是全站同一个终端（`assets/blog/js/entries/topnav.ts` 的 `identityTerm`），登录与切换身份在这里用 `su <用户>`、`su root`、`sudo …`、`exit`、`lock`（`assets/common/js/frame/term/cmds/`）；盾牌按身份预填 `su ` / `exit` / `su root`（`assets/common/js/frame/topbar/panel.js` `shieldCmd`、`GUEST_LINE`）。
 
-3.5 带 `private: true` 的文章不进站点地图（`layouts/blog/section.blogsitemap0.xml`），在搜索索引里标 `private`（`space/scripts/blog/build-search-index.mjs`）：关键词搜索 `/api/find` 不回它，AI 召回只在会话够 `POST /api/ai` 的 `private` 档（`webmaster`，`workers/account/src/core/route-access.js`）时带上。页面本身同其他文章一样经网关公开，网关不读 front matter。
+3.5 带 `private: true` 的文章不进站点地图（`layouts/blog/section.blogsitemap0.xml`），在搜索索引里标 `private`（`space/scripts/blog/build-search-index.mjs`）：关键词搜索 `/api/find` 不回它，AI 召回只在会话够 `POST /api/ai` 的 `private` 档（`webmaster`，`workers/account/src/access/route-access.js`）时带上。页面本身同其他文章一样经网关公开，网关不读 front matter。
 
 ## 4. 搜索索引
 

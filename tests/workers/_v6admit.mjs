@@ -1,7 +1,7 @@
 /**
  * 割接（v6 cutover）单测共用：网关 SpaceVerifier 的 v6 部分替身——admit(cookie, method, path, opts) / auditRoot(cookie, command, ip)。
  *
- * 放行判断用真的账号代码（workers/account/src/core/route-access.js 的 ROUTE_ACCESS + core/admit.js admitDecision = permits），
+ * 放行判断用真的账号代码（workers/account/src/access/route-access.js 的 ROUTE_ACCESS + access/admit.js admitDecision = permits），
  * 和账号 Worker rpc/account-verifier.js checkAdmit 一样：问 action 的，路由必须真列了这个 action，回答里带回 action。
  * 这样子站接口 Worker 的测试测到的是「路由表里的档」本身，而不是替身里另写一份。
  *
@@ -19,9 +19,9 @@
  * v6Space(base, { calls, audits }) → 在 base（conclusionAuth 那种 { conclusion }）上加 admit / auditRoot；calls 记每次 admit 的参数，audits 记 auditRoot。
  */
 const SRC = new URL('../../workers/account/src/', import.meta.url).href;
-const RA = await import(SRC + 'core/route-access.js');
-const AD = await import(SRC + 'core/admit.js');
-const G = await import(SRC + 'core/groups.js');
+const RA = await import(SRC + 'access/route-access.js');
+const AD = await import(SRC + 'access/admit.js');
+const G = await import(SRC + 'access/groups.js');
 
 export const IDENTITIES = Object.freeze({
   root: { uid: 0, name: 'root', groups: [], rescue: false },

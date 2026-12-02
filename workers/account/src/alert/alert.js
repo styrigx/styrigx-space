@@ -7,10 +7,10 @@
  * - 失败隔离：notify() 永不抛错；状态读写失败 → 不发；send() 5 秒超时、不重试，失败只打错误码。调用方一律放 waitUntil。
  * - 正文只有事件名、时间（CST）、用户名、IP 前缀、次数；密码、钥匙、凭据、令牌、完整 IP 一律不进。
  *
- * 只 import lib/db.js 和 core/audit.js（ipPrefix）。
+ * 只 import lib/db.js 和 audit/audit.js（ipPrefix）。
  */
 import { onDb, sweepExpired } from '../lib/db.js';
-import { ipPrefix } from './audit.js';
+import { ipPrefix } from '../audit/audit.js';
 
 /** 收件（已验证地址；绑定的 destination_address 同值） */
 export const ALERT_TO = 'styrigx@gmail.com';
@@ -284,7 +284,7 @@ export async function sendSummary(env, now = Date.now()) {
 }
 
 /**
- * 身份审计 → 提醒（api/identity.js 写完审计后放 waitUntil 调）。只挑设计稿第三节「做」的几类，其余不发。
+ * 身份审计 → 提醒（http/identity.js 写完审计后放 waitUntil 调）。只挑设计稿第三节「做」的几类，其余不发。
  * @param {any} env
  * @param {{command:string, ok:boolean, actor:string, ip:string}} a actor：做事者用户名（访客 / 未知时为空）
  * @param {number} [now]

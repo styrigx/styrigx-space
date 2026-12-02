@@ -1,5 +1,5 @@
 /**
- * 密码哈希与校验（v6：identity-auth.js 按用户存记录）。旧 account_password 单行表的读写、session / reauth 的「输一次密码」与
+ * 密码哈希与校验（v6：identity/auth.js 按用户存记录）。旧 account_password 单行表的读写、session / reauth 的「输一次密码」与
  * 限速 password-limit.js 随旧账号会话删除（v6 清理 #11/#12：没有调用方）。
  *
  * - PBKDF2-SHA256 + 随机 salt + pepper，恒定时间比较。pepper = SGX_ACCOUNT_PASSWORD_PEPPER（账号独占；

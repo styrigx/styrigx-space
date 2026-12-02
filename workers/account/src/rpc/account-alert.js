@@ -1,11 +1,11 @@
 /**
- * @fileoverview 账号 Worker 的命名入口 AccountAlert（WorkerEntrypoint，RPC）：邮件提醒（core/alert.js；设计稿 space-tasks「2026-11-30 邮件提醒设计稿-v1.0」）。
+ * @fileoverview 账号 Worker 的命名入口 AccountAlert（WorkerEntrypoint，RPC）：邮件提醒（alert/alert.js；设计稿 space-tasks「2026-11-30 邮件提醒设计稿-v1.0」）。
  * 别的 Worker 在自己的 wrangler.toml 加服务绑定 ALERT → styrigx-account / AccountAlert，
  * 在自己代码里 ctx.waitUntil(env.ALERT.notify({ kind, fields }).catch(() => {}))。只能经服务绑定调用，公网进不来。
  * 种类、字段走白名单，主题正文在这里拼；永不抛错，回 { ok, sent }。
  */
 import { WorkerEntrypoint } from 'cloudflare:workers';
-import { notify, sendSummary } from '../core/alert.js';
+import { notify, sendSummary } from '../alert/alert.js';
 
 export class AccountAlert extends WorkerEntrypoint {
   /** @param {{kind:string, fields?:any}} input */

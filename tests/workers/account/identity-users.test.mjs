@@ -1,5 +1,5 @@
 /**
- * v6 用户的期限、组与 epoch（workers/account/src/core/users.js）：
+ * v6 用户的期限、组与 epoch（workers/account/src/users/users.js）：
  * - expiryFromDate：useradd -e YYYY-MM-DD 按 Linux 语义，该日 00:00 Asia/Shanghai 起失效；不合法日期 → null
  * - 自己改凭据：epoch +1，当前会话续命（快照刷新，admit 仍有效），别的会话作废并删行
  * - root 替人重置：epoch +1，该用户会话全部作废（含别人会话里压着的这一层）

@@ -16,7 +16,7 @@ import { serviceCall, seedV6, V6_COOKIE } from './_auth.mjs';
 import { makeAccountD1 } from './_d1.mjs';
 
 const REPO = new URL('../../../', import.meta.url).pathname;
-const worker = (await import(REPO + 'workers/account/src/app.js')).default;
+const worker = (await import(REPO + 'workers/account/src/handler.js')).default;
 const { API_ROUTES } = await import(REPO + 'workers/account/src/router.js');
 const { serviceFetch } = await import(REPO + 'workers/account/src/rpc/account-service.js');
 const { KEY_VER, keyOf, avatarKv } = await import(REPO + 'workers/account/src/lib/avatar.js');
@@ -106,7 +106,7 @@ test('数字健康（v6 P4 删除，定稿 v5.5 §四）：账号 Worker 运行�
   const { readdirSync: ls, statSync } = await import('node:fs');
   const walk = (d) => ls(d).flatMap((f) => (statSync(d + '/' + f).isDirectory() ? walk(d + '/' + f) : [d + '/' + f]));
   for (const f of walk(REPO + 'workers/account/src')) assert.doesNotMatch(readFileSync(f, 'utf8'), /\b(?:FROM|INTO|UPDATE|JOIN|TABLE(?: IF NOT EXISTS| IF EXISTS)?)\s+wb_daily\b/i, f);
-  assert.equal(existsSync(REPO + 'workers/account/src/api/wellbeing.js'), false);
+  assert.equal(existsSync(REPO + 'workers/account/src/http/wellbeing.js'), false);
   const gw = readFileSync(REPO + 'workers/space-core/wrangler.toml', 'utf8');
   assert.doesNotMatch(gw, /^binding = "(D1_WELLBEING|KV_PROFILE|KV_SETTINGS_SYNC)"$/m);
   const { readdirSync } = await import('node:fs');

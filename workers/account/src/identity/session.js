@@ -7,17 +7,17 @@
  * - 有效：会话没过期；栈底用户存在、没禁用、没到期、epoch 严格相等。栈底是 root 只允许救援会话（root 代码级禁止公开登录）。
  * - root 层：没过期（≤ 1 小时）、root 没禁用、epoch 相等 → 当前身份 = root（via = 栈底）；否则弹回栈底（不写库，残行由下一次写操作清）。
  *   空闲 15 分钟弹回只算前台空闲，由前端（P2）用 Page Visibility 计时后调 exit。
- * - 救援会话：rescue = 1、栈底 root、没有中间层、15 分钟、不续期；能做什么由 core/groups.js permits 的 rescue 白名单管。
+ * - 救援会话：rescue = 1、栈底 root、没有中间层、15 分钟、不续期；能做什么由 access/groups.js permits 的 rescue 白名单管。
  * - 滑动续期（styrigx 层 30 天）：admit 只读，只回 renew 标志；仅当剩余不到一半、且距上次续期满一天时才续写（每会话每天至多一次）。
- *   续写在 core/identity-stack.js。
+ *   续写在 identity/stack.js。
  *
- * 只认 v6 会话（sgx-session）；签发在 api/identity.js（su 等）。
+ * 只认 v6 会话（sgx-session）；签发在 http/identity.js（su 等）。
  *
- * 只 import lib/ 和 core/groups.js。
+ * 只 import lib/ 和 access/groups.js。
  */
 import { onDb } from '../lib/db.js';
 import { readCookie } from '../lib/cookies.js';
-import { GROUPS, ROOT_UID } from './groups.js';
+import { GROUPS, ROOT_UID } from '../access/groups.js';
 
 /** 新会话的 cookie 名（HttpOnly、Secure、SameSite=Lax，不写 Domain（只发给本主机）；P2 签发时写） */
 export const SESSION_COOKIE = 'sgx-session';
@@ -81,7 +81,7 @@ export const ADMIT_SQL = [
 ].join('');
 
 /**
- * @typedef {import('./groups.js').Identity} Identity
+ * @typedef {import('../access/groups.js').Identity} Identity
  * @typedef {{ ok:true, sessionId:string, identity:Identity, via:{uid:number, name:string}|null, expiresAt:number, layerExpiresAt:number, renew:boolean }
  *   | { ok:false, reason:string }} Admission
  */

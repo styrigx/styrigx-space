@@ -35,7 +35,7 @@
 - styrigx 默认：wheel、sudoers、listen、ai、status、curio-write、daymark-write。新用户默认无组。
 - **普通用户**（uid 1001 起，含临时用户）只给只读组 `listen`、`ai`、`status`，代码拒绝加入 wheel、sudoers、写组；写接口只给站长 styrigx 与 root（定稿 v5.5 §四，取代原「临时用户」一条）。
 - 权限层级 = man 索引顺序：root → 站长 styrigx → 普通用户 → 访客，自上而下递减；后台数据控制（用户与组、设备会话、代理、导入导出、批量删除）一律 root 档，站长用 sudo 提权（定稿 v5.5 §四）。
-- 访问档：`public` / `user`（任一已登录身份）/ 组名 / `owner`（站长 = styrigx，P2）/ `root`；每条路由一档，未列入一律拒绝（SGX-SPEC-004）。判断全站只有一处：`workers/account/src/core/groups.js` `permits()`，顺序固定（定稿 v4 §三，P2 实现）：① 救援会话只放白名单路由 / action，其余一律拒、不往下走；② root 一律放行；③ 按档。admit 没有任何绕过 `permits` 的 root 快速路径。
+- 访问档：`public` / `user`（任一已登录身份）/ 组名 / `owner`（站长 = styrigx，P2）/ `root`；每条路由一档，未列入一律拒绝（SGX-SPEC-004）。判断全站只有一处：`workers/account/src/access/groups.js` `permits()`，顺序固定（定稿 v4 §三，P2 实现）：① 救援会话只放白名单路由 / action，其余一律拒、不往下走；② root 一律放行；③ 按档。admit 没有任何绕过 `permits` 的 root 快速路径。
 - 原来要复验的操作一律改成 sudo 每次重验（= root 档）。
 
 ### 2.4 身份切换（P2 实现）

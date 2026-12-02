@@ -27,10 +27,10 @@ const REPO = new URL('../../../', import.meta.url).pathname;
 const SRC = REPO + 'workers/account/src/';
 const { serviceFetch } = await import(SRC + 'rpc/account-service.js');
 const { _resetSecretCache, SECRET_NAMES } = await import(SRC + 'secrets.js');
-const { makePasswordRecord } = await import(SRC + 'core/password.js');
-const R = await import(SRC + 'core/rescue.js');
-const RA = await import(SRC + 'core/route-access.js');
-const G = await import(SRC + 'core/groups.js');
+const { makePasswordRecord } = await import(SRC + 'identity/password.js');
+const R = await import(SRC + 'rescue/rescue.js');
+const RA = await import(SRC + 'access/route-access.js');
+const G = await import(SRC + 'access/groups.js');
 
 const ORIGIN = 'https://styrigx.com';
 const PEP_A = 'pepper-account-test';

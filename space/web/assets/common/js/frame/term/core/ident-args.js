@@ -1,6 +1,6 @@
 /**
  * @fileoverview v6 身份命令的参数（P2b）：纯函数，终端命令（cmds/ident、keys/sudo.js）和身份层（identity/layer.js）共用。
- * 写法同 docs/archive/architecture/v6-identity-migration@2026-11-21--2026-12-01.md（历史） 的命令手册；服务端（workers/account/src/api/identity.js）再判一次。
+ * 写法同 docs/archive/architecture/v6-identity-migration@2026-11-21--2026-12-01.md（历史） 的命令手册；服务端（workers/account/src/http/identity.js）再判一次。
  */
 
 /** 用户名（同服务端 USER_NAME_RE） */

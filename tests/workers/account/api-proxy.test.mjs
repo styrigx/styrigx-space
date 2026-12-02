@@ -14,7 +14,7 @@ import { makeAccountD1 } from './_d1.mjs';
 
 const SRC = new URL('../../../workers/account/src/', import.meta.url).pathname;
 const { _resetSecretCache } = await import(SRC + 'secrets.js');
-const { makePasswordRecord } = await import(SRC + 'core/password.js');
+const { makePasswordRecord } = await import(SRC + 'identity/password.js');
 const ORIGIN = 'https://styrigx.com';
 const PEP = 'pepper-account-test';
 const PW = { root: 'root-pass-01', styrigx: 'sty-pass-01' };

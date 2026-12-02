@@ -231,8 +231,8 @@ test('组权限 v1.1 模板 · 音乐（搬家第 1 步换档；第 4 步起只�
   assert.equal((await call(b, '/music/api/music', { v6: 'keeper', method: 'POST', body: { op: 'album.del', id: k.json.id } })).status, 403, 'album.del 仍只属 root');
   /* 只有 curio-manage 的身份：管得了奇趣、管不了音乐（音乐的写权限从 curio-write 拆出，v1.1 §三） */
   const only = { uid: 1000, name: 'styrigx', groups: ['curio-manage'], rescue: false };
-  const AD = await import(REPO + '/workers/account/src/core/admit.js');
-  const RA = await import(REPO + '/workers/account/src/core/route-access.js');
+  const AD = await import(REPO + '/workers/account/src/access/admit.js');
+  const RA = await import(REPO + '/workers/account/src/access/route-access.js');
   assert.equal(AD.admitDecision(only, RA.levelOf('POST', '/curio/api/links'), {}), true);
   assert.equal(AD.admitDecision(only, RA.levelOf('POST', '/music/api/music'), {}), false);
   assert.equal(AD.admitDecision(only, RA.levelOf('POST', '/music/api/music-upload'), {}), false);

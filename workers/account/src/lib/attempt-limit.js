@@ -1,5 +1,5 @@
 /**
- * 输错计数的 D1 读写（账号库 account_attempt_limit 表）：v6 身份（core/identity-auth.js）、救援（core/rescue.js）共用（旧账号密码限速 password-limit.js 与全局窗口随旧账号会话删除，v6 清理 #11/#12）。
+ * 输错计数的 D1 读写（账号库 account_attempt_limit 表）：v6 身份（identity/auth.js）、救援（rescue/rescue.js）共用（旧账号密码限速 password-limit.js 与全局窗口随旧账号会话删除，v6 清理 #11/#12）。
  *
  * 行：(kind, bucket)。kind = 'password' | 'recovery-key'（限速按钥匙算，不按入口算：session 和 reauth 输错的是同一把密码，共用一个计数）；
  * bucket = IP 分桶（http.js ipBucket）或调用方给的键。
@@ -83,7 +83,7 @@ export async function clearAttempt(env, kind, bucket) {
 
 /**
  * 固定窗口计数（原子）：本窗口第几次 → 和 max 比。窗口过期（expires_at <= now）的行按新窗口重新从 1 数。
- * 不锁定、不续期：窗口从第一次算起 windowMs，到点自动重开。发 challenge 的单 IP 限速用（core/identity-passkey.js）。
+ * 不锁定、不续期：窗口从第一次算起 windowMs，到点自动重开。发 challenge 的单 IP 限速用（identity/passkey.js）。
  * 出错抛错（调用方 fail closed）。
  * @param {any} env @param {string} kind @param {string} bucket @param {{max:number, windowMs:number}} o
  * @returns {Promise<{allowed:boolean, count:number, retryAfterMs:number}>}

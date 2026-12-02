@@ -1,7 +1,7 @@
 /**
  * 账号云同步：设置项（外观 / 时区天气 / 搜索引擎 / Good Lock 等）跨设备同步。
  *
- * v6 会话 + 路由档（src/gate.js scopeDenial → core/route-access.js；v6 P4 起旧进站会话 + 账号会话 + 作用域 prefs.sync 删除）：
+ * v6 会话 + 路由档（src/gate.js scopeDenial → access/route-access.js；v6 P4 起旧进站会话 + 账号会话 + 作用域 prefs.sync 删除）：
  * 没有 → 401 unauthorized。前端（lib/cloud-sync.js）遇到 401 / 403 停在「只存本机」。
  *
  * 存储：D1 styrigx-account 的 settings_sync 表（绑定 D1_ACCOUNT，migrations/0002_settings_sync.sql + 0007 加 uid），一项设置一行
@@ -21,7 +21,7 @@
  */
 import { isSameOrigin, originDenied, json, apiError } from '../lib/http.js';
 import { scopeDenial } from '../gate.js';
-import { STYRIGX_UID } from '../core/groups.js';
+import { STYRIGX_UID } from '../access/groups.js';
 
 const KEY_RE = /^sgx-[a-z0-9-]{1,48}$/;
 const MAX_ITEMS = 80;

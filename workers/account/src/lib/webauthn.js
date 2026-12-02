@@ -12,7 +12,7 @@
  * - randB64：challenge 随机数
  * - rpIdHashOf / issueChallenge / consumeChallenge：各断言入口共用的小步骤
  *
- * challenge 存账号库 account_challenge 表（purpose + expires_at；db.js，主库）。用途按入口分开（core/identity-passkey.js）：一个入口签的 challenge，别的入口用不了。
+ * challenge 存账号库 account_challenge 表（purpose + expires_at；db.js，主库）。用途按入口分开（identity/passkey.js）：一个入口签的 challenge，别的入口用不了。
  */
 import { b64urlEnc } from './crypto.js';
 import { onDb, sweepExpired } from './db.js';
@@ -269,7 +269,7 @@ export async function rpIdHashOf(rpId) {
  * 存一个一次性 challenge（account_challenge 表），返回 cid（16 字节随机，base64url）。先清掉已过期的。出错抛错。
  * maxOutstanding 给了：未过期的 challenge 已经有这么多就不存，抛 Error('challenge-full')（数和插是同一条语句，不会并发超额）。
  * @param {any} env
- * @param {string} purpose 用途（core/identity-passkey.js 的入口用途）
+ * @param {string} purpose 用途（identity/passkey.js 的入口用途）
  * @param {string} challenge 下发给浏览器的 challenge
  * @param {number} ttlSec 有效秒数
  * @param {{maxOutstanding?:number}} [o]

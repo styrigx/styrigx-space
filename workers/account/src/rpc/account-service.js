@@ -6,16 +6,16 @@
  *
  * 信任边界：本入口无条件信任 x-styrigx-* 头。它只能经服务绑定进来（没有公网路由能到命名入口），
  * 而网关 fetch 第一步剥掉入站请求里所有 x-styrigx-* 头，再只写客户端上下文头（网关 core/forward.js；方案第 3 节第一道保险）；身份只看 v6 会话 cookie。
- * 默认 fetch（app.js）一律 404，不读这些头（第二道保险）；wrangler.toml 没有 [[routes]]（第三道保险）。
+ * 默认 fetch（handler.js）一律 404，不读这些头（第二道保险）；wrangler.toml 没有 [[routes]]（第三道保险）。
  * cloudflare:workers 只在 Workers 里有：部署入口 index.js 导出这里的类；node 单测用 tests/workers/account/_cf-workers.mjs 的替身。
  */
 import { WorkerEntrypoint } from 'cloudflare:workers';
 import { API_ROUTES, route } from '../router.js';
-import { tagRuntime } from '../app.js';
+import { tagRuntime } from '../handler.js';
 import { headerAuth, identityDenial } from '../gate.js';
 import { readCookie } from '../lib/cookies.js';
-import { SESSION_COOKIE } from '../core/identity-session.js';
-import { renewSession as renewV6Session } from '../core/identity-stack.js';
+import { SESSION_COOKIE } from '../identity/session.js';
+import { renewSession as renewV6Session } from '../identity/stack.js';
 import { withNoStore, apiError } from '../lib/http.js';
 import { resolveSecrets } from '../secrets.js';
 

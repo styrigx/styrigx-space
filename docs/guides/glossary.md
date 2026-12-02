@@ -41,8 +41,8 @@
 | 身份栈 | identity stack，表 `account_session_stack` | 一个会话里的身份层：栈底是登录的用户，`su root` 压一层 root（1 小时上限、前台空闲 15 分钟由 `idle` 弹回） |
 | su / sudo / exit / lock | — | 终端身份命令（`POST /api/identity`）：`su` 登录或切换身份；`sudo` 由 sudoers 输自己的凭据借 root 执行一条，不压栈；`exit` 弹一层（栈底再 exit 回访客）；`lock` 清空整个身份栈并删会话 |
 | 组 | group，表 `account_user_groups` | 权限单位：特殊组 `wheel`（可 su root）、`sudoers`（可 sudo）；产品组 `<产品>-use`（用、看私密行）与 `<产品>-manage`（管内容，包含 use）（ADR-0007） |
-| 访问档 | level | 每条路由要的档：`public` / `user` / 组名 / `webmaster` / `root`；登记在 `workers/account/src/core/route-access.js`，见 SGX-SPEC-004 |
-| permits | `permits()` | 全站唯一的权限判断（`workers/account/src/core/groups.js`）：救援会话只放救援白名单、root 一律放行、其余按档 |
+| 访问档 | level | 每条路由要的档：`public` / `user` / 组名 / `webmaster` / `root`；登记在 `workers/account/src/access/route-access.js`，见 SGX-SPEC-004 |
+| permits | `permits()` | 全站唯一的权限判断（`workers/account/src/access/groups.js`）：救援会话只放救援白名单、root 一律放行、其余按档 |
 | admit | `AccountVerifier.admit()` | 站点核心与接口 Worker 问「这个会话能不能走这条路由（或 action）」的 RPC；只认 `allowed === true` |
 | 一次性 sudo 票 | sudo ticket，表 `account_sudo_tickets` | 页面预填的 `sudo` 行验过凭据后领到的票，60 秒内交给 atlas-core 换一次 root 结论（`SpaceVerifier.sudoAdmit()`） |
 | 救援钥匙 | rescue key，`SGX_ACCOUNT_RESCUE_KEY` | `rescue` 入口比对的钥匙，通过签 15 分钟一次性 root 救援会话，只能做救援白名单里的事；Gray 在 dashboard 设值 / 换值 |

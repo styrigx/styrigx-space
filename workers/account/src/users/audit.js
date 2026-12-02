@@ -4,11 +4,11 @@
  * 记什么（定稿 v4 §十）：useradd / userdel / usermod / passwd、su、sudo、救援、登录失败，以及 root 的特权内容操作（root 改名片、批量 / 结构删除）。每行：做事的 uid（登录失败可能是 null）、
  * 命令、结果、时间、IP 前缀（不存完整 IP）。命令只记命令字和非秘密参数（用户名、组名、日期）；密码、一次性密码、恢复钥匙、
  * 令牌一律不进审计——调用方负责，这里再按命令字白名单拦一道、截长。
- * 调用方：api/identity.js、api/profile.js、api/account/*.js、rpc/account-verifier.js、core/user-expiry.js。写入尽力而为：返回是否写进去，从不抛错。
- * 只 import lib/db.js 和 core/audit.js（ipPrefix 同一份）。
+ * 调用方：http/identity.js、http/profile.js、api/account/*.js、rpc/account-verifier.js、users/expiry.js。写入尽力而为：返回是否写进去，从不抛错。
+ * 只 import lib/db.js 和 audit/audit.js（ipPrefix 同一份）。
  */
 import { onDb, sweepExpired } from '../lib/db.js';
-import { ipPrefix } from './audit.js';
+import { ipPrefix } from '../audit/audit.js';
 
 /** 保留期：90 天（Muse 复盘 5） */
 export const USER_AUDIT_TTL_MS = 90 * 24 * 3600 * 1000;

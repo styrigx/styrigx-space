@@ -28,10 +28,10 @@ const REPO = new URL('../../../', import.meta.url).pathname;
 const SRC = REPO + 'workers/account/src/';
 const { serviceFetch } = await import(SRC + 'rpc/account-service.js');
 const { _resetSecretCache } = await import(SRC + 'secrets.js');
-const { makePasswordRecord } = await import(SRC + 'core/password.js');
-const stack = await import(SRC + 'core/identity-stack.js');
-const auth = await import(SRC + 'core/identity-auth.js');
-const users = await import(SRC + 'core/users.js');
+const { makePasswordRecord } = await import(SRC + 'identity/password.js');
+const stack = await import(SRC + 'identity/stack.js');
+const auth = await import(SRC + 'identity/auth.js');
+const users = await import(SRC + 'users/users.js');
 
 const ORIGIN = 'https://styrigx.com';
 const PEP_A = 'pepper-account-test';
@@ -480,14 +480,14 @@ test('救援会话：白名单 whoami / passwd / passkey / groups / exit / lock 
   assert.equal(rows(env, 'SELECT * FROM account_sessions WHERE rescue = 1').length, 0);
 });
 
-test('救援会话：15 分钟、不续期；签发只经 issueRescueSession，唯一调用方是 P3 救援入口 core/rescue.js', async () => {
+test('救援会话：15 分钟、不续期；签发只经 issueRescueSession，唯一调用方是 P3 救援入口 rescue/rescue.js', async () => {
   const env = await setup();
   const s = await stack.issueRescueSession(env, { epoch: 0 }, 1000);
   assert.equal(s.expiresAt - 1000, 15 * 60 * 1000);
   assert.equal(await stack.renewSession(env, s.id, s.token, 2000), null);
-  const src = readFileSync(SRC + 'api/identity.js', 'utf8') + readFileSync(SRC + 'rpc/account-service.js', 'utf8');
-  assert.doesNotMatch(src, /issueRescueSession/, '接口层不直接签救援会话（只经 core/rescue.js，先验恢复钥匙）');
-  assert.match(readFileSync(SRC + 'core/rescue.js', 'utf8'), /issueRescueSession/);
+  const src = readFileSync(SRC + 'http/identity.js', 'utf8') + readFileSync(SRC + 'rpc/account-service.js', 'utf8');
+  assert.doesNotMatch(src, /issueRescueSession/, '接口层不直接签救援会话（只经 rescue/rescue.js，先验恢复钥匙）');
+  assert.match(readFileSync(SRC + 'rescue/rescue.js', 'utf8'), /issueRescueSession/);
 });
 
 /* ---------------- 名片 PUT ---------------- */
@@ -829,7 +829,7 @@ test('P2c 名片 GET /api/profile 公开（定稿 v5 §五）：访客 / 坏令�
 
 /* ---------------- P2c：到期满宽限期自动删除 ---------------- */
 
-const expiry = await import(SRC + 'core/user-expiry.js');
+const expiry = await import(SRC + 'users/expiry.js');
 const { AccountJanitor } = await import(SRC + 'rpc/account-janitor.js');
 
 test('P2c 到期自动删除：到期满 30 天（一个常量）的用户连同会话 / 身份栈 / 凭据 / 组删掉，同 userdel；宽限期内的、没期限的、root、styrigx 不动；写审计 expire', async () => {

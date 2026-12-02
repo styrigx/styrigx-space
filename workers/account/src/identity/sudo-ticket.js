@@ -8,14 +8,14 @@
  *   DELETE … WHERE id = ? AND expires_at > ? RETURNING 绑定字段，再逐项比对；并发两次核销只有一次拿到行，
  *   对不上的票同样作废（不给换路径重试）。
  * - 发票时顺手清已过期的行（表很小，不加索引）。
- * - 能发票的目标只认路由表（core/route-access.js）里标了 sudoTicket 的行，且这一档（带 action 的按 action）是 root。
+ * - 能发票的目标只认路由表（access/route-access.js）里标了 sudoTicket 的行，且这一档（带 action 的按 action）是 root。
  *
  * 只 import lib/、core/。
  */
 import { b64urlEnc } from '../lib/crypto.js';
 import { onDb } from '../lib/db.js';
-import { ruleOf, levelOf } from './route-access.js';
-import { ACCESS } from './groups.js';
+import { ruleOf, levelOf } from '../access/route-access.js';
+import { ACCESS } from '../access/groups.js';
 
 /** 票的有效期 */
 export const SUDO_TICKET_TTL_MS = 60 * 1000;

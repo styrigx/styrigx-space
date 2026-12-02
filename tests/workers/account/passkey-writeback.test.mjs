@@ -1,6 +1,6 @@
 /**
  * 2026-11-09 fix/silent-writeback-logs：通行密钥验签通过后回写 signCount / lastUsedAt 失败——不挡登录，但打 console.error（不静默吞掉）。
- * v6 P4 起旧账号会话的通行密钥登录删除，同一条行为在 v6 身份命令上测（su 用通行密钥，core/identity-passkey.js），接口行为不变。
+ * v6 P4 起旧账号会话的通行密钥登录删除，同一条行为在 v6 身份命令上测（su 用通行密钥，identity/passkey.js），接口行为不变。
  * 运行：node --test tests/workers/account/passkey-writeback.test.mjs
  */
 import './_cf-workers.mjs';

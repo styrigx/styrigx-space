@@ -23,7 +23,7 @@
 
 批量 / 结构删除（album.del、artist.merge / del、删整个专题、导入导出）仍只属 root；root 不进任何组。
 
-### 2.2 组表（`workers/account/src/core/groups.js`）
+### 2.2 组表（`workers/account/src/access/groups.js`）
 
 ```js
 SPECIAL_GROUPS = ['wheel', 'sudoers']

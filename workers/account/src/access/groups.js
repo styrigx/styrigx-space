@@ -97,7 +97,7 @@ export function canJoinGroup(user, group) {
  */
 
 /**
- * 「救援 → root」两步的唯一实现（Muse 审查 v5 注意点 2）：permits() 和任何 root 快速放行（core/admit.js）都只调这里，不各写一份。
+ * 「救援 → root」两步的唯一实现（Muse 审查 v5 注意点 2）：permits() 和任何 root 快速放行（access/admit.js）都只调这里，不各写一份。
  * - 救援会话：opts.rescue === true（白名单路由 / action）→ true，否则 false（一律拒，不往下走）
  * - root（uid 0，非救援）→ true
  * - 其余 → null（交给按档判断）
@@ -120,7 +120,7 @@ export function precedence(identity, opts) {
  * 2. root（uid 0）：一律放行，不留例外
  * 3. 按档：public 谁都行（含访客 null）；访客只有 public；user 任一已登录身份；root 档只有 root（第 2 步已放）；
  *    webmaster 只有站长 styrigx；组名要在组里；档是 `X-use` 时 `X-manage` 的成员也放行（manage 包含 use，v1.1 §五）
- * admit 若有 root 快速放行，同样要先过第 1 步（core/admit.js 只经这里判断，没有别的快速路径）。
+ * admit 若有 root 快速放行，同样要先过第 1 步（access/admit.js 只经这里判断，没有别的快速路径）。
  * @param {Identity|null|undefined} identity @param {string} level @param {{rescue?:boolean}} [opts]
  * @returns {boolean}
  */

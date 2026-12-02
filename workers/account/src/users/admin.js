@@ -6,22 +6,22 @@
  *   必须是将来；-G 每个组先过 canJoinGroup（普通用户（uid 1001 起，含临时用户）进 wheel / sudoers / manage 组一律拒绝，整条命令不执行）；
  *   生成一次性密码（只回一次、库里只存哈希），首登强制改，24 小时过期。
  * - userdel：拒删 root、拒删 styrigx（站长，名片属主）；连同会话、身份栈、密码、通行密钥、组一起删（一个 batch，deleteUserRows）。
- * - 到期：到期即禁用、会话作废（admit 判 expires_at）；满宽限期自动删除（core/user-expiry.js，同 deleteUserRows）。useradd 前顺手清一次。
+ * - 到期：到期即禁用、会话作废（admit 判 expires_at）；满宽限期自动删除（users/expiry.js，同 deleteUserRows）。useradd 前顺手清一次。
  * - usermod -aG / -rG：加组过 canJoinGroup；减掉最后一个 wheel / sudoers 成员时先回 last-member 警告，调用方带 force 才执行。
  *   -rG 另允许删掉不在 GROUPS 里的旧组名（组权限 v1.1 §九：只放开删除，不放开添加）。
  * - passwd <名>：发一次性密码（同 useradd），该用户会话全部作废（epoch +1）。不能对 root 用：root 的凭据只能在
  *   su root 或救援会话里用 passwd 自己改（sudo 夺不走 root，定稿 v4 §十）。
  *   R-34（稿 v3.11 第 8 节，Gray 2026-11-15 02:07 / 02:29）：正常 root（su root 或 sudo）对站长 styrigx 一律拒（protected-webmaster）；
  *   救援会话只收 styrigx（按 uid 判），其他目标一律拒。
- * 每次凭据 / 组 / 期限变更都 bump epoch（core/users.js）。审计由调用方（api/identity.js）写。
+ * 每次凭据 / 组 / 期限变更都 bump epoch（users/users.js）。审计由调用方（http/identity.js）写。
  *
  * 只 import lib/ 和 core/。
  */
 import { onDb } from '../lib/db.js';
-import { ROOT_UID, STYRIGX_UID, FIRST_USER_UID, USER_NAME_RE, GROUPS, SPECIAL_GROUPS, canJoinGroup } from './groups.js';
+import { ROOT_UID, STYRIGX_UID, FIRST_USER_UID, USER_NAME_RE, GROUPS, SPECIAL_GROUPS, canJoinGroup } from '../access/groups.js';
 import { expiryFromDate, getUser, getGroups, addToGroup, removeFromGroup, credentialsChanged, deleteUserRows } from './users.js';
-import { oneTimePassword, savePasswordFor, ONE_TIME_TTL_MS } from './identity-auth.js';
-import { purgeExpiredUsers } from './user-expiry.js';
+import { oneTimePassword, savePasswordFor, ONE_TIME_TTL_MS } from '../identity/auth.js';
+import { purgeExpiredUsers } from './expiry.js';
 
 /** -rG 能删的旧组名的写法（不在 GROUPS 里的历史组名，如 listen、curio-write） */
 const STALE_GROUP_RE = /^[a-z][a-z0-9-]{0,31}$/;
@@ -54,7 +54,7 @@ export async function useradd(env, q, now) {
     const c = canJoinGroup({ uid: FIRST_USER_UID, expiresAt }, g);
     if (!c.ok) return { ok: false, error: c.reason === 'temporary' || c.reason === 'action' ? c.reason : 'group', group: g };
   }
-  /* 到期满宽限期的用户顺手删掉（core/user-expiry.js；每日一轮之外的懒清理），同名的过期用户不挡 useradd */
+  /* 到期满宽限期的用户顺手删掉（users/expiry.js；每日一轮之外的懒清理），同名的过期用户不挡 useradd */
   try { await purgeExpiredUsers(env, t); } catch (e) {}
   if (await userByName(env, name)) return { ok: false, error: 'exists' };
   const password = oneTimePassword();

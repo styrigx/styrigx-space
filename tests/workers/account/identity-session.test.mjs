@@ -1,5 +1,5 @@
 /**
- * v6 新会话判定（workers/account/src/core/identity-session.js admitSession / admitRequest）：
+ * v6 新会话判定（workers/account/src/identity/session.js admitSession / admitRequest）：
  * - 一次 D1 查询（会话 + 栈 + 用户 + 组 + epoch JOIN），只读：不写任何行
  * - 库里只存令牌的 SHA-256；令牌格式不对不查库
  * - 栈底：过期 / 用户禁用 / 用户到期 / epoch 不等 → 拒绝；栈底是 root 只允许救援会话
