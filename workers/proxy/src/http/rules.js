@@ -1,6 +1,6 @@
 /**
  * 规则集文件：命中边缘缓存直接回；否则按来源给的顺序试上游，拿到就写缓存。
- * 哪些路径算规则集、上游是谁、缓存多久，都由 core/sources/ 里的来源决定；这里只管流程。
+ * 哪些路径算规则集、上游是谁、缓存多久，都由 sources/ 里的来源决定；这里只管流程。
  */
 import { cacheKey, cacheGet, cachePut } from '../lib/cache.js';
 import { freshHeaders } from '../lib/response-headers.js';
@@ -11,7 +11,7 @@ import { fetchFirst } from '../lib/upstream.js';
  * @param {Request} request  只会是 GET / HEAD（router.js 已经挡了别的方法）
  * @param {{ waitUntil(p: Promise<unknown>): void }} ctx
  * @param {URL} url
- * @param {{ source: import('../core/sources.js').Source, upstreams: string[] }} match
+ * @param {{ source: import('../sources/index.js').Source, upstreams: string[] }} match
  */
 export async function rules(request, ctx, url, { source, upstreams }) {
   const { pathname } = url;

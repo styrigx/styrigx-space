@@ -1,5 +1,5 @@
 /**
- * 规则集来源登记表：一个来源一个文件（core/sources/*.js），这里按顺序问一遍谁认这个路径。
+ * 规则集来源登记表：一个来源一个文件（sources/*.js），这里按顺序问一遍谁认这个路径。
  *
  * 每个来源导出同一个形状（Source）：
  *   id                    诊断用名字
@@ -10,8 +10,8 @@
  *
  * 各来源的路径前缀互不重叠（/<仓库>/<分支>/…），所以顺序不影响结果。
  */
-import { metacubex } from './sources/metacubex.js';
-import { ownRepo } from './sources/own-repo.js';
+import { metacubex } from './metacubex.js';
+import { ownRepo } from './own-repo.js';
 
 /**
  * @typedef {object} Source

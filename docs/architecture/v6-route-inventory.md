@@ -179,7 +179,7 @@ user 档的硬要求（ADR-0006）：所有 user 档 handler 的 uid 只取服�
 |---|---|---|---|---|---|---|---|
 | GET | `/s/:token/:source` | **public** |  |  | 保留 | 代理订阅下载：令牌 + age 密文就是凭证（两段，保留） |  |
 | HEAD | `/s/:token/:source` | **public** |  |  | 保留 | 同上 |  |
-| GET | `/:rules` | **public** |  |  | 保留 | 规则集反代（core/sources.js 白名单里的来源路径） |  |
+| GET | `/:rules` | **public** |  |  | 保留 | 规则集反代（sources/index.js 白名单里的来源路径） |  |
 | HEAD | `/:rules` | **public** |  |  | 保留 | 同上 |  |
 | GET | `/healthz` | **public** |  |  | 保留 | 健康检查（任意方法 200；styrigx-status 每分钟测） |  |
 | GET | `/` | **public** |  |  | 保留 | 同上 |  |

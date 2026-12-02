@@ -1,5 +1,5 @@
 # styrigx-proxy：规则集加速反代 + 代理订阅（CI 部署）。
-# - 规则集：转发登记过的来源（MetaCubeX/meta-rules-dat、自有仓 styrigx/mihomo-rules release 分支），来源登记在 src/core/sources.js。
+# - 规则集：转发登记过的来源（MetaCubeX/meta-rules-dat、自有仓 styrigx/mihomo-rules release 分支），来源登记在 src/sources/index.js。
 # - 代理订阅（设计稿 v1.7）：GET /s/<令牌>/<来源名> 只回 age 密文；每 6 小时刷新（crons）；管理只经服务绑定调命名入口 ProxyAdmin（account Worker 的 PROXY）。
 #
 # 公开地址只有自定义域名 proxy.styrigx.com；不开 workers.dev、不开预览地址。不过鉴权网关（规则集是公开文件，订阅靠令牌 + age）。

@@ -211,7 +211,7 @@ export const ROUTE_ACCESS = Object.freeze([
   /* ---------- 代理订阅 / 规则集 styrigx-proxy（proxy.styrigx.com，不经网关；workers/proxy/src/router.js） ---------- */
   R({ host: PROXY_HOST, method: 'GET', path: '/s/:token/:source', level: 'public', worker: 'proxy', why: '代理订阅下载：令牌 + age 密文就是凭证（两段，保留）' }),
   R({ host: PROXY_HOST, method: 'HEAD', path: '/s/:token/:source', level: 'public', worker: 'proxy', why: '同上' }),
-  R({ host: PROXY_HOST, method: 'GET', path: '/:rules', level: 'public', worker: 'proxy', why: '规则集反代（core/sources.js 白名单里的来源路径）' }),
+  R({ host: PROXY_HOST, method: 'GET', path: '/:rules', level: 'public', worker: 'proxy', why: '规则集反代（sources/index.js 白名单里的来源路径）' }),
   R({ host: PROXY_HOST, method: 'HEAD', path: '/:rules', level: 'public', worker: 'proxy', why: '同上' }),
   R({ host: PROXY_HOST, method: 'GET', path: '/healthz', level: 'public', worker: 'proxy', why: '健康检查（任意方法 200；styrigx-status 每分钟测）' }),
   R({ host: PROXY_HOST, method: 'GET', path: '/', level: 'public', worker: 'proxy', why: '同上' }),

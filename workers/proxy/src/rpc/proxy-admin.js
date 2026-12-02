@@ -4,9 +4,9 @@
  * 改动后的自动刷新：await 完再回，调用方拿到的就是刷新后的状态（刷新整轮 ≤ 约 20 秒）。
  */
 import { WorkerEntrypoint } from 'cloudflare:workers';
-import * as admin from '../core/sub/admin.js';
-import { runRefresh } from '../core/sub/pipeline.js';
-import { dbReady } from '../core/sub/store.js';
+import * as admin from '../sub/admin.js';
+import { runRefresh } from '../sub/pipeline.js';
+import { dbReady } from '../sub/store.js';
 
 const NOT_READY = Object.freeze({ ok: false, error: 'config' });
 

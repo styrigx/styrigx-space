@@ -8,11 +8,11 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeProxyD1, ageIdentity, ageDecrypt, DB_KEY } from './_helpers.mjs';
 
-const app = (await import('../../../workers/proxy/src/app.js')).default;
-const admin = await import('../../../workers/proxy/src/core/sub/admin.js');
-const { runRefresh } = await import('../../../workers/proxy/src/core/sub/pipeline.js');
-const { extractProxies } = await import('../../../workers/proxy/src/core/sub/parse.js');
-const { acquire } = await import('../../../workers/proxy/src/core/sub/lock.js');
+const app = (await import('../../../workers/proxy/src/handler.js')).default;
+const admin = await import('../../../workers/proxy/src/sub/admin.js');
+const { runRefresh } = await import('../../../workers/proxy/src/sub/pipeline.js');
+const { extractProxies } = await import('../../../workers/proxy/src/sub/parse.js');
+const { acquire } = await import('../../../workers/proxy/src/sub/lock.js');
 const { ProxyAdmin } = await import('../../../workers/proxy/src/rpc/proxy-admin.js');
 const { ProxyRefresher } = await import('../../../workers/proxy/src/rpc/proxy-refresher.js');
 const { open } = await import('../../../workers/proxy/src/lib/aes.js');
@@ -376,7 +376,7 @@ test('绑了 SELF：每个源各走一次 ProxyRefresher 调用（各算各的 C
 });
 
 /* ---- v1.13 节点处理：sub map / sub fp / sub update ---- */
-const N = await import('../../../workers/proxy/src/core/sub/nodes.js');
+const N = await import('../../../workers/proxy/src/sub/nodes.js');
 
 test('nodes：丢弃 → 去旧图标（任何位置）→ 加国旗 → 指纹 → 重名 #n；短词整词匹配；文件源不走这里', () => {
   const rules = { drop: ['剩余'], flags: [{ word: 'us', flag: '🇺🇸' }, { word: '香港', flag: '🇭🇰' }], fp: 'safari' };

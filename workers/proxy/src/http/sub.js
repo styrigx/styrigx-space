@@ -6,8 +6,8 @@
  */
 import { text } from '../lib/http.js';
 import { TOKEN_RE, hashToken, sameHex } from '../lib/token.js';
-import { NAME_RE } from '../core/sub/config.js';
-import { getMeta, getArmor, dbReady } from '../core/sub/store.js';
+import { NAME_RE } from '../sub/config.js';
+import { getMeta, getArmor, dbReady } from '../sub/store.js';
 
 export const SUB_RE = /^\/s\/([^/]+)\/([^/]+)$/;
 

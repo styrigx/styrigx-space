@@ -3,7 +3,7 @@
  * 机场源（opts.links）没有 `proxies:` 时再当节点链接列表（base64 或明文）读，见文末；一个都认不出仍报 ERR.format。上传文件不走这条。
  * 源内重名加 ` #2`、` #3`（provider 里不能重名）；每项必须是有 name、type 的对象。
  */
-import yaml from '../../lib/vendor/js-yaml.mjs';
+import yaml from '../lib/vendor/js-yaml.mjs';
 import { ERR, MAX_NODES } from './config.js';
 
 /**
