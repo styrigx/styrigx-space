@@ -18,6 +18,7 @@ import curio, { runHourly as runCurioHourly } from './curio/app.js';
 import daymark from './daymark/index.js';
 import book from './book/app.js';
 import { rebuildSearchIndex as rebuildDaymarkIndex } from './daymark/search-index.js';
+import { isFrozen, frozenResponse } from './common/freeze.js';
 
 const NO_STORE = 'private, no-store';
 const HSTS = 'max-age=31536000';
@@ -60,6 +61,8 @@ export function tag(res) {
  * @param {Record<string, any>} env @param {number} at
  */
 export async function runHourly(env, at) {
+  /* 写入冻结（common/freeze.js）：整轮跳过，算成功，不让 status 报错 */
+  if (isFrozen(env)) { console.log('[atlas] hourly skipped: write freeze'); return { curio: true, daymark: true, frozen: true }; }
   const out = { curio: true, daymark: true };
   try { await runCurioHourly(env, at); } catch (e) { out.curio = false; console.error('[atlas] curio hourly failed', e && /** @type {any} */ (e).name); }
   try { await rebuildDaymarkIndex(env, Date.now(), { skipUnchanged: true }); } catch (e) { out.daymark = false; console.error('[atlas] daymark hourly failed', e && /** @type {any} */ (e).name); }
@@ -80,6 +83,8 @@ export default {
   async fetch(request, env, ctx) {
     try {
       const product = productOf(new URL(request.url).pathname);
+      /* 写入冻结（common/freeze.js）：Atlas 的接口除 GET/HEAD 外一律 503，不进各产品 */
+      if (product && request.method !== 'GET' && request.method !== 'HEAD' && isFrozen(env)) return tag(frozenResponse());
       if (product === 'curio' || product === 'music' || product === 'games') return tag(await curio.fetch(request, env, ctx));
       if (product === 'daymark') return tag(await daymark.fetch(request, env, ctx));
       if (product === 'book') return tag(await book.fetch(request, env, ctx));

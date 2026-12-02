@@ -14,6 +14,7 @@ import { json, err } from './_lib.js';
 import { dayInShanghai, ID_RE } from './_quotes.js';
 import { resolveDay, setPick, publicQuote } from './_today.js';
 import { guardWrite, readBody } from './_write.js';
+import { isFrozen } from '../../common/freeze.js';
 
 const CORS_ORIGIN = 'https://styrigx.com';
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -88,7 +89,7 @@ export async function onRequest(context) {
 /** 读 D1 出今天这句；给了边缘缓存就存一份 */
 async function fresh(context, today, now, cache, key) {
   const { env } = context;
-  const row = await resolveDay(env.D1_QUOTES, today, { persist: true, now });
+  const row = await resolveDay(env.D1_QUOTES, today, { persist: !isFrozen(env), now });
   const res = json({ ok: true, day: today, quote: publicQuote(row) }, 200, headers(now));
   if (cache && key) {
     const put = cache.put(key, res.clone()).catch(() => console.error('[daymark-today] cache put failed'));

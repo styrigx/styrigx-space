@@ -12,6 +12,7 @@ import { privateNotFound } from '../../common/visibility.js';
 import { idParam } from './_write.js';
 import { previewAllowed } from './_preview.js';
 import { etagMatches, imageResponse, notModified, r2Etag } from './_image.js';
+import { isFrozen } from '../../common/freeze.js';
 
 export const ICON_MAX_BYTES = 262144;
 export const MISS_TTL_MS = 7 * 24 * 3600e3;
@@ -113,14 +114,17 @@ export async function onRequestGet(context) {
     }
     if (Date.now() - Number(miss) < MISS_TTL_MS) return err('no-icon', 404);
   }
+  /* 写入冻结（common/freeze.js）：照常去取，但不写 R2 缓存、不记 miss */
+  const frozen = isFrozen(env);
   for (const u of plan.urls) {
     const got = await fetchIcon(u, context.fetchImpl);
+    if (got && frozen) return image(got.bytes, got.type, '');
     if (got) {
       const put = await r2.put(plan.key, got.bytes, { httpMetadata: { contentType: got.type } });
       return image(got.bytes, got.type, r2Etag(put));
     }
   }
-  await r2.put(plan.key, '', { customMetadata: { miss: String(Date.now()) } });
+  if (!frozen) await r2.put(plan.key, '', { customMetadata: { miss: String(Date.now()) } });
   return err('no-icon', 404);
 }
 
