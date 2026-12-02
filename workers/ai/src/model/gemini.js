@@ -1,9 +1,9 @@
 /**
  * @fileoverview 外部模型：Gemini API（P4-2，2026-11-04 补充说明「chat 并入 AI」）。调用逻辑从 workers/chat/src/chat.js 搬来。
  *
- * 系统提示 + 召回上下文同自营模型（core/prompt.js）。2026-11 AI 语义召回起带 Google 搜索（google_search 工具，Gray 2026-11-07 同意），
- * 只对 gemini 模型：回答里用到的网页来源从 groundingMetadata.groundingChunks 取 { title, url }，由 api/ask.js 发 event: sources，前端按可点链接显示。
- * 工具被拒（400 且错误里提到 tool / google_search）→ api/ask.js 不带工具重试一次。
+ * 系统提示 + 召回上下文同自营模型（model/prompt.js）。2026-11 AI 语义召回起带 Google 搜索（google_search 工具，Gray 2026-11-07 同意），
+ * 只对 gemini 模型：回答里用到的网页来源从 groundingMetadata.groundingChunks 取 { title, url }，由 http/ask.js 发 event: sources，前端按可点链接显示。
+ * 工具被拒（400 且错误里提到 tool / google_search）→ http/ask.js 不带工具重试一次。
  * 原生 streamGenerateContent（?alt=sse）；钥匙 Secrets Store 绑定 SGX_CHAT_API_KEY，用到才读，绝不回给浏览器、绝不打印。
  *
  * 2026-10-28 起 Gemini 答不了话：原来 errText 读了上游错误体却只用来分类，日志只有状态码，看不出原因。
@@ -213,7 +213,7 @@ export function searchSuppressed(model) {
 export function _resetGeminiState() { searchOff.clear(); }
 
 /**
- * core/prompt.js 的消息（system / user / assistant）→ Gemini 请求体。search = true 时带 Google 搜索工具。
+ * model/prompt.js 的消息（system / user / assistant）→ Gemini 请求体。search = true 时带 Google 搜索工具。
  * opt.model 是 Gemini 3 及以后 → thinkingConfig.thinkingLevel = thinkingLevelFor(model)（Lite minimal，其余 low；不发 thinkingBudget：两者同发会 400）。
  * maxTokens 由调用方传 geminiMaxTokens(...) 之后的值。
  * @param {Array<{role: 'system'|'user'|'assistant', content: string}>} messages

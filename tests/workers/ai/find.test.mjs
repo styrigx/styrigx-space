@@ -1,5 +1,5 @@
 /**
- * styrigx-ai GET /find（v5 S4 关键词搜索，workers/ai/src/api/find.js）：
+ * styrigx-ai GET /find（v5 S4 关键词搜索，workers/ai/src/http/find.js）：
  * - 不调模型（env.AI 碰都不碰）；全命中打分（rank.js search）；只回 { title, url, site, snippet }，正文 text 不回
  * - 私密条目一律不回（带账号结论头也一样）
  * - 先按 lang 找，没有再放开语言
@@ -12,9 +12,9 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 
 const W = '../../../workers/ai/src/';
-const app = (await import(W + 'app.js')).default;
-const R = await import(W + 'core/recall.js');
-const F = await import(W + 'api/find.js');
+const app = (await import(W + 'handler.js')).default;
+const R = await import(W + 'recall/recall.js');
+const F = await import(W + 'http/find.js');
 
 const IX = {
   space: { items: [

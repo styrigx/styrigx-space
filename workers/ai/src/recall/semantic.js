@@ -1,13 +1,13 @@
 /**
- * @fileoverview 语义召回（2026-11 AI 语义召回）：问句嵌入 → Vectorize 查 topK → 去重 → 和关键词召回（core/recall.js）合并。
+ * @fileoverview 语义召回（2026-11 AI 语义召回）：问句嵌入 → Vectorize 查 topK → 去重 → 和关键词召回（recall/recall.js）合并。
  *
- * 两档过滤同 core/recall.js（方案 5.4、风险 R-8）：没有账号会话时查询带 filter { private: false }（Vectorize 的元数据索引 private，布尔），
+ * 两档过滤同 recall/recall.js（方案 5.4、风险 R-8）：没有账号会话时查询带 filter { private: false }（Vectorize 的元数据索引 private，布尔），
  * 私密段进不了结果；另外结果里再按 metadata.private 过滤一遍（元数据索引没建好时 filter 不生效，不能靠它单独守门）。
  * 分数低于 minScore 的不要（余弦相似度；bge-m3 无关内容一般在 0.3 上下）。同一页面（站 + 地址）只留分数最高的一段；
  * 问句语言的页面优先（同一条目中英两份时留问句语言那份）。
  * 出任何错（没绑、嵌入失败、查询失败）→ 抛给调用方，ask.js 退回只用关键词召回，不影响回答。
  */
-import { embed } from './embed.js';
+import { embed } from '../vector/embed.js';
 import { CONTEXT_CHARS } from './recall.js';
 
 export const TOPK = 20;

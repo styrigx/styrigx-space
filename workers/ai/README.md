@@ -8,19 +8,19 @@
 
 站内对话助手的后端：先在全站索引里召回，再把前几条作为上下文交给模型，流式回答（SSE）。不存对话。
 
-- **召回**（`POST /ask`）：三路并行——奇趣只读固定查询（`core/fixed.js` → `CURIO`，模型不写 SQL）与今日一句（`DAYMARK`）放最前；语义召回（`core/semantic.js`，topK 20、门槛 `AI_RECALL_MIN_SCORE`、同页去重）在前；关键词召回（`core/recall.js` + `core/rank.js`）补后；合计最多 `AI_CONTEXT_HITS` 条，每条截 600 字。语义出错退回关键词。
+- **召回**（`POST /ask`）：三路并行——奇趣只读固定查询（`recall/fixed.js` → `CURIO`，模型不写 SQL）与今日一句（`DAYMARK`）放最前；语义召回（`recall/semantic.js`，topK 20、门槛 `AI_RECALL_MIN_SCORE`、同页去重）在前；关键词召回（`recall/recall.js` + `recall/rank.js`）补后；合计最多 `AI_CONTEXT_HITS` 条，每条截 600 字。语义出错退回关键词。
 - **两档可见**：没有账号结论头只召回公开条目；站点核心写了 `X-Styrigx-Account-Session: 1` 才加上私密条目。过滤在召回阶段做（语义召回查询带 `private:false` 再过滤结果），私密条目进不了来源列表和模型上下文。
-- **模型**：自营（Workers AI）与外部（Gemini API，带 Google 搜索工具，`AI_GEMINI_SEARCH = "0"` 关）。可选模型与默认模型从 KV `ai:models` 读（`core/models.js`：KV → `[vars]` `AI_MODELS` → 内置），换模型改 KV 值即可；Gemini 退役 id 的映射在 `core/gemini.js` `RETIRED_GEMINI`。只有带账号结论头的请求能切模型。
-- **Gemini 容错**（`core/gemini.js`）：首字前 5xx 退避重试 2 次；首字 20 秒、总共 60 秒；`gemini-3.8-flash` 429 时换 `gemini-3.5-flash-lite` 一次；带搜索时多数 4xx 不带工具重试一次；上游错误分类脱敏记日志 `[ai] gemini upstream`。
-- **回答规则**（`core/prompt.js`）：站内内容能答就只按站内答并列链接；本站功能、设置、账号的问题只按站内答；其他问题用模型通用知识直接答。
+- **模型**：自营（Workers AI）与外部（Gemini API，带 Google 搜索工具，`AI_GEMINI_SEARCH = "0"` 关）。可选模型与默认模型从 KV `ai:models` 读（`model/models.js`：KV → `[vars]` `AI_MODELS` → 内置），换模型改 KV 值即可；Gemini 退役 id 的映射在 `model/gemini.js` `RETIRED_GEMINI`。只有带账号结论头的请求能切模型。
+- **Gemini 容错**（`model/gemini.js`）：首字前 5xx 退避重试 2 次；首字 20 秒、总共 60 秒；`gemini-3.8-flash` 429 时换 `gemini-3.5-flash-lite` 一次；带搜索时多数 4xx 不带工具重试一次；上游错误分类脱敏记日志 `[ai] gemini upstream`。
+- **回答规则**（`model/prompt.js`）：站内内容能答就只按站内答并列链接；本站功能、设置、账号的问题只按站内答；其他问题用模型通用知识直接答。
 - **关键词搜索**（`GET /find`）：只读 KV 索引、只回公开条目，不调模型。
-- **语义索引同步**（`HourlyJob.run`，`core/vector-sync.js`）：把各站 KV 索引切段（`core/chunk.js`）、用 `@cf/baai/bge-m3` 嵌入（`core/embed.js`）、upsert 进 Vectorize，删多余段；状态记 KV `ai:recall:<站名>`，内容指纹没变就整站跳过。
+- **语义索引同步**（`HourlyJob.run`，`vector/vector-sync.js`）：把各站 KV 索引切段（`vector/chunk.js`）、用 `@cf/baai/bge-m3` 嵌入（`vector/embed.js`）、upsert 进 Vectorize，删多余段；状态记 KV `ai:recall:<站名>`，内容指纹没变就整站跳过。
 
 ## 入口
 
 | 导出 | 文件 | 做什么 | 调用方 |
 |---|---|---|---|
-| `default` | `src/app.js` | `fetch` → `src/router.js` 四个端点（见「路由」） | styrigx-space-core（`AI_SERVICE`）、styrigx-status（`AI_SERVICE`，`/healthz`） |
+| `default` | `src/handler.js` | `fetch` → `src/router.js` 四个端点（见「路由」） | styrigx-space-core（`AI_SERVICE`）、styrigx-status（`AI_SERVICE`，`/healthz`） |
 | `HourlyJob` | `src/rpc/hourly-job.js` | `run(at)`：同步语义索引 | styrigx-status（`JOB_AI`，每小时 41 分，atlas 重建索引之后） |
 
 ## 路由

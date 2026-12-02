@@ -4,7 +4,7 @@
  * 503 { ok: false, error: 'config' }：没绑 AI；503 { ok: false, error: 'index', missing }：一个站的索引都没有 / KV 读不了。
  * P4-2 起 styrigx-status 经服务绑定 AI_SERVICE 每分钟测一次（方案 5.3 状态监测）。
  */
-import { loadIndexes, SITES } from '../core/recall.js';
+import { loadIndexes, SITES } from '../recall/recall.js';
 import { json, apiError } from '../lib/http.js';
 
 /** @param {Request} request @param {any} env */

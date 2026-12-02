@@ -1,7 +1,7 @@
 /**
  * @fileoverview 服务绑定 RPC 入口 DaymarkReader（R-35，2026-11-15）：给 styrigx-ai 取「今日一句」，公网路由进不来。
  * 根因：site:daymark 搜索索引只有句子本身、没有日期绑定，问「日刻今天那句是什么」召回不到；
- * styrigx-ai 认出「今天 + 日刻」时经这里取今日一句当上下文（workers/ai/src/core/fixed.js）。
+ * styrigx-ai 认出「今天 + 日刻」时经这里取今日一句当上下文（workers/ai/src/recall/fixed.js）。
  * 逻辑同 GET /daymark/api/today（daymark/api/today.js）：北京时间今天、只出公开句子、字段同 publicQuote（不带 note / 可见性）。
  * 放在 src/rpc/ 而不是 src/daymark/：写的时候 daymark/ 还要和旧 Worker 的代码逐字一致（2026-11-14 合并进 atlas-core，旧目录已删）。
  */
