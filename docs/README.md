@@ -7,8 +7,8 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-DOC-000 |
-| 版本 | 4.4 |
-| 日期 | 2026-12-01 |
+| 版本 | 4.5 |
+| 日期 | 2026-12-03 |
 | 状态 | 现行 |
 
 ## 职责
@@ -38,6 +38,8 @@
 | SGX-SPEC-003 | [`architecture/ui-cookie.md`](architecture/ui-cookie.md) | 规范 | 外观 cookie `sgx-ui` 契约（含博客读端） |
 | SGX-DES-001 | [`architecture/palette.md`](architecture/palette.md) | 规范 | 调色板与色彩角色 token |
 | SGX-DES-002 | [`architecture/ui-system.md`](architecture/ui-system.md) | 规范 | 终端风格 UI 系统：顶栏、AI 窗、Auto 控件、提示符规则 |
+| SGX-API-001 | [`architecture/api-contract.md`](architecture/api-contract.md) | 规范 | API 契约：词表与文法、路径、信封、错误码、分页、时间与 ID、GUI / CLI / API 三形态、落地进度 |
+| SGX-API-002 | [`architecture/api-vocabulary.md`](architecture/api-vocabulary.md) | 规格 | API 词表：域、动作、资源、CLI 保留命令族（检查脚本读这张表） |
 | SGX-SPEC-004 | [`architecture/v6-route-inventory.md`](architecture/v6-route-inventory.md) | 规格 | v6 路由全量盘点：每条路由的档（public / user / 组 / root）；单测逐行比对路由表 |
 | ADR-0001 | [`decisions/ADR-0001-one-repo-one-site.md`](decisions/ADR-0001-one-repo-one-site.md) | 决策 | 子站与主站同一个仓库、一个 Hugo 站 |
 | ADR-0002 | [`decisions/ADR-0002-lock-screen.md`](decisions/ADR-0002-lock-screen.md) | 决策 | 锁屏方案演进：Turnstile → 临时钥匙 → 命令行进站 |
@@ -47,6 +49,7 @@
 | ADR-0006 | [`decisions/ADR-0006-identity-v6.md`](decisions/ADR-0006-identity-v6.md) | 决策 | v6 身份统一：account worker 唯一签发者、root / 普通用户、权限 = 组、服务端身份栈 |
 | ADR-0007 | [`decisions/ADR-0007-groups-use-manage.md`](decisions/ADR-0007-groups-use-manage.md) | 决策 | v6 组权限重设计 v1.1：三类权限、产品组 `<产品>-use` / `<产品>-manage`、路由表写 product 推组名、私密行给 use、`canManage` |
 | ADR-0008 | [`decisions/ADR-0008-layers-and-terms.md`](decisions/ADR-0008-layers-and-terms.md) | 决策 | 分层与术语：Platform 指整站，UI 分 Framework / Product UI，Core 是一个统一层，骨架留纪律、放形状 |
+| ADR-0009 | [`decisions/ADR-0009-api-contract.md`](decisions/ADR-0009-api-contract.md) | 决策 | API 契约：一张词表、统一信封、带命名空间的错误码，三种调用形态定名 GUI / CLI / API，身份命令保留 Linux 名字 |
 | SGX-DOC-001 | [`guides/glossary.md`](guides/glossary.md) | 参考 | 术语表 |
 | SGX-CON-001 | [`guides/contributing/pr-and-commits.md`](guides/contributing/pr-and-commits.md) | 规范 | 分支、提交、PR、合并 |
 | SGX-CON-002 | [`guides/contributing/blog-writing.md`](guides/contributing/blog-writing.md) | 规范 | 写博客 |
@@ -90,4 +93,5 @@ Worker 的职责、路由、绑定、数据与迁移在 `space/workers/<名字>/
 
 - `node space/scripts/check/check-readme.mjs`：各目录 README 齐全、头部与小节合模板、无历史词组；根 README 两份核子站清单、Worker 数、ADR 编号（SGX-CON-003 第 9 节）。
 - `node space/scripts/check/check-toml-reads.mjs`：`wrangler.toml` 声明与代码读点对得上（SGX-CON-003 第 10 节）。
+- `node space/scripts/check/check-error-codes.mjs`、`node space/scripts/check/check-api-vocab.mjs`：错误码与词表对账（SGX-API-001 §4、SGX-API-002）；现为只报告，A7 起加 `--strict` 拦截。
 - 读取文档的单测随文档一起改（2.3）。

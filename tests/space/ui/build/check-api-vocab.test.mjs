@@ -1,0 +1,60 @@
+/**
+ * space/scripts/check/check-api-vocab.mjs（SGX-API-001 §2、SGX-API-002）：读词表、路径、RPC 方法名。
+ * 运行：node --test tests/space/ui/build/check-api-vocab.test.mjs
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseVocabulary, readVocabulary, checkPath, checkRpc, extractRpc, splitCamel } from '../../../../space/scripts/check/check-api-vocab.mjs';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
+
+const MD = [
+  '## 2. 域', '', '| 域 | 宿主 | 说明 |', '|---|---|---|', '| `book` | atlas | 书库 |', '| `account` | account | 身份 |', '',
+  '## 3. 动作', '', '| 动作 | 说明 |', '|---|---|', '| `list` | 列表 |', '| `complete` | 完成 |', '| `revoke` | 吊销 |', '',
+  '## 4. 资源', '', '| 资源 | 域 | 现行路径 | 默认排序 | 状态 |', '|---|---|---|---|---|',
+  '| `books` | book | x | — | 已定 |', '| `uploads` | book | x | — | 已定 |', '| `devices` | account | x | — | 已定 |', '| `file` | book | x | — | 待定（A4） |', '',
+  '## 5. CLI 保留命令族', '', '| 命令 | action | 语义 |', '|---|---|---|', '| `su` | `su-challenge`、`su` | 换身份 |', '',
+].join('\n');
+
+test('读词表：域、动作、已定与待定资源、保留命令族', () => {
+  const v = parseVocabulary(MD);
+  assert.deepEqual(v.domains, ['book', 'account']);
+  assert.deepEqual(v.actions, ['list', 'complete', 'revoke']);
+  assert.deepEqual(v.resources, { book: ['books', 'uploads'], account: ['devices'] });
+  assert.deepEqual(v.pending, { book: ['file'] });
+  assert.deepEqual(v.reserved, ['su']);
+  assert.deepEqual(v.reservedActions, ['su-challenge', 'su']);
+});
+
+test('仓库里的词表读得出来：十个域、common 不在域表里、保留族含 su 与 rescue', () => {
+  const v = readVocabulary(ROOT);
+  assert.equal(v.domains.length, 10);
+  assert.ok(!v.domains.includes('common'));
+  for (const c of ['su', 'sudo', 'passwd', 'rescue']) assert.ok(v.reserved.includes(c), c);
+});
+
+test('路径：权限段、产品名前缀、未登记词都报；合规路径不报', () => {
+  const v = parseVocabulary(MD);
+  assert.deepEqual(checkPath({ method: 'POST', path: '/book/api/uploads/:id/complete' }, v), []);
+  assert.deepEqual(checkPath({ method: 'GET', path: '/book/api/books' }, v), []);
+  assert.ok(checkPath({ method: 'GET', path: '/book/api/private/books' }, v).some((e) => e.includes('权限段')));
+  assert.ok(checkPath({ method: 'GET', path: '/book/api/book-cover' }, v).some((e) => e.includes('产品名前缀')));
+  assert.ok(checkPath({ method: 'GET', path: '/book/api/file' }, v).some((e) => e.includes('`file`')));
+  assert.deepEqual(checkPath({ method: 'GET', path: '/healthz' }, v), []);
+});
+
+test('RPC：动作 + 资源的 camelCase', () => {
+  const v = parseVocabulary(MD);
+  assert.deepEqual(splitCamel('revokeDevices'), ['revoke', 'devices']);
+  assert.deepEqual(checkRpc('account', 'X', 'revokeDevices', v), []);
+  assert.deepEqual(checkRpc('atlas', 'X', 'listBooks', v), []);
+  assert.ok(checkRpc('account', 'X', 'mapLs', v).length > 0);
+  assert.ok(checkRpc('account', 'X', 'listBooks', v).some((e) => e.includes('books')));
+});
+
+test('extractRpc：只取 WorkerEntrypoint 类的公开方法，fetch 不算', () => {
+  const src = 'export class A extends WorkerEntrypoint {\n  async fetch(r) { return r; }\n  async listBooks() {\n    if (x) { return 1; }\n  }\n  #priv() {}\n}\nclass B { foo() {} }\n';
+  assert.deepEqual(extractRpc(src), [{ cls: 'A', methods: ['listBooks'] }]);
+});

@@ -3,8 +3,8 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-ARCH-001 |
-| 版本 | 3.1 |
-| 日期 | 2026-12-02 |
+| 版本 | 3.2 |
+| 日期 | 2026-12-03 |
 | 状态 | 现行 |
 
 ## 1. 范围
@@ -21,7 +21,7 @@
 
 2.4 **唯一状态源**。是否已登录，只由账号 Worker 签发的会话 cookie `sgx-session`（不透明随机令牌，HttpOnly、Secure、SameSite=Lax、Path=/；库里存令牌的 SHA-256，`space/workers/account/src/identity/stack.js`）决定。前端看到的只有两样显示用的东西：站点核心注入的 `<html data-sgx-lock-session="valid|locked">`，和随会话写的非 HttpOnly 标记 `sgx-id=1`；服务端从不读 `sgx-id`。任何页面 MUST NOT 用 sessionStorage、localStorage、前端内存或标签页状态另做判断（`space/scripts/check/check-layers.mjs` 规则 7–9）。
 
-2.5 **分层与术语**（[ADR-0008](../decisions/ADR-0008-layers-and-terms.md)）。总准则：API 是内核；规则由后端裁决；终端、GUI、API token 三种调用形态都是 API 的客户端，彼此对等、互不调用。
+2.5 **分层与术语**（[ADR-0008](../decisions/ADR-0008-layers-and-terms.md)）。总准则：API 是内核；规则由后端裁决；GUI、CLI、API 三种调用形态都是 API 的客户端，彼此对等、互不调用（定名见 [ADR-0009](../decisions/ADR-0009-api-contract.md)：CLI 是在终端里敲命令的形态，终端是窗口的名字；API 的凭证是 token）。接口契约见 [SGX-API-001](api-contract.md)。
 
 | 词 | 指什么 | 部署 |
 |---|---|---|

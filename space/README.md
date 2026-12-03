@@ -49,7 +49,7 @@ space/
 │  ├─ lib/                      共享脚本库
 │  ├─ blog/                     博客脚本
 │  ├─ build/                    构建（build-css、build-search-index）
-│  ├─ check/                    检查（check-frontend、check-layers 与 layers-exceptions.json、retired-names.json、check-readme、check-toml-reads 与 toml-reads-allow.json、check-worker-routes、kv-budget、health-gate、verify-core-routes）
+│  ├─ check/                    检查（check-frontend、check-layers 与 layers-exceptions.json、retired-names.json、check-readme、check-toml-reads 与 toml-reads-allow.json、check-worker-routes、check-error-codes、check-api-vocab、kv-budget、health-gate、verify-core-routes）
 │  ├─ gen/                      生成（gen-csp、gen-palettes、gen-common、gen-ui-cookie-contract、sync-book-vendor）
 │  └─ deploy/                   部署（deploy-rollback 与 deploy-rollback-floor.json、ci-local.sh）
 └─ workers/                     Core：全部 Cloudflare Worker，一个目录一个（骨架与规则见 workers/README.md）
