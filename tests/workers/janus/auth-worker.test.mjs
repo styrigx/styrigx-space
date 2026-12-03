@@ -234,8 +234,8 @@ async function same(makeReq, role) {
   return a;
 }
 
-test('一致性：GET /api/space-audit 无会话 401 / 档不够 403 / 站长与 root 两边一样', async () => {
-  const mk = (h) => new Request('https://styrigx.com/api/space-audit', { headers: h });
+test('一致性：GET /api/audits 无会话 401 / 档不够 403 / 站长与 root 两边一样', async () => {
+  const mk = (h) => new Request('https://styrigx.com/api/audits', { headers: h });
   assert.equal((await same(mk)).status, 401);
   assert.equal((await same(mk, 'alice')).status, 403);
   await same(mk, 'styrigx');

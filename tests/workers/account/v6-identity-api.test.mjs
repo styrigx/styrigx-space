@@ -468,7 +468,7 @@ test('救援会话：白名单 whoami / passwd / passkey / groups / exit / lock 
   assert.equal(rows(env, "SELECT * FROM account_users WHERE name = 'x1'").length, 0);
   const req = new Request(ORIGIN + '/', { headers: { Cookie: 'sgx-session=' + rt } });
   for (const [m, p] of [['GET', '/curio/api/export'], ['POST', '/api/account/proxy'], ['POST', '/curio/api/import'], ['DELETE', '/daymark/api/collections'],
-    ['GET', '/api/space-audit'], ['POST', '/api/ai'], ['PUT', '/api/profile'], ['GET', '/api/find'], ['GET', '/api/profile']]) {
+    ['GET', '/api/audits'], ['POST', '/api/ai'], ['PUT', '/api/profile'], ['GET', '/api/find'], ['GET', '/api/profile']]) {
     const c = await AD.admitRoute(env, req, m, p);
     assert.equal(c.allowed, false, m + ' ' + p);
     assert.equal(c.rescue, true);
@@ -921,7 +921,7 @@ test('P2c sudo 的目标：身份接口本身 400 action；v6 P4 删掉的旧接
     [{ method: 'POST', path: '/api/account/reauth' }, 400, 'action'],
     [{ method: 'GET', path: '/curio/api/export' }, 400, 'not-here'],
     [{ method: 'DELETE', path: '/daymark/api/collections' }, 400, 'not-here'],
-    [{ method: 'GET', path: '/api/space-audit' }, 400, 'not-here'],
+    [{ method: 'GET', path: '/api/audits' }, 400, 'not-here'],
     [{ method: 'GET', path: '/api/nope' }, 400, 'action'],
     [{ method: 'POST', path: '/api/account/proxy', body: { action: 'nope' } }, 400, 'action'],
     [{ method: 'PATCH', path: '/api/profile' }, 400, 'action'],

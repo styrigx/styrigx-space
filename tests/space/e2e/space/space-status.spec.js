@@ -544,7 +544,7 @@ test.describe('NAVIGATE STATUS → 状态页 /status/（入口）', () => {
   });
 });
 
-/* su / sudo 操作记录：服务状态页底的折叠区，默认收起；展开才请求 GET /api/space-audit（省 KV 读），
+/* su / sudo 操作记录：服务状态页底的折叠区，默认收起；展开才请求 GET /api/audits（省 KV 读），
    页面加载和 60 秒刷新都不碰它；取到以后本页不再重复取；503 可重试，401 只提示重新解锁。进门的人都能打开本页，接口另要账号会话（P2-3），页面不做身份判断。 */
 test.describe('su / sudo 操作记录', () => {
   test.use({ viewport: { width: 412, height: 915 } });
@@ -556,7 +556,7 @@ test.describe('su / sudo 操作记录', () => {
   /** @param {import('@playwright/test').Page} page @param {(n:number)=>{status?:number, body:any}} reply */
   async function mockAudit(page, reply) {
     const calls = [];
-    await page.route('**/api/space-audit', async (route) => {
+    await page.route('**/api/audits', async (route) => {
       calls.push(route.request());
       const r = reply(calls.length);
       await route.fulfill({ status: r.status || 200, contentType: 'application/json; charset=utf-8', body: JSON.stringify(r.body) });
@@ -615,7 +615,7 @@ test.describe('su / sudo 操作记录', () => {
     await expect(page.locator('.st-audit-item')).toHaveCount(2);
     expect(audit.length).toBe(2);
 
-    await page.unroute('**/api/space-audit');
+    await page.unroute('**/api/audits');
     await mockAudit(page, () => ({ status: 401, body: { ok: false, error: { code: 'common.unauthorized' } } }));
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.locator('#st-audit summary').click();

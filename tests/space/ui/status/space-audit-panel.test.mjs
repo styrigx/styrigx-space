@@ -2,7 +2,7 @@
  * 设置 → 服务状态页的「su / sudo 操作记录」折叠区：
  * - 渲染（frame/status/view.js renderAudit，纯函数）：合计行、每条结果 / 北京时间 / IP 前缀、空状态、满 50 条提示、转义、坏数据跳过；
  * - 源码守卫：模板里是默认收起的 <details>（不带 open）、没有内联脚本、中英文案齐全；
- *   apps/space-status.js 只在折叠区展开（toggle 且 open）时请求 GET /api/space-audit，页面加载和 60 秒刷新都不碰它；
+ *   apps/space-status.js 只在折叠区展开（toggle 且 open）时请求 GET /api/audits，页面加载和 60 秒刷新都不碰它；
  *   页面没有身份判断（进门 + 账号会话由网关和接口服务端保证）。
  * 运行：node --test tests/space/ui/status/space-audit-panel.test.mjs
  */
@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { jsDict, strings } from '../../../fixtures/strings.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 import { renderAudit, AUDIT_MAX } from '../../../../space/web/assets/common/js/frame/status/view.js';
-import { AUDIT_SHOW } from '../../../../space/workers/janus/src/http/space-audit.js';
+import { AUDIT_SHOW } from '../../../../space/workers/janus/src/http/audits.js';
 
 const read = (p) => readFileSync(new URL('../../../../' + p, import.meta.url), 'utf8');
 /* 文案读主站字符串表 js.status（语言包化 2026-11-07：partials/common/status-i18n.html 输出 $tr.js.status），和页面上一致 */
@@ -99,12 +99,12 @@ test('模板：默认收起的 <details id="st-audit">，标题 / 摘要中英�
   assert.ok(!/sgx-role|data-sgx-role|visitor|admin/i.test(tpl.replace(/\{\{\/\*[\s\S]*?\*\/\}\}/g, '')), '页面不做角色判断'); // old-name guard
 });
 
-test('apps/space-status.js：只在折叠区展开时请求 /api/space-audit；加载和 60 秒刷新不碰它；成功后不重复取', () => {
+test('apps/space-status.js：只在折叠区展开时请求 /api/audits；加载和 60 秒刷新不碰它；成功后不重复取', () => {
   const js = read('space/web/assets/common/js/frame/apps/space-status.js');
-  assert.match(js, /export const AUDIT_API = '\/api\/space-audit';/);
+  assert.match(js, /export const AUDIT_API = '\/api\/audits';/);
   assert.equal((js.match(/fetch\(AUDIT_API/g) || []).length, 1, '只有一处请求');
   const code = js.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-  assert.equal((code.match(/\/api\/space-audit/g) || []).length, 1, '代码里地址只出现在 AUDIT_API 常量');
+  assert.equal((code.match(/\/api\/audits/g) || []).length, 1, '代码里地址只出现在 AUDIT_API 常量');
   /* 调用 loadAudit() 的地方只有三处：toggle（且 open）、「重试」按钮、2c 页面标记就地切（且展开着） */
   const calls = [...js.matchAll(/(?<!function )\bloadAudit\(\)/g)].map((m) => js.slice(Math.max(0, m.index - 160), m.index));
   assert.equal(calls.length, 3, 'loadAudit() 调用处：toggle + 重试 + 就地切（展开着才取）');

@@ -1,15 +1,15 @@
 /**
- * GET /api/space-audit（space/workers/janus/src/http/space-audit.js）：
+ * GET /api/audits（space/workers/janus/src/http/audits.js）：
  * - 门是 v6 会话的路由档 root（账号 Worker 判）：没身份 401 common.unauthorized，有身份不是 root 403 common.forbidden，都不问 auditList
  * - 数据只来自 ACCOUNT_VERIFIER.auditList（账号侧 su / sudo），新的在前、最多 50 条；会话 cookie 原样交过去
  * - 成功信封 { ok: true, data: [条目…] }；auditList 失败 → 503 common.unavailable；没绑 / 没有 auditList → 500 common.internal；本 Worker 不碰自己 D1 的审计行；响应不缓存
  *
- * 运行：node --test tests/workers/janus/space-audit.test.mjs
+ * 运行：node --test tests/workers/janus/audits.test.mjs
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { onRequestGet, AUDIT_SHOW } from '../../../space/workers/janus/src/http/space-audit.js';
+import { onRequestGet, AUDIT_SHOW } from '../../../space/workers/janus/src/http/audits.js';
 import { v6Space } from '../_v6admit.mjs';
 
 const NOW = Date.now();
@@ -21,7 +21,7 @@ function envWith(items) {
   verifier.auditList = async (cookie) => { seen.push(cookie); return typeof items === 'function' ? items() : { ok: true, items }; };
   return { env: { ACCOUNT_VERIFIER: verifier }, seen };
 }
-const req = (cookie) => new Request('https://styrigx.com/api/space-audit', cookie ? { headers: { Cookie: cookie } } : {});
+const req = (cookie) => new Request('https://styrigx.com/api/audits', cookie ? { headers: { Cookie: cookie } } : {});
 
 test('root：auditList 的行按时间倒序、截到 50 条；cookie 原样交给账号 Worker', async () => {
   const shuffled = Array.from({ length: 60 }, (_, i) => item(i)).sort((a, b) => (a.ipPrefix < b.ipPrefix ? 1 : -1));
@@ -66,15 +66,15 @@ test('auditList 回错 / 抛错 → 503 common.unavailable；没绑 ACCOUNT_VERI
 });
 
 test('源码：本接口不碰 D1（不读写 audit 表）', () => {
-  const src = fs.readFileSync(new URL('../../../space/workers/janus/src/http/space-audit.js', import.meta.url), 'utf8');
+  const src = fs.readFileSync(new URL('../../../space/workers/janus/src/http/audits.js', import.meta.url), 'utf8');
   assert.doesNotMatch(src, /D1_JANUS|onAuthDb|FROM audit|INTO audit/);
   assert.equal(fs.existsSync(new URL('../../../space/workers/janus/src/core/space-audit.js', import.meta.url)), false);
 });
 
-test('API_ROUTES 有 /api/space-audit；/api/space-auth、/api/root-auth、/api/root-audit 回 404 common.not_found', async () => {
+test('API_ROUTES 有 /api/audits；/api/space-audit、/api/space-auth、/api/root-auth、/api/root-audit 回 404（不留兼容层，SGX-API-001 §1.3） common.not_found', async () => {
   const { API_ROUTES, route } = await import('../../../space/workers/janus/src/router.js');
-  assert.ok(API_ROUTES.has('/api/space-audit'));
-  for (const old of ['/api/space-auth', '/api/root-auth', '/api/root-audit']) {
+  assert.ok(API_ROUTES.has('/api/audits'));
+  for (const old of ['/api/space-audit', '/api/space-auth', '/api/root-auth', '/api/root-audit']) {
     assert.equal(API_ROUTES.has(old), false, old);
     for (const method of ['GET', 'POST']) {
       const res = await route(new Request('https://styrigx.com' + old, { method }), {}, {}, {});

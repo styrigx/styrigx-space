@@ -30,7 +30,7 @@ import { forwardToService, clientContextOf } from './forward.js';
 import * as ai from './http/ai.js';
 import * as find from './http/find.js';
 import * as geo from './http/geo.js';
-import * as spaceAudit from './http/space-audit.js';
+import * as audits from './http/audits.js';
 import * as status from './http/status.js';
 
 /** @type {Map<string, Record<string, Function>>} */
@@ -38,7 +38,7 @@ export const API_ROUTES = new Map([
   ['/api/ai', ai],
   ['/api/find', find],
   ['/api/geo', geo],
-  ['/api/space-audit', spaceAudit],
+  ['/api/audits', audits],
   ['/api/status', status],
 ]);
 

@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { checkReadme, checkIntro, introFacts, run, HISTORY_PHRASES, INTRO_FILES } from '../../../../space/scripts/check/check-readme.mjs';
+import { checkReadme, checkIntro, introFacts, run, HISTORY_PHRASES, INTRO_FILES, ROUTE_TABLE_WORKERS, readmeRouteRows, resourceOf, checkRouteColumns, loadRouteAccess } from '../../../../space/scripts/check/check-readme.mjs';
 
 const HEAD = (t) => '# ' + t + '：定位\n\n> 范围：x\n> 依据：y\n> 对账：2026-11-30（#1）\n';
 const ROOT_OK = HEAD('tests/') + '\n## 职责\n无。\n## 目录结构\n无。\n## 约定\n无。\n## 检查\n无。\n';
@@ -78,4 +78,41 @@ test('项目介绍：硬事实按仓库现状取（子站目录去掉 tags、zh�
   writeFileSync(join(root, 'docs/decisions/ADR-0001-x.md'), '');
   assert.deepEqual(introFacts(root), { subsites: ['blog'], workers: 2, adrs: ['ADR-0001'] });
   rmSync(root, { recursive: true, force: true });
+});
+
+/* 第 6 条：路由列（SGX-API-001 §10.3） */
+const ROUTES = [
+  { method: 'GET', path: '/api/geo', level: 'public', worker: 'w' },
+  { method: 'GET', path: '/api/audits', level: 'root', worker: 'w' },
+  { method: 'POST', path: '/api/identity', level: 'public', worker: 'other' },
+];
+const ROUTE_TABLE = '| 方法 | 路径 | 资源 | 档位 |\n|---|---|---|---|\n| GET | `/api/geo` | `geo` | `public` |\n| GET | `/api/audits` | `audits` | `root` |\n';
+const WORKER_ROUTES = WORKER_OK.replace('## 路由\n', '## 路由\n| pattern | 做什么 |\n|---|---|\n| `x/*` | y |\n\n' + ROUTE_TABLE);
+
+test('路由列：读「## 路由」里表头是 方法 / 路径 / 资源 / 档位 的那张表；没有 → null', () => {
+  assert.deepEqual(readmeRouteRows(WORKER_ROUTES), [
+    { method: 'GET', path: '/api/geo', resource: 'geo', level: 'public' },
+    { method: 'GET', path: '/api/audits', resource: 'audits', level: 'root' },
+  ]);
+  assert.equal(readmeRouteRows(WORKER_OK), null);
+  assert.equal(resourceOf('/api/audits'), 'audits');
+  assert.equal(resourceOf('/book/api/books/:id'), 'books');
+});
+
+test('路由列：与 ROUTE_ACCESS 一致时为空；缺行、多行、档位错、资源错、没表都报', () => {
+  assert.deepEqual(checkRouteColumns(readmeRouteRows(WORKER_ROUTES), ROUTES, 'w'), []);
+  const rows = readmeRouteRows(WORKER_ROUTES);
+  assert.ok(checkRouteColumns(rows.slice(0, 1), ROUTES, 'w').some((e) => e.includes('缺 GET /api/audits')));
+  assert.ok(checkRouteColumns([...rows, { method: 'GET', path: '/api/space-audit', resource: 'space-audit', level: 'root' }], ROUTES, 'w').some((e) => e.includes('GET /api/space-audit')));
+  assert.ok(checkRouteColumns([rows[0], { ...rows[1], level: 'user' }], ROUTES, 'w').some((e) => e.includes('档位')));
+  assert.ok(checkRouteColumns([rows[0], { ...rows[1], resource: 'audit' }], ROUTES, 'w').some((e) => e.includes('资源')));
+  assert.ok(checkRouteColumns(null, ROUTES, 'w')[0].includes('§10.3'));
+});
+
+test('路由列：仓库现状——janus 在 ROUTE_TABLE_WORKERS 里，README 与 ROUTE_ACCESS 一致', async () => {
+  const root = new URL('../../../../', import.meta.url).pathname;
+  assert.ok(ROUTE_TABLE_WORKERS.includes('janus'));
+  const routes = await loadRouteAccess(root);
+  assert.ok(routes.some((r) => r.worker === 'janus' && r.path === '/api/audits'));
+  assert.deepEqual(run(root, { routes }).filter((p) => p.includes('路由列') || p.includes('§10.3')), []);
 });

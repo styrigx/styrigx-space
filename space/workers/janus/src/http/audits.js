@@ -1,5 +1,5 @@
 /**
- * GET /api/space-audit：状态页审计卡的数据。
+ * GET /api/audits：状态页审计卡的数据。
  *
  * - 路由档 root（账号 Worker 判，admit/identity-admit.js newSessionConclusion）：没身份 → 401 common.unauthorized；有身份不是 root → 403 common.forbidden。
  * - 数据只来自账号 Worker 的身份审计（account_user_audit 里的 su / sudo，不含登录失败），经 ACCOUNT_VERIFIER.auditList 读，

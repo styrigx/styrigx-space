@@ -106,7 +106,7 @@ export const ROUTE_ACCESS = Object.freeze([
   R({ method: 'GET', path: '/api/find', level: 'public', worker: 'janus', why: '关键词搜索，只回公开页面元数据（IP 限流）' }),
   R({ method: 'GET', path: '/api/geo', level: 'public', worker: 'janus', why: '只回调用者自己的城市 / 时区' }),
   R({ method: 'GET', path: '/api/status', product: 'status', kind: 'use', worker: 'janus', why: '旷野状态卡 / 监测页（转 styrigx-status /summary）' }),
-  R({ method: 'GET', path: '/api/space-audit', level: 'root', worker: 'janus', why: '状态页审计卡：v6 su / sudo 身份审计（含 IP 前缀；网关经 AccountVerifier.auditList 读，users/audit.js）' }),
+  R({ method: 'GET', path: '/api/audits', level: 'root', worker: 'janus', why: '状态页审计卡：v6 su / sudo 身份审计（含 IP 前缀；网关经 AccountVerifier.auditList 读，users/audit.js）' }),
 
   /* ---------- 账号 styrigx-account（网关 FORWARDING 转来；space/workers/account/src/router.js API_ROUTES） ---------- */
   R({ method: 'POST', path: '/api/identity', level: 'public', worker: 'account', why: 'v6 身份命令（P2）：whoami / su / sudo / exit / lock / passwd / passkey（R-34 起先验证，self-challenge） / groups / who / useradd / userdel / usermod / passwd <名>；P3 救援入口 rescue；每个 action 一档',

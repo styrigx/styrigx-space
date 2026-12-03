@@ -1,6 +1,6 @@
 /**
  * 割接（v6 cutover）：网关这一侧（v6 P4 起 /api/share 随分享短链删除，旧进站会话删除，对应用例一并删除）——
- * - GET /api/space-audit（root）：v6 root 200；styrigx 403 forbidden（2b）
+ * - GET /api/audits（root）：v6 root 200；styrigx 403 forbidden（2b）
  * - JanusVerifier.admit / auditRoot：原样转给账号 Worker（判断不在网关），带 action；没 sgx-session 不问；出错 → allowed:false
  * - normalizeAdmit：要 uid、问了 action 要带回同一个 action
  * 放行判断用 ../_v6admit.mjs（真的 ROUTE_ACCESS + permits）。
@@ -16,7 +16,7 @@ const REPO = new URL('../../../', import.meta.url).pathname;
 const worker = (await import(REPO + 'space/workers/janus/src/handler.js')).default;
 const IA = await import(REPO + 'space/workers/janus/src/admit/identity-admit.js');
 const { JanusVerifier } = await import(REPO + 'space/workers/janus/src/rpc/janus-verifier.js');
-const SA = await import(REPO + 'space/workers/janus/src/http/space-audit.js');
+const SA = await import(REPO + 'space/workers/janus/src/http/audits.js');
 
 const ctx = { waitUntil() {} };
 
@@ -39,20 +39,20 @@ test('v6 P4：/api/share 随分享短链删除——不在网关路由表，root
   assert.equal(rec.audits.length, 0);
 });
 
-test('GET /api/space-audit（root）：v6 root 200；styrigx 403 forbidden（2b）；访客 401', async () => {
+test('GET /api/audits（root）：v6 root 200；styrigx 403 forbidden（2b）；访客 401', async () => {
   const { env } = setup();
-  const get = (cookie) => SA.onRequestGet({ request: new Request('https://styrigx.com/api/space-audit', { headers: cookie ? { Cookie: cookie } : {} }), env });
+  const get = (cookie) => SA.onRequestGet({ request: new Request('https://styrigx.com/api/audits', { headers: cookie ? { Cookie: cookie } : {} }), env });
   const ok = await get('sgx-session=root');
   assert.equal(ok.status, 200);
   assert.deepEqual((await ok.json()).data, []);
   assert.equal((await get('sgx-session=styrigx')).status, 403);
   /* 网关这一道门：styrigx 同样 403（不到接口） */
-  const gs = await worker.fetch(new Request('https://styrigx.com/api/space-audit', { headers: { Cookie: 'sgx-session=styrigx' } }), env, ctx);
+  const gs = await worker.fetch(new Request('https://styrigx.com/api/audits', { headers: { Cookie: 'sgx-session=styrigx' } }), env, ctx);
   assert.equal(gs.status, 403);
   assert.deepEqual((await gs.json()).error, { code: 'common.forbidden' });
   assert.equal((await get('')).status, 401);
   /* 网关这一道门也认 v6 root（经 gate admit），到接口 200 */
-  const res = await worker.fetch(new Request('https://styrigx.com/api/space-audit', { headers: { Cookie: 'sgx-session=root' } }), env, ctx);
+  const res = await worker.fetch(new Request('https://styrigx.com/api/audits', { headers: { Cookie: 'sgx-session=root' } }), env, ctx);
   assert.equal(res.status, 200);
 });
 

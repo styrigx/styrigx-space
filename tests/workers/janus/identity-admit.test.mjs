@@ -71,7 +71,7 @@ test('带 sgx-session：问 admit(cookie, 方法, 路径)，allowed === true 且
   assert.equal(await gateBlocked(r), false, '过了门');
   assert.deepEqual((await r.json()).error, { code: 'common.unavailable' }, '2b：接口用关口的 v6 结论（不再 401），测试台没有 STATUS 绑定 → 503 common.unavailable');
   assert.deepEqual(e.calls, [['sgx-session=' + TOKEN, 'GET', '/api/status']], '接口不再问第二次');
-  const a = await req(e, '/api/space-audit', 'sgx-session=' + TOKEN);
+  const a = await req(e, '/api/audits', 'sgx-session=' + TOKEN);
   assert.equal(a.status, 403, '有 v6 身份、档不够：403 不是 401（前端 401 = 没登录）');
   assert.deepEqual((await a.json()).error, { code: 'common.forbidden' });
   /* allowed 却没有 uid（坏回答）：不算进门 */

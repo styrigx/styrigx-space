@@ -126,15 +126,15 @@ test('GET /api/geo：成功信封 { ok: true, data: { city, latitude, longitude,
   assert.deepEqual(await r.json(), { ok: true, data: { city: 'Osaka', latitude: '34.69', longitude: '135.50', timezone: 'Asia/Tokyo' } });
 });
 
-test('GET /api/space-audit：成功 { ok: true, data: [...] }；失败信封', async () => {
+test('GET /api/audits：成功 { ok: true, data: [...] }；失败信封', async () => {
   const verifier = Object.assign(v6Space({}), { auditList: async () => ({ ok: true, items: [{ ts: 1, ipPrefix: 'p', ok: true, uid: 0, command: 'su root' }] }) });
-  const mod = API_ROUTES.get('/api/space-audit');
-  const r = await mod.onRequestGet({ request: new Request('https://styrigx.com/api/space-audit', { headers: { Cookie: 'sgx-session=root' } }), env: { ACCOUNT_VERIFIER: verifier } });
+  const mod = API_ROUTES.get('/api/audits');
+  const r = await mod.onRequestGet({ request: new Request('https://styrigx.com/api/audits', { headers: { Cookie: 'sgx-session=root' } }), env: { ACCOUNT_VERIFIER: verifier } });
   const j = await r.json();
   assert.equal(j.ok, true);
   assert.ok(Array.isArray(j.data));
   assert.deepEqual(Object.keys(j).sort(), ['data', 'ok']);
-  await assertFail(await mod.onRequestGet({ request: new Request('https://styrigx.com/api/space-audit'), env: { ACCOUNT_VERIFIER: verifier } }), 'common.unauthorized');
+  await assertFail(await mod.onRequestGet({ request: new Request('https://styrigx.com/api/audits'), env: { ACCOUNT_VERIFIER: verifier } }), 'common.unauthorized');
 });
 
 test('GET /api/find：网关自己的错误是信封（400 common.bad_params）', async () => {

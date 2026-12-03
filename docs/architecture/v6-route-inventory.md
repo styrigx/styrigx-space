@@ -77,7 +77,7 @@ user 档的硬要求（ADR-0006）：所有 user 档 handler 的 uid 只取服�
 | GET | `/api/find` | **public** |  |  | 保留 | 关键词搜索，只回公开页面元数据（IP 限流） |  |
 | GET | `/api/geo` | **public** |  |  | 保留 | 只回调用者自己的城市 / 时区 |  |
 | GET | `/api/status` | **status-use** |  |  | 保留 | 状态页 / 监测页（转 styrigx-status /summary） |  |
-| GET | `/api/space-audit` | **root** |  |  | 保留 | 身份审计记录（状态页底部；`ACCOUNT_VERIFIER.auditList`，新的在前最多 50 条） |  |
+| GET | `/api/audits` | **root** |  |  | 保留 | 身份审计记录（状态页底部；`ACCOUNT_VERIFIER.auditList`，新的在前最多 50 条） |  |
 
 ### 账号 styrigx-account（经网关 FORWARDING 转发）
 

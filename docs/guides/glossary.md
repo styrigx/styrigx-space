@@ -46,7 +46,7 @@
 | admit | `AccountVerifier.admit()` | 站点核心与接口 Worker 问「这个会话能不能走这条路由（或 action）」的 RPC；只认 `allowed === true` |
 | 一次性 sudo 票 | sudo ticket，表 `account_sudo_tickets` | 页面预填的 `sudo` 行验过凭据后领到的票，60 秒内交给 atlas 换一次 root 结论（`JanusVerifier.sudoAdmit()`） |
 | 救援钥匙 | rescue key，`SGX_ACCOUNT_RESCUE_KEY` | `rescue` 入口比对的钥匙，通过签 15 分钟一次性 root 救援会话，只能做救援白名单里的事；Gray 在 dashboard 设值 / 换值 |
-| 身份审计 | `account_user_audit` | 身份命令与登录失败的记录（90 天）；root 在状态页底部经 `/api/space-audit` 读 |
+| 身份审计 | `account_user_audit` | 身份命令与登录失败的记录（90 天）；root 在状态页底部经 `/api/audits` 读 |
 
 ## 3. 安全通用
 

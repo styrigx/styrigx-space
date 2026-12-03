@@ -16,7 +16,7 @@
 | 地址 | 模板 | 入口脚本 | 内容 |
 |---|---|---|---|
 | `/`、`/zh/` | `layouts/index.html` | `apps/entries/entry-space.js` | 首页：hero（状态胶囊 · `$ whoami` · 名字 · `$` 标语 · `#` 签名）+ about 卡（neofetch 风格，`#about`，提示符跟身份；首页不嵌终端）；下面六节 `[01]` 博客最新 3 篇、`[02]` 日刻今日一句、`[03]` 音乐最新专辑、`[04]` 奇趣最新收藏、`[05]` 游戏最新游戏、`[06]` 书库最新的书 |
-| `/status/`、`/zh/status/` | `layouts/_default/status.html` | `apps/entries/entry-space-status.js` | 状态页：`#status`（服务状态，读 `/api/status`，要 `status-use`；没有身份或不在组里显示锁卡）；页底身份审计记录读 `/api/space-audit`（root 档，展开才请求）。不在导航 00–06 里，入口是导航面板 STATUS 区的按钮和面板页脚 `systemctl status ›`。about 卡只在首页 |
+| `/status/`、`/zh/status/` | `layouts/_default/status.html` | `apps/entries/entry-space-status.js` | 状态页：`#status`（服务状态，读 `/api/status`，要 `status-use`；没有身份或不在组里显示锁卡）；页底身份审计记录读 `/api/audits`（root 档，展开才请求）。不在导航 00–06 里，入口是导航面板 STATUS 区的按钮和面板页脚 `systemctl status ›`。about 卡只在首页 |
 | `/404.html` | `layouts/404.html` | — | 404 |
 
 2.1 首页 `$` 行只打字轮播英文标语 `hugo.yaml` 的 `params.tagline`（中英页面相同，不翻译；`apps/home-typer.js`，减弱动效时静止）。`#` 行显示账号个人资料的签名 motto：首帧用 `data/common/profile.yaml` 的默认值，随后 `prefs/profile.js` 以 `/api/profile` 覆盖；空值时整行隐藏，不截断、不翻译。

@@ -64,7 +64,7 @@ index.js → app.js / rpc/* → router.js → gate.js → api/ → core/ → lib
 - 只沿箭头往右 import，可以跳过中间的层，不许往左：`lib/` 只 import `lib/`；`core/` 只 import `core/`、`lib/`；`api/` 不 import `gate.js`、`router.js`、`app.js`。跨 Worker 的 import 一律禁止（规则 14）。
 - `app.js` 和 `rpc/*` 是同一层（都是 `index.js` 导出的入口），可以互相取用：账号 `rpc/account-service.js` 用 `app.js` 的 `tagRuntime`。
 - `secrets.js` 谁都能 import。
-- 服务绑定：`api/` 可以经 `core/` 调，也可以直接用 `env` 上的绑定。站点核心 `http/ai.js`、`http/status.js` 直接调 `AI_SERVICE` / `STATUS`；`ACCOUNT_VERIFIER` 经 `admit/identity-admit.js`（`http/space-audit.js` 直接调 `auditList`）；`ACCOUNT` 由 `router.js` 经 `forward.js` 转发。
+- 服务绑定：`api/` 可以经 `core/` 调，也可以直接用 `env` 上的绑定。站点核心 `http/ai.js`、`http/status.js` 直接调 `AI_SERVICE` / `STATUS`；`ACCOUNT_VERIFIER` 经 `admit/identity-admit.js`（`http/audits.js` 直接调 `auditList`）；`ACCOUNT` 由 `router.js` 经 `forward.js` 转发。
 - `gate.js` 是粗粒度的门（有没有会话、哪些路径公开）；handler 里可以再验。
 - 同层的横向 import：没有。
 - 第 2 条不进 CI（`check-layers.mjs` 不查 Worker 内部的方向），靠评审守住；目录形状也不进 CI。

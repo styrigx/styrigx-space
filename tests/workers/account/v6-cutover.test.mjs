@@ -133,8 +133,8 @@ test('AccountVerifier.admit 带 action：按 action 的档、回答带回 action
   assert.equal((await a(sty, 'DELETE', '/daymark/api/collections')).allowed, false, '删整个专题 = root');
   assert.equal((await a(sty, 'DELETE', '/daymark/api/quotes')).allowed, true, '删一句 = 写组');
   assert.equal((await a(rt, 'POST', '/api/share')).reason, 'not-listed', '分享短链 v6 P4 删除：表里没有这条');
-  assert.equal((await a(sty, 'GET', '/api/space-audit')).allowed, false);
-  assert.equal((await a(rt, 'GET', '/api/space-audit')).allowed, true);
+  assert.equal((await a(sty, 'GET', '/api/audits')).allowed, false);
+  assert.equal((await a(rt, 'GET', '/api/audits')).allowed, true);
   assert.equal((await a(ali, 'POST', '/music/api/music-play')).allowed, true, 'music-use');
   assert.equal(r.sessionId, undefined, '会话行 id 不出账号 Worker');
 });

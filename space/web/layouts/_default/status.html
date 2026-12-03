@@ -1,7 +1,7 @@
 {{/* 状态页（/status/，中文 /zh/status/；2026-11-12 旷野删除，状态从 /wild/#status 搬出单独成页）：只看，不设。
    页头 = 终端风标题带（$ systemctl status · 状态_ · 一句话），下面一个全宽终端窗：
    - #status       systemctl status space.target：服务状态。六个 unit（同 NAVIGATE STATUS 六格的口径）+ 每个监测项近 90 天可用率条（点一格看那天）
-                   + 免费额度 / 用量 / 近期故障 + 进站凭证使用记录（展开才取 /api/space-audit）。数据 GET /api/status，页面可见时每 60 秒刷新（apps/space-status.js），
+                   + 免费额度 / 用量 / 近期故障 + 进站凭证使用记录（展开才取 /api/audits）。数据 GET /api/status，页面可见时每 60 秒刷新（apps/space-status.js），
                    外壳不另取（#st-root 在页里，接 sgx:status 事件）。
    入口：NAVIGATE STATUS 区的跳转按钮、NAVIGATE 页脚「systemctl status ›」（顶栏 status 参数）。旧地址 /wild/（含 /zh/）在 static/_redirects 301 到这里。
    不在 NAVIGATE 00–06 里（没有当前项，终端 cwd 为 ~）。noindex（门内页，见 baseof）。 */}}
@@ -82,8 +82,8 @@
           <div id="st-inc" class="st-inc-card"></div>
         </section>
 
-        {{/* 进站凭证使用记录：默认收起，展开时 apps/space-status.js 才请求 GET /api/space-audit（省 KV 读）。
-           进门二值：页面不做角色判断；接口由服务端判断（space-audit 要进门 + 账号会话）。记录保留 7 天、最多显示最近 50 条。 */}}
+        {{/* 进站凭证使用记录：默认收起，展开时 apps/space-status.js 才请求 GET /api/audits（省 KV 读）。
+           进门二值：页面不做角色判断；接口由服务端判断（/api/audits 要进门 + 账号会话）。记录保留 7 天、最多显示最近 50 条。 */}}
         <section class="st-block st-audit-wrap" aria-labelledby="st-audit-h">
           <details id="st-audit" class="st-audit-card">
             <summary class="st-audit-sum"><span class="sgx-term-pp" aria-hidden="true" translate="no">{{ $ps }}</span> <span translate="no" aria-hidden="true">last</span> <span class="st-audit-sum-txt"><b id="st-audit-h">{{ $tr.status.spaceCredentialActivity }}</b> <span class="trm-dim">· {{ $tr.status.last7DaysTime }}</span></span><span class="st-audit-chev" aria-hidden="true"></span></summary>
