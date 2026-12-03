@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
- * @fileoverview 分层与骨架检查：前端分组与 UI 骨架（规则 1–9、23–28，space/README.md「约定」「检查」），Worker 边界（规则 14–22，docs/architecture/overview.md §7）。
+ * @fileoverview 分层与骨架检查：前端分组与 UI 骨架（规则 1–9、23–28，space/web/README.md「约定」「检查」；space/scripts 的落点见 space/README.md），Worker 边界（规则 14–22，docs/architecture/overview.md §7）。
  *
  * 每个相对 import 都解析成真实文件，再按目标文件所在目录判层（不再按文件名猜）。
  * 解析不到文件的相对 import 直接报错：以前这种情况记成 'unknown' 并且放行，
  * api → api（'./lock-reauth.js'）、api → middleware（'../_middleware.js'）都因此漏检。
  *
  * 前端（space/web/assets/common/js/）：
- *  前端分组（space/README.md「`assets/common/js/` 分组」，迁移第 2 步起）分三层，下层不许 import 上层：
+ *  前端分组（space/web/README.md「`assets/common/js/` 分组」，迁移第 2 步起）分三层，下层不许 import 上层：
  *    基础层 core/ i18n/ prefs/ ui/ features/ status/（原 lib/）
  *    功能层 auth/ 与 term/ account/ identity/ nav/ ai/ topbar/ music/（原 auth/、shell/）
  *    应用层 apps/（apps/entries/ 是页面入口）
@@ -54,7 +54,7 @@
  *     （19–21 的 Worker 目录 = space/workers/ 下有 wrangler.toml 的子目录；space/workers/ 下每个子目录都得有 wrangler.toml，
  *     tests/space/ui/build/check-layers.test.mjs 核对。只管这四条，依赖方向不在这里查）
  *
- * UI 骨架契约（space/README.md）：
+ * UI 骨架契约（space/web/README.md；space/scripts 的落点在 space/README.md）：
  * 23. Framework 不依赖 Product UI：Framework 的 JS / CSS / 模板不许 import、@import、partial、resources.Get、site.Data.<产品> 任何产品的东西
  * 24. Product UI 之间不互相引用（判的是被引用对象属于哪个产品）
  * 25. 前端（space/web/assets/** 的 JS / CSS）不许引用 space/web/assets/ 以外的文件；相对引用必须解析到真实文件
@@ -62,11 +62,11 @@
  * 26. 落点：space/web/{assets,layouts,data}、space/scripts 下每个文件必须在 ALLOWED_PLACES 里
  * 27. 例外：space/scripts/check/layers-exceptions.json，只对 23–26、28 生效，每条必须有 reason；用不上的例外报错
  *     （规范 v1.8：例外要写下来、说清楚原因，不悄悄绕过）
- *     23–28 只在仓库根有 space/README.md 时查（单测的临时小仓库没有）；命令行直接跑时缺 README 就报错。
+ *     23–28 只在仓库根有 space/web/README.md 时查（单测的临时小仓库没有）；命令行直接跑时缺 README 就报错。
  *
  * common 分层（目录改名定稿 v1.6 §3，2026-11-13）：
  * 28. common 的库（space/web/assets/common/js/ 下 frame/ 以外的文件）不许 import 外壳 frame/（common/js/frame/**）；
- *     common 是底座，frame 是建在底座上的外壳。允许例外（写进例外表与 space/README.md「例外」）。
+ *     common 是底座，frame 是建在底座上的外壳。允许例外（写进例外表与 space/web/README.md「例外」）。
  *
  * Worker 命名（命名稿二 §3.4，批次 2b 起；归在「所有 Worker」那组）：
  * 29. retired-names.json 的 worker.pattern（带 -core 后缀的旧 Worker 名）不许出现在 space/workers/、space/scripts/、space/web/、
@@ -547,13 +547,13 @@ export function checkWorkerSkeleton(root) {
 }
 
 
-/* ───────────── UI 骨架契约（规则 23–28，space/README.md） ───────────── */
+/* ───────────── UI 骨架契约（规则 23–28，space/web/README.md） ───────────── */
 
 /* music：music 搬家第 3 步（2026-11-21，搬家设计稿 v1.1 3.1 第 2 条）升为第四个产品 / 子站；games：奇趣重组 PR 2（2026-11-22）第五个；
    book：书库（设计稿 space-tasks「2026-11-28 书库并入 space 设计稿-v1.0」第 2 个 PR）第六个 */
 export const PRODUCTS = Object.freeze(['blog', 'curio', 'daymark', 'music', 'games', 'book']);
 
-/** 规则 26：允许的落点（和 space/README.md「骨架」「落点」一致；改骨架两边同一个 PR 改） */
+/** 规则 26：允许的落点（space/web 的和 space/web/README.md「骨架」「落点」一致，space/scripts 的和 space/README.md「落点」一致；改落点两边同一个 PR 改） */
 export const ALLOWED_PLACES = Object.freeze([
   /^space\/web\/assets\/common\/css\/.+/,
   /^space\/web\/assets\/common\/js\/(?:core|i18n|prefs|ui|features|auth|music)\/.+/,
@@ -564,10 +564,14 @@ export const ALLOWED_PLACES = Object.freeze([
   /^space\/web\/layouts\/(?:_default|common|blog|curio|daymark|music|games|book)\/.+/,
   /^space\/web\/layouts\/partials\/(?:common|blog|curio|daymark|music|games|book)\/.+/,
   /^space\/web\/data\/(?:common|blog|curio|daymark|music|games|book)\/.+/,
-  /^space\/scripts\/(?:lib|build|check|gen|deploy|blog|curio|daymark)\/.+/,
-  /^space\/README\.md$/,
+  /^space\/scripts\/(?:lib|build|check|gen|deploy|blog)\/.+/,
 ]);
 const PLACE_SCOPE_RE = /^space\/(?:web\/(?:assets|layouts|data)|scripts)\//;
+
+/** 规则 26 的报错指向哪份 README：space/scripts 的落点在 Platform 总览，其余在 UI 契约 @param {string} rel */
+export function placeDoc(rel) {
+  return rel.startsWith('space/scripts/') ? '落点见 space/README.md「落点」' : '落点见 space/web/README.md「落点」';
+}
 
 /** 规则 28：common 的库（common/js/ 下 frame/ 以外）与外壳（common/js/frame/） */
 export const FRAME_RE = /^space\/web\/assets\/common\/js\/frame\//;
@@ -727,11 +731,11 @@ export function checkSpace(root, opts = {}) {
   }
 
   /* 落点 */
-  const files = (opts.files || listFiles(root)).filter((f) => PLACE_SCOPE_RE.test(f) || f === 'space/README.md');
+  const files = (opts.files || listFiles(root)).filter((f) => PLACE_SCOPE_RE.test(f));
   const allowed = (f) => ALLOWED_PLACES.some((re) => re.test(f));
   for (const f of files) {
     if (allowed(f)) continue;
-    raw.push({ rule: '26', file: f, msg: `${f}: 放错了地方（规则 26：落点见 space/README.md「落点」）` });
+    raw.push({ rule: '26', file: f, msg: `${f}: 放错了地方（规则 26：${placeDoc(f)}）` });
   }
 
   /* 例外：按 rule + file（+ ref）匹配，用不上的报错 */
@@ -759,7 +763,7 @@ function crossMsg(rule, where, from, to, what) {
 /** git 里的文件（仓库相对路径）；不是 git 仓库就扫目录 @param {string} root */
 function listFiles(root) {
   try {
-    const out = execFileSync('git', ['-C', root, 'ls-files', '-z', '--', 'space/web/assets', 'space/web/layouts', 'space/web/data', 'space/scripts', 'space/README.md'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    const out = execFileSync('git', ['-C', root, 'ls-files', '-z', '--', 'space/web/assets', 'space/web/layouts', 'space/web/data', 'space/scripts'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
     return out.split('\0').filter(Boolean);
   } catch (e) {
     const out = [];
@@ -779,7 +783,7 @@ function listFiles(root) {
 /**
  * 查整个仓库。
  * @param {string} root
- * @param {{space?: boolean, workerNames?: boolean}} [opts] space：查 23–27（默认：仓库根有 space/README.md 才查）；workerNames：查 29（默认：仓库根有 .github/workflows/deploy.yml 才查）
+ * @param {{space?: boolean, workerNames?: boolean}} [opts] space：查 23–27（默认：仓库根有 space/web/README.md 才查）；workerNames：查 29（默认：仓库根有 .github/workflows/deploy.yml 才查）
  * @returns {{files:number, errors:string[]}}
  */
 export function checkRepo(root, opts = {}) {
@@ -800,9 +804,9 @@ export function checkRepo(root, opts = {}) {
     errors.push(...checkWorkerNames(wf));
     n += wf.length;
   }
-  const space = opts.space ?? existsSync(join(root, 'space/README.md'));
+  const space = opts.space ?? existsSync(join(root, 'space/web/README.md'));
   if (space) {
-    if (!existsSync(join(root, 'space/README.md'))) errors.push('space/README.md: 缺 UI 骨架契约（规则 23–27 的依据）');
+    if (!existsSync(join(root, 'space/web/README.md'))) errors.push('space/web/README.md: 缺 UI 骨架契约（规则 23–27 的依据）');
     const r = checkSpace(root);
     errors.push(...r.errors);
     n += r.files;

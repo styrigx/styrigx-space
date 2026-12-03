@@ -30,7 +30,7 @@
 
 | 编号 | 文档 | 类型 | 内容 |
 |---|---|---|---|
-| SGX-ARCH-001 | [`architecture/overview.md`](architecture/overview.md) | 规范 | 系统总览：分层与术语、请求路径、Worker 分工、依赖规则（前端分层见 `space/README.md`） |
+| SGX-ARCH-001 | [`architecture/overview.md`](architecture/overview.md) | 规范 | 系统总览：分层与术语、请求路径、Worker 分工、依赖规则（前端分层见 `space/web/README.md`） |
 | SGX-ARCH-002 | [`architecture/repo-structure.md`](architecture/repo-structure.md) | 参考 | 仓库顶层结构（`space/` 内部见 `space/README.md`） |
 | SGX-ARCH-010 | [`architecture/space.md`](architecture/space.md) | 参考 | 主站：首页、状态页、外壳组件 |
 | SGX-ARCH-011 | [`architecture/blog.md`](architecture/blog.md) | 参考 | 博客子站 |
@@ -59,7 +59,7 @@
 | — | [`archive/README.md`](archive/README.md) | 归档索引 | 被替换的规范书旧版、停止执行的旧迁移与运维 SQL（历史） |
 | — | [`assets/screenshots/`](assets/screenshots/) | 资源 | 根 README 用的截图 |
 
-Worker 的职责、路由、绑定、数据与迁移在 `space/workers/<名字>/README.md`，Core 模块骨架在 [`space/workers/README.md`](../space/workers/README.md)，UI 骨架在 [`space/README.md`](../space/README.md)，CI 与部署在 [`guides/operations/deploy.md`](guides/operations/deploy.md)。
+Worker 的职责、路由、绑定、数据与迁移在 `space/workers/<名字>/README.md`，Core 模块骨架在 [`space/workers/README.md`](../space/workers/README.md)，UI 骨架在 [`space/web/README.md`](../space/web/README.md)，Platform 组成与 `space/scripts/` 在 [`space/README.md`](../space/README.md)，CI 与部署在 [`guides/operations/deploy.md`](guides/operations/deploy.md)。
 
 ## 约定
 

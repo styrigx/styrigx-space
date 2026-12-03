@@ -10,7 +10,7 @@
 
 ## 1. 原则
 
-> 本文件只讲顶层分工。`space/` 内部的骨架、落点、依赖规矩和检查以 space 骨架契约 [`space/README.md`](../../space/README.md) 为唯一出处（架构规范 v1.12 §6 第 6 条），下面 §3、§4 只给概览，冲突时以契约为准。
+> 本文件只讲顶层分工。`space/` 内部以 Platform 总览 [`space/README.md`](../../space/README.md) 为入口：它写 Platform 的组成与 `space/scripts/` 的落点，并链接两份层契约——UI 骨架 [`space/web/README.md`](../../space/web/README.md)、Core 模块骨架 [`space/workers/README.md`](../../space/workers/README.md)。骨架、落点、依赖规矩和检查以这三份为唯一出处（架构规范 v1.12 §6 第 6 条），下面 §3、§4 只给概览，冲突时以它们为准。
 
 1.1 按用途分层，根目录只放入口文件与顶层目录。改一处不牵连别处：换网站构建工具只动 `space/web/`，加 Worker 只动 `space/workers/`。
 
@@ -55,7 +55,7 @@ space/web/
 ├─ content/           主站英文在根、中文在 zh/；子站在 blog/ curio/ daymark/ music/ games/ book/；标签页 tags/
 ├─ layouts/           _default/ 主站；common/ Framework 页面模板（共用播放器页）；blog/ curio/ daymark/ music/ games/ book/ 子站；partials/common/ Framework 片段，partials/<站>/ 子站片段（book 没有）
 ├─ assets/
-│  ├─ common/         Framework：css/（input.css、tw-input.css 源；main.css、tokens.css、frame.css 生成）、js/（库按功能分组，外壳在 frame/ 下；见 space/README.md「`assets/common/js/` 分组」）
+│  ├─ common/         Framework：css/（input.css、tw-input.css 源；main.css、tokens.css、frame.css 生成）、js/（库按功能分组，外壳在 frame/ 下；见 space/web/README.md「`assets/common/js/` 分组」）
 │  └─ blog/ curio/ daymark/ music/ games/ book/   子站的 css/ 与 js/（发布路径 /<站>/css/…、/<站>/js/…）
 ├─ static/            原样复制：字体、_redirects、_headers、robots.txt、_worker.js；static/<站>/ 子站静态文件（blog/ curio/ daymark/ book/）
 ├─ data/              common/ Framework 数据（i18n、frame/i18n、调色板、导航、版本号……；nav.json、palette-list.json 等生成）；curio/ daymark/ music/ games/ book/ 各产品数据
@@ -79,7 +79,7 @@ hugo server -s space/web   # 主站与六个子站一起
 
 ## 4. `space/scripts/`
 
-按类分组（`space/README.md`「骨架」）：`build/` 构建、`check/` 检查、`gen/` 生成、`deploy/` 部署、`lib/` 共享脚本库，`blog/` 博客脚本。
+按类分组（`space/README.md`「`scripts/` 分组」「落点」）：`build/` 构建、`check/` 检查、`gen/` 生成、`deploy/` 部署、`lib/` 共享脚本库，`blog/` 博客脚本。
 
 | 脚本 | 用途 |
 |---|---|
@@ -90,7 +90,7 @@ hugo server -s space/web   # 主站与六个子站一起
 | `gen/gen-ui-cookie-contract.mjs` | `tests/fixtures/ui-cookie-contract.json` |
 | `gen/gen-csp.mjs` | 内联脚本哈希（全站页面并集；主站 Report-Only、书库阅读器强制 script-src 用）与 `_headers` 安全头段 |
 | `gen/sync-book-vendor.mjs` | 书库阅读器第三方库拷进 `static/book/vendor/`；`--check` 核对 |
-| `check/check-layers.mjs` | 前端分组与 space 骨架（`space/README.md`「检查」）、Worker 边界（SGX-ARCH-001 §7）；例外表 `check/layers-exceptions.json` |
+| `check/check-layers.mjs` | 前端分组与 UI 骨架（`space/web/README.md`「检查」）、`space/scripts` 落点（`space/README.md`「检查」）、Worker 边界（SGX-ARCH-001 §7）；例外表 `check/layers-exceptions.json` |
 | `check/check-frontend.mjs` | 前端规范：禁原生弹窗、禁独立 `token` 变量、`openSheet(` 只许出现在白名单 |
 | `check/check-readme.mjs`、`check/check-toml-reads.mjs` | README 结构与历史词（SGX-CON-003 §9）、`wrangler.toml` 与代码对照（SGX-CON-003 §10）；例外表 `check/toml-reads-allow.json` |
 | `check/check-worker-routes.mjs` | 路由归属核对（匹配规则 `lib/cf-routes.mjs`） |

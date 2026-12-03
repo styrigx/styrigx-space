@@ -38,7 +38,7 @@ export const TEMPLATES = Object.freeze({
 });
 
 /** `.github/` 不在内：GitHub 主页按 .github/ > 根目录 > docs/ 取 README，放了会顶掉项目介绍（docs-discipline.md 第 5 节） */
-const ROOT_DIRS = ['docs', 'space', 'tests', 'space/workers'];
+const ROOT_DIRS = ['docs', 'space', 'tests', 'space/web', 'space/workers'];
 
 /** 项目介绍：两份文件 → 技术栈里写 Worker 数的句式 */
 export const INTRO_FILES = Object.freeze({

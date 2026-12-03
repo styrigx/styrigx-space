@@ -7,8 +7,8 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-CON-003 |
-| 版本 | 1.5 |
-| 日期 | 2026-12-02 |
+| 版本 | 1.6 |
+| 日期 | 2026-12-04 |
 | 状态 | 现行 |
 
 ## 范围
@@ -46,12 +46,12 @@
 | 账本 | 只追加、不改写的记录 | `docs/decisions/`、各 `migrations/`、`docs/archive/` |
 | 项目介绍 | 仓库门面：网站是什么、有哪些站、怎么跑起来 | 仓库根 `README.md` / `README.en.md` |
 
-一个事实只写在一处，别处只链接：Worker 的绑定、表、路由只在该 Worker 的 README；Core 模块骨架只在 `space/workers/README.md`、UI 骨架只在 `space/README.md`；系统分层与术语只在 `docs/architecture/overview.md`；目录划分只在上一级 README。
+一个事实只写在一处，别处只链接：Worker 的绑定、表、路由只在该 Worker 的 README；UI 骨架只在 `space/web/README.md`、Core 模块骨架只在 `space/workers/README.md`、平台组成与 scripts 只在 `space/README.md`；系统分层与术语只在 `docs/architecture/overview.md`；目录划分只在上一级 README。
 
 ## 5. 哪些目录有 README
 
 - 仓库根：`README.md` / `README.en.md`（项目介绍）：不套第 6–7 节的头部与模板，对账义务与其他 README 相同——产品、身份、Worker、文档表随现状改；中英两份同步改。
-- 根级目录：`docs/`、`space/`、`tests/`、`space/workers/`。`.github/` 不放 README：GitHub 仓库主页按 `.github/` > 仓库根 > `docs/` 的优先级取 README，放了会顶掉根目录的项目介绍（#540；space-tasks「2026-11-30 兼容与文档纪律设计稿」第十一节）。CI 与部署的说明在 `docs/guides/operations/deploy.md`。
+- 根级目录：`docs/`、`space/`、`tests/`、`space/web/`、`space/workers/`。`.github/` 不放 README：GitHub 仓库主页按 `.github/` > 仓库根 > `docs/` 的优先级取 README，放了会顶掉根目录的项目介绍（#540；space-tasks「2026-11-30 兼容与文档纪律设计稿」第十一节）。CI 与部署的说明在 `docs/guides/operations/deploy.md`。
 - 单元目录：`space/workers/<名字>/`、每个 `migrations/`、`docs/archive/`、`.github/actions/`。
 - 其他目录不放 README，说明写进上一级 README 的「目录结构」表。新增类别改本节。
 
