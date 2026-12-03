@@ -1,13 +1,24 @@
 /**
- * @fileoverview API 公共小工具：JSON 响应、错误响应、客户端 IP、同源校验、no-store、限速分桶。
- * 站点核心 src/ 用这一份；账号 Worker 自己一份 lib/http.js。
+ * @fileoverview API 公共小工具：信封（ok / fail）、客户端 IP、同源校验、no-store、限速分桶。
+ * 站点核心 src/ 用这一份；账号 Worker 自己一份 lib/http.js（SGX-API-001 §4.4：各模块各留一份，不抽共享库）。
+ *
+ * 信封（SGX-API-001 §4，A1 起本 Worker 自己产出的 JSON 响应一律走这里）：
+ *   成功 ok(data, { page, headers, status }) → { ok: true, data, page? }（page 只在 list 接口给）
+ *   失败 fail(code, detail, headers)         → { ok: false, error: { code, detail? } }，状态码按 src/errors.js 查，调用方不传
+ * 429 和 503 必带 Retry-After：detail.retry_after_ms 有就按它（向上取整到秒），否则 RETRY_AFTER_DEFAULT 秒；调用方自己给的头不动。
+ * 转发 / 透传上游的响应（账号转发、/api/ai 的 SSE 与 GET 模型列表、/api/find 与 /api/status 的上游回答）原样回，
+ * 随上游所在批次（A2 account、A3 ai、A6 status）套信封。
  */
+import { ERRORS } from '../errors.js';
 
 /** /api/* 默认的缓存头（middleware 兜底加的也是这个） */
 export const NO_STORE = 'private, no-store';
 
+/** 429 / 503 没给 retry_after_ms 时 Retry-After 的秒数 */
+export const RETRY_AFTER_DEFAULT = 60;
+
 /**
- * JSON 响应的唯一写法。Content-Type: application/json；没给 Cache-Control 就是 private, no-store。
+ * JSON 响应的底层写法（ok / fail 都经它）。Content-Type: application/json；没给 Cache-Control 就是 private, no-store。
  * headers 可以是普通对象或 Headers（带 Set-Cookie 时传 Headers，原样保留多条 Set-Cookie）。
  * @param {number} status
  * @param {any} body
@@ -22,21 +33,49 @@ export function json(status, body, headers) {
 }
 
 /**
- * 错误响应：{ ok:false, error:<code>, ...extra }。code 必须登记在 ERROR_CODES（tests/workers/janus/error-codes.test.mjs 核对）。
- * 状态码按各接口原样（前端和测试依赖），这里不改写。
- * @param {number} status
- * @param {string} code
- * @param {Record<string, any>} [extra]
- * @param {HeadersInit} [headers]
+ * 成功信封：{ ok: true, data, page? }。
+ * @param {any} data 对象或数组
+ * @param {{ page?: { next_cursor: string|null }, headers?: HeadersInit, status?: number }} [opts]
+ * @returns {Response}
  */
-export function apiError(status, code, extra, headers) {
-  return json(status, Object.assign({ ok: false, error: code }, extra || {}), headers);
+export function ok(data, opts) {
+  const o = opts || {};
+  /** @type {{ ok: true, data: any, page?: any }} */
+  const body = { ok: true, data: data === undefined ? null : data };
+  if (o.page) body.page = o.page;
+  return json(o.status || 200, body, o.headers);
 }
 
 /**
- * 全仓 error 码登记表：站点核心 / 账号 Worker 返回的全部 error 码和各自用到的 HTTP 状态（只登记，不改写）。
- * 只有这一份（账号 Worker 的 lib/http.js 不另登记）；tests/workers/janus/error-codes.test.mjs 按它核对。
- * 新加一个码要在这里登记；前端怎么显示见 tests/workers/janus/error-codes.test.mjs。
+ * 失败信封：{ ok: false, error: { code, detail? } }。code 必须登记在 src/errors.js；没登记的按 common.internal 回并打一行日志（不让错码漏出去）。
+ * detail 只放机器可读的补充（retry_after_ms、field…），不放句子。
+ * @param {string} code
+ * @param {Record<string, any>} [detail]
+ * @param {HeadersInit} [headers]
+ * @returns {Response}
+ */
+export function fail(code, detail, headers) {
+  let c = code;
+  if (!Object.prototype.hasOwnProperty.call(ERRORS, c)) {
+    console.error('[sgx-http] unregistered error code: ' + String(code));
+    c = 'common.internal';
+  }
+  const status = ERRORS[c];
+  const h = headers instanceof Headers ? headers : new Headers(headers || undefined);
+  if ((status === 429 || status === 503) && !h.has('Retry-After')) {
+    const ms = detail && Number(detail.retry_after_ms);
+    h.set('Retry-After', String(ms > 0 ? Math.ceil(ms / 1000) : RETRY_AFTER_DEFAULT));
+  }
+  /** @type {{ code: string, detail?: Record<string, any> }} */
+  const error = { code: c };
+  if (detail && Object.keys(detail).length) error.detail = detail;
+  return json(status, { ok: false, error }, h);
+}
+
+/**
+ * 账号 Worker（space/workers/account）旧错误码的登记表：A1 起本 Worker 不再用它（本 Worker 的码在 src/errors.js），
+ * 只留给 tests/workers/janus/error-codes.test.mjs 核对账号 Worker 返回的旧码。A2（account 套信封、码移进 account/src/errors.js）时删掉，
+ * 那个测试 A7 删。新码不要加在这里。
  */
 export const ERROR_CODES = Object.freeze({
   /* 请求本身 */
@@ -45,7 +84,6 @@ export const ERROR_CODES = Object.freeze({
   params: [400],
   action: [400],
   origin: [403],
-  bad_request: [400],
   /* 会话 / 票 */
   session: [401],
   unauthorized: [401],
@@ -55,7 +93,6 @@ export const ERROR_CODES = Object.freeze({
   verify: [403], /* 通行密钥签名没过（passkey add） */
   exists: [403],
   cooldown: [429],
-  busy: [429], /* /api/ai 全站总闸（P4-1；D1 出错也回它，fail closed） */
   /* 账号设备 */
   name: [400],
   current: [400],
@@ -79,12 +116,11 @@ export const ERROR_CODES = Object.freeze({
   group: [400],
   protected: [403], /* userdel / usermod 不能动 root、styrigx（带 target） */
   'last-member': [409], /* 减掉最后一个 wheel / sudoers 成员：带 force 再来一次 */
-  forbidden: [403], /* 2b：网关 / 子站接口，有 v6 身份但路由档不够（未登录仍是 401） */
   /* 服务端 / 配置 */
   server: [500, 503],
   config: [500, 503],
   internal: [500],
-  upstream: [502, 503],
+  upstream: [503],
 });
 
 /**
@@ -115,7 +151,7 @@ export function isSameOrigin(request) {
 
 /** 不同源时统一返回的 403 */
 export function originDenied() {
-  return apiError(403, 'origin');
+  return fail('common.origin_denied');
 }
 
 /**

@@ -112,7 +112,7 @@ test('/api/status（status-use 组）：纯 v6 styrigx 200，不在 status-use �
   assert.equal(rec.calls.length, 1, '接口用关口的 v6 结论');
   const f = await get('sgx-session=temp');
   assert.equal(f.status, 403);
-  assert.equal((await f.json()).error, 'forbidden');
+  assert.deepEqual((await f.json()).error, { code: 'common.forbidden' });
   assert.equal((await get('')).status, 401);
   assert.equal((await get('sgx-session=expired')).status, 401);
   /* 接口直接调（没有关口结论）：自己问 */
@@ -127,7 +127,7 @@ test('/api/ai（ai-use 组）：纯 v6 styrigx 能取模型列表；不在 ai-us
   assert.equal((await get('sgx-session=styrigx')).status, 200);
   const f = await get('sgx-session=alice');
   assert.equal(f.status, 403);
-  assert.equal((await f.json()).error, 'forbidden');
+  assert.deepEqual((await f.json()).error, { code: 'common.forbidden' });
   assert.equal((await get('')).status, 401);
 });
 

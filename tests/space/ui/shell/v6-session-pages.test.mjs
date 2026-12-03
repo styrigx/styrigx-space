@@ -62,6 +62,11 @@ test('403 forbidden 文案：AI 窗口有自己的一句，不再落到「会话
   assert.equal(existsSync(path.join(REPO, 'space/web/assets/common/js/shell/share-button.js')), false, 'v6 P4：分享磁贴拿掉（Gray 11-11 17:47）');
   const AI = await import('../../../../space/web/assets/common/js/frame/ai/panel.js');
   assert.equal(AI.errKey(403, { error: 'forbidden' }), 'forbidden');
+  /* A1：网关的错误是信封（SGX-API-001 §4） */
+  assert.equal(AI.errKey(403, { ok: false, error: { code: 'common.forbidden' } }), 'forbidden');
+  assert.equal(AI.errKey(429, { ok: false, error: { code: 'common.busy' } }), 'busy');
+  assert.equal(AI.errKey(429, { ok: false, error: { code: 'common.rate_limited' } }), 'cooldown');
+  assert.equal(AI.errKey(403, { ok: false, error: { code: 'common.origin_denied' } }), 'fail');
   assert.equal(AI.errKey(401, {}), 'unauthorized');
   for (const lang of ['en', 'zh']) {
     const t = yaml.load(rd('space/web/data/common/frame/i18n/' + lang + '.yaml'));

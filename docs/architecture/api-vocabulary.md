@@ -75,7 +75,9 @@ atlas 本身不是域，它是五个产品域的宿主。
 | `profile`、`avatar`、`prefs` | account | `/api/profile`、`/api/avatar`、`/avatar/:file`、`/api/prefs` | — | 待定（A2） |
 | `models` | ai | `GET /api/ai` | — | 已定 |
 | `ai` | ai | `POST /api/ai`（对话） | — | 待定（A3） |
-| `find`、`geo`、`space-audit`、`status` | janus | `/api/find`、`/api/geo`、`/api/space-audit`、`/api/status` | — | 待定（A1） |
+| `audits` | janus | `GET /api/audits`（root 审计卡，转 `AccountVerifier.auditList`） | 新的在前（`ts` 降序） | 已定 |
+| `find`、`geo` | janus | `GET /api/find`、`GET /api/geo` | — | 已定（保留现名：`find` 与 CLI 命令 `find` 同词；Gray 2026-12-03 定） |
+| `status` | status | `GET /api/status`（网关转 `STATUS` 的 `/summary`） | — | 已定（保留现名；Gray 2026-12-03 定。访问表里这一行的 product 是 `status`，所以挂在 status 域） |
 | `proxy` | proxy | `POST /api/account/proxy`（转 `ProxyAdmin`）、`/s/:token/:source`、`/:rules`、`/healthz` | — | 待定（A2、A5） |
 | `summaries` | status | `GET /summary`（服务绑定） | — | 待定（A6） |
 | `books` | book | `/book/api/books`、`/book/api/private/books`、`/book/api/admin/books`、`/book/api/admin/book` | — | 已定 |

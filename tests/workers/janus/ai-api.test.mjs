@@ -1,6 +1,6 @@
 /**
  * /api/ai（网关，src/http/ai.js + limit/ai-limit.js；P4-1，方案 5.3 / 5.6）：
- * 同源、v6 身份（ai 组；v6 P4 起旧进站会话 / 旧账号会话删除）、每 IP 第 7 次 429 cooldown、全站第 61 次 429 busy（跨请求共享计数、超闸不写行）、
+ * 同源、v6 身份（ai 组；v6 P4 起旧进站会话 / 旧账号会话删除）、每 IP 第 7 次 429 cooldown、全站第 61 次 429 common.busy（跨请求共享计数、超闸不写行）、
  * D1 出错 429 busy（fail closed）、结论头只在 v6 身份够 AI 私密档（站长 / root）时写、转发只带 Content-Type 和结论头（不转 cookie）、
  * 浏览器伪造的 X-Styrigx-Account-* 被剥（整条 handler.js 链路）、SSE 原样流回、没绑定 503 / 抛错 502、wrangler.toml 绑定。
  * 运行：node --test tests/workers/janus/ai-api.test.mjs
@@ -66,7 +66,8 @@ function req({ cookie = PW_SESS, acc, origin = 'https://styrigx.com', ip = '203.
   return new Request('https://styrigx.com/api/ai', { method: 'POST', headers, body: typeof body === 'string' ? body : JSON.stringify(body) });
 }
 const call = (r, e) => aiApi.onRequestPost({ request: r, env: e, data: {} });
-const errOf = async (res) => (await res.json()).error;
+/* 网关自己的错误是信封 { ok:false, error:{ code } }（A1）；styrigx-ai 透传回来的还是旧形状 { error:'<码>' }（A3 改），两种都读 */
+const errOf = async (res) => { const e = (await res.json()).error; return e && typeof e === 'object' ? e.code : e; };
 const rows = (e) => e.D1_JANUS.raw
   ? e.D1_JANUS.raw.prepare("SELECT realm, kind, bucket, count FROM attempt_limit WHERE realm = 'ai'").all()
   : null;
@@ -105,21 +106,21 @@ test('GET /api/ai（P4-2）：v6 身份（ai 组）才转 GET /models；站长�
   assert.equal(r.status, 502);
 });
 
-test('门：跨源 403 origin；没身份 401 unauthorized；不在 ai 组 403 forbidden；都不转发、不计数', async () => {
+test('门：跨源 403 common.origin_denied；没身份 401 common.unauthorized；不在 ai 组 403 common.forbidden；都不转发、不计数', async () => {
   const e = env({ AI_LIMITER: limiter(6) });
   let r = await call(req({ origin: 'https://evil.example' }), e);
   assert.equal(r.status, 403);
-  assert.equal(await errOf(r), 'origin');
+  assert.equal(await errOf(r), 'common.origin_denied');
   r = await call(req({ origin: null }), e);
   assert.equal(r.status, 403);
   r = await call(req({ cookie: null }), e);
   assert.equal(r.status, 401);
-  assert.equal(await errOf(r), 'unauthorized');
+  assert.equal(await errOf(r), 'common.unauthorized');
   r = await call(req({ cookie: 'garbage' }), e);
   assert.equal(r.status, 401);
   r = await call(req({ cookie: 'temp' }), e);
   assert.equal(r.status, 403);
-  assert.equal(await errOf(r), 'forbidden');
+  assert.equal(await errOf(r), 'common.forbidden');
   assert.equal(e.log.length, 0);
   assert.equal(e.AI_LIMITER.calls.size, 0);
   assert.deepEqual(rows(e) || [], []);
@@ -171,27 +172,27 @@ test('整条链路：浏览器伪造的 X-Styrigx-Account-* / x-sgx-* 被剥，�
   assert.equal(e2.log.length, 0);
 });
 
-test('第一档：同一 IP 一分钟第 7 次 429 cooldown + Retry-After: 60；别的 IP 不受影响；绑定缺失 / 出错放行', async () => {
+test('第一档：同一 IP 一分钟第 7 次 429 common.rate_limited + Retry-After: 60；别的 IP 不受影响；绑定缺失 / 出错放行', async () => {
   const e = env({ AI_LIMITER: limiter(6) });
   for (let i = 1; i <= 6; i++) assert.equal((await call(req(), e)).status, 200, '第 ' + i + ' 次');
   const r = await call(req(), e);
   assert.equal(r.status, 429);
   assert.equal(r.headers.get('Retry-After'), '60');
-  assert.deepEqual(await r.json(), { ok: false, error: 'cooldown', retryAfter: 60 });
+  assert.deepEqual(await r.json(), { ok: false, error: { code: 'common.rate_limited', detail: { retry_after_ms: 60000 } } });
   assert.equal(e.log.length, 6);
   assert.equal((await call(req({ ip: '198.51.100.9' }), e)).status, 200);
   assert.equal((await call(req(), env({}))).status, 200, '没绑 AI_LIMITER 放行');
   assert.equal((await call(req(), env({ AI_LIMITER: { async limit() { throw new Error('x'); } } }))).status, 200, '出错放行');
 });
 
-test('第二档：全站第 61 次 429 busy（跨请求、跨 IP 共享计数），超闸不写行；下一分钟重新计', async () => {
+test('第二档：全站第 61 次 429 common.busy（跨请求、跨 IP 共享计数），超闸不写行；下一分钟重新计', async () => {
   const d1 = makeAuthD1();
   const e = { D1_JANUS: d1 };
   const t0 = Date.UTC(2026, 10, 4, 8, 0, 10);
   for (let i = 1; i <= 60; i++) assert.equal(await L.aiGlobalGate(e, t0 + i), null, '第 ' + i + ' 次');
   const r = await L.aiGlobalGate(e, t0 + 61);
   assert.equal(r.status, 429);
-  assert.equal((await r.json()).error, 'busy');
+  assert.deepEqual((await r.json()).error, { code: 'common.busy', detail: { retry_after_ms: 50000 } });
   assert.equal(r.headers.get('Retry-After'), '50');
   const row = await d1.prepare("SELECT count, window_start, expires_at FROM attempt_limit WHERE realm = 'ai' AND kind = 'global' AND bucket = ?").bind(String(Math.floor(t0 / 60000))).first();
   assert.equal(row.count, 60, '超闸的请求不写行');
@@ -208,7 +209,7 @@ test('第二档：全站第 61 次 429 busy（跨请求、跨 IP 共享计数）
   assert.deepEqual(left.results.map((x) => x.bucket), [String(m0 + 4)]);
 });
 
-test('第二档经 /api/ai：这一分钟已满 60 次 → 429 busy，不转发', async () => {
+test('第二档经 /api/ai：这一分钟已满 60 次 → 429 common.busy，不转发', async () => {
   const e = env();
   const now = Date.now();
   const minute = Math.floor(now / 60000);
@@ -218,40 +219,42 @@ test('第二档经 /api/ai：这一分钟已满 60 次 → 429 busy，不转发'
   const r = await call(req({ ip: '192.0.2.1' }), e);
   if (Math.floor(Date.now() / 60000) !== minute) return; /* 正好跨分钟：这次不判 */
   assert.equal(r.status, 429);
-  assert.equal(await errOf(r), 'busy');
+  assert.equal(await errOf(r), 'common.busy');
   assert.equal(e.log.length, before);
 });
 
-test('D1 出错 → fail closed 429 busy，不转发', async () => {
+test('D1 出错 → fail closed 429 common.busy，不转发', async () => {
   const broken = { prepare() { throw new Error('d1 down'); } };
   const e = env();
   e.D1_JANUS = broken;
   /* 门还要读锁屏纪元：用 data.lockSession 直接给进门结论 */
   const r = await aiApi.onRequestPost({ request: req(), env: e, data: { lockSession: { ok: true, by: 'password' } } });
   assert.equal(r.status, 429);
-  assert.equal(await errOf(r), 'busy');
+  assert.equal(await errOf(r), 'common.busy');
   assert.ok(Number(r.headers.get('Retry-After')) >= 1);
   assert.equal(e.log.length, 0);
   const r2 = await L.aiGlobalGate({}, Date.now());
   assert.equal(r2.status, 429, '没绑 D1 也 fail closed');
 });
 
-test('请求体超 16 KB → 413 too-large，不转发、不计全站数', async () => {
+test('请求体超 16 KB → 413 common.too_large，不转发、不计全站数', async () => {
   const e = env();
   const r = await call(req({ body: JSON.stringify({ q: 'a', pad: 'x'.repeat(aiApi.BODY_MAX) }) }), e);
   assert.equal(r.status, 413);
-  assert.equal(await errOf(r), 'too-large');
+  assert.equal(await errOf(r), 'common.too_large');
   assert.equal(e.log.length, 0);
 });
 
-test('没绑 AI_SERVICE 503 upstream；绑定抛错 502 upstream；styrigx-ai 的错误状态原样回', async () => {
+test('没绑 AI_SERVICE 503 common.unavailable；绑定抛错 502 common.upstream；styrigx-ai 的错误状态原样回', async () => {
   let e = env({ AI_SERVICE: undefined });
   let r = await call(req(), e);
   assert.equal(r.status, 503);
-  assert.equal(await errOf(r), 'upstream');
+  assert.equal(await errOf(r), 'common.unavailable');
+  assert.ok(Number(r.headers.get('Retry-After')) >= 1, '503 带 Retry-After');
   e = env({ AI_SERVICE: { async fetch() { throw new Error('x'); } } });
   r = await call(req(), e);
   assert.equal(r.status, 502);
+  assert.equal(await errOf(r), 'common.upstream');
   const log = [];
   e = env({ AI_SERVICE: aiSvc(log, () => new Response('{"ok":false,"error":"too-long"}', { status: 400, headers: { 'Content-Type': 'application/json' } })) });
   r = await call(req({ body: { q: 'x'.repeat(300) } }), e);

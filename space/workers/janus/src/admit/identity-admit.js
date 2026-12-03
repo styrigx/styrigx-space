@@ -58,7 +58,7 @@ export function normalizeAdmit(r, action) {
 
 /**
  * 问账号 Worker：这个新会话能不能走这条路由（给了 action 就按那个 action 的档）。原样回账号 Worker 的结论；没绑定 / 出错 → null。
- * 子站接口 Worker 经 JanusVerifier.admit 转来，网关自己的接口（/api/space-audit）经 newSessionConclusion。
+ * 子站接口 Worker 经 JanusVerifier.admit 转来，网关自己的接口（/api/audits）经 newSessionConclusion。
  * @param {Record<string, any>} env @param {string} cookieHeader @param {string} method @param {string} pathname @param {string} [action]
  */
 export async function askAdmit(env, cookieHeader, method, pathname, action) {

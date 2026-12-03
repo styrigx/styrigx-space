@@ -11,7 +11,7 @@
  *   4. 子站前缀的页面：gate.js handleSubsite（子站关口）
  *   5. 主站其余路径：gate.js onRequest（主站关口：域名、会话、访问表 ROUTE_ACCESS、no-store），放行后交给 router.js route：
  *      转发表（账号路径经服务绑定 ACCOUNT 转给 styrigx-account，写客户端上下文头；账号的响应保留 X-SGX-Runtime: account）
- *      → /api/* 路由表（api/<名字>.js；不在表里 404、方法不支持 405）→ 其他（页面）回源取静态文件
+ *      → /api/* 路由表（api/<名字>.js；不在表里 404 common.not_found、方法不支持 405 common.method_not_allowed）→ 其他（页面）回源取静态文件
  *
  * 回源：生产上发子请求到同一地址（Worker 发往自己路由的子请求直接到 Pages）；
  * passkey-e2e 预览把网关打包进 Pages 的 _worker.js，这时有 env.ASSETS，直接读静态文件（router.js fromOrigin）。
@@ -27,7 +27,7 @@
 import { onRequest as middleware, subsiteOf, handleSubsite, isStaticAsset as isSubsiteStaticAsset, isRetiredEnPath, normPath } from './gate.js';
 import { route, fromOrigin, makeContext } from './router.js';
 import { applyMainSiteHeaders, applySubsiteHeaders, applySubsiteStaticHeaders, applyBookReaderHeaders, isBookReaderPath } from './lib/security-headers.js';
-import { apiError } from './lib/http.js';
+import { fail } from './lib/http.js';
 import { stripRequest, clientContextOf } from './forward.js';
 import { isCspReportPath, handleCspReport } from './csp-report.js';
 
@@ -98,7 +98,7 @@ export default {
       return secure(tagRuntime(await middleware(makeContext(request, env, ctx, '/', next, data))));
     } catch (e) {
       console.error('[sgx-auth] unhandled: ' + (e && e.name ? e.name : 'error'));
-      return secure(tagRuntime(apiError(500, 'internal')));
+      return secure(tagRuntime(fail('common.internal')));
     }
   },
 };

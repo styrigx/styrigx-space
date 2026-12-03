@@ -147,8 +147,8 @@
 | 批次 | 范围 | 状态 |
 |---|---|---|
 | A0 | 本规范、SGX-API-002、ADR-0009；两个检查脚本以只报告模式进 CI；GUI 文案表 `errors` 节骨架（`common.*`） | #560 |
-| A1 | janus：信封、`errors.js`、`common.*`；网关路径对齐词表 | 未开始 |
-| A2 | account：信封、错误码、`new_password`；devices、proxy 两个接口拆成资源路径；秒改毫秒的迁移 | 未开始 |
+| A1 | janus：信封、`errors.js`、`common.*`；网关路径对齐词表（`/api/space-audit` 改 `/api/audits`，`find`、`geo`、`status` 保留）；janus README 路由列与 `check-readme.mjs` 规则（§10.3） | #561 |
+| A2 | account：信封、错误码、`new_password`；devices、proxy 两个接口拆成资源路径；秒改毫秒的迁移；janus `JanusVerifier` 的 RPC 改名（`sudoAdmit`、`auditRoot`） | 未开始 |
 | A3 | ai：信封、错误码、SSE 的 error 事件 | 未开始 |
 | A4 | atlas，按产品五个 PR（book → curio → daymark → music → games）：路径、信封、错误码、分页、时间输出；curio 日期列改名 | 未开始 |
 | A5 | proxy：`/s/` 出错回信封；`ProxyAdmin` 方法改名 | 未开始 |

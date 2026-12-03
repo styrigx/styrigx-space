@@ -69,7 +69,7 @@ styrigx-janus（路由 styrigx.com/*，space/workers/janus/src/handler.js）
              /api/ai → AI_SERVICE → styrigx-ai（SSE 原样流回）
              /api/find → AI_SERVICE → styrigx-ai GET /find
              /api/status → STATUS → styrigx-status GET /summary
-             /api/geo、/api/space-audit → 本 Worker
+             /api/geo、/api/audits → 本 Worker
 
 styrigx.com/<产品>/api/*（curio daymark music games book）
   → styrigx-atlas；门经服务绑定 JANUS（JanusVerifier.admit）→ 站点核心 → ACCOUNT_VERIFIER.admit
@@ -86,7 +86,7 @@ proxy.styrigx.com → styrigx-proxy（自定义域名，不经站点核心）
 
 | Worker | 角色 | 管什么 | 进入方式 |
 |---|---|---|---|
-| `styrigx-janus` | 接入 | 整站入口：剥头、页面会话标记、访问表、接口路由与转发、AI 两档限流、关键词搜索转发、`/api/geo`、root 审计卡 `/api/space-audit`、安全响应头、CSP 报告；不签发身份、不绑私密值 | 路由 `styrigx.com/*`；命名入口 `JanusVerifier`（atlas 的 `JANUS`） |
+| `styrigx-janus` | 接入 | 整站入口：剥头、页面会话标记、访问表、接口路由与转发、AI 两档限流、关键词搜索转发、`/api/geo`、root 审计卡 `/api/audits`、安全响应头、CSP 报告；不签发身份、不绑私密值 | 路由 `styrigx.com/*`；命名入口 `JanusVerifier`（atlas 的 `JANUS`） |
 | `styrigx-account` | 裁决 | 全站唯一身份签发者：用户、组、密码 / 通行密钥、会话与身份栈、救援、身份审计；设备会话、头像、个人资料、设置云同步；代理订阅管理转发；邮件提醒 | 服务绑定 `ACCOUNT`（`AccountService`）、`ACCOUNT_VERIFIER`（`AccountVerifier`）；`JOB_ACCOUNT`（`AccountJanitor`）、`ALERT`（`AccountAlert`） |
 | `styrigx-ai` | 领域 | 站内对话：召回（奇趣只读查询 + 今日一句 + Vectorize 语义 + 关键词）+ 模型流式回答；关键词搜索；语义索引同步 | 服务绑定 `AI_SERVICE`（janus、status）、`JOB_AI`（status） |
 | `styrigx-status` | 领域 | 站点监测（每分钟）、Cloudflare 用量与额度、每小时任务（`JOB_ATLAS`、`JOB_AI`）、每日任务（`JOB_ACCOUNT` 删到期满 30 天的用户）、故障与任务失败交给 `ALERT` 发邮件 | 服务绑定 `STATUS`；Cron `* * * * *`、`41 * * * *` |
@@ -102,7 +102,7 @@ proxy.styrigx.com → styrigx-proxy（自定义域名，不经站点核心）
 | 入口 | `src/index.js` → `src/app.js`、`src/rpc/janus-verifier.js` | 只接线；`JanusVerifier` 的 `admit` / `sudoAdmit` / `auditRoot` 原样转给账号 Worker |
 | 路由 | `src/router.js` | `API_ROUTES`、`FORWARDING`、回源 |
 | 关口 | `src/gate.js` | 访问表 `ROUTE_ACCESS` 与放行函数 `admit`：主站 `onRequest`、子站 `handleSubsite` 共用；页面注入会话标记 |
-| 接口 | `src/api/*.js` | 一个接口一个文件：`ai`、`find`、`geo`、`space-audit`、`status` |
+| 接口 | `src/api/*.js` | 一个接口一个文件：`ai`、`find`、`geo`、`audits`、`status` |
 | 业务 | `src/core/` | 问账号 Worker（`identity-admit.js`）、AI 结论头（`conclusion.js`）、剥头与客户端上下文（`forward.js`、`lock-identity.js`）、限流（`ai-limit.js`、`find-limit.js`、`d1-state.js`）、CSP 报告 |
 | 通用件 | `src/lib/` | cookies、http、security-headers、csp-hashes |
 

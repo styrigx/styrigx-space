@@ -3,7 +3,7 @@
  * 页面可见时每 60 秒刷新。2026-11 对齐 PR-B：原 /status/ 页（卡片形式）并进旷野页，改成设计稿的终端窗；数据和行为不变（2026-11-12 起 /wild/ 301 到 /status/）。
  * 2026-10-24 PR4 前是顶栏三栏的「状态」页，之后挪进账号页、再搬到设置。
  *
- * - v5 S3：状态页（原旷野页）对所有人公开，这张卡是三处上锁之一。/api/status 要进站会话（网关访问表 entry）；进站凭证使用记录（/api/space-audit）另要账号会话。
+ * - v5 S3：状态页（原旷野页）对所有人公开，这张卡是三处上锁之一。/api/status 要进站会话（网关访问表 entry）；进站凭证使用记录（/api/audits）另要账号会话。
  * - 同源 cookie（credentials: 'same-origin'），no-store；没进站 401 → 锁卡（data-state=locked，#st-locked：Permission denied + 一行说明 +
  *   su 按钮（v6 割接），点了发 sgx:sudo，顶栏终端预填 su ）。锁了就不再自动重试；进站后页面会重新取（guard.js proceed）。
  * - 首帧（2026-10-24 PR3）：本机存着上次成功拿到的数据（localStorage sgx-status-cache，24 小时内）就先直接画出来，
@@ -15,7 +15,7 @@
  * - 站点卡下面是「免费额度」（2026-10-27）：data.quota 有 → 今天的操作次数 / 上限 / 进度条（≥ 80% 琥珀、≥ 95% 红）；
  *   null → 「额度未配置 / 暂时拿不到」一行提示；没有 quota 字段（旧版监测 Worker）→ 整块不显示。额度卡有 Workers 请求时，用量卡不再重复那一行。
  * - 再下面是「用量」（PR3）：data.usage 有 → 每项值 / 上限 / 进度条 + 「更新于 N 分钟前」；null → 「用量未配置」等一行提示。
- * - 页底「进站凭证使用记录」折叠区（<details id="st-audit">）：默认收起，第一次展开才请求 GET /api/space-audit（KV list + 最多 50 次 get，
+ * - 页底「进站凭证使用记录」折叠区（<details id="st-audit">）：默认收起，第一次展开才请求 GET /api/audits（KV list + 最多 50 次 get，
  *   所以不随页面加载、也不随 60 秒刷新）；成功后本页不再重复取，失败可点「重试」，401 只提示重新解锁，403（v6 身份不是 root，2b）提示 su root。
  *   页面不做角色判断（进门二值，没有角色）；接口照样由服务端判断。
  * 渲染全在 status/view.js（纯函数，单测覆盖）；这里只管 DOM 和请求。
@@ -28,7 +28,7 @@ import { bannerInfo, bjDay, buildSlots, esc, fmtBjTime, isEmptySummary, renderAu
 import { uptimeDays, uptimeText } from '../status/uptime.js';
 
 export const STATUS_API = '/api/status';
-export const AUDIT_API = '/api/space-audit';
+export const AUDIT_API = '/api/audits';
 export const REFRESH_MS = 60 * 1000;
 export const CACHE_KEY = 'sgx-status-cache';
 export const CACHE_MAX_MS = 24 * 3600 * 1000;
@@ -238,8 +238,9 @@ function init() {
       const r = await fetch(AUDIT_API, { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } });
       status = r.status;
       const j = r.ok ? await r.json() : null;
-      if (!j || j.ok !== true || !Array.isArray(j.items)) throw new Error('bad');
-      auditBody.innerHTML = renderAudit(j.items, { t, fmt, lang, now: Date.now() });
+      /* A1 起是信封 { ok: true, data: [条目…] }（SGX-API-001 §4.1） */
+      if (!j || j.ok !== true || !Array.isArray(j.data)) throw new Error('bad');
+      auditBody.innerHTML = renderAudit(j.data, { t, fmt, lang, now: Date.now() });
       auditState = 'done';
     } catch (e) {
       auditState = 'error';

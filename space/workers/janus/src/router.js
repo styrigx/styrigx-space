@@ -21,16 +21,16 @@
  * 匹配（只决定转给谁，不决定能不能进）：/api/* 条目 = 路径本身或其子路径（p 或 p + '/…'；
  * /api/prefsX 这类不转发，落到网关路由表 → 404）；/avatar/ = 前缀。
  * 转发时用浏览器的原请求构造（URL 仍是 styrigx.com、Origin / Cookie 原样，账号侧 isSameOrigin 成立），见 forward.js forwardToService。
- * 表里的路径只转发：没绑定 ACCOUNT 或绑定出错 → 503 upstream（router.js forward），不落回网关路由表、不回源静态文件。
+ * 表里的路径只转发：没绑定 ACCOUNT → 503 common.unavailable，绑定出错 → 502 common.upstream（router.js forward），不落回网关路由表、不回源静态文件。
  * space/scripts/check/check-worker-routes.mjs 和单测都读这张表。
 
  */
-import { apiError } from './lib/http.js';
+import { fail } from './lib/http.js';
 import { forwardToService, clientContextOf } from './forward.js';
 import * as ai from './http/ai.js';
 import * as find from './http/find.js';
 import * as geo from './http/geo.js';
-import * as spaceAudit from './http/space-audit.js';
+import * as audits from './http/audits.js';
 import * as status from './http/status.js';
 
 /** @type {Map<string, Record<string, Function>>} */
@@ -38,7 +38,7 @@ export const API_ROUTES = new Map([
   ['/api/ai', ai],
   ['/api/find', find],
   ['/api/geo', geo],
-  ['/api/space-audit', spaceAudit],
+  ['/api/audits', audits],
   ['/api/status', status],
 ]);
 
@@ -87,7 +87,7 @@ export function pickHandler(mod, method) {
 
 /**
  * 转发给账号（src/router.js 的转发表 FORWARDING）。路径不在转发表里 → null（调用方按 /api/* 路由表或回源处理）。
- * 在表里就只转发：没有这条绑定或绑定抛错 → 503 upstream（不落回网关路由表、不回源静态文件）。
+ * 在表里就只转发：没有这条绑定 → 503 common.unavailable；绑定抛错 → 502 common.upstream（不落回网关路由表、不回源静态文件）。
  * @param {Request} request @param {Record<string, any>} env @param {Record<string, any>} [data]
  * @returns {Promise<Response|null>}
  */
@@ -98,7 +98,7 @@ export async function forward(request, env, data) {
   const svc = env && env[rule.binding];
   if (!svc || typeof svc.fetch !== 'function') {
     console.error('[sgx-auth] forward ' + rule.binding + ' not bound');
-    return apiError(503, 'upstream');
+    return fail('common.unavailable');
   }
   const d = data || {};
   const clientContext = d.clientContext || clientContextOf(request);
@@ -106,7 +106,7 @@ export async function forward(request, env, data) {
     return await forwardToService(svc, request, clientContext);
   } catch (e) {
     console.error('[sgx-auth] forward ' + rule.binding + ' failed: ' + (e && /** @type {any} */ (e).name ? /** @type {any} */ (e).name : 'error'));
-    return apiError(503, 'upstream');
+    return fail('common.upstream');
   }
 }
 
@@ -115,10 +115,10 @@ async function dispatch(request, env, ctx, data) {
   const url = new URL(request.url);
   const key = routeKey(url.pathname);
   const mod = API_ROUTES.get(key);
-  if (!mod) return apiError(404, 'not-found');
+  if (!mod) return fail('common.not_found');
   const handler = pickHandler(mod, request.method);
-  if (!handler) return apiError(405, 'method');
-  return handler(makeContext(request, env, ctx, key, () => apiError(404, 'not-found'), data));
+  if (!handler) return fail('common.method_not_allowed');
+  return handler(makeContext(request, env, ctx, key, () => fail('common.not_found'), data));
 }
 
 /**

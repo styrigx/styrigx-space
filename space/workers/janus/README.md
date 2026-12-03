@@ -1,8 +1,8 @@
 # space/workers/janus/：站点核心 Worker styrigx-janus
 
 > 范围：本 Worker 现在的职责、入口、路由、绑定、数据与部署；系统分层见 `docs/architecture/overview.md`，骨架见 `../README.md`。
-> 依据：`wrangler.toml`；`src/index.js`、`src/handler.js`、`src/gate.js`、`src/router.js`、`src/rpc/janus-verifier.js`、`src/d1-state.js`、`src/http/space-audit.js`；deploy.yml 的 deploy-janus。
-> 对账：2026-12-01（#537）
+> 依据：`wrangler.toml`；`src/index.js`、`src/handler.js`、`src/gate.js`、`src/router.js`、`src/rpc/janus-verifier.js`、`src/d1-state.js`、`src/http/audits.js`、`src/lib/http.js`、`src/errors.js`；deploy.yml 的 deploy-janus。
+> 对账：2026-12-03（#561）
 
 ## 职责
 
@@ -19,8 +19,10 @@
 | `/api/ai` | 验同源、过两档限流（`AI_LIMITER` 每 IP；D1 `attempt_limit` 全站总闸，`src/limit/ai-limit.js`），转 `AI_SERVICE` 的 `POST /ask`；GET 转 `GET /models` |
 | `/api/find` | 过 `FIND_LIMITER`，转 `AI_SERVICE` 的 `GET /find` |
 | `/api/geo` | 本 Worker 直接回 |
-| `/api/space-audit` | root 档；账号侧 su / sudo 审计（`ACCOUNT_VERIFIER.auditList`），新的在前最多 50 条 |
+| `/api/audits` | root 档；账号侧 su / sudo 审计（`ACCOUNT_VERIFIER.auditList`），新的在前最多 50 条 |
 | `/api/status` | 转 `STATUS` |
+
+响应外形（SGX-API-001 §4，API 契约 A1）：本 Worker 自己产出的 JSON 一律套信封——成功 `{ ok: true, data }`，失败 `{ ok: false, error: { code, detail? } }`，经 `src/lib/http.js` 的 `ok` / `fail` 写；错误码登记在 `src/errors.js`（现在只有 `common.*`，`fail` 按它查状态码，429 / 503 带 `Retry-After`）。关口的 401 / 403、路由表的 404 / 405、转发失败的 502 / 503 也是这样。转发和透传上游的响应原样回：账号路径（A2 由 account 改）、`/api/ai` 的 SSE 与模型列表（A3）、`/api/find` 的结果（A3）、`/api/status` 的监测数据（A6）。
 
 | 转发（`FORWARDING`，经 `ACCOUNT`） |
 |---|
@@ -38,6 +40,17 @@
 | pattern | 做什么 |
 |---|---|
 | `styrigx.com/*` | 整站一条通配。更具体的 `styrigx.com/<子站>/api/*` 归 styrigx-atlas（`../atlas/wrangler.toml`）。部署后 `space/scripts/check/verify-core-routes.mjs` 只读核对正好一条、归本 Worker |
+
+本 Worker 自己的接口（`API_ROUTES`）。档位取自账号 Worker 访问表 `ROUTE_ACCESS` 里 `worker: 'janus'` 的行，资源词登记在 `docs/architecture/api-vocabulary.md`；`space/scripts/check/check-readme.mjs` 核对本表与 `ROUTE_ACCESS` 一致（SGX-API-001 §10.3）。
+
+| 方法 | 路径 | 资源 | 档位 |
+|---|---|---|---|
+| POST | `/api/ai` | `ai` | `ai-use` |
+| GET | `/api/ai` | `ai` | `ai-use` |
+| GET | `/api/find` | `find` | `public` |
+| GET | `/api/geo` | `geo` | `public` |
+| GET | `/api/status` | `status` | `status-use` |
+| GET | `/api/audits` | `audits` | `root` |
 
 ## 绑定
 

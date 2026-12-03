@@ -126,17 +126,17 @@ test('v6 会话：转发原样带 URL / 方法 / 正文 / Cookie / Origin；外�
   assert.deepEqual(Object.keys(f.headers).filter((k) => k.startsWith('x-sgx-')), []);
 });
 
-test('ACCOUNT 没绑 / fetch 抛错 → 503 upstream（不落回网关路由表、不回源）', async () => {
+test('ACCOUNT 没绑 → 503 common.unavailable / fetch 抛错 → 502 common.upstream（不落回网关路由表、不回源）', async () => {
   const ck = 'sgx-session=styrigx';
   const orig = globalThis.fetch;
   let origin = 0;
   globalThis.fetch = async () => { origin++; return new Response('PAGE'); };
   try {
-    for (const ACCOUNT of [undefined, { fetch: async () => { throw new Error('down'); } }]) {
+    for (const [ACCOUNT, status, code] of [[undefined, 503, 'common.unavailable'], [{ fetch: async () => { throw new Error('down'); } }, 502, 'common.upstream']]) {
       for (const p of ['/api/prefs', '/avatar/96.webp']) {
         const res = await worker.fetch(new Request('https://styrigx.com' + p, { headers: { Cookie: ck } }), env({ ACCOUNT }), CTX);
-        assert.equal(res.status, 503, p);
-        assert.deepEqual(await res.json(), { ok: false, error: 'upstream' });
+        assert.equal(res.status, status, p);
+        assert.deepEqual(await res.json(), { ok: false, error: { code } });
       }
     }
   } finally { globalThis.fetch = orig; }

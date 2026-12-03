@@ -157,7 +157,7 @@ test.describe('AI 窗口（ai-v1，按设计稿）', () => {
       const q = u.searchParams.get('q');
       if (q === '没有的东西') return json({ ok: true, q, results: [] });
       if (q === '降级') return json({ ok: true, q, results: [], degraded: true });
-      if (q === '太快') return { status: 429, contentType: 'application/json', body: '{"ok":false,"error":"cooldown"}' };
+      if (q === '太快') return { status: 429, contentType: 'application/json', body: '{"ok":false,"error":{"code":"common.rate_limited","detail":{"retry_after_ms":60000}}}' };
       return json({ ok: true, q, results: FIND });
     });
     await openAi(page);
@@ -189,7 +189,7 @@ test.describe('AI 窗口（ai-v1，按设计稿）', () => {
     await page.route('**/api/ai', (r) => {
       if (r.request().method() === 'GET') return r.fulfill(json({ ok: true, default: 'g4', canChoose: false, models: [{ id: 'g4', label: 'Gemma 4' }] }));
       posts++;
-      return r.fulfill({ status: 403, contentType: 'application/json', body: '{"ok":false,"error":"forbidden"}' });
+      return r.fulfill({ status: 403, contentType: 'application/json', body: '{"ok":false,"error":{"code":"common.forbidden"}}' });
     });
     await page.route('**/api/find?**', (r) => {
       const u = new URL(r.request().url());

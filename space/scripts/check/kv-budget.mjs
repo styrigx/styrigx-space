@@ -28,7 +28,7 @@ export const PER_RUN_ESTIMATE = Object.freeze({ read: 0, write: 0, delete: 0, li
  * - account_passkey、account_password（账号，命名 v2 起独立的表）：「是否已设置」；不清的话账号的「设第一把钥匙」会变成假入口
  * - attempt_limit、account_attempt_limit：按 IP 的失败计数 / 冷却，会直接让本次运行 429（密码冷却等）
  * 不清的表，以及为什么不影响本次运行：
- * - audit：只追加的审计（7 天后不认），只有 /api/space-audit 读，passkey 组不测它。
+ * - audit：只追加的审计（7 天后不认），只有 /api/audits 读，passkey 组不测它。
  * - 网关旧进站 8 张表：v6 P4 起运行时 0 读写、建表语句已删（定稿 v5.4 §十一），不再清
  *   （生产由 docs/archive/ops/v6-p4-drop-space-legacy@2026-11-11--2026-11-13.sql（历史） 在部署绿后 drop）。
  */
