@@ -17,7 +17,7 @@
 
 2.1 **两套独立的票据**。进站会话只回答「能不能进来」；账号会话只回答「能不能写 / 看私密」。账号是独立 Worker `styrigx-account`，没有公开路由，只经站点核心的服务绑定进入；站点核心不签、不验账号票，源码里不许出现账号鉴权标识（`check-layers.mjs` 规则 16）。
 
-2.2 **授权由账号回答、网关转交结论**。下游（接口 Worker、AI）只信站点核心交来的结论（RPC `JanusVerifier.conclusion()` 或 `X-Styrigx-Account-*` 头）；作用域按应用授予，存在 `account_grant`，取消即时生效。
+2.2 **授权由账号回答、网关转交结论**。下游（接口 Worker、AI）只信站点核心交来的结论（RPC `SpaceVerifier.conclusion()` 或 `X-Styrigx-Account-*` 头）；作用域按应用授予，存在 `account_grant`，取消即时生效。
 
 2.3 **〔已被 ADR-0006 取代（v6 身份统一）：三把账号钥匙合成 root 的凭据 + 一把恢复钥匙；`sudo root` → `su root`，`sudo root reauth` 删除，改为 sudo 每次重验；`sudo root reset` → 救援入口〕** **一个概念一个词，一次验证一张票**（账号命名 v2）：`sudo root` 只签 session；`sudo root reauth` 只签 reauth（绑定本机设备）；`sudo root reset` 只用恢复密钥换 reset 票。三把账号钥匙：账号密码、账号通行密钥、恢复密钥；恢复密钥不能登录、不能 reauth。
 
@@ -47,3 +47,5 @@
 4.2 代价：换 pepper 后账号密码与解锁密码各需重设一次；改账号钥匙会让其他设备掉线。
 
 4.3 未来（不在本次范围）：开放注册时普通身份用 `user`（与 `admin` / `root` 并列），届时可考虑退役临时钥匙。
+
+路径注记（2026-12-03）：命名稿二批次 2b（PR #556）把站点核心 Worker `styrigx-space-core` 改名 `styrigx-janus`、RPC 入口 `SpaceVerifier` 改名 `JanusVerifier`；上文 2.2 的 `SpaceVerifier.conclusion()` 现为 `JanusVerifier.conclusion()`。上文保留当时的写法。

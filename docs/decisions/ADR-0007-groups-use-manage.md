@@ -23,7 +23,7 @@
 
 批量 / 结构删除（album.del、artist.merge / del、删整个专题、导入导出）仍只属 root；root 不进任何组。
 
-### 2.2 组表（`space/workers/account/src/access/groups.js`）
+### 2.2 组表（`workers/account/src/access/groups.js`）
 
 ```js
 SPECIAL_GROUPS = ['wheel', 'sudoers']
@@ -49,7 +49,7 @@ STYRIGX_DEFAULT_GROUPS = GROUPS
 
 ### 2.6 一个公用入口、一个公用过滤
 
-- `space/workers/atlas/src/common/visibility.js` 的 `visibility(context)`：产品取 context 里命中路由行（atlas 自己的路由表行也写 `product`）的 product，分别问 action `private`、`manage` 两档，返回 `{ showPrivate, canManage }`；奇趣、日刻、音乐都用它，两份 `readAccess` 删除。
+- `workers/atlas/src/common/visibility.js` 的 `visibility(context)`：产品取 context 里命中路由行（atlas 自己的路由表行也写 `product`）的 product，分别问 action `private`、`manage` 两档，返回 `{ showPrivate, canManage }`；奇趣、日刻、音乐都用它，两份 `readAccess` 删除。
 - 列表用 `filterPrivate()`（约定列 `private` 0/1；没有这一列 = 整表公开；日刻句子的 `visibility` 列用自定的判断，不改列）；附件（照片、图标）用 `privateNotFound()`：看不到 = 404，同不存在。
 - 接口回给前端的字段 `canWrite` 改名 **`canManage`**，不留别名；前端只改字段名，界面不动。
 
@@ -71,3 +71,5 @@ STYRIGX_DEFAULT_GROUPS = GROUPS
 2. 路由表加行，写 `product`（和 `kind`）；新产品在 `USE_GROUPS` / `MANAGE_GROUPS` 加一对。
 3. 接口里只调 `visibility()` 和公用过滤，不自己比组。
 4. 拷一份测试模板（`tests/workers/atlas/curio-v6-cutover.test.mjs`、`daymark-v6-cutover.test.mjs` 末尾的「组权限 v1.1 模板」）：访客看不到私密行；只有 use 的看得到私密行、`canManage` 为 false、写接口 403；有 manage 的都行。
+
+路径注记（2026-12-03）：稿四（PR #557）把 `workers/` 整体搬进 `space/workers/`，上文 `workers/account/…`、`workers/atlas/…` 现为 `space/workers/account/…`、`space/workers/atlas/…`；`tests/workers/` 原位未动。上文保留当时的写法。

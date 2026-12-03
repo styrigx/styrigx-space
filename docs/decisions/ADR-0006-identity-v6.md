@@ -35,7 +35,7 @@
 - styrigx 默认：wheel、sudoers、listen、ai、status、curio-write、daymark-write。新用户默认无组。
 - **普通用户**（uid 1001 起，含临时用户）只给只读组 `listen`、`ai`、`status`，代码拒绝加入 wheel、sudoers、写组；写接口只给站长 styrigx 与 root（定稿 v5.5 §四，取代原「临时用户」一条）。
 - 权限层级 = man 索引顺序：root → 站长 styrigx → 普通用户 → 访客，自上而下递减；后台数据控制（用户与组、设备会话、代理、导入导出、批量删除）一律 root 档，站长用 sudo 提权（定稿 v5.5 §四）。
-- 访问档：`public` / `user`（任一已登录身份）/ 组名 / `owner`（站长 = styrigx，P2）/ `root`；每条路由一档，未列入一律拒绝（SGX-SPEC-004）。判断全站只有一处：`space/workers/account/src/access/groups.js` `permits()`，顺序固定（定稿 v4 §三，P2 实现）：① 救援会话只放白名单路由 / action，其余一律拒、不往下走；② root 一律放行；③ 按档。admit 没有任何绕过 `permits` 的 root 快速路径。
+- 访问档：`public` / `user`（任一已登录身份）/ 组名 / `owner`（站长 = styrigx，P2）/ `root`；每条路由一档，未列入一律拒绝（SGX-SPEC-004）。判断全站只有一处：`workers/account/src/access/groups.js` `permits()`，顺序固定（定稿 v4 §三，P2 实现）：① 救援会话只放白名单路由 / action，其余一律拒、不往下走；② root 一律放行；③ 按档。admit 没有任何绕过 `permits` 的 root 快速路径。
 - 原来要复验的操作一律改成 sudo 每次重验（= root 档）。
 
 ### 2.4 身份切换（P2 实现）
@@ -107,14 +107,14 @@
 - 每条密码哈希记 `pepper_id`（`account` = `SGX_ACCOUNT_PASSWORD_PEPPER`，`space` = `SGX_SPACE_PASSWORD_PEPPER`）；验证时**按这条记录的 `pepper_id` 取对应 pepper**，不猜、不两把轮流试；`pepper_id` 不认识或对应 pepper 缺失 → fail closed。
 - 登录成功且 `pepper_id = 'space'` 时，用账号 pepper 重算哈希，同一次写入把 `pepper_id` 改成 `account`。
 - 旧 space pepper 保留到**所有活跃用户都已迁完**（库里不再有 `pepper_id = 'space'` 的活跃用户）为止，**P4 才删**（先核代码与绑定）。（定稿 v5.5 §十取代：P4 连代码、绑定一并删，Gray 2026-11-11 17:25「pepper合一把」。）
-- 账号 Worker 需加绑 `SGX_SPACE_PASSWORD_PEPPER`（Secrets Store 绑定，只加绑定、不碰值）。P1 没有 v6 用户的密码验证（新会话没有签发入口，admit 只读），用不到这把 pepper，所以**绑定放在 P2**，随 `su` 验密一起加进 `space/workers/account/wrangler.toml`。（P2a 已加。）
+- 账号 Worker 需加绑 `SGX_SPACE_PASSWORD_PEPPER`（Secrets Store 绑定，只加绑定、不碰值）。P1 没有 v6 用户的密码验证（新会话没有签发入口，admit 只读），用不到这把 pepper，所以**绑定放在 P2**，随 `su` 验密一起加进 `workers/account/wrangler.toml`。（P2a 已加。）
 
 ### 2.13 P2a 实现要点（2026-11-11）
 
 - 入口：`POST /api/identity`（网关 public、转发给账号；每个 action 一档，救援白名单 = whoami / passwd / passkey-* / groups / exit / lock）。
 - 会话 cookie `sgx-session`：`Path=/; HttpOnly; Secure; SameSite=Lax`，只发给 styrigx.com 本主机（不写 Domain：子站都在同一主机路径下）。
 - `su <用户>` 只签普通用户；`issueSession` 代码级拒签 uid 0；`su root` 只压栈（≤ 1 小时）；`idle` 只弹 root 层；`sudo` 每次验自己的凭据、不压栈、不发票据，只能借 root 跑 useradd / userdel / usermod / passwd <名> / groups / who，`passwd` / `passkey` 一律 `root-creds`。
-- 数据按 uid：头像在 KV 按键前缀分（styrigx 键不变）；偏好 / 数字健康（v6 P4 随数字健康整套删除，定稿 v5.5 §四）/ 旧设备表的 uid 列在 `space/workers/account/migrations/0007_v6_uid_columns.sql`（2026-11-11 Gray 批准，部署 job 执行）；代码一律按 uid 读写。v6 的「设备」= 自己的 `account_sessions`。
+- 数据按 uid：头像在 KV 按键前缀分（styrigx 键不变）；偏好 / 数字健康（v6 P4 随数字健康整套删除，定稿 v5.5 §四）/ 旧设备表的 uid 列在 `workers/account/migrations/0007_v6_uid_columns.sql`（2026-11-11 Gray 批准，部署 job 执行）；代码一律按 uid 读写。v6 的「设备」= 自己的 `account_sessions`。
 - 审计加 root 改名片（`profile`）；批量 / 结构删除在奇趣 / 日刻接口 Worker，它们接上新会话（割接，§2.15）时写 `rm-bulk`。
 
 ### 2.14 P2c 对齐定稿 v5（2026-11-11）
@@ -132,7 +132,7 @@
 - 别的 Worker 的接口接上 v6：判断仍只在账号 Worker（`ROUTE_ACCESS` + `permits` / `precedence`），别处只传方法、公开地址路径和 action。
   - 网关自己的 `/api/share`（root）、`/api/space-audit`（root）：旧进站会话不成立时问 `newSessionConclusion`（经 `ACCOUNT_VERIFIER.admit`）；v6 root 不要锁侧复验。
   - 账号 `/api/account/grants`、`/api/account/proxy`（root）：v6 放行时不要旧账号 session / reauth 票；sudo 借来的 root 也算（sudo 对它们自动生效）。
-  - 奇趣 / 日刻接口 Worker：守卫（entry / music）与写门槛（requireScope / requireAccount）在旧会话不够时经网关 `JanusVerifier.admit(cookie, method, path, {action}?)` 问；有 v6 身份但档不够 → 403 `forbidden`，没有 → 照旧 401。`album.del`（root）按 op 再问一次；公开读的私密行 / canWrite 按路由表新加的 action `private`（= 本站写组）。
+  - 奇趣 / 日刻接口 Worker：守卫（entry / music）与写门槛（requireScope / requireAccount）在旧会话不够时经网关 `SpaceVerifier.admit(cookie, method, path, {action}?)` 问；有 v6 身份但档不够 → 403 `forbidden`，没有 → 照旧 401。`album.del`（root）按 op 再问一次；公开读的私密行 / canWrite 按路由表新加的 action `private`（= 本站写组）。
   - `AccountVerifier.admit` 收 action：路由必须真列了这个 action 才按它判（`levelOf` 对没有 actions 的路由会退回路由档，RPC 这里不许退），回答带回 action，调用方核对（旧版本不认 action 时不会被当成 action 的结论）。
 - root 的特权内容操作留痕：奇趣导出 / 导入（`export` / `import`）、删整张专辑 / 整个专题（`rm-bulk`）、分享新建 / 作废（`share`）经 `AccountVerifier.auditRoot` 写 `account_user_audit`（账号侧重新判会话，只认真 root 层、救援不算，命令字白名单）；应用授权 `app allow|deny`、代理订阅 `sub <action>` 在账号 Worker 直接写（sudo 记真正执行的人 + `via sudo`）。
 - 新旧并存：旧会话的判定与规则原样（有旧会话够用时不问 v6）；旧 `sudo styrigx` / `sudo root` / `sudo -v` 都还在，P4 删。
@@ -146,7 +146,7 @@
 | P1 | 新表；迁移对照表与脚本（不写生产）；组模型与集中权限判断；路由盘点表；admit 新路径与旧路径并存（网关在请求带新会话 cookie、旧进站会话不成立时问 `AccountVerifier.admit`）；epoch bump；审计；STEPUP / APP 映射；本 ADR。旧入口、旧会话、旧命令不动 |
 | P2 | su、sudo、exit、lock、useradd / userdel / usermod / passwd <名>、groups、who；身份栈；前台空闲计时；头像 = whoami；接口改认新结论 |
 | P3 | 绑定 `SGX_ACCOUNT_RESCUE_KEY`（Gray 已在 Store 建好）+ 救援入口 `rescue`；端到端跑通（含真机） |
-| P4 | P3 合并后直接做，不设观察期（定稿 v5.5 §十三）：删分享短链（任其失效）、站点核心进站签发、STEPUP、sudo root reauth、sudo -v、lock passwd / passkey、旧恢复钥匙、旧 pepper、两对签名钥匙、旧账号会话；收尾：应用授权整套删、旧校验收尾、旧 janus 8 张表与 share_link / share_fail / account_grant、数字健康整套删除、不再使用的文案删除、v5 旧文档加取代标注 |
+| P4 | P3 合并后直接做，不设观察期（定稿 v5.5 §十三）：删分享短链（任其失效）、站点核心进站签发、STEPUP、sudo root reauth、sudo -v、lock passwd / passkey、旧恢复钥匙、旧 pepper、两对签名钥匙、旧账号会话；收尾：应用授权整套删、旧校验收尾、旧 space-core 8 张表与 share_link / share_fail / account_grant、数字健康整套删除、不再使用的文案删除、v5 旧文档加取代标注 |
 | 2g | P4 之后：sessions 设备列与 `sgx-device` 设备标记、设备列表全站视图、子站认 sudo 借来的 root（定稿 v5.5 §十三） |
 
 回滚：每段单独 PR；P4 前在 dashboard 演练一次重部署上一版 Worker，作为最后手段。外观改动先截图给 Gray 批；不 force-push。
@@ -173,3 +173,5 @@
 5.2 代价：Gray 要记两套凭据（styrigx、root）；分享从「一键链接」变成 `useradd` + 线下发一次性密码；P1–P3 期间新旧两套并存，代码量暂时增加。
 
 改名记录（2026-11-12，Gray）：站长档 `owner` 改名 `webmaster`（whoami 字段同改），上文保留当时的写法。
+
+路径注记（2026-12-03）：命名稿二批次 2b（PR #556）把 `styrigx-space-core` 改名 `styrigx-janus`、`SpaceVerifier` 改名 `JanusVerifier`；稿四（PR #557）把 `workers/` 整体搬进 `space/workers/`。上文 `workers/account/…` 现为 `space/workers/account/…`，`SpaceVerifier` 现为 `JanusVerifier`，「旧 space-core 8 张表」指的是现在 `styrigx-janus` 的表。上文保留当时的写法。
