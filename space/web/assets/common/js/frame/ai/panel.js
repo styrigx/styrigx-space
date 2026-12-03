@@ -261,7 +261,7 @@ export function isBadModel(status, j) {
   return status === 400 && !!j && j.error === 'bad_model';
 }
 /** 网关 / 服务端错误 → 文案键 @param {number} status @param {any} j
- *  流里的 event: error 只带 code（workers/ai ask.js：daily_limit / rate_limited / model_unavailable / upstream），
+ *  流里的 event: error 只带 code（space/workers/ai ask.js：daily_limit / rate_limited / model_unavailable / upstream），
  *  不带 error；两个字段都认（#347 偏离 R-20：daily_limit 以前落到通用失败文案）。 */
 export function errKey(status, j) {
   const e = j && typeof j.error === 'string' ? j.error : j && typeof j.code === 'string' ? j.code : '';

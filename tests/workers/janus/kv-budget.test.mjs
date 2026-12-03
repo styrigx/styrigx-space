@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import * as budget from '../../../space/scripts/check/kv-budget.mjs';
-import { REALM_LOCK } from '../../../workers/janus/src/admit/realms.js';
+import { REALM_LOCK } from '../../../space/workers/janus/src/admit/realms.js';
 
 const { PER_RUN_ESTIMATE, RESET_D1_TABLES, d1DatabaseId, previewD1Id } = budget;
 const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
@@ -31,14 +31,14 @@ test('清预览 D1：只清网关 attempt_limit 和账号的 passkey / password 
     assert.ok(!RESET_D1_TABLES.includes(t), t + ' 不清');
   }
   /* 每张要清的表都真的在迁移里（不会清错表名） */
-  const mig = readFileSync(path.join(REPO, 'workers/janus/migrations/0001_baseline.sql'), 'utf8');
-  const acct = readFileSync(path.join(REPO, 'workers/account/migrations/0005_account_tables.sql'), 'utf8');
+  const mig = readFileSync(path.join(REPO, 'space/workers/janus/migrations/0001_baseline.sql'), 'utf8');
+  const acct = readFileSync(path.join(REPO, 'space/workers/account/migrations/0005_account_tables.sql'), 'utf8');
   for (const t of RESET_D1_TABLES) assert.match(t.startsWith('account_') ? acct : mig, new RegExp('CREATE TABLE IF NOT EXISTS ' + t + ' \\('), t);
 });
 
 test('清预览 D1：库 id 取 space/web/wrangler.toml 预览的 D1_JANUS，和组合预览账号那一半的 D1_ACCOUNT 同一个库，且不是正式库', () => {
   const pvToml = readFileSync(path.join(REPO, 'space/web/wrangler.toml'), 'utf8');
-  const prodToml = readFileSync(path.join(REPO, 'workers/janus/wrangler.toml'), 'utf8');
+  const prodToml = readFileSync(path.join(REPO, 'space/workers/janus/wrangler.toml'), 'utf8');
   const pv = previewD1Id(REPO);
   assert.equal(pv, d1DatabaseId(pvToml, REALM_LOCK.d1Binding));
   assert.equal(pv, d1DatabaseId(pvToml, 'D1_ACCOUNT'), '预览两个 D1 名字同一个库');
@@ -232,7 +232,7 @@ test('deploy.yml：passkey-e2e 的路径过滤是 denylist，做在步骤层，�
   assert.match(sh, /git merge-base "\$a" "\$b"/, 'PR 比 base...head');
   assert.match(sh, /\[ -n "\$changes" \] \|\| verdict false/, '空 diff 照跑');
   /* 照跑名单在跳过规则之前 */
-  const always = sh.indexOf('.github/* | package.json | package-lock.json | space/web/shared/* | space/web/assets/common/js/* | workers/janus/src/admit/* | workers/janus/src/limit/* | workers/janus/src/forward.js | workers/janus/src/csp-report.js | workers/janus/src/d1-state.js | workers/janus/src/lib/*)');
+  const always = sh.indexOf('.github/* | package.json | package-lock.json | space/web/shared/* | space/web/assets/common/js/* | space/workers/janus/src/admit/* | space/workers/janus/src/limit/* | space/workers/janus/src/forward.js | space/workers/janus/src/csp-report.js | space/workers/janus/src/d1-state.js | space/workers/janus/src/lib/*)');
   assert.ok(always > 0 && always < sh.indexOf('*.md | *.css)'));
   assert.match(sh, /\[ "\$st" = M \] \|\| \[ "\$st" = A \] \|\| verdict false/, '删除照跑');
   assert.match(sh, /\*\) verdict false "\$f: run"/, '其余任何文件照跑');

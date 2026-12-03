@@ -1,4 +1,4 @@
-// 书库分片上传流程（space/web/assets/book/js/upload-core.js）对着真的接口代码跑：atlas 书库（workers/atlas/src/book/）
+// 书库分片上传流程（space/web/assets/book/js/upload-core.js）对着真的接口代码跑：atlas 书库（space/workers/atlas/src/book/）
 // + 内存 D1 / R2（tests/workers/atlas/_book-env.mjs），身份 keeper = 只有 book-manage。
 // - EPUB、PDF 各一本：多片 + 封面 + 元数据入库；进度回调到 1
 // - 中途断网：同一片网络错误按次数重试后成功；重试用完 → networkOnly 失败、保留 uploadId / 已传分片，再调一次从断开那片续传（不重新 init、不重传已传的片）

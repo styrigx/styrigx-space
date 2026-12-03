@@ -13,10 +13,10 @@ import { makeAuthD1 } from '../_harness.mjs';
 import { admitFor, whoOf } from '../_v6admit.mjs';
 
 const REPO = new URL('../../../', import.meta.url).pathname;
-const worker = (await import(REPO + 'workers/janus/src/handler.js')).default;
-const IA = await import(REPO + 'workers/janus/src/admit/identity-admit.js');
-const { JanusVerifier } = await import(REPO + 'workers/janus/src/rpc/janus-verifier.js');
-const SA = await import(REPO + 'workers/janus/src/http/space-audit.js');
+const worker = (await import(REPO + 'space/workers/janus/src/handler.js')).default;
+const IA = await import(REPO + 'space/workers/janus/src/admit/identity-admit.js');
+const { JanusVerifier } = await import(REPO + 'space/workers/janus/src/rpc/janus-verifier.js');
+const SA = await import(REPO + 'space/workers/janus/src/http/space-audit.js');
 
 const ctx = { waitUntil() {} };
 

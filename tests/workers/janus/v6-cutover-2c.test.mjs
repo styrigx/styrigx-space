@@ -1,5 +1,5 @@
 /**
- * 2c（v6 割接后续）：AI 回答的私密范围按 v6 身份——网关这一侧（workers/janus/src/http/ai.js aiConclusionHeaders）。
+ * 2c（v6 割接后续）：AI 回答的私密范围按 v6 身份——网关这一侧（space/workers/janus/src/http/ai.js aiConclusionHeaders）。
  * - 先问账号 Worker POST /api/ai 的 action private（ROUTE_ACCESS = webmaster，经 permits()）：styrigx（站长）/ root → 只写 X-Styrigx-Account-Session: 1
  * - v6 不够（bob：ai 组但不是站长）/ 没有 v6 会话 → 不写 = 只给公开内容（v6 P4 起旧账号会话回退删除，定稿 v5.2 §十三）
  * - GET /api/ai（模型列表的 canChoose）问同一条，与 POST 一致
@@ -14,9 +14,9 @@ import { admitFor } from '../_v6admit.mjs';
 import { withAuthD1 } from '../_harness.mjs';
 
 const REPO = new URL('../../../', import.meta.url).pathname;
-const AI = await import(REPO + 'workers/janus/src/http/ai.js');
-const IA = await import(REPO + 'workers/janus/src/admit/identity-admit.js');
-const RA = await import(REPO + 'workers/account/src/access/route-access.js');
+const AI = await import(REPO + 'space/workers/janus/src/http/ai.js');
+const IA = await import(REPO + 'space/workers/janus/src/admit/identity-admit.js');
+const RA = await import(REPO + 'space/workers/account/src/access/route-access.js');
 
 const SESSION = 'X-Styrigx-Account-Session';
 /** @param {{ throws?: boolean }} [o] */

@@ -1,5 +1,5 @@
 /**
- * v6 P1 网关 admit 的新路径（workers/janus/src/admit/identity-admit.js + gate.js admit）：
+ * v6 P1 网关 admit 的新路径（space/workers/janus/src/admit/identity-admit.js + gate.js admit）：
  * - 没有 sgx-session cookie → 不问账号 Worker（线上 P1 没有签发入口，行为不变）
  * - public 接口不问；v6 P4 起旧进站会话删除，旧 sgx-space-session 不算进门
  * - 带 sgx-session → 经 ACCOUNT_VERIFIER.admit(cookie, 方法, 路径) 问；只认 allowed === true
@@ -15,9 +15,9 @@ import assert from 'node:assert/strict';
 import { makeAuthD1 } from '../_harness.mjs';
 
 const REPO = new URL('../../../', import.meta.url).pathname;
-const worker = (await import(REPO + 'workers/janus/src/handler.js')).default;
-const { NEW_SESSION_COOKIE, newSessionAdmits } = await import(REPO + 'workers/janus/src/admit/identity-admit.js');
-const { SESSION_COOKIE } = await import(REPO + 'workers/account/src/identity/session.js');
+const worker = (await import(REPO + 'space/workers/janus/src/handler.js')).default;
+const { NEW_SESSION_COOKIE, newSessionAdmits } = await import(REPO + 'space/workers/janus/src/admit/identity-admit.js');
+const { SESSION_COOKIE } = await import(REPO + 'space/workers/account/src/identity/session.js');
 
 const CTX = { waitUntil() {} };
 const TOKEN = 'A'.repeat(43);

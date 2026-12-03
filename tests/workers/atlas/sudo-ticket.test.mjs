@@ -12,10 +12,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-const CA = await import(REPO + '/workers/atlas/src/curio/api/_auth.js');
-const DA = await import(REPO + '/workers/atlas/src/daymark/api/_auth.js');
-const IA = await import(REPO + '/workers/janus/src/admit/identity-admit.js');
-const { JanusVerifier } = await import(REPO + '/workers/janus/src/rpc/janus-verifier.js');
+const CA = await import(REPO + '/space/workers/atlas/src/curio/api/_auth.js');
+const DA = await import(REPO + '/space/workers/atlas/src/daymark/api/_auth.js');
+const IA = await import(REPO + '/space/workers/janus/src/admit/identity-admit.js');
+const { JanusVerifier } = await import(REPO + '/space/workers/janus/src/rpc/janus-verifier.js');
 
 const TICKET = 'T'.repeat(40) + 'abc';
 const COOKIE = 'sgx-session=' + 'A'.repeat(43);

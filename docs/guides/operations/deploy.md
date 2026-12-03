@@ -26,7 +26,7 @@
 | 作业 | 内容 |
 |---|---|
 | `unit` | 构建 CSS 后 `node --test`：Worker 单测、主站前端单测 |
-| `build` | 旧 secret 名检查；6 个 Worker（`workers/` 下每个目录一个）与 passkey 预览合并入口 `tests/space/e2e/helpers/preview-worker.js` 的 `wrangler deploy --dry-run` 打包检查；生成物 `--check`（gen-common、gen-palettes、sync-book-vendor、gen-ui-cookie-contract、gen-csp）；check-layers、check-readme、check-toml-reads、check-frontend；生产构建与产物检查；前端技术名词检查；搜索索引（`site:space`、`site:blog`）；子站单测；check-worker-routes；子站生成物同步；stylelint；产物上传给下游作业 |
+| `build` | 旧 secret 名检查；6 个 Worker（`space/workers/` 下每个目录一个）与 passkey 预览合并入口 `tests/space/e2e/helpers/preview-worker.js` 的 `wrangler deploy --dry-run` 打包检查；生成物 `--check`（gen-common、gen-palettes、sync-book-vendor、gen-ui-cookie-contract、gen-csp）；check-layers、check-readme、check-toml-reads、check-frontend；生产构建与产物检查；前端技术名词检查；搜索索引（`site:space`、`site:blog`）；子站单测；check-worker-routes；子站生成物同步；stylelint；产物上传给下游作业 |
 | `e2e-lock` | 对生产构建跑：`SGX_TEST_SUITE=lock`（`lock.spec.js`、`lock-mobile.spec.js`、`lock-flags.spec.js`：入口地址 `?entry=1` / `?entry=sudo` / `?lock=1` 打开终端预填 `su `、访客页不遮挡、访客 `man`、手机上 `su` 的密码态与 ^C，含入口终端基线截图）、`edge`（`edge-flow.spec.js`：真实站点核心 + 线上路由规则 + 虚拟认证器）；最后另构建 lock-gate 关闭的版本跑 `lock-flags.spec.js` |
 | `e2e-sites` | 子站 Playwright，matrix 四路并行：`blog`、`curio`（含音乐与游戏页用例）、`daymark`、`book` |
 | `visual` | 视觉回归，两片并行（`--shard=N/2`）；失败上传 `visual-diff-N` |
@@ -48,7 +48,7 @@ quality + passkey-e2e
        └─ deploy-proxy-worker ────┴─ deploy-account-worker ─ deploy-janus ─ deploy-atlas ─ build-and-deploy（Pages）
 ```
 
-4.1 依赖理由：服务绑定要求被绑的 Worker 先在。账号 Worker 绑定 `PROXY`，排在规则集反代之后；站点核心绑定 `ACCOUNT`、`ACCOUNT_VERIFIER`、`STATUS`、`AI_SERVICE`，排在账号、监测、AI 之后；接口 Worker `styrigx-atlas` 绑定 `JANUS`，排在站点核心之后；Pages 最后（各 `workers/*/wrangler.toml` 的 `[[services]]`，`needs` 见 `deploy.yml`）。
+4.1 依赖理由：服务绑定要求被绑的 Worker 先在。账号 Worker 绑定 `PROXY`，排在规则集反代之后；站点核心绑定 `ACCOUNT`、`ACCOUNT_VERIFIER`、`STATUS`、`AI_SERVICE`，排在账号、监测、AI 之后；接口 Worker `styrigx-atlas` 绑定 `JANUS`，排在站点核心之后；Pages 最后（各 `space/workers/*/wrangler.toml` 的 `[[services]]`，`needs` 见 `deploy.yml`）。
 
 4.2 每个 Worker 作业：应用 D1 迁移（如有）→ 核对迁移确已入库 → 记录线上版本 → `wrangler deploy` → 部署后核对（路由、冒烟）→ 失败则回滚到记录的版本。
 

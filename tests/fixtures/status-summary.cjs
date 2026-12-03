@@ -1,19 +1,19 @@
 /**
- * 服务状态（/status/）测试用的 /api/status 假数据（形状 = workers/status/src/monitor.js summary）。
+ * 服务状态（/status/）测试用的 /api/status 假数据（形状 = space/workers/status/src/monitor.js summary）。
  * tests/space/e2e/space/space-status.spec.js（Playwright mock）和 tests/space/ui/status/status-view.test.mjs（单测）共用。
  *
  * 时间对齐 tests/space/e2e/helpers/helpers.js freezeTime：2026-10-09 12:00 北京时间（04:00Z）。
  * 每站有 40 天数据（条的左边 50 格是「无数据」），今天是半天（720 次检查）。
- * 站点 = workers/status/src/targets.js 的 TARGETS（主站 / 规则集 / AI 助手；2026-11 子站和旧图志退役，fixture 跟着换）。
+ * 站点 = space/workers/status/src/targets.js 的 TARGETS（主站 / 规则集 / AI 助手；2026-11 子站和旧图志退役，fixture 跟着换）。
  * AI 助手走服务绑定，url 是给绑定的请求地址 https://styrigx-ai/healthz，页面上域名显示成 Worker 名 styrigx-ai（同线上 summary）。
  *   normal()  全部正常；两条已恢复的故障（规则集 12 天前 25 分钟 HTTP 502、AI 助手 20 天前 2 小时超时）
  *   oneDown() AI 助手（ai）当前故障：连续 7 次超时，开着一条 7 分钟前开始的故障
  *   empty()   Worker 刚上线：3 个站都还没检查过
- *   usage()   用量快照（PR3，形状 = workers/status/src/usage.js collectUsage）：18 分钟前收的；
+ *   usage()   用量快照（PR3，形状 = space/workers/status/src/usage.js collectUsage）：18 分钟前收的；
  *             Workers 73,456 / 100,000（73.5% 琥珀）、D1 合计 483.4 MB / 5 GB（styrigx-status 468 MB / 500 MB = 93.6% 红）、
  *             R2 2.01 GB / 10 GB、KV 5.3 MB / 1 GB
  *   withUsage(data, usage, reason)  给任意一份汇总加上 usage / usage_reason（usage = null 时 reason 默认 not-configured）
- *   quota()   今天的免费额度（2026-10-27，形状 = workers/status/src/quota.js collectQuota）：3 分钟前查的；
+ *   quota()   今天的免费额度（2026-10-27，形状 = space/workers/status/src/quota.js collectQuota）：3 分钟前查的；
  *             Workers+Pages 82,000 / 100,000（82% 琥珀）、KV 写 960 / 1,000（96% 红）、其余低于 80%
  *   withQuota(data, quota, reason)  加上 quota / quota_reason（quota = null 时 reason 默认 api-error）
  *   视觉基线（visual.spec.js）不用 quota：没有 quota 字段 = 旧版 Worker，额度块不显示，基线不变。

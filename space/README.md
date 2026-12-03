@@ -1,6 +1,6 @@
 # space/：UI 层（Hugo 站与前端脚本）骨架契约
 
-> 范围：`space/web`（唯一的 Hugo 站）与 `space/scripts`（构建、检查、生成、部署脚本）的目录、落点、依赖规矩与例外；Core 不在这里（见 `workers/README.md`）。
+> 范围：`space/web`（唯一的 Hugo 站）与 `space/scripts`（构建、检查、生成、部署脚本）的目录、落点、依赖规矩与例外；Core 不在这里（见 `space/workers/README.md`）。
 > 依据：`space/scripts/check/check-layers.mjs`（规则 1–9、23–28，`ALLOWED_PLACES`）、`space/scripts/check/layers-exceptions.json`；`space/web/` 与 `space/scripts/` 的实际目录。
 > 对账：2026-12-02（#546）
 
@@ -12,10 +12,10 @@
 
 ```
 Platform（Space，整站）
-├─ UI：space/（Pages 项目 styrigx-space）
+├─ UI：space/web/、space/scripts/（Pages 项目 styrigx-space）
 │  ├─ Product UI   各产品的界面：blog、curio、daymark、music、games、book
 │  └─ Framework    框架通用层：外壳、通用部件、通用设计、首页、状态页
-└─ Core：workers/（Cloudflare Workers，平级的独立模块）
+└─ Core：space/workers/（Cloudflare Workers，平级的独立模块）
 ```
 
 - Framework 是 Product UI 的基础依赖；Core 的接口可被 Framework 或 Product UI 调用，Product UI 可以不调 Core。
@@ -45,13 +45,14 @@ space/
 │  ├─ data/                     common/（Framework 数据：i18n、frame/i18n、调色板、功能开关、站点、导航、版本号）与 curio/ daymark/ music/ games/ book/
 │  ├─ i18n/ static/ archetypes/ hugo.yaml
 │  └─ wrangler.toml             Pages 配置
-└─ scripts/
-   ├─ lib/                      共享脚本库
-   ├─ blog/                     博客脚本
-   ├─ build/                    构建（build-css、build-search-index）
-   ├─ check/                    检查（check-frontend、check-layers 与 layers-exceptions.json、retired-names.json、check-readme、check-toml-reads 与 toml-reads-allow.json、check-worker-routes、kv-budget、health-gate、verify-core-routes）
-   ├─ gen/                      生成（gen-csp、gen-palettes、gen-common、gen-ui-cookie-contract、sync-book-vendor）
-   └─ deploy/                   部署（deploy-rollback 与 deploy-rollback-floor.json、ci-local.sh）
+├─ scripts/
+│  ├─ lib/                      共享脚本库
+│  ├─ blog/                     博客脚本
+│  ├─ build/                    构建（build-css、build-search-index）
+│  ├─ check/                    检查（check-frontend、check-layers 与 layers-exceptions.json、retired-names.json、check-readme、check-toml-reads 与 toml-reads-allow.json、check-worker-routes、kv-budget、health-gate、verify-core-routes）
+│  ├─ gen/                      生成（gen-csp、gen-palettes、gen-common、gen-ui-cookie-contract、sync-book-vendor）
+│  └─ deploy/                   部署（deploy-rollback 与 deploy-rollback-floor.json、ci-local.sh）
+└─ workers/                     Core：全部 Cloudflare Worker，一个目录一个（骨架与规则见 workers/README.md）
 ```
 
 ### `assets/common/js/` 分组

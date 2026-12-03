@@ -1,23 +1,23 @@
 /**
- * styrigx-status 用量收集（workers/status/src/usage.js，2026-10-22 PR3）：mock Cloudflare API。
+ * styrigx-status 用量收集（space/workers/status/src/usage.js，2026-10-22 PR3）：mock Cloudflare API。
  *   成功（四项都有）· 没配 token · API 出错（全部失败 / 部分失败）· 写库 / 读库 · /summary 带 usage · Cron 分流。
  * 运行：node --test tests/workers/status/usage.test.mjs
  * 真 SQL 用 node:sqlite（Node 22+；没有就跳过写库那几条）。
  */
 import { test } from 'node:test';
-import { TARGETS } from '../../../workers/status/src/targets.js';
+import { TARGETS } from '../../../space/workers/status/src/targets.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   collectUsage, persistUsage, readUsage, runUsage, FREE_LIMITS, USAGE_CRON, CF_API, Q_WORKERS, Q_R2, Q_KV,
-} from '../../../workers/status/src/usage.js';
-import { summary } from '../../../workers/status/src/monitor.js';
-import worker from '../../../workers/status/src/index.js';
+} from '../../../space/workers/status/src/usage.js';
+import { summary } from '../../../space/workers/status/src/monitor.js';
+import worker from '../../../space/workers/status/src/index.js';
 
 let sqlite = null;
 try { sqlite = await import('node:sqlite'); } catch {}
 /* 表结构 = migrations/0001_baseline.sql（库 styrigx-status，表名带 status_）；without(...) = 基线里去掉这几张表（模拟表不在） */
-const SCHEMA = readFileSync(new URL('../../../workers/status/migrations/0001_baseline.sql', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../../../workers/status/migrations/0002_status_minute.sql', import.meta.url), 'utf8');
+const SCHEMA = readFileSync(new URL('../../../space/workers/status/migrations/0001_baseline.sql', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../../../space/workers/status/migrations/0002_status_minute.sql', import.meta.url), 'utf8');
 const without = (...tables) => SCHEMA + '\n' + tables.map((t) => 'DROP TABLE ' + t + ';').join('\n');
 
 /** node:sqlite 模拟 D1（prepare / bind / first / run / batch） */
@@ -107,13 +107,13 @@ test('免费额度常量（2026-10-22 对过文档）：Workers 10 万次/天、
   assert.equal(FREE_LIMITS.r2Bytes, 1e10);
   assert.equal(FREE_LIMITS.kvBytes, 1e9);
   assert.equal(USAGE_CRON, '41 * * * *');
-  const toml = readFileSync(new URL('../../../workers/status/wrangler.toml', import.meta.url), 'utf8');
+  const toml = readFileSync(new URL('../../../space/workers/status/wrangler.toml', import.meta.url), 'utf8');
   assert.match(toml, /crons = \["\* \* \* \* \*", "41 \* \* \* \*"\]/);
   /* 仓库里不写 token / 账号 id 的值（只能是 secret） */
   assert.doesNotMatch(toml, /SGX_CF_USAGE_TOKEN\s*=/);
   assert.doesNotMatch(toml, /CF_ACCOUNT_ID\s*=/);
   /* token 走 Secrets Store：同账号 Worker 的 store（v6 P4 起网关不绑 Secrets Store），secret_name 固定 */
-  const gw = readFileSync(new URL('../../../workers/account/wrangler.toml', import.meta.url), 'utf8');
+  const gw = readFileSync(new URL('../../../space/workers/account/wrangler.toml', import.meta.url), 'utf8');
   const storeId = gw.match(/store_id = "([0-9a-f]+)"/)[1];
   assert.match(toml, new RegExp('\\[\\[secrets_store_secrets\\]\\]\\s*binding = "SGX_CF_USAGE_TOKEN"\\s*store_id = "' + storeId + '"\\s*secret_name = "SGX_CF_USAGE_TOKEN"'));
 });

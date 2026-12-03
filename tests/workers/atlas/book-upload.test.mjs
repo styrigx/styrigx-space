@@ -1,4 +1,4 @@
-// 书库分片上传与补封面（workers/atlas/src/book/api/admin/upload/*、admin/books/backfill-covers.js）：
+// 书库分片上传与补封面（space/workers/atlas/src/book/api/admin/upload/*、admin/books/backfill-covers.js）：
 // - 全链路 init → part → complete（EPUB、PDF、多分片），入库字段、键 book/files/<uuid>.<ext>、id = 键里的 uuid，会话在 complete 后删
 // - 续传：同一个 uploadId 隔一会儿接着传剩下的分片照样放行；会话 2 小时过期 → 403 upload-session-expired
 // - 会话核对：伪造 uploadId / uploadId 与键不符 → 403 upload-session-invalid；D1 出错 fail closed

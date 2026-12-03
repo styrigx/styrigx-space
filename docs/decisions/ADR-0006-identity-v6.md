@@ -35,7 +35,7 @@
 - styrigx 默认：wheel、sudoers、listen、ai、status、curio-write、daymark-write。新用户默认无组。
 - **普通用户**（uid 1001 起，含临时用户）只给只读组 `listen`、`ai`、`status`，代码拒绝加入 wheel、sudoers、写组；写接口只给站长 styrigx 与 root（定稿 v5.5 §四，取代原「临时用户」一条）。
 - 权限层级 = man 索引顺序：root → 站长 styrigx → 普通用户 → 访客，自上而下递减；后台数据控制（用户与组、设备会话、代理、导入导出、批量删除）一律 root 档，站长用 sudo 提权（定稿 v5.5 §四）。
-- 访问档：`public` / `user`（任一已登录身份）/ 组名 / `owner`（站长 = styrigx，P2）/ `root`；每条路由一档，未列入一律拒绝（SGX-SPEC-004）。判断全站只有一处：`workers/account/src/access/groups.js` `permits()`，顺序固定（定稿 v4 §三，P2 实现）：① 救援会话只放白名单路由 / action，其余一律拒、不往下走；② root 一律放行；③ 按档。admit 没有任何绕过 `permits` 的 root 快速路径。
+- 访问档：`public` / `user`（任一已登录身份）/ 组名 / `owner`（站长 = styrigx，P2）/ `root`；每条路由一档，未列入一律拒绝（SGX-SPEC-004）。判断全站只有一处：`space/workers/account/src/access/groups.js` `permits()`，顺序固定（定稿 v4 §三，P2 实现）：① 救援会话只放白名单路由 / action，其余一律拒、不往下走；② root 一律放行；③ 按档。admit 没有任何绕过 `permits` 的 root 快速路径。
 - 原来要复验的操作一律改成 sudo 每次重验（= root 档）。
 
 ### 2.4 身份切换（P2 实现）
@@ -107,14 +107,14 @@
 - 每条密码哈希记 `pepper_id`（`account` = `SGX_ACCOUNT_PASSWORD_PEPPER`，`space` = `SGX_SPACE_PASSWORD_PEPPER`）；验证时**按这条记录的 `pepper_id` 取对应 pepper**，不猜、不两把轮流试；`pepper_id` 不认识或对应 pepper 缺失 → fail closed。
 - 登录成功且 `pepper_id = 'space'` 时，用账号 pepper 重算哈希，同一次写入把 `pepper_id` 改成 `account`。
 - 旧 space pepper 保留到**所有活跃用户都已迁完**（库里不再有 `pepper_id = 'space'` 的活跃用户）为止，**P4 才删**（先核代码与绑定）。（定稿 v5.5 §十取代：P4 连代码、绑定一并删，Gray 2026-11-11 17:25「pepper合一把」。）
-- 账号 Worker 需加绑 `SGX_SPACE_PASSWORD_PEPPER`（Secrets Store 绑定，只加绑定、不碰值）。P1 没有 v6 用户的密码验证（新会话没有签发入口，admit 只读），用不到这把 pepper，所以**绑定放在 P2**，随 `su` 验密一起加进 `workers/account/wrangler.toml`。（P2a 已加。）
+- 账号 Worker 需加绑 `SGX_SPACE_PASSWORD_PEPPER`（Secrets Store 绑定，只加绑定、不碰值）。P1 没有 v6 用户的密码验证（新会话没有签发入口，admit 只读），用不到这把 pepper，所以**绑定放在 P2**，随 `su` 验密一起加进 `space/workers/account/wrangler.toml`。（P2a 已加。）
 
 ### 2.13 P2a 实现要点（2026-11-11）
 
 - 入口：`POST /api/identity`（网关 public、转发给账号；每个 action 一档，救援白名单 = whoami / passwd / passkey-* / groups / exit / lock）。
 - 会话 cookie `sgx-session`：`Path=/; HttpOnly; Secure; SameSite=Lax`，只发给 styrigx.com 本主机（不写 Domain：子站都在同一主机路径下）。
 - `su <用户>` 只签普通用户；`issueSession` 代码级拒签 uid 0；`su root` 只压栈（≤ 1 小时）；`idle` 只弹 root 层；`sudo` 每次验自己的凭据、不压栈、不发票据，只能借 root 跑 useradd / userdel / usermod / passwd <名> / groups / who，`passwd` / `passkey` 一律 `root-creds`。
-- 数据按 uid：头像在 KV 按键前缀分（styrigx 键不变）；偏好 / 数字健康（v6 P4 随数字健康整套删除，定稿 v5.5 §四）/ 旧设备表的 uid 列在 `workers/account/migrations/0007_v6_uid_columns.sql`（2026-11-11 Gray 批准，部署 job 执行）；代码一律按 uid 读写。v6 的「设备」= 自己的 `account_sessions`。
+- 数据按 uid：头像在 KV 按键前缀分（styrigx 键不变）；偏好 / 数字健康（v6 P4 随数字健康整套删除，定稿 v5.5 §四）/ 旧设备表的 uid 列在 `space/workers/account/migrations/0007_v6_uid_columns.sql`（2026-11-11 Gray 批准，部署 job 执行）；代码一律按 uid 读写。v6 的「设备」= 自己的 `account_sessions`。
 - 审计加 root 改名片（`profile`）；批量 / 结构删除在奇趣 / 日刻接口 Worker，它们接上新会话（割接，§2.15）时写 `rm-bulk`。
 
 ### 2.14 P2c 对齐定稿 v5（2026-11-11）

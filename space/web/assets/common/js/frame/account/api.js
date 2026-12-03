@@ -2,7 +2,7 @@
  * @fileoverview 账号终端调后端的唯一地方（2026-11-08 账号 UI 改版；NAMING-V2 P2 起按入口拆开）。
  *
  * 面板代码只用这里导出的对象（按入口分：v6keys / devices / proxy），不直接写接口地址、action 名、请求字段。
- * 后端：POST /api/account/<入口> { action }（入口 = devices / proxy，见 workers/account/src/http/account/）、
+ * 后端：POST /api/account/<入口> { action }（入口 = devices / proxy，见 space/workers/account/src/http/account/）、
  * POST /api/identity passkey-*（自己的通行密钥）。v6 P4 起旧账号会话的入口（session / reauth / reset / keys、GET /api/account 状态）删除。
  *
  * 每个调用都回 Promise<{ s: number, j: any }>（同 auth/post-json.js postJSON；网络失败 reject）。

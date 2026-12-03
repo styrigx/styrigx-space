@@ -6,7 +6,7 @@
    - 筛选 chips：格式 EPUB / PDF；有 book-use 才有阅读状态（未读 / 在读 / 已读）；
    - 最近阅读条（book-use，有进度的前 5 本）/ 最近添加条（访客，公开书 ≥ 8 本才有）；书架网格；空书架提示（能管理的多一条去上传）；
    - 详情弹层 #bo-detail：封面、信息、进度；开始 / 继续阅读；能管理的多出公开、放进书单、换封面、改书名作者、删除（二次确认 #bo-confirm）。
-   数据全走 /book/api/*（styrigx-atlas，workers/atlas/src/book/）；访客只看得到公开书。 */}}
+   数据全走 /book/api/*（styrigx-atlas，space/workers/atlas/src/book/）；访客只看得到公开书。 */}}
 <main id="bo-main" class="bo-main bo-shelf" data-bo-read="{{ (site.GetPage "/book/read").RelPermalink }}" data-bo-admin="{{ (site.GetPage "/book/admin").RelPermalink }}" data-bo-vendor="{{ "book/vendor/" | relURL }}">
   {{ partial "common/frame/page-head.html" (dict "cmd" "ls -lt book/" "title" $tr.site.name "desc" .Description "path" .File.Path) }}
   <nav class="sgx-ctab" aria-label="{{ $tr.shelf.tabs }}">

@@ -14,7 +14,7 @@
  * data-sgx-profile-attr="alt" 改属性；"href" 写成 mailto:<邮箱>。这些元素同时是个人信息类（translate="no" data-sgx-personal，partials/common/tr-personal.html）。
  * 品牌 Styrigx（字标、站名、og:site_name 等）不是昵称，不标、不读这里。
  *
- * 字段表 PROFILE_FIELDS 与账号 Worker workers/account/src/lib/profile.js 同名同序同长度（tests/workers/account/profile.test.mjs 核对）；
+ * 字段表 PROFILE_FIELDS 与账号 Worker space/workers/account/src/lib/profile.js 同名同序同长度（tests/workers/account/profile.test.mjs 核对）；
  * 以后加字段：两边各加一行 + profile.yaml 默认值 + 资料页一行（layouts/_default/account-profile.html 的行表）。
  */
 import { get as sget, set as sset } from './storage.js';

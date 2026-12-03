@@ -1,4 +1,4 @@
-// 奇趣（workers/atlas/src/curio，2026-11-14 合并进 atlas）的音乐接口（/music/api/*；handler 在 src/music/api/）：
+// 奇趣（space/workers/atlas/src/curio，2026-11-14 合并进 atlas）的音乐接口（/music/api/*；handler 在 src/music/api/）：
 // （原名 curio-movies-music.test.mjs：奇趣重组 PR 3 删掉了电影 /curio/api/movies，电影的用例随之删除，文件改名。）
 // - 私人音乐三层（v5 S3）：歌单 / 封面公开（只有元数据，没有任何音频地址）；听（签令牌、取音频）要 v6 music-use 组；
 //   上传 / 管理要 v6 music-manage（没有身份 401、档不够 403 forbidden）；
@@ -16,7 +16,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { whoAuth } from '../_v6who.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-const W = REPO + '/workers/atlas/src/curio';
+const W = REPO + '/space/workers/atlas/src/curio';
 const worker = (await import(W + '/app.js')).default;
 const MU = await import(W + '/api/_music.js');
 const SI = await import(W + '/search-index.js');
@@ -1265,7 +1265,7 @@ test('6.5b 合并歌手：png 头像搬过去还是 .png、contentType 不变', 
 });
 
 test('M4 权限走真路由表：artist.edit = music-manage；artist.merge / artist.del = root（同 album.del，一次性票的 action 绑 body 里的 op）', async () => {
-  const RA = await import(REPO + '/workers/account/src/access/route-access.js');
+  const RA = await import(REPO + '/space/workers/account/src/access/route-access.js');
   assert.equal(RA.levelOf('POST', '/music/api/music', { action: 'artist.edit' }), 'music-manage');
   assert.equal(RA.levelOf('POST', '/music/api/music', { action: 'artist.merge' }), 'root');
   assert.equal(RA.levelOf('POST', '/music/api/music', { action: 'artist.del' }), 'root');
@@ -1328,7 +1328,7 @@ test('music 搬家第 4 步：旧 /curio/api/music* 删掉、不留别名——7
   assert.equal((await (await call(e, '/music/api/music', { who: 'owner' })).json()).albums.length, 1);
   /* 奇趣路由表、账号路由表里都没有旧路径了 */
   const CR = await import(W + '/routes.js');
-  const RA = await import(REPO + '/workers/account/src/access/route-access.js');
+  const RA = await import(REPO + '/space/workers/account/src/access/route-access.js');
   for (const r of CR.ROUTE_ACCESS) assert.doesNotMatch(r.path, /^\/api\/music/, r.path);
   assert.equal(RA.ROUTE_ACCESS.filter((r) => r.path.startsWith('/curio/api/music')).length, 0);
 });

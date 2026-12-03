@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { serviceCall } from './_auth.mjs';
 import { makeAccountD1 } from './_d1.mjs';
 
-const SRC = new URL('../../../workers/account/src/', import.meta.url).pathname;
+const SRC = new URL('../../../space/workers/account/src/', import.meta.url).pathname;
 const { _resetSecretCache } = await import(SRC + 'secrets.js');
 const { makePasswordRecord } = await import(SRC + 'identity/password.js');
 const ORIGIN = 'https://styrigx.com';

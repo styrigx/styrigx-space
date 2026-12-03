@@ -1,5 +1,5 @@
 /**
- * 鉴权 Worker（workers/janus）：
+ * 鉴权 Worker（space/workers/janus）：
  * - 路由表与 src/api/ 文件一一对应（新增接口忘了登记 → CI 红）
  * - 方法挑选、尾斜杠与 Pages 一致
  * - Secrets Store 绑定换成字符串；取值失败留空且不缓存
@@ -18,11 +18,11 @@ import { authD1For } from '../_harness.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(__dirname, '../../..');
-const worker = (await import(REPO + '/workers/janus/src/handler.js')).default;
-const { routeKey, pickHandler } = await import(REPO + '/workers/janus/src/router.js');
-const { API_ROUTES } = await import(REPO + '/workers/janus/src/router.js');
-const pagesMw = await import(REPO + '/workers/janus/src/gate.js');
-const htmlKernel = await import(REPO + '/workers/janus/src/gate.js');
+const worker = (await import(REPO + '/space/workers/janus/src/handler.js')).default;
+const { routeKey, pickHandler } = await import(REPO + '/space/workers/janus/src/router.js');
+const { API_ROUTES } = await import(REPO + '/space/workers/janus/src/router.js');
+const pagesMw = await import(REPO + '/space/workers/janus/src/gate.js');
+const htmlKernel = await import(REPO + '/space/workers/janus/src/gate.js');
 
 function makeKv() {
   const m = new Map();
@@ -42,7 +42,7 @@ function baseEnv() {
 const CTX = { waitUntil() {} };
 
 test('路由表与 src/api/*.js 一一对应（v6 P4：/api/share 与进站 / 锁屏接口随分享短链、进站签发删除）', () => {
-  const files = readdirSync(REPO + '/workers/janus/src/http').filter(f => f.endsWith('.js')).map(f => '/api/' + f.slice(0, -3)).sort();
+  const files = readdirSync(REPO + '/space/workers/janus/src/http').filter(f => f.endsWith('.js')).map(f => '/api/' + f.slice(0, -3)).sort();
   assert.deepEqual([...API_ROUTES.keys()].sort(), files);
   for (const gone of ['/api/share', '/api/space-auth', '/api/lock-now', '/api/lock-session-check', '/api/lock-password', '/api/lock-passkey', '/api/lock-reset', '/api/lock-reauth', '/api/lock-entry', '/api/lock-credentials', '/api/lock-all-devices']) {
     assert.ok(!files.includes(gone), gone);
@@ -50,12 +50,12 @@ test('路由表与 src/api/*.js 一一对应（v6 P4：/api/share 与进站 / �
 });
 
 test('wrangler.toml：不开 workers.dev、生产模式；v6 P4 起不绑任何 Secrets Store 值（SGX_SPACE_* 四个随进站签发删除）；账号钥匙不绑', () => {
-  const toml = readFileSync(REPO + '/workers/janus/wrangler.toml', 'utf8');
+  const toml = readFileSync(REPO + '/space/workers/janus/wrangler.toml', 'utf8');
   assert.match(toml, /^workers_dev = false$/m);
   assert.match(toml, /^SGX_ENV = "production"$/m);
   const live = toml.replace(/^\s*#.*$/gm, '');
   assert.doesNotMatch(live, /secrets_store_secrets|SGX_SPACE_/);
-  assert.equal(existsSync(REPO + '/workers/janus/src/secrets.js'), false, '没有私密值要解析');
+  assert.equal(existsSync(REPO + '/space/workers/janus/src/secrets.js'), false, '没有私密值要解析');
   assert.doesNotMatch(live, /SGX_LOCK_|SGX_PW_PEPPER|D1_LOCK_AUTH|SGX_SPACE_TEMPKEY_PEPPER/, '旧名不再绑定');
   /* 账号拆分 PR3：账号钥匙、账号根密钥只绑在账号 Worker；进站凭证后台改名为 SGX_SPACE_RECOVERY_KEY（旧名 SGX_ROOT_KEY 不再绑定） */
   const code = toml.split('\n').filter((l) => !l.trim().startsWith('#')).join('\n');
@@ -264,10 +264,10 @@ test('账号路径（/api/account、头像、云同步）不在网关路由表�
 
 test('仓库：根目录没有 functions/、migrations/、wrangler.toml（Pages 部署不会再带后端代码）', () => {
   for (const p of ['functions', 'migrations', 'wrangler.toml']) {
-    assert.equal(existsSync(REPO + '/' + p), false, p + ' 应该在 workers/janus/ 或 space/web/ 下');
+    assert.equal(existsSync(REPO + '/' + p), false, p + ' 应该在 space/workers/janus/ 或 space/web/ 下');
   }
-  assert.ok(existsSync(REPO + '/workers/janus/src/gate.js'));
-  assert.ok(existsSync(REPO + '/workers/janus/migrations'));
+  assert.ok(existsSync(REPO + '/space/workers/janus/src/gate.js'));
+  assert.ok(existsSync(REPO + '/space/workers/janus/migrations'));
 });
 
 test('space/web/wrangler.toml：Pages 生产没有变量和绑定，预览不连正式库', () => {
@@ -347,7 +347,7 @@ test('预览显式设 SGX_ENV=preview（网关缺 SGX_ENV 按生产处理，不�
 
 test('路由：旧账号地址（/account/、/account/security/ 与 /zh/）过网关（2026-11-08 起只剩 301 到首页 #acct=<层>，跳转也要先进门）', async () => {
   const { readRoutes, routeMatches } = await import(REPO + '/space/scripts/check/check-worker-routes.mjs');
-  const routes = readRoutes(readFileSync(path.join(REPO, 'workers/janus/wrangler.toml'), 'utf8'));
+  const routes = readRoutes(readFileSync(path.join(REPO, 'space/workers/janus/wrangler.toml'), 'utf8'));
   for (const p of ['/account/', '/account/security/', '/zh/account/security/']) {
     assert.ok(routes.some((r) => routeMatches(r, 'styrigx.com', p)), p + ' 应被路由覆盖');
   }

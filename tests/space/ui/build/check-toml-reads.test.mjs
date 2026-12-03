@@ -33,16 +33,16 @@ test('isRead / readNames：env.X、env?.X、env[\'X\']、解构、字符串常�
 
 test('run：读不到、没声明、白名单空理由与用不上都报', () => {
   const root = mkdtempSync(join(tmpdir(), 'tomlreads-'));
-  mkdirSync(join(root, 'workers/a/src'), { recursive: true });
-  writeFileSync(join(root, 'workers/a/wrangler.toml'), '[vars]\nUSED = "1"\nDEAD = "2"\n');
-  writeFileSync(join(root, 'workers/a/src/index.js'), '/* env.DEAD */\nexport default { fetch(r, env) { return env.USED + env.MISSING; } };\n');
+  mkdirSync(join(root, 'space/workers/a/src'), { recursive: true });
+  writeFileSync(join(root, 'space/workers/a/wrangler.toml'), '[vars]\nUSED = "1"\nDEAD = "2"\n');
+  writeFileSync(join(root, 'space/workers/a/src/index.js'), '/* env.DEAD */\nexport default { fetch(r, env) { return env.USED + env.MISSING; } };\n');
   const p = run(root, { unread: {}, undeclared: {} });
-  assert.ok(p.some((x) => x.startsWith('workers/a/wrangler.toml#DEAD') && x.includes('读不到')));
-  assert.ok(p.some((x) => x.startsWith('workers/a/wrangler.toml#MISSING') && x.includes('没声明')));
+  assert.ok(p.some((x) => x.startsWith('space/workers/a/wrangler.toml#DEAD') && x.includes('读不到')));
+  assert.ok(p.some((x) => x.startsWith('space/workers/a/wrangler.toml#MISSING') && x.includes('没声明')));
   assert.equal(p.length, 2, p.join('\n'));
-  const ok = run(root, { unread: { 'workers/a/wrangler.toml#DEAD': '平台侧' }, undeclared: { 'workers/a/wrangler.toml#MISSING': 'secret' } });
+  const ok = run(root, { unread: { 'space/workers/a/wrangler.toml#DEAD': '平台侧' }, undeclared: { 'space/workers/a/wrangler.toml#MISSING': 'secret' } });
   assert.deepEqual(ok, []);
-  const stale = run(root, { unread: { 'workers/a/wrangler.toml#DEAD': '平台侧', 'workers/a/wrangler.toml#GONE': 'x' }, undeclared: { 'workers/a/wrangler.toml#MISSING': '' } });
+  const stale = run(root, { unread: { 'space/workers/a/wrangler.toml#DEAD': '平台侧', 'space/workers/a/wrangler.toml#GONE': 'x' }, undeclared: { 'space/workers/a/wrangler.toml#MISSING': '' } });
   assert.ok(stale.some((x) => x.includes('#GONE') && x.includes('用不上')));
   assert.ok(stale.some((x) => x.includes('#MISSING') && x.includes('理由为空')));
 });

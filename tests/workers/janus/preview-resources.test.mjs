@@ -20,11 +20,11 @@ export const TEST_PREVIEW_NAME = 'styrigx-test-preview';
 export const TEST_PREVIEW_D1_ID = '43a59672-58f2-451c-8a4c-6067f93b2e0b';
 export const TEST_PREVIEW_KV_ID = 'afce172dc44841d289d7b64e01c81a01';
 
-/** 仓库里所有 wrangler.toml：space/web/ 和 workers/<名字>/ */
+/** 仓库里所有 wrangler.toml：space/web/ 和 space/workers/<名字>/ */
 function wranglerFiles() {
   const out = ['space/web/wrangler.toml'];
-  for (const d of readdirSync(REPO + 'workers', { withFileTypes: true })) {
-    if (d.isDirectory() && existsSync(REPO + 'workers/' + d.name + '/wrangler.toml')) out.push('workers/' + d.name + '/wrangler.toml');
+  for (const d of readdirSync(REPO + 'space/workers', { withFileTypes: true })) {
+    if (d.isDirectory() && existsSync(REPO + 'space/workers/' + d.name + '/wrangler.toml')) out.push('space/workers/' + d.name + '/wrangler.toml');
   }
   return out;
 }

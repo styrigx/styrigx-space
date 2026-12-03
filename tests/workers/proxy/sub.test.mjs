@@ -8,15 +8,15 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeProxyD1, ageIdentity, ageDecrypt, DB_KEY } from './_helpers.mjs';
 
-const app = (await import('../../../workers/proxy/src/handler.js')).default;
-const admin = await import('../../../workers/proxy/src/sub/admin.js');
-const { runRefresh } = await import('../../../workers/proxy/src/sub/pipeline.js');
-const { extractProxies } = await import('../../../workers/proxy/src/sub/parse.js');
-const { acquire } = await import('../../../workers/proxy/src/sub/lock.js');
-const { ProxyAdmin } = await import('../../../workers/proxy/src/rpc/proxy-admin.js');
-const { ProxyRefresher } = await import('../../../workers/proxy/src/rpc/proxy-refresher.js');
-const { open } = await import('../../../workers/proxy/src/lib/aes.js');
-const { importDbKey } = await import('../../../workers/proxy/src/lib/aes.js');
+const app = (await import('../../../space/workers/proxy/src/handler.js')).default;
+const admin = await import('../../../space/workers/proxy/src/sub/admin.js');
+const { runRefresh } = await import('../../../space/workers/proxy/src/sub/pipeline.js');
+const { extractProxies } = await import('../../../space/workers/proxy/src/sub/parse.js');
+const { acquire } = await import('../../../space/workers/proxy/src/sub/lock.js');
+const { ProxyAdmin } = await import('../../../space/workers/proxy/src/rpc/proxy-admin.js');
+const { ProxyRefresher } = await import('../../../space/workers/proxy/src/rpc/proxy-refresher.js');
+const { open } = await import('../../../space/workers/proxy/src/lib/aes.js');
+const { importDbKey } = await import('../../../space/workers/proxy/src/lib/aes.js');
 
 const BASE = 'https://proxy.styrigx.com';
 const AIRPORT = 'https://sub.example.com/api/v1/client/subscribe?token=SECRET123';
@@ -197,7 +197,7 @@ test('令牌（sub v3.1）：哈希 + 封存原文同一次写；sub show 随时
 test('令牌只有哈希（封存上线前生成的）：下载照常；状态 hash-only；sub show 回 token-unsealed，换新后可重印', async () => {
   await admin.setKey(env, id.recipient);
   const old = 'o'.repeat(43);
-  const { hashToken } = await import('../../../workers/proxy/src/lib/token.js');
+  const { hashToken } = await import('../../../space/workers/proxy/src/lib/token.js');
   env.D1_PROXY.raw.prepare("INSERT INTO meta (k, v) VALUES ('token_hash', ?)").run(await hashToken(old));
   await admin.upload(env, 'F', yamlOf(['X']));
   await runRefresh(env, { fetchFn });
@@ -376,7 +376,7 @@ test('绑了 SELF：每个源各走一次 ProxyRefresher 调用（各算各的 C
 });
 
 /* ---- v1.13 节点处理：sub map / sub fp / sub update ---- */
-const N = await import('../../../workers/proxy/src/sub/nodes.js');
+const N = await import('../../../space/workers/proxy/src/sub/nodes.js');
 
 test('nodes：丢弃 → 去旧图标（任何位置）→ 加国旗 → 指纹 → 重名 #n；短词整词匹配；文件源不走这里', () => {
   const rules = { drop: ['剩余'], flags: [{ word: 'us', flag: '🇺🇸' }, { word: '香港', flag: '🇭🇰' }], fp: 'safari' };

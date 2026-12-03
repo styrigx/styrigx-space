@@ -138,9 +138,9 @@ test('回滚下限：workerNameFromToml 只认顶层 name', () => {
 });
 
 test('回滚下限：floor 文件里网关、账号、status 的绑定名和 wrangler.toml 对得上（P4-2b：网关、status 要 AI_SERVICE）', () => {
-  const gwToml = readFileSync(path.join(REPO, 'workers/janus/wrangler.toml'), 'utf8');
-  const acToml = readFileSync(path.join(REPO, 'workers/account/wrangler.toml'), 'utf8');
-  const stToml = readFileSync(path.join(REPO, 'workers/status/wrangler.toml'), 'utf8');
+  const gwToml = readFileSync(path.join(REPO, 'space/workers/janus/wrangler.toml'), 'utf8');
+  const acToml = readFileSync(path.join(REPO, 'space/workers/account/wrangler.toml'), 'utf8');
+  const stToml = readFileSync(path.join(REPO, 'space/workers/status/wrangler.toml'), 'utf8');
   const gw = floorFor(workerNameFromToml(gwToml));
   const ac = floorFor(workerNameFromToml(acToml));
   const st = floorFor(workerNameFromToml(stToml));
@@ -291,13 +291,13 @@ test('GITHUB_OUTPUT：worker-snapshot 写 version=<id>', async () => {
 const wf = yaml.load(readFileSync(path.join(REPO, '.github/workflows/deploy.yml'), 'utf8'));
 const WORKER_JOBS = {
   /* P4-2b：search-index、chat 退役，ai 接过索引上传（2026-11-05 起环境 / token 为 STYRIGX_AI_DEPLOY） */
-  'deploy-ai-worker': { dir: 'workers/ai', secret: 'STYRIGX_AI_DEPLOY', internal: true },
-  'deploy-status-worker': { dir: 'workers/status', secret: 'STYRIGX_STATUS_DEPLOY', internal: true },
-  'deploy-proxy-worker': { dir: 'workers/proxy', secret: 'STYRIGX_PROXY_DEPLOY', internal: false },
-  'deploy-janus': { dir: 'workers/janus', secret: 'STYRIGX_SPACE_CORE_DEPLOY', internal: false },
-  'deploy-account-worker': { dir: 'workers/account', secret: 'STYRIGX_ACCOUNT_DEPLOY', internal: false },
+  'deploy-ai-worker': { dir: 'space/workers/ai', secret: 'STYRIGX_AI_DEPLOY', internal: true },
+  'deploy-status-worker': { dir: 'space/workers/status', secret: 'STYRIGX_STATUS_DEPLOY', internal: true },
+  'deploy-proxy-worker': { dir: 'space/workers/proxy', secret: 'STYRIGX_PROXY_DEPLOY', internal: false },
+  'deploy-janus': { dir: 'space/workers/janus', secret: 'STYRIGX_SPACE_CORE_DEPLOY', internal: false },
+  'deploy-account-worker': { dir: 'space/workers/account', secret: 'STYRIGX_ACCOUNT_DEPLOY', internal: false },
   /* 2026-11-14 Atlas 后端合并：原 deploy-curio-core / deploy-daymark-core 合成一个 job（GitHub 环境 / 环境密钥名字同 token） */
-  'deploy-atlas': { dir: 'workers/atlas', secret: 'STYRIGX_ATLAS_CORE_DEPLOY', internal: false },
+  'deploy-atlas': { dir: 'space/workers/atlas', secret: 'STYRIGX_ATLAS_CORE_DEPLOY', internal: false },
 };
 const isDeploy = (/** @type {any} */ st) => st.uses && String(st.uses).startsWith('cloudflare/wrangler-action') && /^deploy\b/.test(String(st.with && st.with.command));
 

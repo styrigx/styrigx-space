@@ -20,7 +20,7 @@ import { readFileSync } from 'node:fs';
 import { makeAccountD1 } from './_d1.mjs';
 
 const REPO = new URL('../../../', import.meta.url).pathname;
-const SRC = REPO + 'workers/account/src/';
+const SRC = REPO + 'space/workers/account/src/';
 const A = await import(SRC + 'alert/alert.js');
 const { AccountAlert } = await import(SRC + 'rpc/account-alert.js');
 const { serviceFetch } = await import(SRC + 'rpc/account-service.js');
@@ -210,7 +210,7 @@ test('接入：POST /api/identity 的救援与登录失败经 waitUntil 发提�
 });
 
 test('wrangler.toml：顶层一条 send_email EMAIL，收发地址锁死；预览不绑；index.js 导出 AccountAlert', () => {
-  const toml = readFileSync(REPO + 'workers/account/wrangler.toml', 'utf8');
+  const toml = readFileSync(REPO + 'space/workers/account/wrangler.toml', 'utf8');
   const code = toml.split('\n').map((l) => l.replace(/#.*$/, '')).join('\n');
   const [prod, preview] = code.split(/^\[env\.preview\]$/m);
   assert.match(prod, /\[\[send_email\]\]\nname = "EMAIL"\ndestination_address = "styrigx@gmail\.com"\nallowed_sender_addresses = \["alerts@styrigx\.com"\]/);

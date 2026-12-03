@@ -1,6 +1,6 @@
 -- 日刻空库种子：63 句 + 自建专题「尼采」「了不起的盖茨比」。
--- 用途：只给空库（本地开发 / 测试 / 重建）用，不要对线上库跑；不放 workers/atlas/migrations/（deploy.yml 会对线上库跑那个目录）。
--- 可重复执行：句子 / 专题按 id WHERE NOT EXISTS，专题成员 INSERT OR IGNORE；只增不删，没有 DELETE / UPDATE。结构要求：先跑 workers/atlas/migrations/ 全部迁移。
+-- 用途：只给空库（本地开发 / 测试 / 重建）用，不要对线上库跑；不放 space/workers/atlas/migrations/（deploy.yml 会对线上库跑那个目录）。
+-- 可重复执行：句子 / 专题按 id WHERE NOT EXISTS，专题成员 INSERT OR IGNORE；只增不删，没有 DELETE / UPDATE。结构要求：先跑 space/workers/atlas/migrations/ 全部迁移。
 --   npx wrangler d1 execute styrigx-atlas --local --file docs/ops/daymark-seed.sql
 
 INSERT INTO quotes (id, text, trans, author, source, source_type, tags, visibility, note, created_at, updated_at) SELECT 'bd16d4df3136', '我向你们教授超人。人是一种应当被超越的东西。为了超越人，你们做过什么？', 'I teach you the Superman. Man is something that is to be surpassed. What have ye done to surpass man?', '尼采', '《查拉图斯特拉如是说》·序言 3', 'book', '["超越","自我"]', 'public', '', 1792512063000, 1792512063000 WHERE NOT EXISTS (SELECT 1 FROM quotes WHERE text = '我向你们教授超人。人是一种应当被超越的东西。为了超越人，你们做过什么？' OR id = 'bd16d4df3136');

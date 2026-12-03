@@ -82,7 +82,7 @@ jobs:
         run: |
           pattern="$(node -e "process.stdout.write(require('./space/scripts/check/retired-names.json').legacy.join('|'))")"
           test -n "$pattern"
-          if grep -rnE "$pattern" --include="*.js" --include="*.mjs" --include="*.cjs" --include="*.html" workers/ space/scripts/ space/web/assets/ space/web/layouts/; then
+          if grep -rnE "$pattern" --include="*.js" --include="*.mjs" --include="*.cjs" --include="*.html" space/workers/ space/scripts/ space/web/assets/ space/web/layouts/; then
             echo "::error::legacy secret / variable name found (see above)"
             exit 1
           fi
@@ -102,12 +102,12 @@ jobs:
         run: node space/scripts/build/build-css.cjs --minify
 
       - name: Space core Worker bundle check (styrigx-janus, dry-run)
-        # 主站后端代码全在 workers/janus/src/（进站 v3 L2 起含分享链接）；只打包不部署，import 断了 CI 就红
-        working-directory: workers/janus
+        # 主站后端代码全在 space/workers/janus/src/（进站 v3 L2 起含分享链接）；只打包不部署，import 断了 CI 就红
+        working-directory: space/workers/janus
         run: npx --yes "wrangler@$WRANGLER_VERSION" deploy --dry-run --outdir /tmp/styrigx-janus-dist
 
       - name: Account Worker bundle check (styrigx-account, dry-run)
-        working-directory: workers/account
+        working-directory: space/workers/account
         run: npx --yes "wrangler@$WRANGLER_VERSION" deploy --dry-run --outdir /tmp/styrigx-account-dist
 
       - name: Preview combined entry bundle check (tests/space/e2e/helpers/preview-worker.js, dry-run)
@@ -120,20 +120,20 @@ jobs:
           grep -q "sgx-session" /tmp/preview-worker-dist/preview-worker.js
 
       - name: AI Worker bundle check (styrigx-ai, dry-run)
-        working-directory: workers/ai
+        working-directory: space/workers/ai
         run: npx --yes "wrangler@$WRANGLER_VERSION" deploy --dry-run --outdir /tmp/styrigx-ai-dist
 
       - name: Status Worker bundle check (styrigx-status, dry-run)
-        working-directory: workers/status
+        working-directory: space/workers/status
         run: npx --yes "wrangler@$WRANGLER_VERSION" deploy --dry-run --outdir /tmp/styrigx-status-dist
 
       - name: Proxy rules Worker bundle check (styrigx-proxy, dry-run)
-        working-directory: workers/proxy
+        working-directory: space/workers/proxy
         run: npx --yes "wrangler@$WRANGLER_VERSION" deploy --dry-run --outdir /tmp/styrigx-proxy-dist
 
       - name: Atlas Worker bundle check (styrigx-atlas, dry-run)
         # Atlas 后端合并（2026-11-14）：奇趣 + 日刻合成一个 Worker；这里只打包核对（dry-run 不连 Cloudflare），部署见 deploy-atlas
-        working-directory: workers/atlas
+        working-directory: space/workers/atlas
         run: npx --yes "wrangler@$WRANGLER_VERSION" deploy --dry-run --outdir /tmp/styrigx-atlas-dist
 
       - name: Shared shell derived files in sync (palette-roles / input.css @frame / frame/nav-source)
@@ -152,7 +152,7 @@ jobs:
 
       - name: Layer boundary check (SGX 3.0 分层规范)
         # 前端依赖方向与落点见 space/README.md「约定」「检查」（规则 1–9、23–28）；Worker 规则见 docs/architecture/overview.md §7；
-        # Worker 之间：每个 Worker 只 import 自己目录下的文件，没有 workers/shared；网关不许出现账号鉴权标识；账号 Worker 不许有路由（规则 14–17）；Worker 骨架防回退（规则 18–21，见 workers/README.md）；
+        # Worker 之间：每个 Worker 只 import 自己目录下的文件，没有 space/workers/shared；网关不许出现账号鉴权标识；账号 Worker 不许有路由（规则 14–17）；Worker 骨架防回退（规则 18–21，见 space/workers/README.md）；
         # 相对 import 解析不到文件也算失败；前端禁止 sgx-space-session（cookie 名）/sgx-lock-shown；禁止用 storage 存解锁状态
         run: node space/scripts/check/check-layers.mjs
 
@@ -184,7 +184,7 @@ jobs:
       - name: 前端技术名词检查（生产构建的 HTML 里不许出现后端变量名）
         # 用户可见文案不得出现后端变量名（名单在 space/scripts/check/retired-names.json 的 html：OWNER_KEY / SESSION_SECRET / SGX_ROOT_KEY /
         # SGX_SPACE_RECOVERY_KEY / SGX_ACCOUNT_ROOT_KEY / SGX_ACCOUNT_RECOVERY_KEY / SGX_ACCOUNT_PASSWORD_PEPPER / SGX_SPACE_PASSWORD_PEPPER / TURNSTILE_SECRET）；
-        # 后端变量名只许出现在 workers/ 与注释里，不许进 space/web/public/ HTML。
+        # 后端变量名只许出现在 space/workers/ 与注释里，不许进 space/web/public/ HTML。
         # 2026-11 合站：只查主站页面（子站 /blog/ /curio/ /daymark/ /music/ 不在范围里，同合站前；博客白皮书正文会如实写这些名字）
         run: |
           pattern="$(node -e "process.stdout.write(require('./space/scripts/check/retired-names.json').html.join('|'))")"
@@ -590,7 +590,7 @@ jobs:
     # 定规一：缺省或 real 时 PR 与 main 一律走测试空间的真实预览，共用一个别名和一个库，必须串行排队（同一队、不取消）。
     # 定规二：模拟器只许人手动把变量改成 emulator 才走；真实预览任何一步失败都让 job 红，绝不自动回退到模拟器报绿。
     # - emulator（手动）：本地模拟器 tests/space/e2e/helpers/preview-emulator.cjs——同一个组合入口 tests/space/e2e/helpers/preview-worker.js
-    #   （网关 workers/janus/src/handler.js + 账号 Worker 命名入口的实现，账号拆分 PR3；SGX_ENV=preview），
+    #   （网关 space/workers/janus/src/handler.js + 账号 Worker 命名入口的实现，账号拆分 PR3；SGX_ENV=preview），
     #   D1 是 node:sqlite 内存库（网关 2026-10-27 起不绑 KV）、Cloudflare D1 / KV REST 也由它在本机模拟；env.ASSETS 读本步骤构建的 space/web/public。
     #   不用任何 Cloudflare secret、不部署预览、不清预览 D1 / 不跑 D1 迁移。
     # - real（缺省）：PR（同仓库分支）、push 到 main、workflow_dispatch 都走真实预览 passkey-e2e.styrigx-space-test.pages.dev + 预览 D1
@@ -633,7 +633,7 @@ jobs:
         #   space/web/content/*.md 只改 title / linkTitle / description / summary / keywords（这里的页面只有 front matter，
         #   url / layout 决定路由，E2E 正好走这些页面，改了就照跑；新增页面也照跑）。
         # 照跑名单优先于上面的跳过规则：.github/**（workflow 本身）、package.json、package-lock.json、space/web/shared/**、
-        #   space/web/assets/common/js/**（含 shell/）、网关内核 workers/janus/src/admit/**、limit/**、forward.js、csp-report.js、d1-state.js、lib/**（原 core/**、_kernel/**）。删除、类型变化也一律照跑。
+        #   space/web/assets/common/js/**（含 shell/）、网关内核 space/workers/janus/src/admit/**、limit/**、forward.js、csp-report.js、d1-state.js、lib/**（原 core/**、_kernel/**）。删除、类型变化也一律照跑。
         # PR 比 base...head（合并基点起 PR 自己的改动）；push 直接比 before 和 after 两棵树（快进时等同 before...after，
         # 强推时把被覆盖掉的改动也算进来）；before 全零（新分支）、workflow_dispatch、拿不到 SHA、fetch / diff 出错、空 diff 都照跑。
         # 本步意外报错也不拦：continue-on-error，拿不到 docs_only=true 就照跑。
@@ -683,7 +683,7 @@ jobs:
             n=$((n + 1))
             case "$f" in
               # 照跑名单优先于下面的跳过规则（workflow 自身、依赖、共享外壳、前端 JS、网关内核 src/admit/、limit/、forward.js、csp-report.js、d1-state.js、lib/）
-              .github/* | package.json | package-lock.json | space/web/shared/* | space/web/assets/common/js/* | workers/janus/src/admit/* | workers/janus/src/limit/* | workers/janus/src/forward.js | workers/janus/src/csp-report.js | workers/janus/src/d1-state.js | workers/janus/src/lib/*)
+              .github/* | package.json | package-lock.json | space/web/shared/* | space/web/assets/common/js/* | space/workers/janus/src/admit/* | space/workers/janus/src/limit/* | space/workers/janus/src/forward.js | space/workers/janus/src/csp-report.js | space/workers/janus/src/d1-state.js | space/workers/janus/src/lib/*)
                 verdict false "$f: always run" ;;
             esac
             [ "$st" = M ] || [ "$st" = A ] || verdict false "$st $f (deleted / type change): run"
@@ -911,15 +911,15 @@ jobs:
       - name: Apply D1 migrations to preview
         if: steps.gate.outputs.run == 'true' && env.PASSKEY_E2E_REAL == 'true'
         # 部署 preview 前对测试专用库 styrigx-test-preview 跑迁移（--env preview），绝不碰 production；失败要让 CI 红。
-        # 2026-10-29 起所有 Worker 的预览共用这一个库：站点核心（space/web/wrangler.toml [env.preview]：D1_JANUS 迁移目录 workers/janus/migrations，
-        # 进站 v3 L2b 起进站 + 分享链接一份基线 0001_baseline.sql）、账号 Worker（workers/account [env.preview]）两套迁移都在这里跑。
+        # 2026-10-29 起所有 Worker 的预览共用这一个库：站点核心（space/web/wrangler.toml [env.preview]：D1_JANUS 迁移目录 space/workers/janus/migrations，
+        # 进站 v3 L2b 起进站 + 分享链接一份基线 0001_baseline.sql）、账号 Worker（space/workers/account [env.preview]）两套迁移都在这里跑。
         # 表名互不重叠；迁移记录表分开：站点核心 d1_migrations_core（同正式），账号 d1_migrations_account。
         # 基线全部 IF NOT EXISTS：预览库里旧迁移（记录在 d1_migrations / d1_migrations_share，只留史）建好的表遇到它是空操作。
         # 库是空的也没关系：第一次运行两套迁移全部应用，之后只补新的。跑完列一次两张记录表。
         working-directory: space/web
         run: |
           npx --yes "wrangler@$WRANGLER_VERSION" d1 migrations apply styrigx-test-preview --remote --env preview
-          (cd ../../workers/account && npx --yes "wrangler@$WRANGLER_VERSION" d1 migrations apply styrigx-test-preview --remote --env preview)
+          (cd ../workers/account && npx --yes "wrangler@$WRANGLER_VERSION" d1 migrations apply styrigx-test-preview --remote --env preview)
           npx --yes "wrangler@$WRANGLER_VERSION" d1 execute styrigx-test-preview --remote --env preview --command "SELECT 'janus' AS worker, name, applied_at FROM d1_migrations_core UNION ALL SELECT 'account', name, applied_at FROM d1_migrations_account ORDER BY 1, 2"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.STYRIGX_TEST_CI_DEPLOY }}
@@ -1207,10 +1207,10 @@ jobs:
         run: node space/scripts/deploy/deploy-rollback.mjs pages-rollback --project styrigx-space --to "$PREVIOUS"
 
   deploy-status-worker:
-    # 站点监测 styrigx-status（workers/status）：先于网关部署（网关的服务绑定 STATUS 指向它，它不在就部署不了）。
+    # 站点监测 styrigx-status（space/workers/status）：先于网关部署（网关的服务绑定 STATUS 指向它，它不在就部署不了）。
     # 没有公开地址（workers_dev=false、没有路由），Cron 每分钟检查一轮；数据只能从网关 /api/status 进。
     # 先把 D1 的表结构迁到最新（migrations/，已迁过的跳过），再部署。进站 v3 L2b 起库是自己的 styrigx-status（之前和网关共用 styrigx-space-gateway），
-    # 表带 status_ 前缀、迁移记录表 d1_migrations_status（workers/status/wrangler.toml）。
+    # 表带 status_ 前缀、迁移记录表 d1_migrations_status（space/workers/status/wrangler.toml）。
     # token：Cloudflare 上 styrigx-status-deploy = GitHub 环境 STYRIGX_STATUS_DEPLOY 里的同名密钥，
     # 权限 Workers Scripts 编辑 + D1 编辑 + Account Settings 读取 + Secrets Store 编辑（PR3 起有 Secrets Store 绑定
     # SGX_CF_USAGE_TOKEN，部署必须 Edit，Read 报 10021，同鉴权网关）；环境只允许 main。
@@ -1241,7 +1241,7 @@ jobs:
         with:
           apiToken: ${{ secrets.STYRIGX_STATUS_DEPLOY }}
           accountId: ${{ secrets.CLOUDFLARE_STYRIGX_ACCOUNT_ID }}
-          workingDirectory: workers/status
+          workingDirectory: space/workers/status
           wranglerVersion: ${{ env.WRANGLER_VERSION }}
           command: d1 migrations apply styrigx-status --remote
 
@@ -1250,7 +1250,7 @@ jobs:
         # 只打 warning、不拦部署：空 = 这次失败不自动回滚。token 同部署那一步（读部署状态只要 Workers Scripts，已有）
         id: live
         continue-on-error: true
-        working-directory: workers/status
+        working-directory: space/workers/status
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.STYRIGX_STATUS_DEPLOY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_STYRIGX_ACCOUNT_ID }}
@@ -1261,14 +1261,14 @@ jobs:
         with:
           apiToken: ${{ secrets.STYRIGX_STATUS_DEPLOY }}
           accountId: ${{ secrets.CLOUDFLARE_STYRIGX_ACCOUNT_ID }}
-          workingDirectory: workers/status
+          workingDirectory: space/workers/status
           wranglerVersion: ${{ env.WRANGLER_VERSION }}
           command: deploy
 
       - name: Post-deploy check (no public address, so check the live version)
         # 这个 Worker 没有公开地址、冒烟打不到（只能经网关 + 会话进）：核对线上确实换成了一个吃 100% 流量的新版本。
         # 代码能不能起来由 Cloudflare 上传时校验（启动就抛错的脚本上传会被拒）
-        working-directory: workers/status
+        working-directory: space/workers/status
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.STYRIGX_STATUS_DEPLOY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_STYRIGX_ACCOUNT_ID }}
@@ -1292,7 +1292,7 @@ jobs:
         # 前面任何一步失败且记到了部署前版本：线上已经不是那个版本就 wrangler rollback 回去并核对；线上没变（上传阶段就失败）什么都不做。
         # 只换代码版本：D1 迁移、KV 数据、Secrets Store、路由不回滚。job 照样红，后面依赖它的 job 不部署
         if: failure() && steps.live.outputs.version != ''
-        working-directory: workers/status
+        working-directory: space/workers/status
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.STYRIGX_STATUS_DEPLOY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_STYRIGX_ACCOUNT_ID }}
@@ -1300,7 +1300,7 @@ jobs:
         run: node "$GITHUB_WORKSPACE/space/scripts/deploy/deploy-rollback.mjs" worker-rollback --to "$PREVIOUS"
 
   deploy-ai-worker:
-    # 站内对话助手 styrigx-ai（workers/ai，P4-1）：先于网关部署（网关的服务绑定 AI_SERVICE 指向它，它不在就部署不了）。
+    # 站内对话助手 styrigx-ai（space/workers/ai，P4-1）：先于网关部署（网关的服务绑定 AI_SERVICE 指向它，它不在就部署不了）。
     # 没有公开地址（workers_dev=false、preview_urls=false、没有路由），只能从网关 /api/ai 进。运行时只读 KV styrigx-search（2026-12-02 命名稿二 0a 由旧名原地改名，ID 不变；索引 + 模型登记 ai:models）。
     # P4-2：search-index 退役，部署后把主站索引 site:space、博客索引 site:blog 写进同一个 KV（原 deploy-search-worker 的两步搬来）。
     # P4-2：外部模型钥匙 SGX_CHAT_API_KEY 的 Secrets Store 绑定（复用原 styrigx-chat 那把）；绑定失败退一步部署不带钥匙的版本（同原 deploy-chat-worker）。
@@ -1352,7 +1352,7 @@ jobs:
         # 只打 warning、不拦部署：空 = 这次失败不自动回滚
         id: live
         continue-on-error: true
-        working-directory: workers/ai
+        working-directory: space/workers/ai
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.STYRIGX_AI_DEPLOY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_STYRIGX_ACCOUNT_ID }}
@@ -1370,7 +1370,7 @@ jobs:
         with:
           apiToken: ${{ secrets.STYRIGX_AI_DEPLOY }}
           accountId: ${{ secrets.CLOUDFLARE_STYRIGX_ACCOUNT_ID }}
-          workingDirectory: workers/ai
+          workingDirectory: space/workers/ai
           wranglerVersion: ${{ env.WRANGLER_VERSION }}
           command: deploy
 
@@ -1378,7 +1378,7 @@ jobs:
         # P4-2：外部模型钥匙 SGX_CHAT_API_KEY 的 Secrets Store 绑定（同原 styrigx-chat 的退路）：带钥匙绑定部署失败
         # （密钥不在 / token 绑不了）→ 去掉钥匙绑定再部署一次；自营模型照常，选中外部模型回 503 no_key
         if: steps.deploy_ai.outcome == 'failure'
-        working-directory: workers/ai
+        working-directory: space/workers/ai
         run: |
           echo "::warning::styrigx-ai deploy failed (SGX_CHAT_API_KEY binding?); deploying without the key binding, external models will answer 503 no_key"
           sed '/^\[\[secrets_store_secrets\]\]/,$d' wrangler.toml > wrangler.nokey.toml
@@ -1392,13 +1392,13 @@ jobs:
         with:
           apiToken: ${{ secrets.STYRIGX_AI_DEPLOY }}
           accountId: ${{ secrets.CLOUDFLARE_STYRIGX_ACCOUNT_ID }}
-          workingDirectory: workers/ai
+          workingDirectory: space/workers/ai
           wranglerVersion: ${{ env.WRANGLER_VERSION }}
           command: deploy --config wrangler.nokey.toml
 
       - name: Post-deploy check (no public address, so check the live version)
         # 没有公开地址、冒烟打不到（只能经网关 + 会话进）：核对线上确实换成了一个吃 100% 流量的新版本
-        working-directory: workers/ai
+        working-directory: space/workers/ai
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.STYRIGX_AI_DEPLOY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_STYRIGX_ACCOUNT_ID }}
@@ -1411,7 +1411,7 @@ jobs:
         with:
           apiToken: ${{ secrets.STYRIGX_AI_DEPLOY }}
           accountId: ${{ secrets.CLOUDFLARE_STYRIGX_ACCOUNT_ID }}
-          workingDirectory: workers/ai
+          workingDirectory: space/workers/ai
           wranglerVersion: ${{ env.WRANGLER_VERSION }}
           command: kv key put site:space --path=${{ runner.temp }}/search-space.json --binding=KV_SEARCH_INDEX --remote
 
@@ -1422,7 +1422,7 @@ jobs:
         with:
           apiToken: ${{ secrets.STYRIGX_AI_DEPLOY }}
           accountId: ${{ secrets.CLOUDFLARE_STYRIGX_ACCOUNT_ID }}
-          workingDirectory: workers/ai
+          workingDirectory: space/workers/ai
           wranglerVersion: ${{ env.WRANGLER_VERSION }}
           command: kv key put site:blog --path=${{ runner.temp }}/search-blog.json --binding=KV_SEARCH_INDEX --remote
 
@@ -1430,7 +1430,7 @@ jobs:
         # 前面任何一步失败且记到了部署前版本：线上已经不是那个版本就 wrangler rollback 回去并核对；线上没变什么都不做。
         # job 照样红，后面依赖它的 job（网关）不部署
         if: failure() && steps.live.outputs.version != ''
-        working-directory: workers/ai
+        working-directory: space/workers/ai
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.STYRIGX_AI_DEPLOY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_STYRIGX_ACCOUNT_ID }}
@@ -1457,7 +1457,7 @@ jobs:
 
       - name: Roll back AI Worker (health gate failed)
         # 只换代码版本；KV 里的索引（site:space / site:blog）是这次上传的，不回滚（同 job 内回滚）
-        working-directory: workers/ai
+        working-directory: space/workers/ai
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.STYRIGX_AI_DEPLOY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_STYRIGX_ACCOUNT_ID }}
@@ -1465,7 +1465,7 @@ jobs:
         run: node "$GITHUB_WORKSPACE/space/scripts/deploy/deploy-rollback.mjs" worker-rollback --to "$PREVIOUS"
 
   deploy-proxy-worker:
-    # 规则集反代 + 代理订阅 styrigx-proxy（workers/proxy）：独立部署，不等也不挡网关和 Pages。
+    # 规则集反代 + 代理订阅 styrigx-proxy（space/workers/proxy）：独立部署，不等也不挡网关和 Pages。
     # 公开地址只有自定义域名 proxy.styrigx.com（wrangler.toml 的 routes，custom_domain）。
     # token：Cloudflare 上 styrigx-proxy-deploy = GitHub 环境 STYRIGX_PROXY_DEPLOY 里的同名密钥，
     # 权限 Workers Scripts 编辑 + D1 编辑（styrigx-proxy 迁移）+ Secrets Store 编辑（SGX_PROXY_DB_KEY 绑定）+ styrigx.com 的 Workers Routes 编辑；环境只允许 main。
@@ -1494,7 +1494,7 @@ jobs:
         with:
           apiToken: ${{ secrets.STYRIGX_PROXY_DEPLOY }}
           accountId: ${{ secrets.CLOUDFLARE_STYRIGX_ACCOUNT_ID }}
-          workingDirectory: workers/proxy
+          workingDirectory: space/workers/proxy
           wranglerVersion: ${{ env.WRANGLER_VERSION }}
           command: d1 migrations apply styrigx-proxy --remote
 
@@ -1503,7 +1503,7 @@ jobs:
         # 只打 warning、不拦部署：空 = 这次失败不自动回滚。token 同部署那一步（读部署状态只要 Workers Scripts，已有）
         id: live
         continue-on-error: true
-        working-directory: workers/proxy
+        working-directory: space/workers/proxy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.STYRIGX_PROXY_DEPLOY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_STYRIGX_ACCOUNT_ID }}
@@ -1514,7 +1514,7 @@ jobs:
         with:
           apiToken: ${{ secrets.STYRIGX_PROXY_DEPLOY }}
           accountId: ${{ secrets.CLOUDFLARE_STYRIGX_ACCOUNT_ID }}
-          workingDirectory: workers/proxy
+          workingDirectory: space/workers/proxy
           wranglerVersion: ${{ env.WRANGLER_VERSION }}
           command: deploy
 
@@ -1553,7 +1553,7 @@ jobs:
         # 前面任何一步失败且记到了部署前版本：线上已经不是那个版本就 wrangler rollback 回去并核对；线上没变（上传阶段就失败）什么都不做。
         # 只换代码版本：D1 迁移、KV 数据、Secrets Store、路由不回滚。job 照样红，后面依赖它的 job 不部署
         if: failure() && steps.live.outputs.version != ''
-        working-directory: workers/proxy
+        working-directory: space/workers/proxy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.STYRIGX_PROXY_DEPLOY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_STYRIGX_ACCOUNT_ID }}
@@ -1561,8 +1561,8 @@ jobs:
         run: node "$GITHUB_WORKSPACE/space/scripts/deploy/deploy-rollback.mjs" worker-rollback --to "$PREVIOUS"
 
   deploy-atlas:
-    # 内容层接口 Worker styrigx-atlas（workers/atlas；2026-11-14 Atlas 后端合并：原 deploy-curio-core / deploy-daymark-core 两个 job 合成本 job）。
-    # 奇趣 + 日刻 + 音乐一个 Worker、一个 D1、一个 R2；路由见 workers/atlas/wrangler.toml：styrigx.com/curio/api/*、styrigx.com/daymark/api/*、
+    # 内容层接口 Worker styrigx-atlas（space/workers/atlas；2026-11-14 Atlas 后端合并：原 deploy-curio-core / deploy-daymark-core 两个 job 合成本 job）。
+    # 奇趣 + 日刻 + 音乐一个 Worker、一个 D1、一个 R2；路由见 space/workers/atlas/wrangler.toml：styrigx.com/curio/api/*、styrigx.com/daymark/api/*、
     # styrigx.com/music/api/*（music 搬家第 2 步加；第 4 步删掉旧 /curio/api/music*，旧地址落在 /curio/api/* 上回 401），
     # styrigx.com/games/api/*（奇趣重组设计稿 v1.0 第三节 PR 1；CF 上这条路由第一次由本 job 建，部署要 Gray 单独批；PR 3 删掉旧 /curio/api/items、movies、photo，同样落在 /curio/api/* 上回 401），
     # 比网关的整站通配更具体；workers_dev=false、preview_urls=false。不持任何钥匙：v6 会话经站点核心 JanusVerifier.admit() 问账号 Worker（服务绑定 JANUS）。
@@ -1592,7 +1592,7 @@ jobs:
         with:
           apiToken: ${{ secrets.STYRIGX_ATLAS_CORE_DEPLOY }}
           accountId: ${{ secrets.CLOUDFLARE_STYRIGX_ACCOUNT_ID }}
-          workingDirectory: workers/atlas
+          workingDirectory: space/workers/atlas
           wranglerVersion: ${{ env.WRANGLER_VERSION }}
           command: d1 migrations apply styrigx-atlas --remote
 
@@ -1600,7 +1600,7 @@ jobs:
         # 部署前记下线上 100% 流量的版本（space/scripts/deploy/deploy-rollback.mjs）。记录失败 → 空，只打 warning、不拦部署：空 = 这次失败不自动回滚
         id: live
         continue-on-error: true
-        working-directory: workers/atlas
+        working-directory: space/workers/atlas
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.STYRIGX_ATLAS_CORE_DEPLOY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_STYRIGX_ACCOUNT_ID }}
@@ -1612,12 +1612,12 @@ jobs:
         with:
           apiToken: ${{ secrets.STYRIGX_ATLAS_CORE_DEPLOY }}
           accountId: ${{ secrets.CLOUDFLARE_STYRIGX_ACCOUNT_ID }}
-          workingDirectory: workers/atlas
+          workingDirectory: space/workers/atlas
           wranglerVersion: ${{ env.WRANGLER_VERSION }}
           command: deploy
 
       - name: Post-deploy check (live version switched)
-        working-directory: workers/atlas
+        working-directory: space/workers/atlas
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.STYRIGX_ATLAS_CORE_DEPLOY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_STYRIGX_ACCOUNT_ID }}
@@ -1640,7 +1640,7 @@ jobs:
             echo "::error::$1 expected $2 with X-Atlas-Runtime: worker"; return 1
           }
           ok=0
-          # 访问表（workers/atlas/src/curio/routes.js、src/music/routes.js、src/daymark/routes.js ROUTE_ACCESS）：读公开；听 / 导出 / 表外路径要进站
+          # 访问表（space/workers/atlas/src/curio/routes.js、src/music/routes.js、src/daymark/routes.js ROUTE_ACCESS）：读公开；听 / 导出 / 表外路径要进站
           check "https://styrigx.com/curio/api/links" 200 || ok=1
           # music 搬家第 4 步：旧 /curio/api/music* 删掉、不留别名——仍由本 Worker 回答，但是表外路径（401）
           check "https://styrigx.com/curio/api/music" 401 || ok=1
@@ -1663,7 +1663,7 @@ jobs:
       - name: Roll back to the recorded version (deploy or post-deploy check failed)
         # 只换代码版本：D1 迁移、路由不回滚。job 照样红，Pages 不部署
         if: failure() && steps.live.outputs.version != ''
-        working-directory: workers/atlas
+        working-directory: space/workers/atlas
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.STYRIGX_ATLAS_CORE_DEPLOY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_STYRIGX_ACCOUNT_ID }}
@@ -1671,9 +1671,9 @@ jobs:
         run: node "$GITHUB_WORKSPACE/space/scripts/deploy/deploy-rollback.mjs" worker-rollback --to "$PREVIOUS"
 
   deploy-janus:
-    # 站点核心 Worker styrigx-janus（workers/janus；进站 v3 L2 起取代 styrigx-auth-gateway，并入分享链接 styrigx-share）：main 上真部署。
+    # 站点核心 Worker styrigx-janus（space/workers/janus；进站 v3 L2 起取代 styrigx-auth-gateway，并入分享链接 styrigx-share）：main 上真部署。
     # 先于 Pages 部署（Pages 只放静态文件，靠它验会话），也先于奇趣 / 日刻两个接口 Worker（它们的服务绑定 JANUS → JanusVerifier 要它先在）。
-    # 路由见 workers/janus/wrangler.toml（整站通配 styrigx.com/*，按路径分；workers_dev=false；分享短链 /s/*、/api/share v6 P4 删除）。
+    # 路由见 space/workers/janus/wrangler.toml（整站通配 styrigx.com/*，按路径分；workers_dev=false；分享短链 /s/*、/api/share v6 P4 删除）。
     # 账号路径 /api/account、/api/prefs*、/api/avatar*、/api/profile、/avatar/* 验门后经服务绑定 ACCOUNT 转给账号 Worker（src/router.js FORWARDING）。
     # 部署顺序：ai → status → 账号 → 本 Worker → 奇趣 / 日刻接口 Worker → Pages。服务绑定指向的 ai / status / styrigx-account 要先在。
     # D1：2026-12-02（命名稿二 0b）起是 styrigx-janus（一个绑定 D1_JANUS、一份基线、记录表沿用 d1_migrations_core，内部账本名不随库改名）。本 job 自己跑迁移，
@@ -1702,12 +1702,12 @@ jobs:
         with:
           apiToken: ${{ secrets.STYRIGX_SPACE_CORE_DEPLOY }}
           accountId: ${{ secrets.CLOUDFLARE_STYRIGX_ACCOUNT_ID }}
-          workingDirectory: workers/janus
+          workingDirectory: space/workers/janus
           wranglerVersion: ${{ env.WRANGLER_VERSION }}
           command: d1 migrations apply D1_JANUS --remote
 
       - name: Confirm migrations are really in the database (styrigx-janus)
-        working-directory: workers/janus
+        working-directory: space/workers/janus
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.STYRIGX_SPACE_CORE_DEPLOY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_STYRIGX_ACCOUNT_ID }}
@@ -1716,7 +1716,7 @@ jobs:
           out=$(npx --yes "wrangler@$WRANGLER_VERSION" d1 execute D1_JANUS --remote --json --command "SELECT 'core:' || name AS n FROM d1_migrations_core UNION ALL SELECT 'table:' || name FROM sqlite_master WHERE type = 'table'")
           echo "$out"
           ok=0
-          # 账本四份都执行过、运行时的表 attempt_limit 在（migrations/README.md：现状表见 workers/janus/README.md）
+          # 账本四份都执行过、运行时的表 attempt_limit 在（migrations/README.md：现状表见 space/workers/janus/README.md）
           for need in '"core:0001_baseline.sql"' '"core:0002_drop_tempkey.sql"' '"core:0003_drop_legacy.sql"' '"core:0004_drop_audit.sql"' '"table:attempt_limit"'; do
             if ! printf '%s' "$out" | grep -q "$need"; then echo "::error::D1 styrigx-janus 里没有 $need"; ok=1; fi
           done
@@ -1731,7 +1731,7 @@ jobs:
         # 只打 warning、不拦部署：空 = 这次失败不自动回滚代码版本。
         id: live
         continue-on-error: true
-        working-directory: workers/janus
+        working-directory: space/workers/janus
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.STYRIGX_SPACE_CORE_DEPLOY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_STYRIGX_ACCOUNT_ID }}
@@ -1742,7 +1742,7 @@ jobs:
         with:
           apiToken: ${{ secrets.STYRIGX_SPACE_CORE_DEPLOY }}
           accountId: ${{ secrets.CLOUDFLARE_STYRIGX_ACCOUNT_ID }}
-          workingDirectory: workers/janus
+          workingDirectory: space/workers/janus
           wranglerVersion: ${{ env.WRANGLER_VERSION }}
           command: deploy
 
@@ -1850,7 +1850,7 @@ jobs:
         # 前面任何一步失败且记到了部署前版本：线上已经不是那个版本就 wrangler rollback 回去并核对；线上没变（上传阶段就失败）什么都不做。
         # 只换代码版本：D1 迁移、KV 数据、Secrets Store、路由不回滚。job 照样红，后面依赖它的 job 不部署
         if: failure() && steps.live.outputs.version != ''
-        working-directory: workers/janus
+        working-directory: space/workers/janus
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.STYRIGX_SPACE_CORE_DEPLOY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_STYRIGX_ACCOUNT_ID }}
@@ -1858,9 +1858,9 @@ jobs:
         run: node "$GITHUB_WORKSPACE/space/scripts/deploy/deploy-rollback.mjs" worker-rollback --to "$PREVIOUS"
 
   deploy-account-worker:
-    # 账号 Worker styrigx-account（workers/account）：完整的账号系统——账号密码 / 通行密钥 / 恢复密钥 / 设备 / session / reauth / reset /
+    # 账号 Worker styrigx-account（space/workers/account）：完整的账号系统——账号密码 / 通行密钥 / 恢复密钥 / 设备 / session / reauth / reset /
     # 应用授权 / 审计（D1_ACCOUNT 的 account_* 表），头像（KV_PROFILE）、设置云同步和数字健康（同在 D1_ACCOUNT）。
-    # 没有任何路由（workers/account/wrangler.toml 无 [[routes]]）、workers_dev=false、preview_urls=false：只经网关的服务绑定
+    # 没有任何路由（space/workers/account/wrangler.toml 无 [[routes]]）、workers_dev=false、preview_urls=false：只经网关的服务绑定
     # ACCOUNT（AccountService）/ ACCOUNT_VERIFIER（AccountVerifier）进来（短链 Worker 不再绑它）；默认 fetch 一律 404。
     # 不调网关、不绑任何锁屏的东西（PR3 删掉了服务绑定 AUTH）。钥匙都在 Secrets Store（SGX_ACCOUNT_PASSWORD_PEPPER、SGX_ACCOUNT_RESCUE_KEY；
     # 签名钥匙对 SGX_ACCOUNT_PRIVATE / PUBLIC 定稿 v5.3 §十二 删除），CI 不传任何密值。
@@ -1893,7 +1893,7 @@ jobs:
         with:
           apiToken: ${{ secrets.STYRIGX_ACCOUNT_DEPLOY }}
           accountId: ${{ secrets.CLOUDFLARE_STYRIGX_ACCOUNT_ID }}
-          workingDirectory: workers/account
+          workingDirectory: space/workers/account
           wranglerVersion: ${{ env.WRANGLER_VERSION }}
           command: d1 migrations apply styrigx-account --remote
 
@@ -1902,7 +1902,7 @@ jobs:
         # 只打 warning、不拦部署：空 = 这次失败不自动回滚。token 同部署那一步（读部署状态只要 Workers Scripts，已有）
         id: live
         continue-on-error: true
-        working-directory: workers/account
+        working-directory: space/workers/account
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.STYRIGX_ACCOUNT_DEPLOY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_STYRIGX_ACCOUNT_ID }}
@@ -1913,13 +1913,13 @@ jobs:
         with:
           apiToken: ${{ secrets.STYRIGX_ACCOUNT_DEPLOY }}
           accountId: ${{ secrets.CLOUDFLARE_STYRIGX_ACCOUNT_ID }}
-          workingDirectory: workers/account
+          workingDirectory: space/workers/account
           wranglerVersion: ${{ env.WRANGLER_VERSION }}
           command: deploy
 
       - name: Post-deploy check (no public address, so check the live version)
         # 没有公开地址：核对线上确实换成了一个吃 100% 流量的新版本（同 ai / status）。代码能不能起来由 Cloudflare 上传时校验
-        working-directory: workers/account
+        working-directory: space/workers/account
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.STYRIGX_ACCOUNT_DEPLOY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_STYRIGX_ACCOUNT_ID }}
@@ -1959,7 +1959,7 @@ jobs:
         # 前面任何一步失败且记到了部署前版本：线上已经不是那个版本就 wrangler rollback 回去并核对；线上没变（上传阶段就失败）什么都不做。
         # 只换代码版本：D1 迁移、KV 数据、Secrets Store、路由不回滚。job 照样红，后面依赖它的 job 不部署
         if: failure() && steps.live.outputs.version != ''
-        working-directory: workers/account
+        working-directory: space/workers/account
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.STYRIGX_ACCOUNT_DEPLOY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_STYRIGX_ACCOUNT_ID }}

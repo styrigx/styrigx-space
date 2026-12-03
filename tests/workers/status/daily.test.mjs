@@ -7,9 +7,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { runDailyJobs, isDailyHour, DAILY_UTC_HOUR, DAILY_JOBS } from '../../../workers/status/src/daily.js';
-import worker from '../../../workers/status/src/index.js';
-import { USAGE_CRON } from '../../../workers/status/src/usage.js';
+import { runDailyJobs, isDailyHour, DAILY_UTC_HOUR, DAILY_JOBS } from '../../../space/workers/status/src/daily.js';
+import worker from '../../../space/workers/status/src/index.js';
+import { USAGE_CRON } from '../../../space/workers/status/src/usage.js';
 
 const R = (p) => readFileSync(new URL('../../../' + p, import.meta.url), 'utf8');
 /** Asia/Shanghai 墙上时间（UTC+8，无夏令时）→ 毫秒 */
@@ -101,14 +101,14 @@ test('scheduled：别的小时的 41 分、每分钟那轮都不清理', async (
 });
 
 test('wrangler：不加 Cron；status 绑 JOB_ACCOUNT → styrigx-account 的 AccountJanitor；JOB_SPACE / ShareJanitor 已删', () => {
-  const st = R('workers/status/wrangler.toml');
+  const st = R('space/workers/status/wrangler.toml');
   assert.match(st, /^crons = \["\* \* \* \* \*", "41 \* \* \* \*"\]$/m, '还是两条 Cron');
   assert.doesNotMatch(st, /^binding = "JOB_SPACE"$/m);
   assert.doesNotMatch(st, /^entrypoint = "ShareJanitor"$/m);
-  assert.doesNotMatch(R('workers/janus/src/index.js'), /^export \{ ShareJanitor/m);
-  assert.equal(existsSync(new URL('../../../workers/janus/src/rpc/share-janitor.js', import.meta.url)), false);
+  assert.doesNotMatch(R('space/workers/janus/src/index.js'), /^export \{ ShareJanitor/m);
+  assert.equal(existsSync(new URL('../../../space/workers/janus/src/rpc/share-janitor.js', import.meta.url)), false);
   assert.match(st, /\[\[services\]\]\nbinding = "JOB_ACCOUNT"\nservice = "styrigx-account"\nentrypoint = "AccountJanitor"/);
-  assert.match(R('workers/account/src/index.js'), /^export \{ AccountJanitor \} from '\.\/rpc\/account-janitor\.js';$/m);
-  assert.match(R('workers/account/src/rpc/account-janitor.js'), /class AccountJanitor extends WorkerEntrypoint/);
-  assert.doesNotMatch(R('workers/account/wrangler.toml'), /^\[triggers\]/m, '账号 Worker 不自带 Cron');
+  assert.match(R('space/workers/account/src/index.js'), /^export \{ AccountJanitor \} from '\.\/rpc\/account-janitor\.js';$/m);
+  assert.match(R('space/workers/account/src/rpc/account-janitor.js'), /class AccountJanitor extends WorkerEntrypoint/);
+  assert.doesNotMatch(R('space/workers/account/wrangler.toml'), /^\[triggers\]/m, '账号 Worker 不自带 Cron');
 });

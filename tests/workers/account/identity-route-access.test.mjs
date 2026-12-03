@@ -1,5 +1,5 @@
 /**
- * v6 路由全量盘点（workers/account/src/access/route-access.js ROUTE_ACCESS）：
+ * v6 路由全量盘点（space/workers/account/src/access/route-access.js ROUTE_ACCESS）：
  * - 全量：网关 API_ROUTES / 转发表、账号 API_ROUTES / 头像、奇趣、日刻、代理订阅的每个「方法 + 路径」都在表里，表里每一行都有处理函数
  *   （新加接口不进表 → 这里红；删接口不删表 → 这里也红）
  * - 只经服务绑定的入口（ai、status）不进表，列在 SERVICE_ONLY
@@ -16,7 +16,7 @@ import { readFileSync } from 'node:fs';
 import { routeAccess as RA, groups as G } from './_identity.mjs';
 
 const REPO = new URL('../../../', import.meta.url).pathname;
-const W = REPO + 'workers/';
+const W = REPO + 'space/workers/';
 const gw = await import(W + 'janus/src/router.js');
 const acc = await import(W + 'account/src/router.js');
 const curio = await import(W + 'atlas/src/curio/routes.js');

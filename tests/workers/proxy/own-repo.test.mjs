@@ -6,10 +6,10 @@
  */
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import worker from '../../../workers/proxy/src/handler.js';
-import { ALLOW, upstreamUrls, CACHE_TTL } from '../../../workers/proxy/src/sources/own-repo.js';
-import * as metacubex from '../../../workers/proxy/src/sources/metacubex.js';
-import { matchSource, SOURCES } from '../../../workers/proxy/src/sources/index.js';
+import worker from '../../../space/workers/proxy/src/handler.js';
+import { ALLOW, upstreamUrls, CACHE_TTL } from '../../../space/workers/proxy/src/sources/own-repo.js';
+import * as metacubex from '../../../space/workers/proxy/src/sources/metacubex.js';
+import { matchSource, SOURCES } from '../../../space/workers/proxy/src/sources/index.js';
 
 const BASE = 'https://proxy.styrigx.com';
 const P = '/styrigx/mihomo-rules/release/';

@@ -1,5 +1,5 @@
 /**
- * 站点监测 styrigx-status（workers/status）：单次检查、连续失败开故障 / 恢复关故障、写库、汇总、入口。
+ * 站点监测 styrigx-status（space/workers/status）：单次检查、连续失败开故障 / 恢复关故障、写库、汇总、入口。
  * 运行：node --test tests/workers/status/status.test.mjs
  *
  * 真 SQL 用 node:sqlite 跑（Node 22+；没有就跳过那几条，纯逻辑照测）。
@@ -7,16 +7,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { checkOne, plan, dayOf, runOnce, summary, loadPrev, persist, aggregate, rollup, parseMinute } from '../../../workers/status/src/monitor.js';
-import { TARGETS, FAIL_THRESHOLD, TIMEOUT_MS } from '../../../workers/status/src/targets.js';
-import worker from '../../../workers/status/src/index.js';
+import { checkOne, plan, dayOf, runOnce, summary, loadPrev, persist, aggregate, rollup, parseMinute } from '../../../space/workers/status/src/monitor.js';
+import { TARGETS, FAIL_THRESHOLD, TIMEOUT_MS } from '../../../space/workers/status/src/targets.js';
+import worker from '../../../space/workers/status/src/index.js';
 
 let sqlite = null;
 try { sqlite = await import('node:sqlite'); } catch {}
 /* 表结构 = migrations/0001_baseline.sql + 0002_status_minute.sql + 0003_drop_status_checks.sql（D-2 C；库 styrigx-status，表名带 status_） */
-const BASELINE = readFileSync(new URL('../../../workers/status/migrations/0001_baseline.sql', import.meta.url), 'utf8');
-const DROP_CHECKS = readFileSync(new URL('../../../workers/status/migrations/0003_drop_status_checks.sql', import.meta.url), 'utf8');
-const SCHEMA = BASELINE + '\n' + readFileSync(new URL('../../../workers/status/migrations/0002_status_minute.sql', import.meta.url), 'utf8') + '\n' + DROP_CHECKS;
+const BASELINE = readFileSync(new URL('../../../space/workers/status/migrations/0001_baseline.sql', import.meta.url), 'utf8');
+const DROP_CHECKS = readFileSync(new URL('../../../space/workers/status/migrations/0003_drop_status_checks.sql', import.meta.url), 'utf8');
+const SCHEMA = BASELINE + '\n' + readFileSync(new URL('../../../space/workers/status/migrations/0002_status_minute.sql', import.meta.url), 'utf8') + '\n' + DROP_CHECKS;
 
 /** 用 node:sqlite 模拟 D1（prepare / bind / batch / first / all / run） */
 function d1() {
@@ -296,7 +296,7 @@ test('服务绑定：抛错记 network，不拖垮别的地址', async () => {
 });
 
 test('wrangler.toml：status 绑了 AI_SERVICE → styrigx-ai，没有 SEARCH / CHAT；deploy.yml 里 status 排在 ai 之后', () => {
-  const toml = readFileSync(new URL('../../../workers/status/wrangler.toml', import.meta.url), 'utf8');
+  const toml = readFileSync(new URL('../../../space/workers/status/wrangler.toml', import.meta.url), 'utf8');
   assert.match(toml, /\[\[services\]\]\s*binding = "AI_SERVICE"\s*service = "styrigx-ai"/);
   assert.doesNotMatch(toml, /binding = "(SEARCH|CHAT)"|styrigx-search-index|styrigx-chat"/);
   const yml = readFileSync(new URL('../../../.github/workflows/deploy.yml', import.meta.url), 'utf8');
@@ -306,7 +306,7 @@ test('wrangler.toml：status 绑了 AI_SERVICE → styrigx-ai，没有 SEARCH / 
 });
 
 test('migrations/0001_baseline：只建表建索引（status_ 前缀），没有种子 / 删表 / 删数据；账本三份；空库终态与 README「现状表」一致', { skip: !sqlite }, () => {
-  const dir = new URL('../../../workers/status/', import.meta.url);
+  const dir = new URL('../../../space/workers/status/', import.meta.url);
   assert.deepEqual(readdirSync(new URL('migrations/', dir)).filter((f) => f.endsWith('.sql')).sort(), ['0001_baseline.sql', '0002_status_minute.sql', '0003_drop_status_checks.sql']);
   assert.equal(existsSync(new URL('migrations-archive/', dir)), false, '旧迁移在 docs/archive/migrations/status/');
   const fresh = new sqlite.DatabaseSync(':memory:');
@@ -327,7 +327,7 @@ test('migrations/0001_baseline：只建表建索引（status_ 前缀），没有
 });
 
 test('不靠代码兜底建表：src/ 里没有 CREATE / DROP；SQL 里用到的表全都在基线里、全带 status_ 前缀（库里还有网关表和短链表）', { skip: !sqlite }, () => {
-  const dir = new URL('../../../workers/status/src/', import.meta.url);
+  const dir = new URL('../../../space/workers/status/src/', import.meta.url);
   const db = new sqlite.DatabaseSync(':memory:');
   db.exec(SCHEMA);
   const have = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((r) => r.name));
@@ -350,7 +350,7 @@ test('migrations/0003：只删 status_checks 及其索引；套完后库里没�
   const db = new sqlite.DatabaseSync(':memory:');
   db.exec(SCHEMA);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name LIKE 'status_checks%'").get().n, 0);
-  const dir = new URL('../../../workers/status/src/', import.meta.url);
+  const dir = new URL('../../../space/workers/status/src/', import.meta.url);
   for (const f of readdirSync(dir)) {
     if (!f.endsWith('.js')) continue;
     const code = readFileSync(new URL(f, dir), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '');

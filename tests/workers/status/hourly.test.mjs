@@ -7,9 +7,9 @@ import '../account/_cf-workers.mjs'; /* cloudflare:workers 替身：三个 Hourl
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { runHourlyJobs, HOURLY_ORDER } from '../../../workers/status/src/hourly.js';
-import worker from '../../../workers/status/src/index.js';
-import { USAGE_CRON } from '../../../workers/status/src/usage.js';
+import { runHourlyJobs, HOURLY_ORDER } from '../../../space/workers/status/src/hourly.js';
+import worker from '../../../space/workers/status/src/index.js';
+import { USAGE_CRON } from '../../../space/workers/status/src/usage.js';
 
 const R = (p) => readFileSync(new URL('../../../' + p, import.meta.url), 'utf8');
 
@@ -63,7 +63,7 @@ test('41 分那轮：收用量 + 叫两个任务（atlas、ai）；每分钟那�
 });
 
 test('wrangler：status 绑两个 HourlyJob 入口（atlas、ai），旧 JOB_DAYMARK / JOB_CURIO 删了；Worker 清掉自己的 Cron、入口再导出', () => {
-  const st = R('workers/status/wrangler.toml');
+  const st = R('space/workers/status/wrangler.toml');
   assert.doesNotMatch(st, /^binding = "JOB_(DAYMARK|CURIO)"$/m);
   assert.doesNotMatch(st, /^service = "styrigx-(curio|daymark)-core"$/m);
   for (const [b, s] of [['JOB_ATLAS', 'styrigx-atlas'], ['JOB_AI', 'styrigx-ai']]) {
@@ -71,8 +71,8 @@ test('wrangler：status 绑两个 HourlyJob 入口（atlas、ai），旧 JOB_DAY
   }
   assert.match(st, /crons = \["\* \* \* \* \*", "41 \* \* \* \*"\]/);
   for (const w of ['ai', 'atlas']) {
-    assert.match(R(`workers/${w}/wrangler.toml`), /^\[triggers\]\n(#.*\n)*crons = \[\]$/m, w);
-    assert.match(R(`workers/${w}/src/index.js`), /export \{ HourlyJob \} from '\.\/rpc\/hourly-job\.js';/, w);
+    assert.match(R(`space/workers/${w}/wrangler.toml`), /^\[triggers\]\n(#.*\n)*crons = \[\]$/m, w);
+    assert.match(R(`space/workers/${w}/src/index.js`), /export \{ HourlyJob \} from '\.\/rpc\/hourly-job\.js';/, w);
   }
   const dep = R('.github/workflows/deploy.yml');
   const job = dep.slice(dep.indexOf('  deploy-proxy-worker:'));
@@ -83,8 +83,8 @@ test('wrangler：status 绑两个 HourlyJob 入口（atlas、ai），旧 JOB_DAY
 });
 
 test('两个 HourlyJob.run（atlas、ai）：调各自的任务，出错回 { ok:false } 不抛', async () => {
-  const { HourlyJob: T } = await import('../../../workers/atlas/src/rpc/hourly-job.js');
-  const { HourlyJob: A } = await import('../../../workers/ai/src/rpc/hourly-job.js');
+  const { HourlyJob: T } = await import('../../../space/workers/atlas/src/rpc/hourly-job.js');
+  const { HourlyJob: A } = await import('../../../space/workers/ai/src/rpc/hourly-job.js');
   const errs = console.error; console.error = () => {};
   try {
     for (const K of [T, A]) {

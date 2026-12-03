@@ -11,13 +11,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import * as findApi from '../../../workers/janus/src/http/find.js';
-import * as L from '../../../workers/janus/src/limit/find-limit.js';
-import { API_ROUTES } from '../../../workers/janus/src/router.js';
+import * as findApi from '../../../space/workers/janus/src/http/find.js';
+import * as L from '../../../space/workers/janus/src/limit/find-limit.js';
+import { API_ROUTES } from '../../../space/workers/janus/src/router.js';
 import { withAuthD1 } from '../_harness.mjs';
 
 const REPO = new URL('../../../', import.meta.url).pathname;
-const worker = (await import(REPO + 'workers/janus/src/handler.js')).default;
+const worker = (await import(REPO + 'space/workers/janus/src/handler.js')).default;
 const CTX = { waitUntil() {} };
 
 const RESULTS = [{ title: 'Muse tips', url: 'https://styrigx.com/blog/post/muse/', site: 'blog', snippet: 'Blog' }];
@@ -156,7 +156,7 @@ test('q 为空 / 超过 FIND_Q_MAX → 400 bad_request；不进限流、不调 s
 });
 
 test('wrangler.toml：[[ratelimits]] FIND_LIMITER 每 60 秒 10 次，周期和代码一致，namespace 不和别的限流器共用', () => {
-  const toml = readFileSync(new URL('../../../workers/janus/wrangler.toml', import.meta.url), 'utf8');
+  const toml = readFileSync(new URL('../../../space/workers/janus/wrangler.toml', import.meta.url), 'utf8');
   const block = toml.split(/\n(?=\[\[)/).find((b) => /^\[\[ratelimits\]\]/m.test(b) && /^name = "FIND_LIMITER"$/m.test(b)) || '';
   assert.match(block, /^namespace_id = "2804"$/m);
   assert.match(block, /^simple = \{ limit = 10, period = 60 \}$/m);

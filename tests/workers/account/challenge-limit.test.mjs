@@ -14,7 +14,7 @@ import assert from 'node:assert/strict';
 import { makeAccountD1 } from './_d1.mjs';
 
 const REPO = new URL('../../../', import.meta.url).pathname;
-const SRC = REPO + 'workers/account/src/';
+const SRC = REPO + 'space/workers/account/src/';
 const { serviceFetch } = await import(SRC + 'rpc/account-service.js');
 const { _resetSecretCache } = await import(SRC + 'secrets.js');
 const { makePasswordRecord } = await import(SRC + 'identity/password.js');

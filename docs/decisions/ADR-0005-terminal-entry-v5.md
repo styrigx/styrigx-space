@@ -46,7 +46,7 @@
 
 2.3.1 身份只认服务端（`GET /api/lock-session-check` 与网关注入的 `data-sgx-lock-session`；`term/core/who.js`）。首帧按页面标记画，标了 `valid` 才问服务端细分 link / styrigx / root。前端 MUST NOT 自存身份。
 
-2.3.2 进站会话票的 by 白名单：`password`、`passkey`、`link`（`workers/janus/src/admit/realms.js` `TICKETS.LockSessionTicket.bys`）。网关写给账号 Worker 的 `X-Styrigx-Space-By` 只取这三个值，账号 Worker 的读端（`workers/account/src/lib/gateway.js`）用同一份白名单，其余值（含 v5 前的 `tempkey`）读成空串；`tests/workers/account/gateway-identity.test.mjs` 核对两边一致。
+2.3.2 进站会话票的 by 白名单：`password`、`passkey`、`link`（`space/workers/janus/src/admit/realms.js` `TICKETS.LockSessionTicket.bys`）。网关写给账号 Worker 的 `X-Styrigx-Space-By` 只取这三个值，账号 Worker 的读端（`space/workers/account/src/lib/gateway.js`）用同一份白名单，其余值（含 v5 前的 `tempkey`）读成空串；`tests/workers/account/gateway-identity.test.mjs` 核对两边一致。
 
 2.3.3 分享链接会话（link）权限：能看三处上锁内容；不能新建 / 管理分享、不能动解锁凭据、不能 `sudo -v`。
 
@@ -54,7 +54,7 @@
 
 ### 2.4 整站放开，三处上锁
 
-2.4.1 页面与静态文件一律公开（v5 S3）。网关的访问表 `ROUTE_ACCESS`（`workers/janus/src/gate.js`）是唯一决定「接口要不要进站会话」的地方：表里逐条写出的「方法 + 路径」公开，其余 `/api/*` 一律要进站会话（fail closed）。
+2.4.1 页面与静态文件一律公开（v5 S3）。网关的访问表 `ROUTE_ACCESS`（`space/workers/janus/src/gate.js`）是唯一决定「接口要不要进站会话」的地方：表里逐条写出的「方法 + 路径」公开，其余 `/api/*` 一律要进站会话（fail closed）。
 
 2.4.2 上锁的三处部件：AI 窗口（模型小矩形换锁标，点击打开终端）、奇趣听歌（访客可看歌单 / 封面，进站（含链接会话）可播，上传与管理 = 账号 + `curio.write`；访客点播放打开终端）、旷野监控卡（`/api/status`）。锁由服务端拦（401），前端遮罩只是外观；任何接口回 401 没进站都派发 `sgx:sudo`，顶栏终端接住并预填 `sudo styrigx`。
 

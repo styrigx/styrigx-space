@@ -1,4 +1,4 @@
-// 写入冻结开关（命名设计稿 0c，M1；workers/atlas/src/common/freeze.js）：
+// 写入冻结开关（命名设计稿 0c，M1；space/workers/atlas/src/common/freeze.js）：
 // - secret ATLAS_WRITE_FREEZE 不为空 = 冻结：Atlas 接口除 GET/HEAD 外一律 503 frozen + Retry-After，不进产品、不碰库；
 //   每小时任务（HourlyJob.run / scheduled）整轮跳过；会顺手写库 / 写桶的读接口（今日一句、图标缓存）改成只读
 // - 没设或为空：行为和没有这个开关时一样（同一批请求、同一个起始库，响应和库的终态逐项相同）
@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { whoAuth } from '../_v6who.mjs';
 import { migratedDb } from './_atlas-d1.mjs';
 
-const A = new URL('../../../workers/atlas/src/', import.meta.url);
+const A = new URL('../../../space/workers/atlas/src/', import.meta.url);
 const app = await import(new URL('app.js', A).href);
 const worker = app.default;
 const F = await import(new URL('common/freeze.js', A).href);

@@ -1,4 +1,4 @@
-// 游戏接口（workers/atlas/src/games，公开地址 /games/api/*；奇趣重组设计稿 v1.0 第三节 PR 1）：
+// 游戏接口（space/workers/atlas/src/games，公开地址 /games/api/*；奇趣重组设计稿 v1.0 第三节 PR 1）：
 // - 路由表与 src/games/api 接口文件一一对应；访问表快照（product 都是 games）
 // - handler 复用 src/curio/api/_items.js、_items-post.js、_photo.js；奇趣重组 PR 3 删掉了旧 /curio/api/items、/curio/api/photo（和电影 /curio/api/movies）：表外路径 401
 // - 校验：名字必填，状态 / 评分只收合法值；device_id 不再读写（带了忽略，回 0）
@@ -18,7 +18,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { whoAuth } from '../_v6who.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-const SRC = REPO + '/workers/atlas/src';
+const SRC = REPO + '/space/workers/atlas/src';
 const worker = (await import(SRC + '/curio/app.js')).default;
 const GR = await import(SRC + '/games/routes.js');
 const IT = await import(SRC + '/curio/api/_items.js');

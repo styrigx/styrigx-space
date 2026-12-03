@@ -1,5 +1,5 @@
 /**
- * 旧 /en/…（P4-3 PR-4c 删除，不 301）由网关自己判 404（workers/janus/src/gate.js isRetiredEnPath / retiredEnNotFound）。
+ * 旧 /en/…（P4-3 PR-4c 删除，不 301）由网关自己判 404（space/workers/janus/src/gate.js isRetiredEnPath / retiredEnNotFound）。
  * 原则（Gray 2026-11-07）：英文在根路径上是源，中文 /zh/ 是翻译层，/en/ 不该有任何产物或路由。
  *
  * 线上事故（2026-11-07，main 0ff16ebc 部署后）：解锁会话访问 https://styrigx.com/en/ 拿到 200 的旧英文首页
@@ -22,8 +22,8 @@ import { makeAuthD1 } from '../_harness.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(__dirname, '../../..');
-const worker = (await import(REPO + '/workers/janus/src/handler.js')).default;
-const { isRetiredEnPath, retiredEnSitePrefix, NOT_FOUND_PROBE_PATH } = await import(REPO + '/workers/janus/src/gate.js');
+const worker = (await import(REPO + '/space/workers/janus/src/handler.js')).default;
+const { isRetiredEnPath, retiredEnSitePrefix, NOT_FOUND_PROBE_PATH } = await import(REPO + '/space/workers/janus/src/gate.js');
 
 const CTX = { waitUntil() {} };
 

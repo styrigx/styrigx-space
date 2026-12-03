@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { makeAccountD1 } from './_d1.mjs';
 import { assertion, b64url, ORIGIN } from './_fixtures.mjs';
 
-const SRC = new URL('../../../workers/account/src/', import.meta.url).pathname;
+const SRC = new URL('../../../space/workers/account/src/', import.meta.url).pathname;
 const { serviceFetch } = await import(SRC + 'rpc/account-service.js');
 const { _resetSecretCache } = await import(SRC + 'secrets.js');
 

@@ -7,15 +7,15 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import * as mod from '../../../workers/janus/src/admit/lock-identity.js';
+import * as mod from '../../../space/workers/janus/src/admit/lock-identity.js';
 import {
   CLIENT_CONTEXT_HEADERS, INTERNAL_HEADER_PREFIX, stripInternalHeaders, writeClientContext,
-} from '../../../workers/janus/src/admit/lock-identity.js';
-import { FORWARDING, matchForwarding } from '../../../workers/janus/src/router.js';
+} from '../../../space/workers/janus/src/admit/lock-identity.js';
+import { FORWARDING, matchForwarding } from '../../../space/workers/janus/src/router.js';
 import { v6Space } from '../_v6admit.mjs';
 import { authD1For, makeKV } from '../_harness.mjs';
 
-const worker = (await import('../../../workers/janus/src/handler.js')).default;
+const worker = (await import('../../../space/workers/janus/src/handler.js')).default;
 const CTX = { waitUntil() {} };
 
 test('导出：客户端上下文头名 + stripInternalHeaders / writeClientContext（网关只写不读；v6 P4 起锁屏身份头随进站会话删除）', () => {

@@ -1,5 +1,5 @@
 /**
- * 服务状态（2026-11-12 起单独成页 /status/；之前在旷野页 /wild/#status，/wild/ 301 过来）+ 主站顶栏页名验收。/api/status 一律 mock（tests/fixtures/status-summary.cjs，形状 = workers/status/src/monitor.js summary）。
+ * 服务状态（2026-11-12 起单独成页 /status/；之前在旷野页 /wild/#status，/wild/ 301 过来）+ 主站顶栏页名验收。/api/status 一律 mock（tests/fixtures/status-summary.cjs，形状 = space/workers/status/src/monitor.js summary）。
  * 2026-10-24 PR4：原顶栏「状态」页（/status/，status-page.spec.js）整页挪进账号页，顶栏第三栏换成「设置」；旧地址 404、不跳转。
  * 之后从账号页搬到设置，P4-3 PR-4b 去掉 settings 一层：/status/（+ /zh/，P4-3 PR-4c 起英文默认），旧地址删除、不跳转；只认锁屏进门会话，不问账号会话。
  * - 顶栏（P4-3 PR-4b §6.4：顶栏只留顶级标签）：旷野页（/）长条里只有一个标签「旷野」（en：Space），

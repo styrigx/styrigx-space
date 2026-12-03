@@ -4,9 +4,9 @@
  * - 本仓库现在两者都通过
  * - 解析不到文件的相对 import 报错（以前记成 unknown 放行）
  * - 前端：lib/ → auth/shell/apps、auth/ → shell/apps、shell/ → apps/、前端 → functions/、lib/ 里出现鉴权接口或 navigator.credentials
- * - 每个 Worker 只能 import 自己目录 workers/<名字>/ 下的文件；账号和网关互相不许 import；没有共享目录（2026-10-30）
+ * - 每个 Worker 只能 import 自己目录 space/workers/<名字>/ 下的文件；账号和网关互相不许 import；没有共享目录（2026-10-30）
  * - 注释（含 JSDoc 的 import('…') 类型）不算 import
- * - Worker 边界（账号拆分 PR3e）：规则 15 不许有 workers/shared；规则 16 网关源码（含 wrangler.toml，注释除外）不许出现账号鉴权标识；
+ * - Worker 边界（账号拆分 PR3e）：规则 15 不许有 space/workers/shared；规则 16 网关源码（含 wrangler.toml，注释除外）不许出现账号鉴权标识；
  *   规则 17 账号 Worker 的 wrangler.toml 不许有路由。每条都故意违反一次，检查必须报错
  * - check-frontend：'https://…' 之后同一行的 alert( 查得到；window['alert'] / globalThis.confirm 查得到；注释里的不算
  * - check-frontend 规则 3：openSheet( 只许白名单文件（P4-3 §6.7 不做底部弹出窗口）
@@ -33,9 +33,9 @@ function fixture(files) {
   return root;
 }
 
-const GW = 'workers/janus/';
+const GW = 'space/workers/janus/';
 
-/** 规则 19–21 要的骨架文件（README.md、带 name 的 package.json）：fixture 里的 Worker 目录有 wrangler.toml 时补上，免得干扰别的规则 @param {string} dir 如 'workers/account/' */
+/** 规则 19–21 要的骨架文件（README.md、带 name 的 package.json）：fixture 里的 Worker 目录有 wrangler.toml 时补上，免得干扰别的规则 @param {string} dir 如 'space/workers/account/' */
 const skeletonFiles = (dir) => ({ [dir + 'README.md']: '# x\n', [dir + 'package.json']: '{"name":"x","private":true,"type":"module"}' });
 const FE = 'space/web/assets/common/js/';
 
@@ -64,23 +64,23 @@ test('check-layers：网关禁止的 import（外部包、账号、其他 Worker
   }
 });
 
-const AC = 'workers/account/';
+const AC = 'space/workers/account/';
 
 test('check-layers：layerOf 认每个 Worker 目录', () => {
   assert.deepEqual(layers.layerOf(REPO, join(REPO, AC + 'src/lib/http.js')), { area: 'worker', layer: 'account', rel: AC + 'src/lib/http.js', worker: 'account' });
   assert.deepEqual(layers.layerOf(REPO, join(REPO, GW + 'src/lib/http.js')), { area: 'gateway', layer: 'src', rel: GW + 'src/lib/http.js', worker: 'janus' });
-  assert.equal(layers.layerOf(REPO, join(REPO, 'workers/chat/src/index.js')).worker, 'chat');
+  assert.equal(layers.layerOf(REPO, join(REPO, 'space/workers/chat/src/index.js')).worker, 'chat');
 });
 
-test('check-layers：workers/ 下每个目录都是一个 Worker（有自己的 wrangler.toml，没有跨 Worker 的共享目录），扫描覆盖所有 Worker 目录', () => {
-  const dirs = readdirSync(join(REPO, 'workers'), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
+test('check-layers：space/workers/ 下每个目录都是一个 Worker（有自己的 wrangler.toml，没有跨 Worker 的共享目录），扫描覆盖所有 Worker 目录', () => {
+  const dirs = readdirSync(join(REPO, 'space/workers'), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
   assert.ok(dirs.includes('account') && dirs.includes('janus'));
-  for (const d of dirs) assert.ok(existsSync(join(REPO, 'workers', d, 'wrangler.toml')), d + ' 不是 Worker 目录');
+  for (const d of dirs) assert.ok(existsSync(join(REPO, 'space/workers', d, 'wrangler.toml')), d + ' 不是 Worker 目录');
   const root = fixture({
     [AC + 'src/a.js']: "import { b } from './lib/b.js';",
     [AC + 'src/lib/b.js']: 'export const b = 1;',
-    ['workers/chat/src/index.js']: "import { r } from './lock-identity.js';",
-    ['workers/chat/src/lock-identity.js']: 'export const r = 1;',
+    ['space/workers/chat/src/index.js']: "import { r } from './lock-identity.js';",
+    ['space/workers/chat/src/lock-identity.js']: 'export const r = 1;',
   });
   try {
     const { files, errors } = layers.checkRepo(root);
@@ -101,9 +101,9 @@ test('check-layers：交叉 import 一律失败——账号 ↔ 网关（任何�
     [GW + 'src/api/p.js']: "const m = await import('../../../account/src/lib/b.js');",
     [GW + 'src/v.js']: "import { b } from '../../account/src/lib/b.js';",
     [AC + 'src/lib/b.js']: 'export const b = 1;',
-    ['workers/share/src/auth.js']: "export { authFor } from '../../account/src/lib/b.js';",
-    ['workers/chat/src/index.js']: "import { h } from '../../common/lock-identity.js';",
-    ['workers/common/lock-identity.js']: 'export const h = 1;',
+    ['space/workers/share/src/auth.js']: "export { authFor } from '../../account/src/lib/b.js';",
+    ['space/workers/chat/src/index.js']: "import { h } from '../../common/lock-identity.js';",
+    ['space/workers/common/lock-identity.js']: 'export const h = 1;',
     [GW + 'src/w.js']: "import { h } from '../../common/lock-identity.js';",
   });
   try {
@@ -113,8 +113,8 @@ test('check-layers：交叉 import 一律失败——账号 ↔ 网关（任何�
       assert.equal(by(f).length, 1, f + ' → ' + JSON.stringify(errors));
       assert.match(by(f)[0], /账号和网关互相不许 import/);
     }
-    assert.match(by('workers/share/src/auth.js')[0], /只能 import 自己目录 workers\/share\//);
-    assert.match(by('workers/chat/src/index.js')[0], /只能 import 自己目录 workers\/chat\//);
+    assert.match(by('space/workers/share/src/auth.js')[0], /只能 import 自己目录 space\/workers\/share\//);
+    assert.match(by('space/workers/chat/src/index.js')[0], /只能 import 自己目录 space\/workers\/chat\//);
     assert.match(by(GW + 'src/w.js')[0], /网关禁止 import 网关目录以外的文件/);
     assert.equal(errors.length, 8, errors.join('\n'));
   } finally {
@@ -166,7 +166,7 @@ test('check-layers：前端层方向（基础层 → auth → 功能组 → apps
     [FE + 'frame/term/s.js']: "import { x } from '../../auth/x.js';\nimport { b } from '../../prefs/b.js';\nimport { t } from '../topbar/t.js';\nimport { p } from '../apps/p.js';",
     [FE + 'frame/topbar/t.js']: 'export const t = 1;',
     [FE + 'frame/apps/p.js']: "import { s } from '../term/s.js';\nimport { x } from '../../auth/x.js';\nimport { e } from './entries/e.js';",
-    [FE + 'frame/apps/entries/e.js']: "import { p } from '../p.js';\nimport { k } from '../../../../../../../../workers/janus/src/core/k.js';",
+    [FE + 'frame/apps/entries/e.js']: "import { p } from '../p.js';\nimport { k } from '../../../../../../../workers/janus/src/core/k.js';",
     [GW + 'src/core/k.js']: 'export const k = 1;',
   });
   try {
@@ -287,22 +287,22 @@ test('check-frontend 规则 3：openSheet( 只许白名单文件（P4-3 §6.7 �
 
 /* ---------------- Worker 边界（规则 15-17，账号拆分 PR3e） ---------------- */
 
-test('规则 15：workers/shared 目录存在就失败；import workers/shared/ 也失败（文件不存在时同样给规则 15 的信息）', () => {
+test('规则 15：space/workers/shared 目录存在就失败；import space/workers/shared/ 也失败（文件不存在时同样给规则 15 的信息）', () => {
   const root = fixture({
-    ['workers/shared/lock-identity.js']: 'export const h = 1;',
-    ['workers/chat/src/index.js']: "import { h } from '../../shared/lock-identity.js';",
+    ['space/workers/shared/lock-identity.js']: 'export const h = 1;',
+    ['space/workers/chat/src/index.js']: "import { h } from '../../shared/lock-identity.js';",
     [AC + 'src/a.js']: "import { h } from '../../shared/gone.js';",
   });
   try {
     const { errors } = layers.checkRepo(root);
-    assert.ok(errors.includes('workers/shared: 不许存在（规则 15：2026-10-30 起没有跨 Worker 的共享目录，每个 Worker 各自实现）'), errors.join('\n'));
-    assert.match(errors.find((e) => e.startsWith('workers/chat/src/index.js:')), /禁止 import workers\/shared（规则 15/);
-    assert.match(errors.find((e) => e.startsWith(AC + 'src/a.js:')), /禁止 import workers\/shared（规则 15/);
+    assert.ok(errors.includes('space/workers/shared: 不许存在（规则 15：2026-10-30 起没有跨 Worker 的共享目录，每个 Worker 各自实现）'), errors.join('\n'));
+    assert.match(errors.find((e) => e.startsWith('space/workers/chat/src/index.js:')), /禁止 import space\/workers\/shared（规则 15/);
+    assert.match(errors.find((e) => e.startsWith(AC + 'src/a.js:')), /禁止 import space\/workers\/shared（规则 15/);
     assert.equal(errors.length, 3, errors.join('\n'));
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
-  assert.equal(existsSync(join(REPO, 'workers/shared')), false, '本仓库没有 workers/shared');
+  assert.equal(existsSync(join(REPO, 'space/workers/shared')), false, '本仓库没有 space/workers/shared');
 });
 
 /* PR3d 的残留 grep 列表（网关里删光的账号鉴权标识），每个都必须被规则 16 抓到 */
@@ -320,14 +320,14 @@ test('规则 16：网关源码里出现任一账号鉴权标识都报错，信�
   for (const id of ACCOUNT_AUTH_IDS) {
     const errs = layers.checkFile(REPO, f, `const x = ${id};`);
     assert.equal(errs.length, 1, id + ' → ' + JSON.stringify(errs));
-    assert.equal(errs[0], `${GW}src/rpc/janus-verifier.js:1: 网关源码禁止出现账号鉴权标识 ${id}（规则 16：账号鉴权只在 workers/account/，网关只经 ACCOUNT_VERIFIER 的 RPC（admit / sudoAdmit / auditList / auditRoot）拿结论）`);
+    assert.equal(errs[0], `${GW}src/rpc/janus-verifier.js:1: 网关源码禁止出现账号鉴权标识 ${id}（规则 16：账号鉴权只在 space/workers/account/，网关只经 ACCOUNT_VERIFIER 的 RPC（admit / sudoAdmit / auditList / auditRoot）拿结论）`);
   }
   const cookie = layers.checkFile(REPO, join(REPO, GW + 'src/api/lock-now.js'), "clear('sgx-account-reauth');");
   assert.match(cookie[0], /账号鉴权标识 sgx-account-reauth/);
   /* 多行块注释之后，行号仍按原文 */
   const ln = layers.checkFile(REPO, join(REPO, GW + 'src/core/realms.js'), "/* a\n b\n */\nconst ok = 1;\nexport const r = env.SGX_ROOT_KEY;");
   assert.equal(ln.length, 1);
-  assert.match(ln[0], /^workers\/janus\/src\/core\/realms\.js:5: .*SGX_ROOT_KEY/);
+  assert.match(ln[0], /^space\/workers\/janus\/src\/core\/realms\.js:5: .*SGX_ROOT_KEY/);
 });
 
 test('规则 16：注释、ACCOUNT_VERIFIER.admit()、首帧提示属性名不算；账号 Worker 自己用这些标识不算', () => {
@@ -359,7 +359,7 @@ test('规则 16：网关 wrangler.toml 去掉 # 注释后也查；checkRepo 会�
   assert.deepEqual(layers.checkGatewayAccountAuth(rel, '# 原来的 D1_ACCOUNT_AUTH / D1_ROOT_AUTH 两个绑定名删掉\nbinding = "D1_JANUS" # 不是 SGX_ROOT_KEY', 'toml'), []);
   const bad = layers.checkGatewayAccountAuth(rel, '[[secrets_store_secrets]]\nbinding = "SGX_ACCOUNT_PRIVATE"\nsecret_name = "SGX_ACCOUNT_PRIVATE" # 注释', 'toml');
   assert.equal(bad.length, 2, bad.join('\n'));
-  assert.match(bad[0], /^workers\/janus\/wrangler\.toml:2: 网关源码禁止出现账号鉴权标识 SGX_ACCOUNT_PRIVATE（规则 16/);
+  assert.match(bad[0], /^space\/workers\/janus\/wrangler\.toml:2: 网关源码禁止出现账号鉴权标识 SGX_ACCOUNT_PRIVATE（规则 16/);
   const root = fixture({
     [GW + 'wrangler.toml']: 'name = "styrigx-janus"\nmain = "src/index.js"\n[[d1_databases]]\nbinding = "D1_ROOT_AUTH"\n',
     [GW + 'src/index.js']: "export const k = 'SGX_SPACE_RECOVERY_KEY';",
@@ -368,7 +368,7 @@ test('规则 16：网关 wrangler.toml 去掉 # 注释后也查；checkRepo 会�
   try {
     const { errors } = layers.checkRepo(root);
     assert.equal(errors.length, 1, errors.join('\n'));
-    assert.match(errors[0], /^workers\/janus\/wrangler\.toml:4: .*D1_ROOT_AUTH/);
+    assert.match(errors[0], /^space\/workers\/janus\/wrangler\.toml:4: .*D1_ROOT_AUTH/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -388,7 +388,7 @@ test('规则 17：账号 Worker 的 wrangler.toml 不许有路由（[[routes]]�
   for (const src of bad) {
     const errs = layers.checkAccountToml(rel, src);
     assert.equal(errs.length, 1, src + ' → ' + JSON.stringify(errs));
-    assert.match(errs[0], /^workers\/account\/wrangler\.toml:\d+: 账号 Worker 不许有公开路由，发现「.+」（规则 17：/);
+    assert.match(errs[0], /^space\/workers\/account\/wrangler\.toml:\d+: 账号 Worker 不许有公开路由，发现「.+」（规则 17：/);
   }
   for (const src of [
     '[env.preview]\nworkers_dev = false\nroutes = []',
@@ -401,7 +401,7 @@ test('规则 17：账号 Worker 的 wrangler.toml 不许有路由（[[routes]]�
   const root = fixture({ [rel]: 'name = "styrigx-account"\nmain = "src/index.js"\n[[routes]]\npattern = "styrigx.com/avatar/*"\n', ...skeletonFiles(AC) });
   try {
     const { errors } = layers.checkRepo(root);
-    assert.deepEqual(errors, ['workers/account/wrangler.toml:3: 账号 Worker 不许有公开路由，发现「[[routes]]」（规则 17：账号请求只经网关服务绑定 ACCOUNT 进来，路径在 workers/janus/src/router.js 登记）']);
+    assert.deepEqual(errors, ['space/workers/account/wrangler.toml:3: 账号 Worker 不许有公开路由，发现「[[routes]]」（规则 17：账号请求只经网关服务绑定 ACCOUNT 进来，路径在 space/workers/janus/src/router.js 登记）']);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -432,9 +432,9 @@ test('stripComments：字符串里的 // 和 /* 不当注释', () => {
 
 /** 一个合规的最小 Worker（wrangler.toml main = src/index.js、README.md、带 name 的 package.json） */
 const okWorker = (w) => ({
-  [`workers/${w}/wrangler.toml`]: `name = "styrigx-${w}"\nmain = "src/index.js"\n`,
-  [`workers/${w}/src/index.js`]: 'export default {};',
-  ...skeletonFiles(`workers/${w}/`),
+  [`space/workers/${w}/wrangler.toml`]: `name = "styrigx-${w}"\nmain = "src/index.js"\n`,
+  [`space/workers/${w}/src/index.js`]: 'export default {};',
+  ...skeletonFiles(`space/workers/${w}/`),
 });
 
 test('规则 18–21：本仓库每个 Worker 都通过；合规的最小 Worker 不报错', () => {
@@ -447,17 +447,17 @@ test('规则 18–21：本仓库每个 Worker 都通过；合规的最小 Worker
   }
 });
 
-test('规则 18：workers/** 下出现 functions/ 或 _kernel/（任何深度）都报错', () => {
+test('规则 18：space/workers/** 下出现 functions/ 或 _kernel/（任何深度）都报错', () => {
   const root = fixture({
     ...okWorker('demo'),
-    'workers/demo/functions/_middleware.js': 'export const a = 1;',
-    'workers/demo/src/_kernel/lib/http.js': 'export const b = 1;',
+    'space/workers/demo/functions/_middleware.js': 'export const a = 1;',
+    'space/workers/demo/src/_kernel/lib/http.js': 'export const b = 1;',
   });
   try {
     const errs = layers.checkWorkerSkeleton(root).sort();
     assert.equal(errs.length, 2, errs.join('\n'));
-    assert.match(errs[0], /^workers\/demo\/functions: 不许有 functions\/ 目录（规则 18/);
-    assert.match(errs[1], /^workers\/demo\/src\/_kernel: 不许有 _kernel\/ 目录（规则 18/);
+    assert.match(errs[0], /^space\/workers\/demo\/functions: 不许有 functions\/ 目录（规则 18/);
+    assert.match(errs[1], /^space\/workers\/demo\/src\/_kernel: 不许有 _kernel\/ 目录（规则 18/);
     assert.ok(layers.checkRepo(root).errors.some((e) => /规则 18/.test(e)), 'checkRepo 也报');
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -470,7 +470,7 @@ test('规则 19：wrangler.toml 的 main 必须是 src/index.js（旧的 src/wor
     ['name = "styrigx-demo"\n# main = "src/index.js"\n', /现在是 （没写）（规则 19）/],
     ['name = "styrigx-demo"\n[env.preview]\nmain = "src/index.js"\n', /现在是 （没写）（规则 19）/],
   ]) {
-    const root = fixture({ ...okWorker('demo'), 'workers/demo/wrangler.toml': toml });
+    const root = fixture({ ...okWorker('demo'), 'space/workers/demo/wrangler.toml': toml });
     try {
       const errs = layers.checkWorkerSkeleton(root);
       assert.equal(errs.length, 1, toml + ' → ' + JSON.stringify(errs));
@@ -484,18 +484,18 @@ test('规则 19：wrangler.toml 的 main 必须是 src/index.js（旧的 src/wor
 test('规则 20、21：缺 README.md、package.json 没有 name（或坏 JSON、没有文件）都报错', () => {
   const root = fixture({
     ...okWorker('a'), ...okWorker('b'), ...okWorker('c'), ...okWorker('d'),
-    'workers/b/package.json': '{ "private": true, "type": "module" }',
-    'workers/c/package.json': '{ name: broken',
+    'space/workers/b/package.json': '{ "private": true, "type": "module" }',
+    'space/workers/c/package.json': '{ name: broken',
   });
-  rmSync(join(root, 'workers/a/README.md'));
-  rmSync(join(root, 'workers/d/package.json'));
+  rmSync(join(root, 'space/workers/a/README.md'));
+  rmSync(join(root, 'space/workers/d/package.json'));
   try {
     const errs = layers.checkWorkerSkeleton(root);
     assert.deepEqual(errs, [
-      'workers/a: 缺 README.md（规则 20）',
-      'workers/b/package.json: 必须有 name（规则 21）',
-      'workers/c/package.json: 必须有 name（规则 21）',
-      'workers/d/package.json: 必须有 name（规则 21）',
+      'space/workers/a: 缺 README.md（规则 20）',
+      'space/workers/b/package.json: 必须有 name（规则 21）',
+      'space/workers/c/package.json: 必须有 name（规则 21）',
+      'space/workers/d/package.json: 必须有 name（规则 21）',
     ]);
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -505,24 +505,24 @@ test('规则 20、21：缺 README.md、package.json 没有 name（或坏 JSON、
 test('规则 19–21 只管带 wrangler.toml 的目录：没有 wrangler.toml 的目录缺 main / README / name 都不报（规则 18 照查）', () => {
   const root = fixture({
     ...okWorker('demo'),
-    'workers/notes/scratch.txt': 'x',
-    'workers/notes/package.json': '{ "private": true }',
+    'space/workers/notes/scratch.txt': 'x',
+    'space/workers/notes/package.json': '{ "private": true }',
   });
   try {
     assert.deepEqual(layers.checkWorkerSkeleton(root), []);
-    mkdirSync(join(root, 'workers/notes/_kernel'), { recursive: true });
+    mkdirSync(join(root, 'space/workers/notes/_kernel'), { recursive: true });
     const errs = layers.checkWorkerSkeleton(root);
     assert.equal(errs.length, 1, errs.join('\n'));
-    assert.match(errs[0], /^workers\/notes\/_kernel: 不许有 _kernel\/ 目录（规则 18/);
+    assert.match(errs[0], /^space\/workers\/notes\/_kernel: 不许有 _kernel\/ 目录（规则 18/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
 });
 
-test('本仓库：workers/ 下每个子目录都有 wrangler.toml（规则 19–21 不会因为漏了 toml 而漏查）', () => {
-  const dirs = readdirSync(join(REPO, 'workers'), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
+test('本仓库：space/workers/ 下每个子目录都有 wrangler.toml（规则 19–21 不会因为漏了 toml 而漏查）', () => {
+  const dirs = readdirSync(join(REPO, 'space/workers'), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
   assert.ok(dirs.length >= 6, dirs.join(',')); /* 2026-11-14 curio-core、daymark-core 合并进 atlas 后是 6 个 */
-  for (const d of dirs) assert.ok(existsSync(join(REPO, 'workers', d, 'wrangler.toml')), `workers/${d} 缺 wrangler.toml`);
+  for (const d of dirs) assert.ok(existsSync(join(REPO, 'space/workers', d, 'wrangler.toml')), `space/workers/${d} 缺 wrangler.toml`);
 });
 
 /* ───────── 规则 23–27：UI 骨架契约（space/README.md） ───────── */
@@ -569,8 +569,8 @@ test('check-layers 23/24：Framework 不依赖 Product UI、Product UI 之间不
 
 test('check-layers 25：前端不许引用 assets/ 以外，相对引用要解析到真实文件', () => {
   const root = spaceFixture({
-    [W + 'assets/curio/js/c.js']: "import { k } from '../../../../../workers/x/src/k.js';\nimport { n } from './nope.js';",
-    'workers/x/src/k.js': 'export const k = 1;',
+    [W + 'assets/curio/js/c.js']: "import { k } from '../../../../workers/x/src/k.js';\nimport { n } from './nope.js';",
+    'space/workers/x/src/k.js': 'export const k = 1;',
   });
   try {
     const { errors } = layers.checkSpace(root, { files: [] });
@@ -670,7 +670,7 @@ const R29 = { pattern: ['space-core', 'atlas-core', 'SPACE_CORE'], keep: [{ text
 const r29Used = { rel: '.github/workflows/deploy.yml', src: 'environment: STYRIGX_SPACE_CORE_DEPLOY\n' };
 
 test('规则 29：范围内的文件出现 -core 旧名报错（注释也算）', () => {
-  const errors = layers.checkWorkerNames([r29Used, { rel: 'workers/janus/src/index.js', src: 'ok\n// 旧名 space-core\n' }, { rel: 'space/web/wrangler.toml', src: 'service = "styrigx-atlas-core"\n' }], R29);
+  const errors = layers.checkWorkerNames([r29Used, { rel: 'space/workers/janus/src/index.js', src: 'ok\n// 旧名 space-core\n' }, { rel: 'space/web/wrangler.toml', src: 'service = "styrigx-atlas-core"\n' }], R29);
   assert.equal(errors.length, 2, errors.join('\n'));
   assert.match(errors[0], /workers\/janus\/src\/index\.js:2: Worker 旧名 space-core（规则 29/);
   assert.match(errors[1], /space\/web\/wrangler\.toml:1: Worker 旧名 atlas-core/);
@@ -688,8 +688,8 @@ test('规则 29：不扫 tests/、名单本身、docs/archive 和范围外的扩
     { rel: 'tests/workers/janus/old-names.test.mjs', src: 'space-core\n' },
     { rel: 'space/scripts/check/retired-names.json', src: '"space-core"\n' },
     { rel: 'docs/archive/x.md', src: 'space-core\n' },
-    { rel: 'workers/janus/README.md', src: 'space-core\n' },
-    { rel: 'workers/janus/migrations/0001_baseline.sql', src: '-- space-core\n' }], R29), []);
+    { rel: 'space/workers/janus/README.md', src: 'space-core\n' },
+    { rel: 'space/workers/janus/migrations/0001_baseline.sql', src: '-- space-core\n' }], R29), []);
 });
 
 test('规则 29：用不上的 keep 条目报错；缺 why 报错', () => {

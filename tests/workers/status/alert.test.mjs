@@ -1,5 +1,5 @@
 /**
- * 邮件提醒接入（workers/status/src/alert.js；设计稿 space-tasks「2026-11-30 邮件提醒设计稿-v1.0」）：
+ * 邮件提醒接入（space/workers/status/src/alert.js；设计稿 space-tasks「2026-11-30 邮件提醒设计稿-v1.0」）：
  * - 故障开 → site-down（带原因），关 → site-up（站名从上一轮状态找）
  * - 每小时 / 每日任务 failed 的那一步 → job-failed；每日一轮调 ALERT.summary()
  * - 没有 ALERT 绑定 → 什么都不做；notify 抛错 → 吞掉，不影响返回
@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const REPO = new URL('../../../', import.meta.url).pathname;
-const SRC = REPO + 'workers/status/src/';
+const SRC = REPO + 'space/workers/status/src/';
 const A = await import(SRC + 'alert.js');
 const { runHourlyJobs } = await import(SRC + 'hourly.js');
 const { runDailyJobs, DAILY_UTC_HOUR } = await import(SRC + 'daily.js');
@@ -60,6 +60,6 @@ test('每日任务：失败发 job-failed，并调 summary；不是那一小时�
 });
 
 test('wrangler.toml：ALERT → styrigx-account / AccountAlert', () => {
-  const toml = readFileSync(REPO + 'workers/status/wrangler.toml', 'utf8');
+  const toml = readFileSync(REPO + 'space/workers/status/wrangler.toml', 'utf8');
   assert.match(toml, /\[\[services\]\]\nbinding = "ALERT"\nservice = "styrigx-account"\nentrypoint = "AccountAlert"/);
 });

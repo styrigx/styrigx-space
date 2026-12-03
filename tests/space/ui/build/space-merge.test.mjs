@@ -39,13 +39,13 @@ export function reservedSegments() {
   add('account', '账号页（/account/… 不变）');
   for (const s of ['en', 'zh']) add(s, '语言前缀');
   /* 各 Worker 的 [[routes]]：styrigx.com/<段>/… */
-  for (const w of readdirSync(path.join(REPO, 'workers'))) {
-    const f = path.join(REPO, 'workers', w, 'wrangler.toml');
+  for (const w of readdirSync(path.join(REPO, 'space/workers'))) {
+    const f = path.join(REPO, 'space/workers', w, 'wrangler.toml');
     if (!existsSync(f)) continue;
     for (const mm of readFileSync(f, 'utf8').matchAll(/pattern\s*=\s*"styrigx\.com\/([^"/*]*)/g)) add(mm[1], `Worker ${w} 路由`);
   }
   /* 网关转发表 FORWARDING（/api/…、/avatar/） */
-  for (const mm of rd('workers/janus/src/router.js').matchAll(/path: '\/([^/']+)/g)) add(mm[1], '网关转发表');
+  for (const mm of rd('space/workers/janus/src/router.js').matchAll(/path: '\/([^/']+)/g)) add(mm[1], '网关转发表');
   add('api', '网关 /api/*');
   /* Pages 静态目录（主站 static）和 Hugo 产物里的目录 */
   for (const n of readdirSync(path.join(REPO, 'space/web/static'))) add(n, 'space/web/static');
@@ -106,7 +106,7 @@ test('根下新路径不和子站、账号、Worker 路由、转发表、静态�
   const reserved = reservedSegments();
   for (const c of cats) assert.ok(!reserved.has(c), `/${c}/ 撞上了 ${reserved.get(c)}`);
   /* /status/ 与状态 Worker：状态 Worker 没有 styrigx.com 路由，接口是网关的 /api/status（首段 api），不同名 */
-  assert.ok(!/pattern/.test(rd('workers/status/wrangler.toml')), '状态 Worker 不占 styrigx.com 路由');
+  assert.ok(!/pattern/.test(rd('space/workers/status/wrangler.toml')), '状态 Worker 不占 styrigx.com 路由');
 });
 
 /* ---- 构建产物（npm run build / hugo 之后才有；CI 在拼树之后补跑这个文件） ---- */

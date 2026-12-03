@@ -11,7 +11,7 @@ import { createRequire } from 'node:module';
 import {
   judge, failingBefore, checksQuery, d1Query, waitForHealth, parseArgs, unknownSites, isSafeSite, BASELINE_WINDOW_MS,
 } from '../../../space/scripts/check/health-gate.mjs';
-import { TARGETS } from '../../../workers/status/src/targets.js';
+import { TARGETS } from '../../../space/workers/status/src/targets.js';
 
 const require = createRequire(import.meta.url);
 const yaml = require('js-yaml');
@@ -89,7 +89,7 @@ test('checksQuery：参数化（站名不拼进 SQL），有 / 没有上限两�
 
 test('checksQuery：在 status 迁移出的真表上能跑，只取部署之后、指定的站', { skip: !sqlite && 'node:sqlite unavailable' }, () => {
   const db = new sqlite.DatabaseSync(':memory:');
-  for (const f of ['0001_baseline.sql', '0002_status_minute.sql']) db.exec(readFileSync(new URL('../../../workers/status/migrations/' + f, import.meta.url), 'utf8'));
+  for (const f of ['0001_baseline.sql', '0002_status_minute.sql']) db.exec(readFileSync(new URL('../../../space/workers/status/migrations/' + f, import.meta.url), 'utf8'));
   /* D-2 C：一分钟一行，一轮全部结果在 data 里 */
   const ins = db.prepare('INSERT INTO status_minute (at, data) VALUES (?, ?)');
   ins.run(100, JSON.stringify([{ s: 'search', ok: 0, code: 503, ms: 5, err: 'status' }]));
@@ -247,7 +247,7 @@ test('deploy.yml：ai 导出部署前版本和开始部署的时刻（在部署�
 
 test('deploy.yml：闸门判 fail 才回滚对应 Worker，在它自己的环境里用原有 token', () => {
   const cfg = {
-    'rollback-ai-worker': { deploy: 'deploy-ai-worker', site: 'ai', env: 'STYRIGX_AI_DEPLOY', dir: 'workers/ai' },
+    'rollback-ai-worker': { deploy: 'deploy-ai-worker', site: 'ai', env: 'STYRIGX_AI_DEPLOY', dir: 'space/workers/ai' },
   };
   assert.equal(wf.jobs['rollback-search-worker'], undefined);
   assert.equal(wf.jobs['rollback-chat-worker'], undefined);

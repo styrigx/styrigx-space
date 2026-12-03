@@ -12,7 +12,7 @@ import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-const W = '../../../workers/ai/src/';
+const W = '../../../space/workers/ai/src/';
 const app = (await import(W + 'handler.js')).default;
 const R = await import(W + 'recall/recall.js');
 const P = await import(W + 'model/prompt.js');
@@ -375,7 +375,7 @@ test('路由：只有 POST /ask、GET /find（v5 S4）、GET /models、GET /heal
 });
 
 test('wrangler.toml：没有公开地址、绑定 AI、索引 KV、Vectorize、奇趣只读入口、美国区 placement、每小时 Cron、外部模型钥匙（复用 SGX_CHAT_API_KEY）、变量；没有千问；入口只再导出', () => {
-  const toml = readFileSync(new URL('../../../workers/ai/wrangler.toml', import.meta.url), 'utf8').replace(/^#.*$/gm, '');
+  const toml = readFileSync(new URL('../../../space/workers/ai/wrangler.toml', import.meta.url), 'utf8').replace(/^#.*$/gm, '');
   assert.match(toml, /^name = "styrigx-ai"$/m);
   assert.match(toml, /^main = "src\/index\.js"$/m);
   assert.match(toml, /^workers_dev = false$/m);
@@ -407,8 +407,8 @@ test('wrangler.toml：没有公开地址、绑定 AI、索引 KV、Vectorize、�
 
 test('check-worker-routes：styrigx-ai 登记为没有公开地址的 Worker，当前配置 0 条路由；加路由会报错', async () => {
   const { NO_ROUTE_WORKERS, checkNoRoutes } = await import('../../../space/scripts/check/check-worker-routes.mjs');
-  assert.ok(NO_ROUTE_WORKERS.some((w) => w.name === 'styrigx-ai' && w.dir === 'workers/ai'));
-  const toml = readFileSync(new URL('../../../workers/ai/wrangler.toml', import.meta.url), 'utf8');
+  assert.ok(NO_ROUTE_WORKERS.some((w) => w.name === 'styrigx-ai' && w.dir === 'space/workers/ai'));
+  const toml = readFileSync(new URL('../../../space/workers/ai/wrangler.toml', import.meta.url), 'utf8');
   assert.deepEqual(checkNoRoutes([{ name: 'styrigx-ai', toml }]), []);
   const bad = toml + '\n[[routes]]\npattern = "styrigx.com/api/ai"\nzone_name = "styrigx.com"\n';
   assert.equal(checkNoRoutes([{ name: 'styrigx-ai', toml: bad }]).length, 1);
@@ -540,10 +540,10 @@ test('deploy.yml 退路：Prepare keyless config 的脚本对真 wrangler.toml �
   const i = yml.indexOf('- name: Prepare keyless config (fallback)', yml.indexOf('deploy-ai-worker:'));
   assert.ok(i > 0);
   const step = yml.slice(i, yml.indexOf('\n      - name:', i + 10));
-  assert.match(step, /working-directory: workers\/ai/);
+  assert.match(step, /working-directory: space\/workers\/ai/);
   const run = step.slice(step.indexOf('run: |') + 6).split('\n').map((l) => l.replace(/^ {10}/, '')).filter((l) => l && !/^echo "::warning::/.test(l)).join('\n');
   const dir = mkdtempSync(path.join(tmpdir(), 'ai-nokey-'));
-  const toml = readFileSync(new URL('../../../workers/ai/wrangler.toml', import.meta.url), 'utf8');
+  const toml = readFileSync(new URL('../../../space/workers/ai/wrangler.toml', import.meta.url), 'utf8');
   writeFileSync(path.join(dir, 'wrangler.toml'), toml);
   execFileSync('bash', ['-eo', 'pipefail', '-c', run], { cwd: dir, stdio: 'pipe' });
   const nokey = readFileSync(path.join(dir, 'wrangler.nokey.toml'), 'utf8');

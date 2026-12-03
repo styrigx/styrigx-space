@@ -24,7 +24,7 @@ import { makeAccountD1 } from './_d1.mjs';
 import { admit as AD } from './_identity.mjs';
 
 const REPO = new URL('../../../', import.meta.url).pathname;
-const SRC = REPO + 'workers/account/src/';
+const SRC = REPO + 'space/workers/account/src/';
 const { serviceFetch } = await import(SRC + 'rpc/account-service.js');
 const { _resetSecretCache, SECRET_NAMES } = await import(SRC + 'secrets.js');
 const { makePasswordRecord } = await import(SRC + 'identity/password.js');
@@ -83,7 +83,7 @@ async function rescueOk(env, key = KEY) {
 test('绑定：SGX_ACCOUNT_RESCUE_KEY 在 SECRET_NAMES 与 wrangler.toml（同 store、binding = secret_name、预览不绑）', () => {
   assert.ok(SECRET_NAMES.includes('SGX_ACCOUNT_RESCUE_KEY'));
   assert.equal(R.RESCUE_KEY_SECRET, 'SGX_ACCOUNT_RESCUE_KEY');
-  const toml = readFileSync(REPO + 'workers/account/wrangler.toml', 'utf8');
+  const toml = readFileSync(REPO + 'space/workers/account/wrangler.toml', 'utf8');
   const code = toml.split('\n').map((l) => l.replace(/#.*$/, '')).join('\n');
   const [prod, preview] = code.split(/^\[env\.preview\]$/m);
   assert.match(prod, /\[\[secrets_store_secrets\]\]\nbinding = "SGX_ACCOUNT_RESCUE_KEY"\nstore_id = "a5a984f365424401bad5ad6ddcd44479"\nsecret_name = "SGX_ACCOUNT_RESCUE_KEY"/);
