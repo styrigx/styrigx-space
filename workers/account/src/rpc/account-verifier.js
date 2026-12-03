@@ -5,13 +5,13 @@
  * - admit(cookieHeader, method, pathname, opts?)：v6 新会话的放行结论（P1 新增，逻辑在 access/admit.js；只读，一次 D1 查询）。
  *   网关只在请求带 v6 会话 cookie（sgx-session）时问。
  *   割接（v6 cutover）：opts.action 给了就按那个 action 的档判（levelOf / rescueOf 同一张表），回答里回同一个 action（调用方核对，
- *   旧版本不认 action 时回的是路由档，不能当 action 的结论）；子站接口 Worker 经网关 SpaceVerifier.admit 转来问。
+ *   旧版本不认 action 时回的是路由档，不能当 action 的结论）；子站接口 Worker 经网关 JanusVerifier.admit 转来问。
  * - auditRoot(cookieHeader, command, address)：root 在别的 Worker 做了特权内容操作（批量 / 结构删除、导入导出、分享管理），
  *   在账号侧身份审计（account_user_audit）留一行。会话由这里重新判定（只认真 root 层，救援不算），调用方给的身份一概不认。
  * - auditList(cookieHeader, opts)：状态页审计卡（GET /api/space-audit，网关）读 v6 的 su / sudo 审计（定稿 v5.5 §四「恢复写入」、§十 审计条）。
  *   会话由这里重新判定（GET /api/space-audit 的路由档 root，救援不在白名单）；不够 → { ok:false }。
  * - sudoAdmit(cookieHeader, ticket, method, pathname, opts?)：D-3 a′ 一次性 sudo 票的核销（identity/sudo-ticket.js）。atlas 收到带
- *   X-Sgx-Sudo 头的请求，经 space-core SpaceVerifier.sudoAdmit 转来；会话由这里重新判定（栈顶身份、sudoers 档、非救援），
+ *   X-Sgx-Sudo 头的请求，经 janus JanusVerifier.sudoAdmit 转来；会话由这里重新判定（栈顶身份、sudoers 档、非救援），
  *   票对得上（同 uid、同会话、同方法、同路径、同 action、没过期）就作废并回 root 结论 { allowed, root:true, sudo:true, sudoBy }。
  *   凭据从不经这里（发票时已在 POST /api/identity sudo-grant 验过）。
  * 除 sudoAdmit 核销票外，不签发、不写任何东西（auditRoot 写审计）。
@@ -161,7 +161,7 @@ export class AccountVerifier extends WorkerEntrypoint {
   }
 
   /**
-   * D-3 a′ 一次性 sudo 票核销（atlas → space-core → 这里）。
+   * D-3 a′ 一次性 sudo 票核销（atlas → janus → 这里）。
    * @param {string} cookieHeader @param {string} ticket @param {string} method @param {string} pathname @param {{action?: string}} [opts]
    */
   async sudoAdmit(cookieHeader, ticket, method, pathname, opts) {

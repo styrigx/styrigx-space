@@ -1,0 +1,104 @@
+/**
+ * @fileoverview styrigx-janus（站点核心 Worker）的默认 handler（src/index.js 的 default）：请求的总流程。
+ *
+ * 承接 styrigx.com 整站（路由见 wrangler.toml）：/api/*、全部页面。
+ * fetch 第一步剥掉入站请求里所有 x-styrigx-* 和 x-sgx-*（主站、子站回源、静态直通都剥）。
+ * 客户端上下文（IP、cf 国家城市）从原请求取（forward.js clientContextOf），放进关口 context.data.clientContext。
+ * 顺序：
+ *   1. 主站静态直通（isMainStaticPassthrough：静态资源目录 MAIN_STATIC_PREFIXES 与根目录几张公开图），不验会话、不改响应
+ *   2. 子站前缀（gate.js subsiteOf）的静态后缀 → 原样回源（只补 HSTS、nosniff）；/<站>/en/… 除外（交给子站关口判 404）
+ *   3. POST /api/csp-report（csp-report.js）：Report-Only CSP 的违规报告，只记日志、204，不经关口、不存东西
+ *   4. 子站前缀的页面：gate.js handleSubsite（子站关口）
+ *   5. 主站其余路径：gate.js onRequest（主站关口：域名、会话、访问表 ROUTE_ACCESS、no-store），放行后交给 router.js route：
+ *      转发表（账号路径经服务绑定 ACCOUNT 转给 styrigx-account，写客户端上下文头；账号的响应保留 X-SGX-Runtime: account）
+ *      → /api/* 路由表（api/<名字>.js；不在表里 404、方法不支持 405）→ 其他（页面）回源取静态文件
+ *
+ * 回源：生产上发子请求到同一地址（Worker 发往自己路由的子请求直接到 Pages）；
+ * passkey-e2e 预览把网关打包进 Pages 的 _worker.js，这时有 env.ASSETS，直接读静态文件（router.js fromOrigin）。
+ *
+ * 安全响应头（lib/security-headers.js）：
+ *   - 主站经过网关的每个响应（页面、所有 302/301、/api/*、500）→ applyMainSiteHeaders
+ *     （HSTS、nosniff、X-Frame-Options、Referrer-Policy、Permissions-Policy、只含非脚本指令的强制 CSP、完整的 Report-Only CSP）
+ *   - 子站经过网关的响应 → applySubsiteHeaders（HSTS + 低风险的几项，没有才补）
+ *     书库阅读器（/book/read/、/book/zh/read/，isBookReaderPath）例外 → applyBookReaderHeaders（一律覆盖，强制 CSP 含 script-src）
+ *   - 子站静态资源直通 → applySubsiteStaticHeaders（只补 HSTS、nosniff）
+ *   - 原样回源的静态资源不改（不打 X-SGX-Runtime 也不加头），由 Pages 的 _headers 加同一套
+ */
+import { onRequest as middleware, subsiteOf, handleSubsite, isStaticAsset as isSubsiteStaticAsset, isRetiredEnPath, normPath } from './gate.js';
+import { route, fromOrigin, makeContext } from './router.js';
+import { applyMainSiteHeaders, applySubsiteHeaders, applySubsiteStaticHeaders, applyBookReaderHeaders, isBookReaderPath } from './lib/security-headers.js';
+import { apiError } from './lib/http.js';
+import { stripRequest, clientContextOf } from './forward.js';
+import { isCspReportPath, handleCspReport } from './csp-report.js';
+
+/* 主站静态资源目录：内容带指纹或公开（css/js/字体/收藏图标），不含任何正文。
+   2026-10-21 路由改成整站通配前这些路径不过 Worker；现在进来也原样回源，行为不变。 */
+export const MAIN_STATIC_PREFIXES = ['/css/', '/js/', '/fonts/', '/fav/', '/images/'];
+
+/* 根目录公开文件：路由改成整站通配后它们也进了 Worker（#159），这里同样原样回源、不打标记。
+   只放这些：内容公开且固定（robots、标签页图标 ico / svg、分享卡片图 og.png，2026-10-21）；
+   sitemap.xml / files-index.json 列出页面地址，仍走网关。 */
+export const MAIN_PUBLIC_ROOT_FILES = new Set(['/robots.txt', '/favicon.ico', '/favicon.svg', '/og.png']);
+
+/**
+ * 合并 PR3 起只认「本来就规整」的路径：带百分号编码、反斜杠、多斜杠、. / .. 段的不直通（回源时 Pages 自己解码，
+ * /css/..%2Fsettings/ 这类解码后指向哪里说不准），交给主站关口照常验（fail closed）。静态文件名都是 ASCII，不受影响。
+ * @param {URL} url
+ */
+export function isMainStaticPassthrough(url) {
+  if (url.hostname !== 'styrigx.com') return false;
+  if (/[%\\]/.test(url.pathname) || normPath(url.pathname) !== url.pathname.toLowerCase()) return false;
+  if (MAIN_PUBLIC_ROOT_FILES.has(url.pathname)) return true;
+  return MAIN_STATIC_PREFIXES.some((p) => url.pathname.startsWith(p));
+}
+
+/** 账号 Worker 写的运行时标记：转发回来的响应保留，不覆盖成 worker（部署冒烟据此确认请求真的进了账号 Worker） */
+const ACCOUNT_RUNTIME = 'account';
+
+/** 每个响应都打上 X-SGX-Runtime: worker，切流后能从外部确认请求真的走了 Worker（不含任何敏感信息）；账号转发的响应保留 account */
+export function tagRuntime(res) {
+  const out = new Response(res.body, res);
+  if (out.headers.get('X-SGX-Runtime') !== ACCOUNT_RUNTIME) out.headers.set('X-SGX-Runtime', 'worker');
+  return out;
+}
+
+export default {
+  /**
+   * @param {Request} request
+   * @param {Record<string, any>} rawEnv
+   * @param {{ waitUntil(p: Promise<any>): void }} ctx
+   */
+  async fetch(rawRequest, rawEnv, ctx) {
+    /* 第一道保险：客户端上下文先从原请求取，再剥掉所有外来的 x-styrigx-* / x-sgx-*（下游只认网关写的） */
+    const clientContext = clientContextOf(rawRequest);
+    const request = stripRequest(rawRequest);
+    const url0 = new URL(request.url);
+    /* 子站前缀先判（按归一后的路径：编码 / 大小写 / 多斜杠 / .. 绕法都算子站，不会落到主站的静态直通或公开后缀白名单） */
+    const sub = subsiteOf(url0);
+    /* 主站静态资源：原样回源，不验会话、不打 X-SGX-Runtime（与以前不登记路由时一致；CI 冒烟据此确认静态资源不验会话） */
+    if (!sub && isMainStaticPassthrough(url0)) return fromOrigin(request, rawEnv);
+    /* 旧 /<站>/en/… 的静态后缀也不直通：交给子站关口判 404（主站与各子站同一条规则，gate.js retiredEnSitePrefix） */
+    if (sub && isSubsiteStaticAsset(url0.pathname) && !isRetiredEnPath(url0.pathname)) {
+      return applySubsiteStaticHeaders(await fromOrigin(request, rawEnv));
+    }
+    /* Report-Only CSP 的违规报告（csp-report.js）：只记日志、回 204、不存东西；不经主站关口（访客页面也会报），不用密钥 */
+    if (!sub && isCspReportPath(url0)) return applyMainSiteHeaders(tagRuntime(await handleCspReport(request)));
+    /* v6 P4（定稿 v5.2 §十三）：本 Worker 不再绑任何 Secrets Store 私密值（进站签发、SGX_SPACE_* 删除），env 原样用；
+       分享链接 /s/<码>、/api/share 整套删除（§二第 19 行），/s/<码> 走主站关口当普通页面路径（Pages 回 404） */
+    const env = rawEnv;
+    const isSub = !!sub;
+    /* 书库阅读器 /book/read/、/book/zh/read/：自己那套头（强制 script-src，挡 EPUB 章节 blob: iframe 里的脚本），按归一后的路径判 */
+    const secure = isSub ? (isBookReaderPath(normPath(url0.pathname)) ? applyBookReaderHeaders : applySubsiteHeaders) : applyMainSiteHeaders;
+    try {
+      if (isSub) {
+        return secure(tagRuntime(await handleSubsite(request, env, (req) => fromOrigin(req, env))));
+      }
+      const data = { clientContext };
+      const next = (req) => route(req, env, ctx, data);
+      return secure(tagRuntime(await middleware(makeContext(request, env, ctx, '/', next, data))));
+    } catch (e) {
+      console.error('[sgx-auth] unhandled: ' + (e && e.name ? e.name : 'error'));
+      return secure(tagRuntime(apiError(500, 'internal')));
+    }
+  },
+};

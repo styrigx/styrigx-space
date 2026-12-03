@@ -1,7 +1,7 @@
 /**
  * status 的每日任务（v5 S2 起；v6 P2c 加账号到期清理）：不另加 Cron，挂在 "41 * * * *" 上，只在 03:00 CST（UTC 19 点）那一轮
  * 经服务绑定 JOB_ACCOUNT 调账号 Worker 的命名入口 AccountJanitor.purgeExpiredUsers(at)。
- * v6 P4（定稿 v5.2 §十三）：分享短链整套删除，原 JOB_SPACE（space-core ShareJanitor）随之删除。
+ * v6 P4（定稿 v5.2 §十三）：分享短链整套删除，原 JOB_SPACE（janus ShareJanitor）随之删除。
  * 运行：node --test tests/workers/status/daily.test.mjs
  */
 import { test } from 'node:test';
@@ -105,8 +105,8 @@ test('wrangler：不加 Cron；status 绑 JOB_ACCOUNT → styrigx-account 的 Ac
   assert.match(st, /^crons = \["\* \* \* \* \*", "41 \* \* \* \*"\]$/m, '还是两条 Cron');
   assert.doesNotMatch(st, /^binding = "JOB_SPACE"$/m);
   assert.doesNotMatch(st, /^entrypoint = "ShareJanitor"$/m);
-  assert.doesNotMatch(R('workers/space-core/src/index.js'), /^export \{ ShareJanitor/m);
-  assert.equal(existsSync(new URL('../../../workers/space-core/src/rpc/share-janitor.js', import.meta.url)), false);
+  assert.doesNotMatch(R('workers/janus/src/index.js'), /^export \{ ShareJanitor/m);
+  assert.equal(existsSync(new URL('../../../workers/janus/src/rpc/share-janitor.js', import.meta.url)), false);
   assert.match(st, /\[\[services\]\]\nbinding = "JOB_ACCOUNT"\nservice = "styrigx-account"\nentrypoint = "AccountJanitor"/);
   assert.match(R('workers/account/src/index.js'), /^export \{ AccountJanitor \} from '\.\/rpc\/account-janitor\.js';$/m);
   assert.match(R('workers/account/src/rpc/account-janitor.js'), /class AccountJanitor extends WorkerEntrypoint/);

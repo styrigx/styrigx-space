@@ -86,7 +86,7 @@ Shared by every site:
 ## Architecture
 
 ```
-browser ──► styrigx.com/*             styrigx-space-core   page gate (asks the account Worker about the v6 session), main-site APIs, forwarding
+browser ──► styrigx.com/*             styrigx-janus   page gate (asks the account Worker about the v6 session), main-site APIs, forwarding
                                          ├─ Pages  styrigx-space (static files for the main site + six sub-sites)
                                          ├─ service binding → styrigx-account   identity issuer, users and groups, credentials, personal data (no public route)
                                          ├─ service binding → styrigx-ai        on-site AI chat and keyword search
@@ -138,7 +138,7 @@ From the repository root:
 
 ```bash
 # Unit tests (Workers + main-site front end); run npm run build:css first
-node --test tests/workers/space-core/*.test.mjs tests/workers/account/*.test.mjs tests/workers/ai/*.test.mjs \
+node --test tests/workers/janus/*.test.mjs tests/workers/account/*.test.mjs tests/workers/ai/*.test.mjs \
   tests/workers/status/*.test.mjs tests/workers/proxy/*.test.mjs "tests/space/ui/**/*.test.mjs"
 
 npm run build && npm run test:sites                                   # sub-site unit tests (build first)

@@ -11,9 +11,9 @@
 
 1.1 本表只列**名字**（资源名、绑定名、Secret 名），来源是各 `wrangler.toml`。资源 id、namespace id、Secrets Store id、token 值 MUST NOT 出现在文档里；需要时查对应的 `wrangler.toml` 或 Cloudflare 后台。
 
-1.2 命名约定：站点 = Pages 项目 + `<站>-core` Worker + 同名 D1（`styrigx-space` / `styrigx-space-core`；奇趣、日刻、音乐、游戏、书库共用 `styrigx-atlas`）。绑定名 = `<类型前缀>_<存放的内容>`（`D1_QUOTES`、`R2_PHOTOS`、`KV_SEARCH_INDEX`）。
+1.2 命名约定：站点 = Pages 项目 + `<站>-core` Worker + 同名 D1（`styrigx-space` / `styrigx-janus`；奇趣、日刻、音乐、游戏、书库共用 `styrigx-atlas`）。绑定名 = `<类型前缀>_<存放的内容>`（`D1_QUOTES`、`R2_PHOTOS`、`KV_SEARCH_INDEX`）。
 
-1.3 预览 / 测试资源所有 Worker 只用一个 `styrigx-test-preview`（`tests/workers/space-core/preview-resources.test.mjs` 守卫）。它和预览 Pages 项目 `styrigx-space-test` 都在测试空间 Styrigx-Test，主空间 Styrigx 只放生产资源；测试跑满免费额度只影响测试空间。CI 预览侧只用测试空间的账号级 token `styrigx-test-ci-deploy`（GitHub secret `STYRIGX_TEST_CI_DEPLOY`）。
+1.3 预览 / 测试资源所有 Worker 只用一个 `styrigx-test-preview`（`tests/workers/janus/preview-resources.test.mjs` 守卫）。它和预览 Pages 项目 `styrigx-space-test` 都在测试空间 Styrigx-Test，主空间 Styrigx 只放生产资源；测试跑满免费额度只影响测试空间。CI 预览侧只用测试空间的账号级 token `styrigx-test-ci-deploy`（GitHub secret `STYRIGX_TEST_CI_DEPLOY`）。
 
 1.4 Cloudflare 后台的账单 / 付款页面不在自动化操作范围内。
 
@@ -22,13 +22,13 @@
 | 项目 | 构建产物 | 绑定 |
 |---|---|---|
 | `styrigx-space` | `space/web/public` | 生产：无（主空间） |
-| `styrigx-space-test` | `space/web/public` | 测试空间，只给 passkey-e2e：`preview` 环境 `D1_SPACE`、`D1_ACCOUNT` → `styrigx-test-preview`；CI 首跑自动创建 |
+| `styrigx-space-test` | `space/web/public` | 测试空间，只给 passkey-e2e：`preview` 环境 `D1_JANUS`、`D1_ACCOUNT` → `styrigx-test-preview`；CI 首跑自动创建 |
 
 ## 3. Workers
 
 | Worker | 路由 / 入口 | 定时任务 |
 |---|---|---|
-| `styrigx-space-core` | 路由 `styrigx.com/*` | — |
+| `styrigx-janus` | 路由 `styrigx.com/*` | — |
 | `styrigx-account` | 无路由；命名入口 `AccountService`、`AccountVerifier`、`AccountJanitor`、`AccountAlert` | —（每日到期用户清理由 status 经 `JOB_ACCOUNT` 调） |
 | `styrigx-ai` | 无路由；命名入口 `HourlyJob`；placement `gcp:us-east4` | —（语义索引同步由 status 经 `JOB_AI` 每小时调） |
 | `styrigx-status` | 无路由 | `* * * * *`（监测）、`41 * * * *`（用量、每小时任务；03:41 CST 那一轮加每日任务） |
@@ -43,7 +43,7 @@
 
 | 数据库 | 绑定（Worker） | 内容 |
 |---|---|---|
-| `styrigx-janus` | `D1_SPACE`（space-core） | AI 全站总闸计数 `attempt_limit`。迁移表 `d1_migrations_core`（库改名时沿用，内部账本名不改） |
+| `styrigx-janus` | `D1_JANUS`（janus） | AI 全站总闸计数 `attempt_limit`。迁移表 `d1_migrations_core`（库改名时沿用，内部账本名不改） |
 | `styrigx-account` | `D1_ACCOUNT`（account） | `account_*` 表、`settings_sync` |
 | `styrigx-status` | `D1_UPTIME_MONITOR`、`D1_CLOUDFLARE_USAGE`（status） | `status_*` 表。迁移表 `d1_migrations_status` |
 | `styrigx-atlas` | `D1_FINDS`、`D1_GAMES`、`D1_MUSIC`、`D1_QUOTES`、`D1_BOOKS`（atlas，同一个库） | 收藏、游戏、音乐；句子、专题、`daily_pick`；书库 `book_items`、`book_progress`、`book_upload_sessions` |
@@ -69,8 +69,8 @@
 |---|---|
 | Vectorize 索引 `styrigx-ai-recall` | `VECTORIZE`（ai） |
 | Workers AI | `AI`（ai） |
-| Rate Limiting `AI_LIMITER`（每 IP 每分钟 6 次） | space-core |
-| Rate Limiting `FIND_LIMITER`（`/api/find`，每 IP 每分钟 10 次） | space-core |
+| Rate Limiting `AI_LIMITER`（每 IP 每分钟 6 次） | janus |
+| Rate Limiting `FIND_LIMITER`（`/api/find`，每 IP 每分钟 10 次） | janus |
 | Rate Limiting `RL_SUB`（代理订阅下载 `/s/`，每 IP 每分钟 30 次） | proxy |
 | Send Email `EMAIL`（只从 `alerts@styrigx.com` 发给站长） | account |
 
@@ -78,10 +78,10 @@
 
 | 调用方 | 绑定 | 目标（入口） |
 |---|---|---|
-| space-core | `ACCOUNT` | `styrigx-account`（`AccountService`） |
-| space-core | `ACCOUNT_VERIFIER` | `styrigx-account`（`AccountVerifier`） |
-| space-core | `STATUS` | `styrigx-status` |
-| space-core | `AI_SERVICE` | `styrigx-ai` |
+| janus | `ACCOUNT` | `styrigx-account`（`AccountService`） |
+| janus | `ACCOUNT_VERIFIER` | `styrigx-account`（`AccountVerifier`） |
+| janus | `STATUS` | `styrigx-status` |
+| janus | `AI_SERVICE` | `styrigx-ai` |
 | status | `AI_SERVICE` | `styrigx-ai` |
 | ai | `CURIO` | `styrigx-atlas`（`CurioReader`） |
 | ai | `DAYMARK` | `styrigx-atlas`（`DaymarkReader`，R-35 今日一句） |
@@ -91,7 +91,7 @@
 | status | `ALERT` | `styrigx-account`（`AccountAlert`） |
 | account | `PROXY` | `styrigx-proxy`（`ProxyAdmin`） |
 | proxy | `SELF` | `styrigx-proxy`（`ProxyRefresher`） |
-| atlas | `SPACE` | `styrigx-space-core`（`SpaceVerifier`） |
+| atlas | `JANUS` | `styrigx-janus`（`JanusVerifier`） |
 
 ## 5. Secrets Store
 
@@ -111,7 +111,7 @@
 
 | Worker | 变量 |
 |---|---|
-| space-core | `SGX_ENV`、`SGX_SITE` |
+| janus | `SGX_ENV`、`SGX_SITE` |
 | account | `SGX_RP_ID`、`SGX_ORIGIN` |
 | ai | `AI_MODELS`（KV `ai:models` 不可用时的模型登记）、`AI_MAX_TOKENS`、`AI_CONTEXT_HITS`、`AI_RECALL_MIN_SCORE`、`AI_GEMINI_SEARCH` |
 

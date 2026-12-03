@@ -1,6 +1,6 @@
 # styrigx-status：站点监测 Worker（CI 部署）。职责、入口、绑定、表见 README.md。
 #
-# 没有公开地址：不开 workers.dev、不挂路由、不挂域名；唯一入口是 styrigx-space-core 的服务绑定 STATUS（/api/status 验完会话转进来）。
+# 没有公开地址：不开 workers.dev、不挂路由、不挂域名；唯一入口是 styrigx-janus 的服务绑定 STATUS（/api/status 验完会话转进来）。
 # 这里不验 cookie。
 
 name = "styrigx-status"
@@ -72,7 +72,7 @@ binding = "ALERT"
 service = "styrigx-account"
 entrypoint = "AccountAlert"
 
-# 用量 token：Secrets Store 绑定，代码里 await env.SGX_CF_USAGE_TOKEN.get()；store_id 是存储编号，不是密值，同 workers/space-core/wrangler.toml。
+# 用量 token：Secrets Store 绑定，代码里 await env.SGX_CF_USAGE_TOKEN.get()；store_id 是存储编号，不是密值，同 workers/janus/wrangler.toml。
 # 值是 Account 级只读 token（Account Analytics Read · D1 Read · Workers R2 Storage Read · Workers KV Storage Read），只给运行时读，与部署 token 无关。
 # 账号 id 用普通 Worker secret：npx wrangler secret put CF_ACCOUNT_ID（不进仓库，部署不会冲掉）。两者没配 → 用量与额度不请求，/api/status 其余照常。
 # 部署本 Worker 的 token（styrigx-status-deploy）要有 Secrets Store 编辑（带 Secrets Store 绑定部署必须 Edit，Read 报 10021）。

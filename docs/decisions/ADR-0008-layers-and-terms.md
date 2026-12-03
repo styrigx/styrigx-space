@@ -29,7 +29,7 @@ API 是内核；规则由后端裁决；终端、GUI、API token 三种调用形
 
 ### 2.3 Core 内的角色（角色不是层）
 
-裁决（`account`）、接入（`space-core`）、领域（`atlas`、`ai`、`proxy`、`status`）。
+裁决（`account`）、接入（`janus`）、领域（`atlas`、`ai`、`proxy`、`status`）。
 
 ### 2.4 首页与状态页归 Framework（Gray 2026-12-02 16:28）
 
@@ -62,7 +62,7 @@ API 是内核；规则由后端裁决；终端、GUI、API token 三种调用形
 
 3.1 只改文档与检查的报错文案：`check-layers.mjs` 规则 23、24 的文案与注释、对应单测的正则改用新词，判定逻辑、规则编号、例外表不动。
 
-3.2 Worker 名、目录名（含 `src/core/`）、`SpaceVerifier` / `SPACE` 不在本决定里改，归后续命名设计稿；API 契约另议。
+3.2 Worker 名、目录名（含 `src/core/`）、`SpaceVerifier` / `SPACE` 不在本决定里改，归后续命名设计稿（2026-12-03 命名稿二批次 2b 已改为 `styrigx-janus`、`JanusVerifier` / `JANUS`）；API 契约另议。
 
 ## 4. 不做的事
 

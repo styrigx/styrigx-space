@@ -65,7 +65,7 @@ test('wrangler.toml：styrigx-account、不开公开地址、没有路由、唯�
   assert.match(prod, /^preview_urls = false$/m);
   assert.doesNotMatch(code, /^SGX_ENV = /m, '账号 Worker 代码不读 SGX_ENV（check-toml-reads）');
   assert.doesNotMatch(code, /\[\[routes\]\]|^pattern = /m, '账号 Worker 一条路由都没有（方案第 4 节）');
-  assert.doesNotMatch(code, /styrigx-space-core|SpaceVerifier|\[\[env\.preview\.services\]\]/, '不绑网关、不回调网关；预览不绑服务');
+  assert.doesNotMatch(code, /styrigx-janus|JanusVerifier|\[\[env\.preview\.services\]\]/, '不绑网关、不回调网关；预览不绑服务');
   /* 唯一的服务绑定：PROXY → styrigx-proxy 的 ProxyAdmin（代理订阅管理，设计稿 v1.7 §7） */
   assert.equal([...code.matchAll(/^\[\[services\]\]$/gm)].length, 1);
   assert.match(prod, /\[\[services\]\]\s*binding = "PROXY"\s*service = "styrigx-proxy"\s*entrypoint = "ProxyAdmin"/);
@@ -107,16 +107,16 @@ test('数字健康（v6 P4 删除，定稿 v5.5 §四）：账号 Worker 运行�
   const walk = (d) => ls(d).flatMap((f) => (statSync(d + '/' + f).isDirectory() ? walk(d + '/' + f) : [d + '/' + f]));
   for (const f of walk(REPO + 'workers/account/src')) assert.doesNotMatch(readFileSync(f, 'utf8'), /\b(?:FROM|INTO|UPDATE|JOIN|TABLE(?: IF NOT EXISTS| IF EXISTS)?)\s+wb_daily\b/i, f);
   assert.equal(existsSync(REPO + 'workers/account/src/http/wellbeing.js'), false);
-  const gw = readFileSync(REPO + 'workers/space-core/wrangler.toml', 'utf8');
+  const gw = readFileSync(REPO + 'workers/janus/wrangler.toml', 'utf8');
   assert.doesNotMatch(gw, /^binding = "(D1_WELLBEING|KV_PROFILE|KV_SETTINGS_SYNC)"$/m);
   const { readdirSync } = await import('node:fs');
-  assert.equal(readdirSync(REPO + 'workers/space-core/migrations').some((f) => /wellbeing/.test(f)), false);
+  assert.equal(readdirSync(REPO + 'workers/janus/migrations').some((f) => /wellbeing/.test(f)), false);
 });
 
 test('路由表（v6 P4）：两个 /api/account/* 入口 + 四个账号数据接口 + v6 /api/identity；网关转发表按前缀转（/api/account 一条覆盖子路径）', async () => {
   const ACCOUNT = ['/api/account/devices', '/api/account/proxy'];
   assert.deepEqual([...API_ROUTES.keys()].sort(), [...ACCOUNT, '/api/avatar', '/api/identity', '/api/prefs', '/api/profile'].sort());
-  const { FORWARDING, matchForwarding } = await import(REPO + 'workers/space-core/src/router.js');
+  const { FORWARDING, matchForwarding } = await import(REPO + 'workers/janus/src/router.js');
   const top = [...API_ROUTES.keys()].filter((k) => !k.startsWith('/api/account/'));
   assert.deepEqual(FORWARDING.filter((r) => r.path.startsWith('/api/')).map((r) => r.path).sort(), ['/api/account', ...top].sort());
   for (const k of ACCOUNT) assert.equal(matchForwarding(k).binding, 'ACCOUNT', k);
@@ -222,9 +222,9 @@ test('头像只读 KV_PROFILE：认证库里有 avatar:* 也不读', () => {
 
 test('check-worker-routes：现在通过；账号 Worker 只要登记任何一条路由就报错', async () => {
   const { readRoutes, readApiRoutes, checkAccount } = await import(REPO + 'space/scripts/check/check-worker-routes.mjs');
-  const gw = readRoutes(readFileSync(REPO + 'workers/space-core/wrangler.toml', 'utf8'));
+  const gw = readRoutes(readFileSync(REPO + 'workers/janus/wrangler.toml', 'utf8'));
   const acct = readRoutes(readFileSync(REPO + 'workers/account/wrangler.toml', 'utf8'));
-  const apis = readApiRoutes(readFileSync(REPO + 'workers/space-core/src/router.js', 'utf8'));
+  const apis = readApiRoutes(readFileSync(REPO + 'workers/janus/src/router.js', 'utf8'));
   assert.deepEqual(acct, []);
   assert.ok(!apis.includes('/api/account') && apis.includes('/api/geo') && !apis.includes('/api/prefs'));
   const pages = ['/', '/account/', '/wellbeing/', '/zh/display/'];

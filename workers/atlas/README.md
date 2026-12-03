@@ -6,7 +6,7 @@
 
 ## 职责
 
-内容层的接口：奇趣（收藏）、音乐、游戏、日刻（句子）、书库五个产品的 `/<产品>/api/*`。门问站点核心（服务绑定 `SPACE` → `SpaceVerifier`），权限按各产品 `routes.js` 的访问表（product 推组名 `<产品>-use` / `<产品>-manage`）；公开读的私密过滤只经 `src/common/visibility.js`。所有响应带 `X-Atlas-Runtime: worker`。
+内容层的接口：奇趣（收藏）、音乐、游戏、日刻（句子）、书库五个产品的 `/<产品>/api/*`。门问站点核心（服务绑定 `JANUS` → `JanusVerifier`），权限按各产品 `routes.js` 的访问表（product 推组名 `<产品>-use` / `<产品>-manage`）；公开读的私密过滤只经 `src/common/visibility.js`。所有响应带 `X-Atlas-Runtime: worker`。
 
 | 目录 | 产品 |
 |---|---|
@@ -64,7 +64,7 @@
 |---|---|---|
 | D1 | `D1_FINDS`、`D1_GAMES`、`D1_MUSIC`、`D1_QUOTES`、`D1_BOOKS` | 同一个库 `styrigx-atlas`（奇趣 / 游戏 / 音乐 / 日刻 / 书库各用自己的名字；迁移配在 `D1_FINDS` 上） |
 | R2 | `R2_PHOTOS`、`R2_MUSIC`、`R2_BOOKS` | 同一个桶 `styrigx-atlas`（键前缀 `icons/`、`imports/`、`photos/game/`、`music/`、`book/`） |
-| 服务 | `SPACE` | styrigx-space-core / `SpaceVerifier` |
+| 服务 | `JANUS` | styrigx-janus / `JanusVerifier` |
 | KV | `KV_SEARCH_INDEX` | `styrigx-search` 的全站搜索索引（奇趣写 `site:curio`、日刻写 `site:daymark`） |
 | Cron | 无 | 每小时任务由 styrigx-status 调 `HourlyJob` |
 | 变量 | `MUSIC_JANITOR` | 不写在 `wrangler.toml`，见「音乐空记录清理」 |
@@ -100,4 +100,4 @@ D1 `styrigx-atlas`；表只由迁移建，代码不建表。迁移账本在 `mig
 
 ## 部署
 
-deploy.yml 的 `deploy-atlas`（needs `deploy-status-worker`、`deploy-space-core`）：`wrangler d1 migrations apply`，记录线上版本，部署，核对线上版本切换，冒烟（各 `/<产品>/api/*` 落到本 Worker）；失败自动回滚到记录的版本。
+deploy.yml 的 `deploy-atlas`（needs `deploy-status-worker`、`deploy-janus`）：`wrangler d1 migrations apply`，记录线上版本，部署，核对线上版本切换，冒烟（各 `/<产品>/api/*` 落到本 Worker）；失败自动回滚到记录的版本。

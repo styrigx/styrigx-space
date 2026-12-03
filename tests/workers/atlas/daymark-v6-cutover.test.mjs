@@ -36,9 +36,9 @@ function call(b, p, o = {}) {
   if (o.v6) ck.push('sgx-session=' + o.v6);
   if (ck.length) h.Cookie = ck.join('; ');
   if (o.body !== undefined) h['Content-Type'] = 'application/json';
-  const SPACE = v6Space({}, { calls: b.calls, audits: b.audits });
+  const JANUS = v6Space({}, { calls: b.calls, audits: b.audits });
   return worker.fetch(new Request(ORIGIN + p, { method: o.method || 'GET', headers: h, body: o.body === undefined ? undefined : JSON.stringify(o.body) }),
-    { SPACE, D1_QUOTES: b.db, KV_SEARCH_INDEX: { async put() {} } }, { waitUntil() {} });
+    { JANUS, D1_QUOTES: b.db, KV_SEARCH_INDEX: { async put() {} } }, { waitUntil() {} });
 }
 
 test('写（daymark-manage）：styrigx 的 v6 会话放行；alice / 临时用户 403 forbidden；访客 401', async () => {

@@ -153,7 +153,7 @@ test('源码：账号 Worker 没有任何回调网关的代码（不读 env.AUTH
   const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(d + e.name + '/') : [d + e.name]));
   for (const f of walk(root).filter((x) => x.endsWith('.js'))) {
     const code = rf(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
-    assert.doesNotMatch(code, /env\.AUTH\b|env\[['"]AUTH['"]\]|SpaceVerifier|auth-gateway|D1_SPACE|SGX_LOCK_|SGX_SPACE_RECOVERY_KEY|SGX_SPACE_PASSWORD_PEPPER|SGX_ACCOUNT_RECOVERY_KEY|lock_reset_switch|X-Styrigx-Space-Session|sgx-account-session/i, f);
+    assert.doesNotMatch(code, /env\.AUTH\b|env\[['"]AUTH['"]\]|JanusVerifier|auth-gateway|D1_JANUS|SGX_LOCK_|SGX_SPACE_RECOVERY_KEY|SGX_SPACE_PASSWORD_PEPPER|SGX_ACCOUNT_RECOVERY_KEY|lock_reset_switch|X-Styrigx-Space-Session|sgx-account-session/i, f);
   }
 });
 

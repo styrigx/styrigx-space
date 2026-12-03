@@ -5,7 +5,7 @@
  *
  * - derToPem(der, label)：DER → PEM（64 列折行，结尾带换行；Web Crypto importKey / 网关 pemToDer 都认）
  * - makeKV(seed?, opts?)：内存 KV，实现 handler 用到的 get / put / delete / list 子集，外加测试用的观测与故障注入
- * - makeAuthD1(opts?)：站点核心 D1（D1_SPACE；正式库 styrigx-space-core）的 node:sqlite 替身，表结构就是 workers/space-core/migrations/*.sql
+ * - makeAuthD1(opts?)：站点核心 D1（D1_JANUS；正式库 styrigx-janus）的 node:sqlite 替身，表结构就是 workers/janus/migrations/*.sql
  */
 'use strict';
 
@@ -90,10 +90,10 @@ function makeKV(seed, opts) {
   return kv;
 }
 
-const AUTH_MIGRATIONS = path.join(__dirname, '..', '..', 'workers/space-core/migrations');
+const AUTH_MIGRATIONS = path.join(__dirname, '..', '..', 'workers/janus/migrations');
 
 /**
- * 网关 D1 替身（D1_SPACE / D1_ACCOUNT_AUTH / D1_ROOT_AUTH 同一个库）：node:sqlite 内存库，
+ * 网关 D1 替身（D1_JANUS / D1_ACCOUNT_AUTH / D1_ROOT_AUTH 同一个库）：node:sqlite 内存库，
  * 实现 prepare().bind().first() / all() / run() 和 batch()（一个事务，任何一条失败整批回滚，同 D1）。
  * - opts.migrations === false：不跑迁移（模拟正式网关：表由 d1-state.js 遇到 no such table 时自建）
  * v6 P4 收尾（定稿 v5.4 §十一）：旧进站表的直写 / 观测（纪元、通行密钥、密码、challenge）与「上线前的 KV」导入

@@ -20,7 +20,7 @@
 
 | 导出 | 文件 | 做什么 | 调用方 |
 |---|---|---|---|
-| `default` | `src/handler.js` | `fetch` → `src/router.js` 四个端点（见「路由」） | styrigx-space-core（`AI_SERVICE`）、styrigx-status（`AI_SERVICE`，`/healthz`） |
+| `default` | `src/handler.js` | `fetch` → `src/router.js` 四个端点（见「路由」） | styrigx-janus（`AI_SERVICE`）、styrigx-status（`AI_SERVICE`，`/healthz`） |
 | `HourlyJob` | `src/rpc/hourly-job.js` | `run(at)`：同步语义索引 | styrigx-status（`JOB_AI`，每小时 41 分，atlas 重建索引之后） |
 
 ## 路由
@@ -45,7 +45,7 @@
 | Vectorize | `VECTORIZE` | `styrigx-ai-recall`（1024 维、cosine；元数据索引 `private` 布尔） |
 | 服务 | `CURIO` | styrigx-atlas / `CurioReader`（只读固定查询） |
 | 服务 | `DAYMARK` | styrigx-atlas / `DaymarkReader`（今日一句） |
-| KV | `KV_SEARCH_INDEX` | `styrigx-space-core`：读 `site:<站名>`、`ai:models`；只写 `ai:recall:<站名>` |
+| KV | `KV_SEARCH_INDEX` | `styrigx-search`：读 `site:<站名>`、`ai:models`；只写 `ai:recall:<站名>` |
 | Secrets Store | `SGX_CHAT_API_KEY` | 见「钥匙」 |
 | 变量 | `AI_MODELS`、`AI_MAX_TOKENS`、`AI_CONTEXT_HITS`、`AI_RECALL_MIN_SCORE`、`AI_GEMINI_SEARCH` | 值见 `wrangler.toml` `[vars]` |
 | 执行位置 | `placement.region` | `gcp:us-east4`（Gemini API 不支持部分地区） |

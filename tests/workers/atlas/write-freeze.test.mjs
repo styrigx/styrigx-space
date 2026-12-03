@@ -57,7 +57,7 @@ function atlasEnv({ who = null, freeze } = {}) {
   const r2 = makeR2(log);
   const kv = new Map();
   const env = {
-    SPACE: whoAuth(who),
+    JANUS: whoAuth(who),
     D1_FINDS: d1, D1_GAMES: d1, D1_MUSIC: d1, D1_QUOTES: d1, D1_BOOKS: d1,
     R2_PHOTOS: r2, R2_MUSIC: r2, R2_BOOKS: r2,
     KV_SEARCH_INDEX: { async get(k) { return kv.has(k) ? kv.get(k) : null; }, async put(k, v) { log.push('kv.put ' + k); kv.set(k, v); } },

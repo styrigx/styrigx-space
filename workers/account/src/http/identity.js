@@ -480,7 +480,7 @@ async function dispatch(c) {
     case 'sudo-grant': {
       /* D-3 a′「先验后发票」：别的 Worker（atlas）上 root 档的接口——先在这里验自己的凭据（用途同 sudo），验过发一次性票
          （identity/sudo-ticket.js：绑 uid + 会话 + 方法 + 路径 + action，60 秒，只能用一次）；前端带 X-Sgx-Sudo 头发真请求，
-         atlas 经 space-core 交 AccountVerifier.sudoAdmit 核销。凭据不出本 Worker；票不进审计、不进日志。 */
+         atlas 经 janus 交 AccountVerifier.sudoAdmit 核销。凭据不出本 Worker；票不进审计、不进日志。 */
       const cmd = body.command && typeof body.command === 'object' && !Array.isArray(body.command) ? body.command : {};
       const tg = ticketTarget(cmd);
       if (!tg.ok) return apiError(tg.status, tg.error);

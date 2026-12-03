@@ -45,7 +45,7 @@ export const CONNECT_EXTERNAL = [
   'https://geocoding-api.open-meteo.com',
 ];
 
-/** Report-Only CSP 的报告地址（网关 workers/space-core/src/csp-report.js 接，只记日志）；同源相对路径，预览站报给自己 */
+/** Report-Only CSP 的报告地址（网关 workers/janus/src/csp-report.js 接，只记日志）；同源相对路径，预览站报给自己 */
 export const CSP_REPORT_PATH = '/api/csp-report';
 /** Reporting-Endpoints 里的端点名（report-to 指令引用它） */
 export const CSP_REPORT_GROUP = 'csp-endpoint';

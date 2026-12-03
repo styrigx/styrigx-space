@@ -64,7 +64,7 @@ async function call(env, p, { who = 'owner', method = 'GET', body } = {}) {
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   const res = await worker.fetch(
     new Request(ORIGIN + p, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }),
-    { SPACE: auth(who), ...env },
+    { JANUS: auth(who), ...env },
     { waitUntil: (x) => pending.push(x) },
   );
   await Promise.all(pending);

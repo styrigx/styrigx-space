@@ -11,13 +11,13 @@ const pw = await import('../../space/e2e/helpers/preview-worker.js');
 const FULL = {
   SGX_ENV: 'preview', SGX_SITE: 'space', SGX_RP_ID: 'x.pages.dev', SGX_ORIGIN: 'https://x.pages.dev',
   SGX_ACCOUNT_PRIVATE: 'ap', SGX_ACCOUNT_PUBLIC: 'au', SGX_ACCOUNT_PASSWORD_PEPPER: 'acct-pep',
-  D1_SPACE: { d1: 'space' }, D1_ACCOUNT: { d1: 'account' }, ASSETS: { fetch() {} },
+  D1_JANUS: { d1: 'space' }, D1_ACCOUNT: { d1: 'account' }, ASSETS: { fetch() {} },
 };
 
 test('preview-worker：网关那一半没有任何账号钥匙 / 账号库，有 ACCOUNT / ACCOUNT_VERIFIER', () => {
   const g = pw.gatewayEnvOf(FULL, { waitUntil() {} });
   for (const k of ['SGX_ACCOUNT_PRIVATE', 'SGX_ACCOUNT_PUBLIC', 'SGX_ACCOUNT_PASSWORD_PEPPER', 'D1_ACCOUNT']) assert.equal(g[k], undefined, k);
-  for (const k of ['D1_SPACE', 'ASSETS', 'SGX_ENV']) assert.equal(g[k], FULL[k], k);
+  for (const k of ['D1_JANUS', 'ASSETS', 'SGX_ENV']) assert.equal(g[k], FULL[k], k);
   assert.equal(typeof g.ACCOUNT.fetch, 'function');
   assert.equal(g.ACCOUNT_VERIFIER.session, undefined, '命名 v2：session() 删了');
   assert.equal(g.ACCOUNT_VERIFIER.authorize, undefined, 'v6 P4：authorize() 删了');
@@ -35,7 +35,7 @@ test('preview-worker：ACCOUNT_VERIFIER 桩的方法集与正式 AccountVerifier
 
 test('preview-worker：账号那一半只拿账号的绑定，没有网关的库；v6 P4 起 SGX_SPACE_* 与两把旧恢复钥匙、账号签名钥匙对都不在 env 键表里', () => {
   const a = pw.accountEnvOf({ ...FULL, SGX_SPACE_PRIVATE: 'x', SGX_ACCOUNT_RECOVERY_KEY: 'y' });
-  for (const k of ['SGX_SPACE_PRIVATE', 'SGX_ACCOUNT_RECOVERY_KEY', 'D1_SPACE', 'SGX_ACCOUNT_PRIVATE', 'SGX_ACCOUNT_PUBLIC']) assert.equal(a[k], undefined, k);
+  for (const k of ['SGX_SPACE_PRIVATE', 'SGX_ACCOUNT_RECOVERY_KEY', 'D1_JANUS', 'SGX_ACCOUNT_PRIVATE', 'SGX_ACCOUNT_PUBLIC']) assert.equal(a[k], undefined, k);
   for (const k of ['SGX_ACCOUNT_PASSWORD_PEPPER', 'D1_ACCOUNT', 'ASSETS']) assert.equal(a[k], FULL[k], k);
   assert.deepEqual(pw.ACCOUNT_ENV_KEYS.filter((k) => /SGX_SPACE_|RECOVERY_KEY|SGX_ACCOUNT_PRIVATE|SGX_ACCOUNT_PUBLIC/.test(k)), []);
 });

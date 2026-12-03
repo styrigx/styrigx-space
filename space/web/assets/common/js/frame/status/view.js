@@ -314,7 +314,7 @@ export function renderSite(s, ctx) {
 
 /* ===== unit 行（2026-11 对齐 PR-B，设计稿 tb4.html pg=wild 的 systemctl status space.target）=====
  * P4 R-07（Gray 2026-11-14 22:40、2026-11-15 23:30）：只测一个 Pages 加几个 Worker，五个 unit，口径同外壳 NAVIGATE STATUS（topbar/panel.js mountStatus cellsOf）：
- *   space = Pages + 网关 space-core（GET styrigx.com/）；atlas = atlas（奇趣、日刻接口）；account = 账号 Worker；proxy = 规则集；gray-ai = AI。
+ *   space = Pages + 网关 janus（GET styrigx.com/）；atlas = atlas（奇趣、日刻接口）；account = 账号 Worker；proxy = 规则集；gray-ai = AI。
  *   博客 / 奇趣 / 日刻和主站同一个 Pages，不再单列；原 auth 行（网关往返）由 space 覆盖，改为 account。 */
 export const UNITS = [
   { id: 'space', src: 'space', host: 'styrigx.com' },
@@ -400,7 +400,7 @@ export function renderIncidents(incidents, ctx) {
 /* ===== 进站凭证使用记录（GET /api/space-audit；设置 → 服务状态页底部的折叠区，展开才请求）=====
  * 接口给 { ok, items: [{ ts, ipPrefix, ok }] }，已按新到旧排好、最多 AUDIT_MAX 条，记录保留 7 天。 */
 
-/** 接口一次最多给几条（同 workers/space-core/src/http/space-audit.js AUDIT_SHOW） */
+/** 接口一次最多给几条（同 workers/janus/src/http/space-audit.js AUDIT_SHOW） */
 export const AUDIT_MAX = 50;
 
 /**

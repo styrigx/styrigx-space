@@ -14,7 +14,7 @@
 
 1.1 按用途分层，根目录只放入口文件与顶层目录。改一处不牵连别处：换网站构建工具只动 `space/web/`，加 Worker 只动 `workers/`。
 
-1.2 网站只有一个：`space/web/` 是一个 Hugo 站（一份 `hugo.yaml`），一次构建出主站与六个子站（`blog` `curio` `daymark` `music` `games` `book`，`workers/space-core/src/gate.js` `SUBSITES`），产物 `space/web/public/` 随 Pages 部署（ADR-0001）。
+1.2 网站只有一个：`space/web/` 是一个 Hugo 站（一份 `hugo.yaml`），一次构建出主站与六个子站（`blog` `curio` `daymark` `music` `games` `book`，`workers/janus/src/gate.js` `SUBSITES`），产物 `space/web/public/` 随 Pages 部署（ADR-0001）。
 
 1.3 子站内容按站分目录放在同一个 Hugo 站里；共享外壳直接用主站的 partial 与 JS，MUST NOT 维护副本或同步脚本。
 

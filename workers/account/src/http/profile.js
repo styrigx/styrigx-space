@@ -6,7 +6,7 @@
  *   只回字段表 PROFILE_FIELD_IDS 里的四项（名片本来就是对外展示的：姓名、昵称、签名、对外联系邮箱）+ 头像版本号 + 改动时间；
  *   KV 里别的键（头像二进制、元数据）一概不读不回。没改过的字段是 null，前端回退构建期默认值（space/web/data/common/profile.yaml）。
  *   KV 没绑 / 读不到 / 坏 JSON → 全是 null（照样 200），页面显示默认值。
- * - 网关访问表（workers/space-core/src/gate.js ROUTE_ACCESS）与本 Worker 的 PUBLIC_API 都把 GET /api/profile 列为 public。
+ * - 网关访问表（workers/janus/src/gate.js ROUTE_ACCESS）与本 Worker 的 PUBLIC_API 都把 GET /api/profile 列为 public。
  *   前端（space/web/assets/common/js/prefs/profile.js）在有 v6 会话的页面（<html data-sgx-lock-session="valid">）加载时就问；
  *   访客不在加载时问，打开登录小展示卡时才问（R-33）。接口本身不挡。
  *

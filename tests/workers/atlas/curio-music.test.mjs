@@ -75,7 +75,7 @@ function call(e, p, { who = null, method = 'GET', body, origin = ORIGIN, type, h
   if (length !== undefined) h['Content-Length'] = String(length);
   else if (b instanceof Uint8Array) h['Content-Length'] = String(b.length);
   const waits = [];
-  const env = { SPACE: whoAuth(who), D1_FINDS: e.db, D1_GAMES: e.db, D1_MUSIC: e.db, R2_PHOTOS: e.r2p, R2_MUSIC: e.r2m, KV_SEARCH_INDEX: e.kv };
+  const env = { JANUS: whoAuth(who), D1_FINDS: e.db, D1_GAMES: e.db, D1_MUSIC: e.db, R2_PHOTOS: e.r2p, R2_MUSIC: e.r2m, KV_SEARCH_INDEX: e.kv };
   return worker.fetch(new Request(ORIGIN + p, { method, headers: h, body: b }), env, { waitUntil(x) { waits.push(x); } }).then((r) => { r.waits = waits; return r; });
 }
 const WEBP = new Uint8Array([0x52, 0x49, 0x46, 0x46, 0x10, 0, 0, 0, 0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38, 0x20]);
@@ -1018,7 +1018,7 @@ test('M4 artist.merge（root）：名下专辑 / 单曲记录（artist_id + 显�
   const del = e.r2m.delete.bind(e.r2m);
   e.r2m.delete = async (k) => { seen.push([k, !!rowOf(e, 'music_artists', from)]); return del(k); };
   const audits = [];
-  const env = { SPACE: whoAuth('owner', { audits }) };
+  const env = { JANUS: whoAuth('owner', { audits }) };
   const r = await worker.fetch(new Request(ORIGIN + '/music/api/music', { method: 'POST', headers: { Cookie: 'sgx-session=x', Origin: ORIGIN, 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'artist.merge', id: from, into }) }),
     { ...env, D1_MUSIC: e.db, R2_MUSIC: e.r2m, R2_PHOTOS: e.r2p, KV_SEARCH_INDEX: e.kv, D1_FINDS: e.db, D1_GAMES: e.db }, { waitUntil() {} });
   assert.equal(r.status, 200);

@@ -22,5 +22,15 @@
     "SGX_LOCK_PRIVATE", "SGX_LOCK_PUBLIC", "SGX_LOCK_SPACE_KEY", "SGX_PW_PEPPER", "D1_LOCK_AUTH", "X-Styrigx-Lock-", "AuthVerifier", "ShareIssuer", "STYRIGX_AUTH_GATEWAY_DEPLOY", "STYRIGX_SHARE_DEPLOY", "SGX_SPACE_TEMPKEY_PEPPER", "X-Styrigx-Space-Tempkey-Id",
     "SGX_SPACE_PRIVATE", "SGX_SPACE_PUBLIC", "SGX_SPACE_RECOVERY_KEY", "SGX_ACCOUNT_RECOVERY_KEY",
     "SGX_ACCOUNT_PRIVATE", "SGX_ACCOUNT_PUBLIC"],
+  "worker": {
+    "_doc": "命名稿二 §3.4（批次 2b 起生效）：Worker 名全场禁用 -core 后缀。pattern 里的写法不许出现在 workers/、space/scripts/、space/web/、.github/workflows/ 的 .js/.mjs/.cjs/.html/.toml/.yml/.json 里（check-layers.mjs 规则 29；不扫 tests/、本名单、docs/archive）。keep：暂时保留的旧名，每条写 text、why，可选 file（只在这些文件里放行）；以后改掉对应的 secret / token 时删条目，用不上的条目报错。",
+    "pattern": ["space-core", "atlas-core", "SpaceCore", "AtlasCore", "SPACE_CORE", "ATLAS_CORE"],
+    "keep": [
+      { "text": "STYRIGX_SPACE_CORE_DEPLOY", "why": "GitHub environment 名和 secret 名，这批不改，以后单独改（Gray 2026-12-02 17:29）", "file": [".github/workflows/deploy.yml"] },
+      { "text": "STYRIGX_ATLAS_CORE_DEPLOY", "why": "同上", "file": [".github/workflows/deploy.yml"] },
+      { "text": "styrigx-space-core-deploy", "why": "CF token 名，同上", "file": [".github/workflows/deploy.yml", "space/scripts/check/verify-core-routes.mjs", "workers/janus/wrangler.toml"] },
+      { "text": "styrigx-atlas-core-deploy", "why": "CF token 名，同上", "file": [".github/workflows/deploy.yml"] }
+    ]
+  },
   "html": ["OWNER_KEY", "SESSION_SECRET", "SGX_ROOT_KEY", "SGX_LOCK_SPACE_KEY", "SGX_ACCOUNT_ROOT_KEY", "SGX_ACCOUNT_RECOVERY_KEY", "SGX_ACCOUNT_PASSWORD_PEPPER", "SGX_PW_PEPPER", "TURNSTILE_SECRET", "SGX_SPACE_PRIVATE", "SGX_SPACE_RECOVERY_KEY", "SGX_SPACE_PASSWORD_PEPPER", "SGX_SPACE_TEMPKEY_PEPPER"]
 }

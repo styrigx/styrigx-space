@@ -2,7 +2,7 @@
  * @fileoverview 书库接口（styrigx-atlas 的 /book/api/*，由 src/app.js 分流进来；设计稿 space-tasks「2026-11-28 书库并入 space 设计稿-v1.0」）。
  *
  * D1（D1_BOOKS：book_items / book_progress / book_upload_sessions，库 styrigx-atlas）和 R2（R2_BOOKS：书文件 book/files/、封面 book/covers/，
- * 桶 styrigx-atlas）只绑在本 Worker 上。本 Worker 不持任何钥匙：v6 会话经服务绑定 SPACE（SpaceVerifier.admit）问账号 Worker。
+ * 桶 styrigx-atlas）只绑在本 Worker 上。本 Worker 不持任何钥匙：v6 会话经服务绑定 JANUS（JanusVerifier.admit）问账号 Worker。
  *
  * 请求顺序（下面的 /api/* 都是去掉 /book 前缀后的路径，公开地址是 styrigx.com/book/api/*）：
  *   1. 访问档：routes.js ROUTE_ACCESS 按「方法 + 路径」给出 public / entry（不在表里 = entry），在这里套上那一档的守卫（GUARDS，

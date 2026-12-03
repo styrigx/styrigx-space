@@ -33,7 +33,7 @@ function fixture(files) {
   return root;
 }
 
-const GW = 'workers/space-core/';
+const GW = 'workers/janus/';
 
 /** 规则 19–21 要的骨架文件（README.md、带 name 的 package.json）：fixture 里的 Worker 目录有 wrangler.toml 时补上，免得干扰别的规则 @param {string} dir 如 'workers/account/' */
 const skeletonFiles = (dir) => ({ [dir + 'README.md']: '# x\n', [dir + 'package.json']: '{"name":"x","private":true,"type":"module"}' });
@@ -68,13 +68,13 @@ const AC = 'workers/account/';
 
 test('check-layers：layerOf 认每个 Worker 目录', () => {
   assert.deepEqual(layers.layerOf(REPO, join(REPO, AC + 'src/lib/http.js')), { area: 'worker', layer: 'account', rel: AC + 'src/lib/http.js', worker: 'account' });
-  assert.deepEqual(layers.layerOf(REPO, join(REPO, GW + 'src/lib/http.js')), { area: 'gateway', layer: 'src', rel: GW + 'src/lib/http.js', worker: 'space-core' });
+  assert.deepEqual(layers.layerOf(REPO, join(REPO, GW + 'src/lib/http.js')), { area: 'gateway', layer: 'src', rel: GW + 'src/lib/http.js', worker: 'janus' });
   assert.equal(layers.layerOf(REPO, join(REPO, 'workers/chat/src/index.js')).worker, 'chat');
 });
 
 test('check-layers：workers/ 下每个目录都是一个 Worker（有自己的 wrangler.toml，没有跨 Worker 的共享目录），扫描覆盖所有 Worker 目录', () => {
   const dirs = readdirSync(join(REPO, 'workers'), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
-  assert.ok(dirs.includes('account') && dirs.includes('space-core'));
+  assert.ok(dirs.includes('account') && dirs.includes('janus'));
   for (const d of dirs) assert.ok(existsSync(join(REPO, 'workers', d, 'wrangler.toml')), d + ' 不是 Worker 目录');
   const root = fixture({
     [AC + 'src/a.js']: "import { b } from './lib/b.js';",
@@ -93,8 +93,8 @@ test('check-layers：workers/ 下每个目录都是一个 Worker（有自己的 
 
 test('check-layers：交叉 import 一律失败——账号 ↔ 网关（任何层）、Worker 之间、Worker 以外的公共目录', () => {
   const root = fixture({
-    [AC + 'src/x.js']: "import { a } from '../../space-core/src/lib/http.js';",
-    [AC + 'src/y.js']: "export { s } from '../../space-core/src/index.js';",
+    [AC + 'src/x.js']: "import { a } from '../../janus/src/lib/http.js';",
+    [AC + 'src/y.js']: "export { s } from '../../janus/src/index.js';",
     [GW + 'src/lib/http.js']: 'export const a = 1;',
     [GW + 'src/index.js']: 'export const s = 1;',
     [GW + 'src/core/k.js']: "import { b } from '../../../account/src/lib/b.js';",
@@ -126,7 +126,7 @@ test('check-layers：Worker 的非相对 import 只认 cloudflare:workers；注�
   const f = join(REPO, AC + 'src/rpc/account-service.js');
   assert.deepEqual(layers.checkFile(REPO, f, "import { WorkerEntrypoint } from 'cloudflare:workers';"), []);
   assert.match(layers.checkFile(REPO, f, "import x from 'some-package';")[0], /只能 import 相对路径或 cloudflare:workers/);
-  assert.deepEqual(layers.checkFile(REPO, f, "// import { a } from '../../space-core/src/index.js';"), []);
+  assert.deepEqual(layers.checkFile(REPO, f, "// import { a } from '../../janus/src/index.js';"), []);
   assert.match(layers.checkFile(REPO, f, "import { x } from './no-such-file.js';")[0], /import 的文件不存在/);
 });
 
@@ -166,7 +166,7 @@ test('check-layers：前端层方向（基础层 → auth → 功能组 → apps
     [FE + 'frame/term/s.js']: "import { x } from '../../auth/x.js';\nimport { b } from '../../prefs/b.js';\nimport { t } from '../topbar/t.js';\nimport { p } from '../apps/p.js';",
     [FE + 'frame/topbar/t.js']: 'export const t = 1;',
     [FE + 'frame/apps/p.js']: "import { s } from '../term/s.js';\nimport { x } from '../../auth/x.js';\nimport { e } from './entries/e.js';",
-    [FE + 'frame/apps/entries/e.js']: "import { p } from '../p.js';\nimport { k } from '../../../../../../../../workers/space-core/src/core/k.js';",
+    [FE + 'frame/apps/entries/e.js']: "import { p } from '../p.js';\nimport { k } from '../../../../../../../../workers/janus/src/core/k.js';",
     [GW + 'src/core/k.js']: 'export const k = 1;',
   });
   try {
@@ -316,18 +316,18 @@ const ACCOUNT_AUTH_IDS = [
 ];
 
 test('规则 16：网关源码里出现任一账号鉴权标识都报错，信息带文件:行号、标识和规则号', () => {
-  const f = join(REPO, GW + 'src/rpc/space-verifier.js');
+  const f = join(REPO, GW + 'src/rpc/janus-verifier.js');
   for (const id of ACCOUNT_AUTH_IDS) {
     const errs = layers.checkFile(REPO, f, `const x = ${id};`);
     assert.equal(errs.length, 1, id + ' → ' + JSON.stringify(errs));
-    assert.equal(errs[0], `${GW}src/rpc/space-verifier.js:1: 网关源码禁止出现账号鉴权标识 ${id}（规则 16：账号鉴权只在 workers/account/，网关只经 ACCOUNT_VERIFIER 的 RPC（admit / sudoAdmit / auditList / auditRoot）拿结论）`);
+    assert.equal(errs[0], `${GW}src/rpc/janus-verifier.js:1: 网关源码禁止出现账号鉴权标识 ${id}（规则 16：账号鉴权只在 workers/account/，网关只经 ACCOUNT_VERIFIER 的 RPC（admit / sudoAdmit / auditList / auditRoot）拿结论）`);
   }
   const cookie = layers.checkFile(REPO, join(REPO, GW + 'src/api/lock-now.js'), "clear('sgx-account-reauth');");
   assert.match(cookie[0], /账号鉴权标识 sgx-account-reauth/);
   /* 多行块注释之后，行号仍按原文 */
   const ln = layers.checkFile(REPO, join(REPO, GW + 'src/core/realms.js'), "/* a\n b\n */\nconst ok = 1;\nexport const r = env.SGX_ROOT_KEY;");
   assert.equal(ln.length, 1);
-  assert.match(ln[0], /^workers\/space-core\/src\/core\/realms\.js:5: .*SGX_ROOT_KEY/);
+  assert.match(ln[0], /^workers\/janus\/src\/core\/realms\.js:5: .*SGX_ROOT_KEY/);
 });
 
 test('规则 16：注释、ACCOUNT_VERIFIER.admit()、首帧提示属性名不算；账号 Worker 自己用这些标识不算', () => {
@@ -356,19 +356,19 @@ test('规则 22：账号 Worker / 账号前端里出现退役旧名（含注释�
 
 test('规则 16：网关 wrangler.toml 去掉 # 注释后也查；checkRepo 会读它', () => {
   const rel = GW + 'wrangler.toml';
-  assert.deepEqual(layers.checkGatewayAccountAuth(rel, '# 原来的 D1_ACCOUNT_AUTH / D1_ROOT_AUTH 两个绑定名删掉\nbinding = "D1_SPACE" # 不是 SGX_ROOT_KEY', 'toml'), []);
+  assert.deepEqual(layers.checkGatewayAccountAuth(rel, '# 原来的 D1_ACCOUNT_AUTH / D1_ROOT_AUTH 两个绑定名删掉\nbinding = "D1_JANUS" # 不是 SGX_ROOT_KEY', 'toml'), []);
   const bad = layers.checkGatewayAccountAuth(rel, '[[secrets_store_secrets]]\nbinding = "SGX_ACCOUNT_PRIVATE"\nsecret_name = "SGX_ACCOUNT_PRIVATE" # 注释', 'toml');
   assert.equal(bad.length, 2, bad.join('\n'));
-  assert.match(bad[0], /^workers\/space-core\/wrangler\.toml:2: 网关源码禁止出现账号鉴权标识 SGX_ACCOUNT_PRIVATE（规则 16/);
+  assert.match(bad[0], /^workers\/janus\/wrangler\.toml:2: 网关源码禁止出现账号鉴权标识 SGX_ACCOUNT_PRIVATE（规则 16/);
   const root = fixture({
-    [GW + 'wrangler.toml']: 'name = "styrigx-space-core"\nmain = "src/index.js"\n[[d1_databases]]\nbinding = "D1_ROOT_AUTH"\n',
+    [GW + 'wrangler.toml']: 'name = "styrigx-janus"\nmain = "src/index.js"\n[[d1_databases]]\nbinding = "D1_ROOT_AUTH"\n',
     [GW + 'src/index.js']: "export const k = 'SGX_SPACE_RECOVERY_KEY';",
     ...skeletonFiles(GW),
   });
   try {
     const { errors } = layers.checkRepo(root);
     assert.equal(errors.length, 1, errors.join('\n'));
-    assert.match(errors[0], /^workers\/space-core\/wrangler\.toml:4: .*D1_ROOT_AUTH/);
+    assert.match(errors[0], /^workers\/janus\/wrangler\.toml:4: .*D1_ROOT_AUTH/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -401,7 +401,7 @@ test('规则 17：账号 Worker 的 wrangler.toml 不许有路由（[[routes]]�
   const root = fixture({ [rel]: 'name = "styrigx-account"\nmain = "src/index.js"\n[[routes]]\npattern = "styrigx.com/avatar/*"\n', ...skeletonFiles(AC) });
   try {
     const { errors } = layers.checkRepo(root);
-    assert.deepEqual(errors, ['workers/account/wrangler.toml:3: 账号 Worker 不许有公开路由，发现「[[routes]]」（规则 17：账号请求只经网关服务绑定 ACCOUNT 进来，路径在 workers/space-core/src/router.js 登记）']);
+    assert.deepEqual(errors, ['workers/account/wrangler.toml:3: 账号 Worker 不许有公开路由，发现「[[routes]]」（规则 17：账号请求只经网关服务绑定 ACCOUNT 进来，路径在 workers/janus/src/router.js 登记）']);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -663,4 +663,43 @@ test('check-layers：frame/ 下的文件按 frame/ 下一级目录判层；ident
   assert.equal(layers.layerOf(R, R + '/space/web/assets/common/js/frame/account/identity/api.js').layer, 'account');
   assert.equal(layers.layerOf(R, R + '/space/web/assets/common/js/frame/apps/entries/e.js').layer, 'entries');
   assert.equal(layers.layerOf(R, R + '/space/web/assets/common/js/core/x.js').layer, 'core');
+});
+
+/* ───────── 规则 29：Worker 名禁用 -core 后缀（命名稿二 §3.4） ───────── */
+const R29 = { pattern: ['space-core', 'atlas-core', 'SPACE_CORE'], keep: [{ text: 'STYRIGX_SPACE_CORE_DEPLOY', why: '测试', file: ['.github/workflows/deploy.yml'] }] };
+const r29Used = { rel: '.github/workflows/deploy.yml', src: 'environment: STYRIGX_SPACE_CORE_DEPLOY\n' };
+
+test('规则 29：范围内的文件出现 -core 旧名报错（注释也算）', () => {
+  const errors = layers.checkWorkerNames([r29Used, { rel: 'workers/janus/src/index.js', src: 'ok\n// 旧名 space-core\n' }, { rel: 'space/web/wrangler.toml', src: 'service = "styrigx-atlas-core"\n' }], R29);
+  assert.equal(errors.length, 2, errors.join('\n'));
+  assert.match(errors[0], /workers\/janus\/src\/index\.js:2: Worker 旧名 space-core（规则 29/);
+  assert.match(errors[1], /space\/web\/wrangler\.toml:1: Worker 旧名 atlas-core/);
+});
+
+test('规则 29：keep 里的条目放行，写了 file 的只在那些文件放行', () => {
+  assert.deepEqual(layers.checkWorkerNames([r29Used], R29), []);
+  const errors = layers.checkWorkerNames([r29Used, { rel: 'space/scripts/x.mjs', src: 'STYRIGX_SPACE_CORE_DEPLOY\n' }], R29);
+  assert.equal(errors.length, 1, errors.join('\n'));
+  assert.match(errors[0], /space\/scripts\/x\.mjs:1: Worker 旧名 SPACE_CORE/);
+});
+
+test('规则 29：不扫 tests/、名单本身、docs/archive 和范围外的扩展名', () => {
+  assert.deepEqual(layers.checkWorkerNames([r29Used,
+    { rel: 'tests/workers/janus/old-names.test.mjs', src: 'space-core\n' },
+    { rel: 'space/scripts/check/retired-names.json', src: '"space-core"\n' },
+    { rel: 'docs/archive/x.md', src: 'space-core\n' },
+    { rel: 'workers/janus/README.md', src: 'space-core\n' },
+    { rel: 'workers/janus/migrations/0001_baseline.sql', src: '-- space-core\n' }], R29), []);
+});
+
+test('规则 29：用不上的 keep 条目报错；缺 why 报错', () => {
+  assert.match(layers.checkWorkerNames([], R29).join('\n'), /worker\.keep 第 1 条（STYRIGX_SPACE_CORE_DEPLOY）已经用不上了/);
+  assert.match(layers.checkWorkerNames([], { pattern: ['space-core'], keep: [{ text: 'x' }] }).join('\n'), /worker\.keep 第 1 条要写 text 和 why/);
+});
+
+test('规则 29：仓库里的名单齐全（pattern 六个写法、keep 四条都有 why）', () => {
+  const r = layers.workerNameRules();
+  assert.deepEqual(r.pattern, ['space-core', 'atlas-core', 'SpaceCore', 'AtlasCore', 'SPACE_CORE', 'ATLAS_CORE']);
+  assert.deepEqual(r.keep.map((k) => k.text), ['STYRIGX_SPACE_CORE_DEPLOY', 'STYRIGX_ATLAS_CORE_DEPLOY', 'styrigx-space-core-deploy', 'styrigx-atlas-core-deploy']);
+  for (const k of r.keep) assert.ok(k.why, k.text);
 });

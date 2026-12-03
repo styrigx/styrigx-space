@@ -6,7 +6,7 @@
 
 ## 职责
 
-全站唯一的身份签发者：v6 用户、组、密码、通行密钥、会话与身份栈（su / sudo / exit / idle / lock）、救援钥匙、身份审计；用户名下的数据（头像、个人资料、设置云同步）；代理订阅管理的转发；邮件提醒。站点核心 styrigx-space-core 里没有任何身份判断代码，只问本 Worker。
+全站唯一的身份签发者：v6 用户、组、密码、通行密钥、会话与身份栈（su / sudo / exit / idle / lock）、救援钥匙、身份审计；用户名下的数据（头像、个人资料、设置云同步）；代理订阅管理的转发；邮件提醒。站点核心 styrigx-janus 里没有任何身份判断代码，只问本 Worker。
 
 - 权限判断只有一处：`src/access/groups.js` 的 `permits(identity, level, { rescue })`；每条路由要哪一档在 `src/access/route-access.js`（public / user / 组名 / root，未列入一律拒）。
 - 身份命令都走 `POST /api/identity`（`src/http/identity.js`），每个 action 一档；sudo 借 root 执行账号 Worker 内的接口（`src/http/sudo-route.js`）或给 atlas 发一次性票（`src/identity/sudo-ticket.js`）。
@@ -18,14 +18,14 @@
 | 导出 | 文件 | 做什么 | 调用方 |
 |---|---|---|---|
 | `default` | `src/handler.js` | 默认 fetch 一律 404 | 无（没有公开路由） |
-| `AccountService` | `src/rpc/account-service.js` | `fetch`：`gate.js`（最小门：不在 `PUBLIC_API` 又没有够档的 v6 身份 → 401）→ `router.js` | styrigx-space-core（`ACCOUNT`） |
-| `AccountVerifier` | `src/rpc/account-verifier.js` | `admit`（v6 会话能不能走这条路由）、`sudoAdmit`（核销一次性 sudo 票）、`auditRoot`（root 特权操作留痕）、`auditList`（状态页审计卡） | styrigx-space-core（`ACCOUNT_VERIFIER`；atlas 经站点核心的 `SpaceVerifier` 转来） |
+| `AccountService` | `src/rpc/account-service.js` | `fetch`：`gate.js`（最小门：不在 `PUBLIC_API` 又没有够档的 v6 身份 → 401）→ `router.js` | styrigx-janus（`ACCOUNT`） |
+| `AccountVerifier` | `src/rpc/account-verifier.js` | `admit`（v6 会话能不能走这条路由）、`sudoAdmit`（核销一次性 sudo 票）、`auditRoot`（root 特权操作留痕）、`auditList`（状态页审计卡） | styrigx-janus（`ACCOUNT_VERIFIER`；atlas 经站点核心的 `JanusVerifier` 转来） |
 | `AccountJanitor` | `src/rpc/account-janitor.js` | `purgeExpiredUsers(at)`：到期满 30 天的用户自动删除（永不删 root / styrigx）；`ping()` 给巡检 | styrigx-status（`JOB_ACCOUNT`，03:41 CST） |
 | `AccountAlert` | `src/rpc/account-alert.js` | `notify({ kind, fields })`、`summary()`：邮件提醒（`src/alert/alert.js`） | styrigx-status（`ALERT`） |
 
 ## 路由
 
-无。`wrangler.toml` 没有 `[[routes]]`（`[env.preview]` 只写 `routes = []`），`workers_dev = false`、`preview_urls = false`；`space/scripts/check/check-worker-routes.mjs` 核对 0 条。请求只经站点核心转发表（`workers/space-core/src/router.js` `FORWARDING`）进 `AccountService`：
+无。`wrangler.toml` 没有 `[[routes]]`（`[env.preview]` 只写 `routes = []`），`workers_dev = false`、`preview_urls = false`；`space/scripts/check/check-worker-routes.mjs` 核对 0 条。请求只经站点核心转发表（`workers/janus/src/router.js` `FORWARDING`）进 `AccountService`：
 
 | 接口（`src/router.js` `API_ROUTES`） | 处理 |
 |---|---|

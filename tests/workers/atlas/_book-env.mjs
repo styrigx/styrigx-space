@@ -1,5 +1,5 @@
 /**
- * 书库接口单测共用（tests/workers/atlas/book*.test.mjs）：node:sqlite 包成 D1、内存 R2（含分片上传）、网关 SpaceVerifier 的 v6 替身、发请求。
+ * 书库接口单测共用（tests/workers/atlas/book*.test.mjs）：node:sqlite 包成 D1、内存 R2（含分片上传）、网关 JanusVerifier 的 v6 替身、发请求。
  *
  * v6 替身用真的账号路由表 + permits（同 ../_v6admit.mjs admitFor 的判断），身份按「谁」：
  * - null      没有 v6 身份（访客）
@@ -35,7 +35,7 @@ const WHO = Object.freeze({
   root: { uid: 0, name: 'root', groups: [], rescue: false },
 });
 
-/** 网关 SpaceVerifier 的替身（admit 只认真路由表 + permits）；calls 记每次 admit @param {string|null} who @param {any[]} [calls] */
+/** 网关 JanusVerifier 的替身（admit 只认真路由表 + permits）；calls 记每次 admit @param {string|null} who @param {any[]} [calls] */
 export function bookSpace(who, calls) {
   const id = who && WHO[who] ? WHO[who] : null;
   return {
@@ -161,7 +161,7 @@ export function call(p, { who = null, db, r2, method = 'GET', body, origin = ORI
     if (body instanceof Uint8Array || body instanceof ArrayBuffer || typeof body === 'string') b = body;
     else { b = JSON.stringify(body); h['Content-Type'] = 'application/json'; }
   }
-  const env = { SPACE: bookSpace(who, calls), D1_BOOKS: db };
+  const env = { JANUS: bookSpace(who, calls), D1_BOOKS: db };
   if (r2) env.R2_BOOKS = r2;
   return worker.fetch(new Request(ORIGIN + p, { method, headers: h, body: b }), env, CTX);
 }
