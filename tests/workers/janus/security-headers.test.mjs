@@ -296,7 +296,7 @@ test('网关·/api/*：401、有身份但档不够的 403 forbidden、404 都带
   assertMainHeaders(r1, '401');
   const r2 = await worker.fetch(new Request('https://styrigx.com/api/space-audit', { headers: { Cookie: tk } }), baseEnv(), CTX);
   assert.equal(r2.status, 403);
-  assert.equal((await r2.clone().json()).error, 'forbidden');
+  assert.deepEqual((await r2.clone().json()).error, { code: 'common.forbidden' });
   /* JSON 响应统一由 space/workers/janus/src/lib/http.js json() 发，默认 private, no-store（以前这一处手写 no-store） */
   assert.equal(r2.headers.get('Cache-Control'), 'private, no-store');
   assertMainHeaders(r2, '403 forbidden');

@@ -8,7 +8,7 @@
  * 会话只认 v6 会话（admit/identity-admit.js）。
  * 只 import admit/、lib/，不 import router / handler / http。
  */
-import { withNoStore, json, apiError } from './lib/http.js';
+import { withNoStore, fail } from './lib/http.js';
 import { newSessionConclusion, newSessionSignedIn } from './admit/identity-admit.js';
 
 /* ================= HTML 会话标记（原 _kernel/html.js） ================= */
@@ -175,7 +175,7 @@ async function retiredEnNotFound(request, next, prefix, state) {
 /**
  * 主站和子站共用的放行（v6 P4 起只认 v6 会话，定稿 v5.2 §十二第 105 行：janus 不再签发 / 验进站会话）：
  * - 接口（isApiPath）：accessOf = public → 交给 next；否则问账号 Worker 这个 v6 会话够不够这条路由的档（admit/identity-admit.js，
- *   一次 D1 查询在账号侧）→ 够就交给 next；有 v6 身份但档不够 403 forbidden；没有 v6 身份 401 {ok:false}（不 302，fetch 不跟跳转）
+ *   一次 D1 查询在账号侧）→ 够就交给 next；有 v6 身份但档不够 403 forbidden；没有 v6 身份 401 common.unauthorized（不 302，fetch 不跟跳转；信封见 lib/http.js fail）
  * - 页面 / 静态文件：一律回源，HTML 注入会话状态（valid / locked，pageStateOf）
  * @param {Request} request
  * @param {(req?: Request) => Promise<Response>} next
@@ -190,7 +190,7 @@ async function admit(request, next, env, data) {
       /* 结论交给接口（admit/identity-admit.js v6ConclusionOf：/api/status、/api/ai 不再问一次） */
       if (data) data.v6 = v6;
       /* 有 v6 身份但档不够 → 403 forbidden（同子站接口 Worker），不是 401：前端把 401 当「没登录」（清身份、预填 su） */
-      if (!v6.allowed) return v6.signedIn ? apiError(403, 'forbidden') : json(401, { ok: false });
+      if (!v6.allowed) return v6.signedIn ? fail('common.forbidden') : fail('common.unauthorized');
     }
     return next();
   }
@@ -253,7 +253,7 @@ async function handleRequest(context) {
   }
   if (host !== 'styrigx.com') {
     if (pathname.startsWith('/api/')) {
-      return new Response('Forbidden', { status: 403 });
+      return fail('common.forbidden');
     }
     url.protocol = 'https:';
     url.hostname = 'styrigx.com';
@@ -266,7 +266,7 @@ async function handleRequest(context) {
   if (site !== 'space') {
     console.error('[sgx-mw] SGX_SITE misconfigured: ' + JSON.stringify(site));
     if (pathname.startsWith('/api/')) {
-      return apiError(500, 'config');
+      return fail('common.internal');
     }
     return new Response('Server misconfigured', { status: 500 });
   }
@@ -389,7 +389,7 @@ export function subsiteOf(url) {
  */
 export async function handleSubsite(request, env, origin) {
   const url = new URL(request.url);
-  if (!subsiteOf(url)) return apiError(404, 'not-found');
+  if (!subsiteOf(url)) return fail('common.not_found');
   /* 旧 /<站>/en/…（静态后缀也算：/blog/en/x.js 不直通回源）：和主站 /en/… 同一条规则，404 页取该站自己的 */
   const enPrefix = retiredEnSitePrefix(url.pathname);
   if (enPrefix === null && isStaticAsset(url.pathname)) return origin(request);

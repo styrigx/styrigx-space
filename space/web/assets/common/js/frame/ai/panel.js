@@ -5,7 +5,8 @@
  *
  * - 问：POST /api/ai（同源，credentials: same-origin）{ q, lang, history } → text/event-stream：event delta…（回答分段）→ done（2026-11-06 起不再有 event hits，不显示来源卡片：链接只出现在模型写的正文里）；
  *   出错时 event error。响应头 X-Styrigx-AI-Scope: private | public 只用来在底部小字说明「包含私密内容 / 仅公开内容」。
- *   网关的错误码（P4-1）：401 unauthorized（没进站）· 429 cooldown / busy · 400 too-long · 413 too-large · 502 / 503 upstream。
+ *   网关的错误码（P4-1；A1 起是信封 error.code）：401 common.unauthorized（没进站）· 429 common.rate_limited / common.busy · 413 common.too_large ·
+ *   502 common.upstream / 503 common.unavailable；styrigx-ai 自己的 400 too-long 等 A3 前还是旧形状。
  * - 历史只存本地 localStorage sgx-ai-history（P4-3 后续 §3.3：{v:2, cur, chats:[{id, title, time, msgs:[{role, text, ts, rate?}]}]}，多份对话，每份最多 50 条，
  *   最多 20 份、超了删最旧的；title = 首问前 20 字；cur = 当前对话 id。读到 v1 {v:1, msgs} 包成一份对话写回 v2；旧记录里可能还带 hits，读出来不渲染）；
  *   四站同源所以同一台设备上是同一份（同源带来的，不是同步）；
@@ -262,13 +263,16 @@ export function isBadModel(status, j) {
 }
 /** 网关 / 服务端错误 → 文案键 @param {number} status @param {any} j
  *  流里的 event: error 只带 code（space/workers/ai ask.js：daily_limit / rate_limited / model_unavailable / upstream），
- *  不带 error；两个字段都认（#347 偏离 R-20：daily_limit 以前落到通用失败文案）。 */
+ *  不带 error；两个字段都认（#347 偏离 R-20：daily_limit 以前落到通用失败文案）。
+ *  网关（janus）的错误 A1 起是信封 { ok:false, error:{ code:'common.*' } }（SGX-API-001 §4）：403 common.forbidden、429 common.busy / common.rate_limited；
+ *  styrigx-ai 自己的错误 A3 前还是旧形状 { error:'<码>' }，三种都认。 */
 export function errKey(status, j) {
-  const e = j && typeof j.error === 'string' ? j.error : j && typeof j.code === 'string' ? j.code : '';
+  const e = j && j.error && typeof j.error === 'object' && typeof j.error.code === 'string' ? j.error.code
+    : j && typeof j.error === 'string' ? j.error : j && typeof j.code === 'string' ? j.code : '';
   if (status === 401) return 'unauthorized';
-  /* 2b：有 v6 身份但不在 ai 组（网关 403 forbidden）：不是「没登录」，不上锁、不预填 su */
-  if (status === 403 && e === 'forbidden') return 'forbidden';
-  if (status === 429) return e === 'busy' ? 'busy' : 'cooldown';
+  /* 2b：有 v6 身份但不在 ai 组（网关 403 common.forbidden）：不是「没登录」，不上锁、不预填 su */
+  if (status === 403 && (e === 'common.forbidden' || e === 'forbidden')) return 'forbidden';
+  if (status === 429) return e === 'common.busy' || e === 'busy' ? 'busy' : 'cooldown';
   if (status === 400 && e === 'too-long') return 'tooLong';
   if (status === 413) return 'tooLong';
   if (e === 'quota' || e === 'daily_limit') return 'quota';

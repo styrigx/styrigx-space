@@ -200,12 +200,13 @@ test('所有响应带 X-SGX-Runtime: worker，且不改动原有头和正文', a
   const res = await worker.fetch(new Request('https://styrigx.com/api/status'), baseEnv(), CTX);
   assert.equal(res.status, 401);
   assert.equal(res.headers.get('X-SGX-Runtime'), 'worker');
-  assert.deepEqual(await res.json(), { ok: false });
+  assert.deepEqual(await res.json(), { ok: false, error: { code: 'common.unauthorized' } });
 });
 
-test('非 styrigx.com 的 /api 请求 → 403（与 Pages 生产规则一致）', async () => {
+test('非 styrigx.com 的 /api 请求 → 403 common.forbidden（与 Pages 生产规则一致）', async () => {
   const res = await worker.fetch(new Request('https://styrigx-janus.example.workers.dev/api/status'), baseEnv(), CTX);
   assert.equal(res.status, 403);
+  assert.deepEqual(await res.json(), { ok: false, error: { code: 'common.forbidden' } });
 });
 
 /* 同一请求：Worker vs Pages（middleware.onRequest + next=接口） */
@@ -246,7 +247,7 @@ test('一致性：无会话调非白名单接口', async () => {
   await same((h) => new Request('https://styrigx.com/api/geo-nope', { headers: h }));
 });
 
-test('账号路径（/api/account、头像、云同步）不在网关路由表（数字健康 v6 P4 删除）；有会话打过来但没绑 ACCOUNT → 503 upstream（不落回 404 / 回源）', async () => {
+test('账号路径（/api/account、头像、云同步）不在网关路由表（数字健康 v6 P4 删除）；有会话打过来但没绑 ACCOUNT → 503 common.unavailable（不落回 404 / 回源）', async () => {
   for (const p of ['/api/account', '/api/avatar', '/api/prefs', '/api/wellbeing']) assert.equal(API_ROUTES.has(p), false, p);
   const env = baseEnv();
   const ck = 'sgx-session=root';
@@ -254,7 +255,7 @@ test('账号路径（/api/account、头像、云同步）不在网关路由表�
     for (const [m, p] of [['POST', '/api/account/devices'], ['PUT', '/api/avatar'], ['GET', '/api/prefs']]) {
       const res = await worker.fetch(new Request('https://styrigx.com' + p, { method: m, headers: { Cookie: ck } }), env, CTX);
       assert.equal(res.status, 503, p);
-      assert.deepEqual(await res.json(), { ok: false, error: 'upstream' }, p);
+      assert.deepEqual(await res.json(), { ok: false, error: { code: 'common.unavailable' } }, p);
     }
     assert.equal(calls.length, 0, '不回源');
   });

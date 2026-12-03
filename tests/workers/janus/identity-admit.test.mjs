@@ -42,7 +42,8 @@ function req(e, p, cookie = '', method = 'GET') {
   return worker.fetch(new Request('https://styrigx.com' + p, { method, headers }), e, CTX);
 }
 /** 门挡下 = {ok:false} 且没有 error；过了门 = 接口自己的回答 */
-const gateBlocked = async (res) => res.status === 401 && !('error' in (await res.clone().json()));
+/* A1 起关口和接口的 401 是同一个信封 common.unauthorized（SGX-API-001 §4）；问没问账号 Worker 看 e.calls */
+const gateBlocked = async (res) => res.status === 401 && ((await res.clone().json()).error || {}).code === 'common.unauthorized';
 
 test('cookie 名与账号 Worker 一致', () => {
   assert.equal(NEW_SESSION_COOKIE, SESSION_COOKIE);
@@ -64,15 +65,15 @@ test('public 接口：不问（v6 P4 起旧进站会话删除，旧 sgx-space-se
   assert.equal(await gateBlocked(old), true, '旧进站 cookie 不再被认');
 });
 
-test('带 sgx-session：问 admit(cookie, 方法, 路径)，allowed === true 且有 uid 才过门；档不够 403 forbidden（2b）', async () => {
+test('带 sgx-session：问 admit(cookie, 方法, 路径)，allowed === true 且有 uid 才过门；档不够 403 common.forbidden（2b）', async () => {
   const e = env((c, m, p) => ({ allowed: p === '/api/status', uid: 1000 }));
   const r = await req(e, '/api/status', 'sgx-session=' + TOKEN);
   assert.equal(await gateBlocked(r), false, '过了门');
-  assert.equal((await r.json()).error, 'upstream', '2b：接口用关口的 v6 结论（不再 401 unauthorized），测试台没有 STATUS 绑定 → 503 upstream');
+  assert.deepEqual((await r.json()).error, { code: 'common.unavailable' }, '2b：接口用关口的 v6 结论（不再 401），测试台没有 STATUS 绑定 → 503 common.unavailable');
   assert.deepEqual(e.calls, [['sgx-session=' + TOKEN, 'GET', '/api/status']], '接口不再问第二次');
   const a = await req(e, '/api/space-audit', 'sgx-session=' + TOKEN);
   assert.equal(a.status, 403, '有 v6 身份、档不够：403 不是 401（前端 401 = 没登录）');
-  assert.equal((await a.json()).error, 'forbidden');
+  assert.deepEqual((await a.json()).error, { code: 'common.forbidden' });
   /* allowed 却没有 uid（坏回答）：不算进门 */
   assert.equal(await gateBlocked(await req(env(() => ({ allowed: true })), '/api/status', 'sgx-session=' + TOKEN)), true);
 });

@@ -115,6 +115,7 @@ test('apps/space-status.js：只在折叠区展开时请求 /api/space-audit；�
   assert.ok(!/loadAudit|AUDIT_API/.test(visible), '60 秒刷新不取审计');
   assert.match(js, /auditState === 'loading' \|\| auditState === 'done'\) return;/, '取到以后不重复取');
   assert.match(js, /credentials: 'same-origin', cache: 'no-store'/);
+  assert.match(js, /renderAudit\(j\.data,/, 'A1：读信封的 data（SGX-API-001 §4.1）');
   assert.ok(!/sgx-role|data-sgx-role/.test(js), '页面不做角色判断'); // old-name guard
 });
 

@@ -2,9 +2,9 @@
  * GET /api/find（网关，src/http/find.js + limit/find-limit.js；v5 S4 关键词搜索）：
  * - 公开：访客（没有进站会话）经整条网关也能调；只有 GET（POST / 多一段 /x 都不是 public → 401）
  * - 转给 styrigx-ai 的 GET /find：只带 q / lang，不转 cookie、不写账号结论头（伪造的结论头在 handler.js 第一步被剥）
- * - 每 IP 第 11 次 429 cooldown + Retry-After + 终端能显示的 message；FIND_LIMITER 单独计数（不碰 AI_LIMITER）
+ * - 每 IP 第 11 次 429 common.rate_limited + Retry-After（信封，detail.retry_after_ms，不带句子）；FIND_LIMITER 单独计数（不碰 AI_LIMITER）
  * - 绑定缺失 / 出错：放行
- * - styrigx-ai 没绑 / 抛错 / 非 2xx → 200 degraded（不 5xx）；q 为空 / 太长 400 bad_request（不进限流、不调 styrigx-ai）
+ * - styrigx-ai 没绑 / 抛错 / 非 2xx → 200 degraded（不 5xx）；q 为空 / 太长 400 common.bad_params（不进限流、不调 styrigx-ai）
  * - wrangler.toml：FIND_LIMITER 自己的 namespace，每 60 秒 10 次
  * 运行：node --test tests/workers/janus/find-api.test.mjs
  */
@@ -110,14 +110,14 @@ test('转发 mode：只认 recall（透传）；别的值 / 没给都不带', as
   }
 });
 
-test('限流：每 IP 第 11 次 429 cooldown + Retry-After 60 + message；别的 IP 不受影响；只用 FIND_LIMITER', async () => {
+test('限流：每 IP 第 11 次 429 common.rate_limited + Retry-After 60；别的 IP 不受影响；只用 FIND_LIMITER', async () => {
   const e = env();
   for (let i = 0; i < 10; i++) assert.equal((await viaGateway(get('?q=muse'), e)).status, 200, '第 ' + (i + 1) + ' 次');
   const r = await viaGateway(get('?q=muse'), e);
   assert.equal(r.status, 429);
   assert.equal(r.headers.get('Retry-After'), '60');
   const j = await r.json();
-  assert.deepEqual(j, { ok: false, error: 'cooldown', retryAfter: L.FIND_PERIOD, message: L.FIND_LIMITED_MESSAGE });
+  assert.deepEqual(j, { ok: false, error: { code: 'common.rate_limited', detail: { retry_after_ms: L.FIND_PERIOD * 1000 } } });
   assert.equal(e.log.length, 10, '超了不调 styrigx-ai');
   assert.equal((await viaGateway(get('?q=muse', { ip: '198.51.100.1' }), e)).status, 200);
   assert.equal(e.AI_LIMITER.calls.size, 0, '不占 AI 配额');
@@ -144,12 +144,12 @@ test('styrigx-ai 没绑 / 抛错 / 非 2xx → 200 degraded（空结果），不
   assert.deepEqual(await (await viaGateway(get('?q=muse'), deg)).json(), { ok: true, q: 'muse', results: [], degraded: true });
 });
 
-test('q 为空 / 超过 FIND_Q_MAX → 400 bad_request；不进限流、不调 styrigx-ai', async () => {
+test('q 为空 / 超过 FIND_Q_MAX → 400 common.bad_params；不进限流、不调 styrigx-ai', async () => {
   for (const qs of ['', '?q=', '?q=%20', '?q=' + 'a'.repeat(findApi.FIND_Q_MAX + 1)]) {
     const e = env();
     const r = await viaGateway(get(qs), e);
     assert.equal(r.status, 400, qs);
-    assert.equal((await r.json()).error, 'bad_request');
+    assert.deepEqual((await r.json()).error, { code: 'common.bad_params', detail: { field: 'q' } });
     assert.equal(e.log.length, 0);
     assert.equal(e.FIND_LIMITER.calls.size, 0);
   }

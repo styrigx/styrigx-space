@@ -3,18 +3,18 @@
  *
  * 第一档：每 IP 每 60 秒 6 次。Workers Rate Limiting 绑定 AI_LIMITER（wrangler.toml [[ratelimits]]，namespace 2802；
  *   自己的 namespace，不和 FIND_LIMITER 共用，免得搜索与 AI 互相挤占配额）。
- *   超了 → 429 cooldown + Retry-After: 60。绑定缺失（本地、单测）或调用出错 → 放行，打一行日志（它是防刷的闸，不是安全门）。
+ *   超了 → 429 common.rate_limited + Retry-After: 60（detail.retry_after_ms）。绑定缺失（本地、单测）或调用出错 → 放行，打一行日志（它是防刷的闸，不是安全门）。
  *
  * 第二档：全站总闸，每分钟 60 次（Gray 2026-11-04 00:30 定案）。Rate Limiting 按机房计数，做不出全站总数，
  *   所以复用 D1_JANUS 现有的 attempt_limit 表（不改表结构、不加迁移）：
  *   realm = 'ai'、kind = 'global'、bucket = 当前分钟（Date.now() / 60000 取整）。
  *   一条 INSERT … ON CONFLICT DO UPDATE SET count = count + 1 WHERE count < 60 RETURNING count 完成「判断 + 计数」：
- *   有返回行 = 放行；没返回行 = 超闸（超闸的请求不写行）→ 429 busy + Retry-After（到下一分钟的秒数）。
+ *   有返回行 = 放行；没返回行 = 超闸（超闸的请求不写行）→ 429 common.busy + Retry-After（到下一分钟的秒数；detail.retry_after_ms）。
  *   expires_at = 窗口结束 + 2 分钟；每分钟第一次放行时顺手清掉 realm='ai' 的过期行（d1-state.js sweepExpired，尽力而为）。
- *   D1 出错 → fail closed（429 busy）：总闸的目的就是护成本。
+ *   D1 出错 → fail closed（429 common.busy）：总闸的目的就是护成本。
  */
 import { onAuthDb, sweepExpired } from '../d1-state.js';
-import { apiError, clientIp } from '../lib/http.js';
+import { fail, clientIp } from '../lib/http.js';
 
 /** 和 wrangler.toml 里 AI_LIMITER 的 simple.period 一致（秒） */
 export const AI_IP_PERIOD = 60;
@@ -49,7 +49,7 @@ export async function aiIpLimit(request, env) {
     return null;
   }
   if (ok) return null;
-  return apiError(429, 'cooldown', { retryAfter: AI_IP_PERIOD }, { 'Retry-After': String(AI_IP_PERIOD) });
+  return fail('common.rate_limited', { retry_after_ms: AI_IP_PERIOD * 1000 }, { 'Retry-After': String(AI_IP_PERIOD) });
 }
 
 const GLOBAL_SQL =
@@ -59,7 +59,7 @@ const GLOBAL_SQL =
   'RETURNING count';
 
 /**
- * 第二档：全站总闸。放行回 null，超闸或 D1 出错回 429 busy。
+ * 第二档：全站总闸。放行回 null，超闸或 D1 出错回 429 common.busy。
  * @param {any} env @param {number} [now]
  * @returns {Promise<Response|null>}
  */
@@ -80,8 +80,8 @@ export async function aiGlobalGate(env, now) {
     });
   } catch (e) {
     console.error('[sgx-ai-limit] global gate d1 error, fail closed: ' + (e && /** @type {any} */ (e).message));
-    return apiError(429, 'busy', { retryAfter }, { 'Retry-After': String(retryAfter) });
+    return fail('common.busy', { retry_after_ms: retryAfter * 1000 }, { 'Retry-After': String(retryAfter) });
   }
   if (row && Number.isFinite(Number(row.count))) return null;
-  return apiError(429, 'busy', { retryAfter }, { 'Retry-After': String(retryAfter) });
+  return fail('common.busy', { retry_after_ms: retryAfter * 1000 }, { 'Retry-After': String(retryAfter) });
 }

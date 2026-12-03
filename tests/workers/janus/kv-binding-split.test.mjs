@@ -93,7 +93,7 @@ test('space-audit 跑一遍：D1 一行不碰，D1_ACCOUNT_AUTH / D1_ROOT_AUTH �
   r = await call('space-audit.js', 'onRequestGet', get('/api/space-audit', 'sgx-session=root'));
   assert.equal(r.status, 200, JSON.stringify(await r.clone().json()));
   const body = await r.json();
-  assert.deepEqual(body.items.map((x) => x.ipPrefix), ['v6'], '只来自 auditList');
+  assert.deepEqual(body.data.map((x) => x.ipPrefix), ['v6'], '只来自 auditList');
 
   assert.equal(d1.used.lock, 0, JSON.stringify(d1.used));
   assert.deepEqual(d1.violations, []);

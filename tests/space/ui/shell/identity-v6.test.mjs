@@ -314,6 +314,10 @@ test('§九 修法 2：任何 401（groups / who 的 unauthorized、账号层 au
   assert.deepEqual(seen, [null], '账号层 401：setV6(null)，不只 refresh');
   assert.equal(C.authErr({ s: 403, j: { ok: false, error: 'forbidden' } }), true);
   assert.deepEqual(seen, [null, 'refresh'], '403 forbidden 照旧重问');
+  /* A1：网关关口的 403 是信封 common.forbidden，同样重问 */
+  assert.equal(C.authErr({ s: 403, j: { ok: false, error: { code: 'common.forbidden' } } }), true);
+  assert.deepEqual(seen, [null, 'refresh', 'refresh']);
+  assert.equal(C.authErr({ s: 403, j: { ok: false, error: { code: 'common.origin_denied' } } }), false, '别的 403 交给调用方');
 });
 
 test('§九 规则（02:23）：root 给普通用户加 manage 组 → 报真实原因「<组> 只给站长」；普通用户敲 usermod / sudo → 找不到命令', async () => {

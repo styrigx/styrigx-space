@@ -113,7 +113,7 @@ test('访客：三处上锁的数据接口 401（AI 窗口、状态页 status �
     const e = env();
     const r = await get(e, p, { method: m });
     assert.equal(r.status, 401, m + ' ' + p);
-    assert.deepEqual(await r.json(), { ok: false }, m + ' ' + p);
+    assert.deepEqual(await r.json(), { ok: false, error: { code: 'common.unauthorized' } }, m + ' ' + p);
     assert.match(r.headers.get('Cache-Control') || '', /no-store/);
     assert.deepEqual(e.seen, [], m + ' ' + p + ' 没转发、没回源');
   }
@@ -128,7 +128,7 @@ test('账号 Worker 的纵深防御表和网关访问表一致：转给 ACCOUNT 
   assert.deepEqual(fwd.map((r) => r.method + ' ' + r.path), [...ACCOUNT_PUBLIC_API]);
 });
 
-test('v6 会话（站长 / root）：上锁的接口放行（不再 401）；有身份但档不够 → 403 forbidden（不是 401）', async () => {
+test('v6 会话（站长 / root）：上锁的接口放行（不再 401）；有身份但档不够 → 403 common.forbidden（不是 401）', async () => {
   for (const who of ['styrigx', 'root']) {
     const c = await cookieOf(who);
     for (const p of ['/api/status', '/api/ai']) {
@@ -138,7 +138,7 @@ test('v6 会话（站长 / root）：上锁的接口放行（不再 401）；有
   }
   const r = await get(env(), '/api/space-audit', { cookie: await cookieOf('alice') });
   assert.equal(r.status, 403);
-  assert.equal((await r.json()).error, 'forbidden');
+  assert.deepEqual((await r.json()).error, { code: 'common.forbidden' });
 });
 
 test('坏 / 过期的 v6 令牌：和没会话一样 401，页面照常 200（标 locked）', async () => {

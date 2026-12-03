@@ -238,8 +238,9 @@ function init() {
       const r = await fetch(AUDIT_API, { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } });
       status = r.status;
       const j = r.ok ? await r.json() : null;
-      if (!j || j.ok !== true || !Array.isArray(j.items)) throw new Error('bad');
-      auditBody.innerHTML = renderAudit(j.items, { t, fmt, lang, now: Date.now() });
+      /* A1 起是信封 { ok: true, data: [条目…] }（SGX-API-001 §4.1） */
+      if (!j || j.ok !== true || !Array.isArray(j.data)) throw new Error('bad');
+      auditBody.innerHTML = renderAudit(j.data, { t, fmt, lang, now: Date.now() });
       auditState = 'done';
     } catch (e) {
       auditState = 'error';

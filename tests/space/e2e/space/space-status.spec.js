@@ -190,7 +190,7 @@ for (const [label, viewport] of VIEWPORTS) {
 
     test('出错（503）：错误卡 + 重试，重试成功后显示数据', async ({ page }) => {
       let fail = true;
-      await go(page, '/zh/status/', { api: () => (fail ? { status: 503, body: { ok: false, error: 'upstream' } } : fx.normal()) });
+      await go(page, '/zh/status/', { api: () => (fail ? { status: 503, body: { ok: false, error: { code: 'common.unavailable' } } } : fx.normal()) });
       await expect(page.locator('#st-root')).toHaveAttribute('data-state', 'error');
       await expect(page.locator('#st-error')).toBeVisible();
       await expect(page.locator('#st-error [data-st="err-title"]')).toHaveText('暂时拿不到状态');
@@ -204,7 +204,7 @@ for (const [label, viewport] of VIEWPORTS) {
     });
 
     test('没进站（401，v5 S3 三处上锁之一）：锁卡 Permission denied + 一行说明 + su；不显示横幅 / 卡片 / 凭证记录；点按钮打开终端预填 su ', async ({ page }) => {
-      await go(page, '/zh/status/', { api: { status: 401, body: { ok: false, error: 'unauthorized' } } });
+      await go(page, '/zh/status/', { api: { status: 401, body: { ok: false, error: { code: 'common.unauthorized' } } } });
       await expect(page.locator('#st-root')).toHaveAttribute('data-state', 'locked');
       await expect(page.locator('#st-locked')).toBeVisible();
       await expect(page.locator('#st-locked .st-msg-title')).toHaveText('Permission denied — su 登录后可见');
@@ -219,7 +219,7 @@ for (const [label, viewport] of VIEWPORTS) {
     });
 
     test('已登录但不在 status 组（403，#404 未决项第 5 项）：锁卡换「当前用户没有这个权限 / 需要 status-use 组，先 su root」；按钮预填 su root，页面标记不改', async ({ page }) => {
-      await go(page, '/zh/status/', { api: { status: 403, body: { ok: false, error: 'forbidden' } } });
+      await go(page, '/zh/status/', { api: { status: 403, body: { ok: false, error: { code: 'common.forbidden' } } } });
       await expect(page.locator('#st-root')).toHaveAttribute('data-state', 'locked');
       await expect(page.locator('#st-root')).toHaveAttribute('data-lock-perm', '');
       await expect(page.locator('#st-locked .st-msg-title')).toHaveText('Permission denied — 当前用户没有这个权限');
@@ -397,7 +397,7 @@ test.describe('自动刷新', () => {
       api: () => {
         n++;
         if (n === 2) return fx.oneDown();
-        if (n === 3) return { status: 503, body: { ok: false, error: 'upstream' } };
+        if (n === 3) return { status: 503, body: { ok: false, error: { code: 'common.unavailable' } } };
         return fx.normal();
       },
     });
@@ -566,7 +566,7 @@ test.describe('su / sudo 操作记录', () => {
 
   test('默认收起：加载和 60 秒刷新都不请求；展开才请求一次（同源、不缓存），收起再展开不重复取', async ({ page }) => {
     const status = await go(page, '/zh/status/', { clock: true });
-    const audit = await mockAudit(page, () => ({ body: { ok: true, items: ITEMS } }));
+    const audit = await mockAudit(page, () => ({ body: { ok: true, data: ITEMS } }));
     await expect(page.locator('#st-root')).toHaveAttribute('data-state', 'ready');
     const det = page.locator('#st-audit');
     await expect(det).toBeVisible();
@@ -599,7 +599,7 @@ test.describe('su / sudo 操作记录', () => {
 
   test('键盘：Tab 到摘要，Enter 展开并加载', async ({ page }) => {
     await go(page, '/zh/status/');
-    const audit = await mockAudit(page, () => ({ body: { ok: true, items: [] } }));
+    const audit = await mockAudit(page, () => ({ body: { ok: true, data: [] } }));
     await page.locator('#st-audit summary').focus();
     await page.keyboard.press('Enter');
     await expect(page.locator('.st-audit-none')).toHaveText('最近 7 天没有使用记录');
@@ -608,7 +608,7 @@ test.describe('su / sudo 操作记录', () => {
 
   test('503：提示 + 重试，重试成功后显示列表；401：只提示重新解锁，没有重试按钮', async ({ page }) => {
     await go(page, '/zh/status/');
-    const audit = await mockAudit(page, (n) => (n === 1 ? { status: 503, body: { ok: false, error: 'server' } } : { body: { ok: true, items: ITEMS } }));
+    const audit = await mockAudit(page, (n) => (n === 1 ? { status: 503, body: { ok: false, error: { code: 'common.unavailable' } } } : { body: { ok: true, data: ITEMS } }));
     await page.locator('#st-audit summary').click();
     await expect(page.locator('#st-audit-body .st-audit-msg')).toHaveText('暂时拿不到记录，稍后再试。');
     await page.locator('[data-audit-retry]').click();
@@ -616,7 +616,7 @@ test.describe('su / sudo 操作记录', () => {
     expect(audit.length).toBe(2);
 
     await page.unroute('**/api/space-audit');
-    await mockAudit(page, () => ({ status: 401, body: { ok: false, error: 'session' } }));
+    await mockAudit(page, () => ({ status: 401, body: { ok: false, error: { code: 'common.unauthorized' } } }));
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.locator('#st-audit summary').click();
     await expect(page.locator('#st-audit-body .st-audit-msg')).toHaveText('会话已过期，su 登录后再看。');
@@ -625,7 +625,7 @@ test.describe('su / sudo 操作记录', () => {
 
   test('英文页：su / sudo activity / Succeeded / Failed / 合计行', async ({ page }) => {
     await go(page, '/status/');
-    await mockAudit(page, () => ({ body: { ok: true, items: ITEMS } }));
+    await mockAudit(page, () => ({ body: { ok: true, data: ITEMS } }));
     await expect(page.locator('#st-audit-h')).toHaveText('su / sudo activity');
     await expect(page.locator('#st-audit summary')).toContainText('Last 7 days: time, IP prefix and result');
     await page.locator('#st-audit summary').click();

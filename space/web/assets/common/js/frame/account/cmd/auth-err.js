@@ -24,7 +24,8 @@ export function mountAuthErr(C, who) {
       C.err(C.tf(res.j.lapsed === 'timeout' ? 'v6.layerTimeout' : 'v6.layerGone', { r: r, u: now ? now.name : '' }), 'su ' + r);
       return true;
     }
-    const forbidden = !!res && res.s === 403 && !!res.j && res.j.error === 'forbidden';
+    /* 网关关口的 403 A1 起是信封 { error:{ code:'common.forbidden' } }；账号 Worker 自己的 403 forbidden A2 前还是旧形状 */
+    const forbidden = !!res && res.s === 403 && !!res.j && (res.j.error === 'forbidden' || (!!res.j.error && res.j.error.code === 'common.forbidden'));
     if (!res || (res.s !== 401 && !forbidden)) return false;
     if (forbidden) {
       C.err(C.t('v6.forbidden'), 'su root');

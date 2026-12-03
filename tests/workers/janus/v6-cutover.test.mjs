@@ -44,12 +44,12 @@ test('GET /api/space-audit（root）：v6 root 200；styrigx 403 forbidden（2b�
   const get = (cookie) => SA.onRequestGet({ request: new Request('https://styrigx.com/api/space-audit', { headers: cookie ? { Cookie: cookie } : {} }), env });
   const ok = await get('sgx-session=root');
   assert.equal(ok.status, 200);
-  assert.deepEqual((await ok.json()).items, []);
+  assert.deepEqual((await ok.json()).data, []);
   assert.equal((await get('sgx-session=styrigx')).status, 403);
   /* 网关这一道门：styrigx 同样 403（不到接口） */
   const gs = await worker.fetch(new Request('https://styrigx.com/api/space-audit', { headers: { Cookie: 'sgx-session=styrigx' } }), env, ctx);
   assert.equal(gs.status, 403);
-  assert.equal((await gs.json()).error, 'forbidden');
+  assert.deepEqual((await gs.json()).error, { code: 'common.forbidden' });
   assert.equal((await get('')).status, 401);
   /* 网关这一道门也认 v6 root（经 gate admit），到接口 200 */
   const res = await worker.fetch(new Request('https://styrigx.com/api/space-audit', { headers: { Cookie: 'sgx-session=root' } }), env, ctx);

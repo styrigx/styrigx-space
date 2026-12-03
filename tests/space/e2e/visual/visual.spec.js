@@ -345,7 +345,7 @@ for (const lang of LANGS) {
       await pg.route('**/api/status', (route) => route.fulfill({ status: 200, contentType: 'application/json',
         body: JSON.stringify(fxStatus.withUsage(fxStatus.normal(), fxStatus.usage())) }));
       await pg.route('**/api/space-audit', (route) => route.fulfill({ status: 200, contentType: 'application/json',
-        body: JSON.stringify({ ok: true, items: AUDIT_ITEMS }) }));
+        body: JSON.stringify({ ok: true, data: AUDIT_ITEMS }) }));
       await pg.addInitScript(([t, ln]) => {
         try {
           if (t === 'light') localStorage.setItem('sgx-palette', 'dustyblue');
