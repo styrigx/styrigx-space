@@ -2,7 +2,7 @@
 
 > 范围：本 Worker 现在的职责、入口、路由、绑定、数据与部署；系统分层见 `docs/architecture/overview.md`，骨架见 `../README.md`。
 > 依据：`wrangler.toml`；`src/index.js`、`src/handler.js`、`src/gate.js`、`src/router.js`、`src/rpc/janus-verifier.js`、`src/d1-state.js`、`src/http/audits.js`、`src/lib/http.js`、`src/errors.js`；deploy.yml 的 deploy-janus。
-> 对账：2026-12-03（API 契约 A1）
+> 对账：2026-12-03（#561）
 
 ## 职责
 
