@@ -697,9 +697,8 @@ test('规则 29：用不上的 keep 条目报错；缺 why 报错', () => {
   assert.match(layers.checkWorkerNames([], { pattern: ['space-core'], keep: [{ text: 'x' }] }).join('\n'), /worker\.keep 第 1 条要写 text 和 why/);
 });
 
-test('规则 29：仓库里的名单齐全（pattern 六个写法、keep 四条都有 why）', () => {
+test('规则 29：仓库里的名单齐全（pattern 六个写法、keep 已清空）', () => {
   const r = layers.workerNameRules();
   assert.deepEqual(r.pattern, ['space-core', 'atlas-core', 'SpaceCore', 'AtlasCore', 'SPACE_CORE', 'ATLAS_CORE']);
-  assert.deepEqual(r.keep.map((k) => k.text), ['STYRIGX_SPACE_CORE_DEPLOY', 'STYRIGX_ATLAS_CORE_DEPLOY', 'styrigx-space-core-deploy', 'styrigx-atlas-core-deploy']);
-  for (const k of r.keep) assert.ok(k.why, k.text);
+  assert.deepEqual(r.keep, []);
 });

@@ -81,11 +81,11 @@ quality + passkey-e2e
 
 | 作业 | environment / secret |
 |---|---|
-| `deploy-janus` | `STYRIGX_SPACE_CORE_DEPLOY` |
+| `deploy-janus` | `STYRIGX_JANUS_DEPLOY` |
 | `deploy-account-worker` | `STYRIGX_ACCOUNT_DEPLOY` |
 | `deploy-ai-worker`、`rollback-ai-worker` | `STYRIGX_AI_DEPLOY` |
 | `deploy-status-worker` | `STYRIGX_STATUS_DEPLOY` |
-| `deploy-atlas` | `STYRIGX_ATLAS_CORE_DEPLOY` |
+| `deploy-atlas` | `STYRIGX_ATLAS_DEPLOY` |
 | `deploy-proxy-worker` | `STYRIGX_PROXY_DEPLOY` |
 | `build-and-deploy`、passkey 作业里的「Pages 生产无私密变量」守卫 | `STYRIGX_SPACE_PAGES_DEPLOY` |
 | passkey 真实预览（预览项目、预览 secret、预览 D1、部署预览、用例） | `STYRIGX_TEST_CI_DEPLOY`（Styrigx-Test 的账号级 token `styrigx-test-ci-deploy`） |

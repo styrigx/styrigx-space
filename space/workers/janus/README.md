@@ -68,4 +68,4 @@ D1 `styrigx-janus`（2026-12-02 由旧库迁来），一个绑定 `D1_JANUS`，�
 
 ## 部署
 
-deploy.yml 的 `deploy-janus`（token `STYRIGX_SPACE_CORE_DEPLOY`）：先 `wrangler d1 migrations apply D1_JANUS --remote`，查记录表 `d1_migrations_core` 四份迁移都在、`attempt_limit` 在、账本删掉的表都不在；再部署；部署后核对路由。顺序上 ai、监测、账号先于本 Worker，atlas 与 Pages 在后。冒烟失败时自动 `wrangler rollback` 到部署前的版本（`space/scripts/deploy/deploy-rollback.mjs`，只换代码，D1 和路由不回滚）。Pages 上没有后端代码，不能靠删路由回滚。
+deploy.yml 的 `deploy-janus`（token `STYRIGX_JANUS_DEPLOY`）：先 `wrangler d1 migrations apply D1_JANUS --remote`，查记录表 `d1_migrations_core` 四份迁移都在、`attempt_limit` 在、账本删掉的表都不在；再部署；部署后核对路由。顺序上 ai、监测、账号先于本 Worker，atlas 与 Pages 在后。冒烟失败时自动 `wrangler rollback` 到部署前的版本（`space/scripts/deploy/deploy-rollback.mjs`，只换代码，D1 和路由不回滚）。Pages 上没有后端代码，不能靠删路由回滚。

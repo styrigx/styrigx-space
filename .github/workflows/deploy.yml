@@ -1569,14 +1569,14 @@ jobs:
     # 排在 styrigx-janus 之后（needs）：服务绑定 JANUS 指向的 Worker / 入口 JanusVerifier 要先在。status（JOB_ATLAS）、ai（CURIO）绑本 Worker 的入口，
     # 本 Worker 已在线上（2026-11-14 不挂路由先部署过），所以它们排在前面也部署得了。
     # 步骤：D1 迁移（migrations/；已迁过的跳过，失败要让 job 红）→ 记录线上版本 → 部署 → 核对新版本 → 冒烟 → 失败回滚。
-    # token：Cloudflare 上 styrigx-atlas-core-deploy = GitHub 环境 STYRIGX_ATLAS_CORE_DEPLOY 里的同名环境密钥 STYRIGX_ATLAS_CORE_DEPLOY（保留旧名，见 retired-names.json worker.keep）
+    # token：GitHub 环境 STYRIGX_ATLAS_DEPLOY 里的同名环境密钥 STYRIGX_ATLAS_DEPLOY（Cloudflare 账号级 token）
     # （权限 Workers Scripts 编辑 + D1 编辑 + styrigx.com 的 Workers Routes 编辑）；环境只允许 main。
     # !failure() && !cancelled()：passkey-e2e 跳过用例时仍以成功结束；上游任何一个失败 / 取消就不部署
     if: ${{ !failure() && !cancelled() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
     needs: [quality, passkey-e2e, deploy-status-worker, deploy-janus]
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    environment: STYRIGX_ATLAS_CORE_DEPLOY
+    environment: STYRIGX_ATLAS_DEPLOY
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -1590,7 +1590,7 @@ jobs:
         # 按 migrations/ 目录全量应用，已记在 d1_migrations 的跳过（只有新增的编号会执行）
         uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3.15.0
         with:
-          apiToken: ${{ secrets.STYRIGX_ATLAS_CORE_DEPLOY }}
+          apiToken: ${{ secrets.STYRIGX_ATLAS_DEPLOY }}
           accountId: ${{ secrets.CLOUDFLARE_STYRIGX_ACCOUNT_ID }}
           workingDirectory: space/workers/atlas
           wranglerVersion: ${{ env.WRANGLER_VERSION }}
@@ -1602,7 +1602,7 @@ jobs:
         continue-on-error: true
         working-directory: space/workers/atlas
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.STYRIGX_ATLAS_CORE_DEPLOY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.STYRIGX_ATLAS_DEPLOY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_STYRIGX_ACCOUNT_ID }}
         run: node "$GITHUB_WORKSPACE/space/scripts/deploy/deploy-rollback.mjs" worker-snapshot
 
@@ -1610,7 +1610,7 @@ jobs:
         # wrangler deploy 按 wrangler.toml 的 [[routes]] 整体覆盖线上路由：/curio/api/*、/daymark/api/*、/music/api/*、/games/api/*（奇趣重组 PR 1）四条
         uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3.15.0
         with:
-          apiToken: ${{ secrets.STYRIGX_ATLAS_CORE_DEPLOY }}
+          apiToken: ${{ secrets.STYRIGX_ATLAS_DEPLOY }}
           accountId: ${{ secrets.CLOUDFLARE_STYRIGX_ACCOUNT_ID }}
           workingDirectory: space/workers/atlas
           wranglerVersion: ${{ env.WRANGLER_VERSION }}
@@ -1619,7 +1619,7 @@ jobs:
       - name: Post-deploy check (live version switched)
         working-directory: space/workers/atlas
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.STYRIGX_ATLAS_CORE_DEPLOY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.STYRIGX_ATLAS_DEPLOY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_STYRIGX_ACCOUNT_ID }}
           PREVIOUS: ${{ steps.live.outputs.version }}
         run: node "$GITHUB_WORKSPACE/space/scripts/deploy/deploy-rollback.mjs" worker-verify --previous "$PREVIOUS"
@@ -1665,7 +1665,7 @@ jobs:
         if: failure() && steps.live.outputs.version != ''
         working-directory: space/workers/atlas
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.STYRIGX_ATLAS_CORE_DEPLOY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.STYRIGX_ATLAS_DEPLOY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_STYRIGX_ACCOUNT_ID }}
           PREVIOUS: ${{ steps.live.outputs.version }}
         run: node "$GITHUB_WORKSPACE/space/scripts/deploy/deploy-rollback.mjs" worker-rollback --to "$PREVIOUS"
@@ -1680,14 +1680,14 @@ jobs:
     # 再查记录表和表确认真的在库里（只看到 No migrations to apply 不算数）。
     # 进站 v3 L3（2026-11-09）：旧 Worker styrigx-auth-gateway / styrigx-share、旧库 styrigx-space-gateway 已删，一次性的路由接管和 resync 步骤随之去掉。
     # v6 P4（定稿 v5.3 §九 / §十三）起不绑任何 Secrets Store 密钥（SGX_SPACE_* 全部删除），CI 不传任何密值。
-    # token：Cloudflare 上 styrigx-space-core-deploy = GitHub 环境 STYRIGX_SPACE_CORE_DEPLOY 里的同名环境密钥 STYRIGX_SPACE_CORE_DEPLOY（保留旧名，见 retired-names.json worker.keep）
+    # token：GitHub 环境 STYRIGX_JANUS_DEPLOY 里的同名环境密钥 STYRIGX_JANUS_DEPLOY（Cloudflare 账号级 token）
     # （Workers Scripts 编辑 + Workers Routes 编辑（styrigx.com）+ Secrets Store 编辑（带 Secrets Store 绑定部署必须 Edit）+ D1 编辑）；该环境只允许 main 分支部署。
     # !failure() && !cancelled()：passkey-e2e 跳过用例时仍以成功结束；上游任何一个失败 / 取消就不部署
     if: ${{ !failure() && !cancelled() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
     needs: [quality, passkey-e2e, deploy-ai-worker, deploy-status-worker, deploy-account-worker]
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    environment: STYRIGX_SPACE_CORE_DEPLOY
+    environment: STYRIGX_JANUS_DEPLOY
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -1700,7 +1700,7 @@ jobs:
       - name: Apply D1 migrations (D1_JANUS → styrigx-janus, d1_migrations_core)
         uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3.15.0
         with:
-          apiToken: ${{ secrets.STYRIGX_SPACE_CORE_DEPLOY }}
+          apiToken: ${{ secrets.STYRIGX_JANUS_DEPLOY }}
           accountId: ${{ secrets.CLOUDFLARE_STYRIGX_ACCOUNT_ID }}
           workingDirectory: space/workers/janus
           wranglerVersion: ${{ env.WRANGLER_VERSION }}
@@ -1709,7 +1709,7 @@ jobs:
       - name: Confirm migrations are really in the database (styrigx-janus)
         working-directory: space/workers/janus
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.STYRIGX_SPACE_CORE_DEPLOY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.STYRIGX_JANUS_DEPLOY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_STYRIGX_ACCOUNT_ID }}
         run: |
           set -u
@@ -1733,14 +1733,14 @@ jobs:
         continue-on-error: true
         working-directory: space/workers/janus
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.STYRIGX_SPACE_CORE_DEPLOY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.STYRIGX_JANUS_DEPLOY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_STYRIGX_ACCOUNT_ID }}
         run: node "$GITHUB_WORKSPACE/space/scripts/deploy/deploy-rollback.mjs" worker-snapshot
 
       - name: Deploy space core Worker (styrigx-janus)
         uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3.15.0
         with:
-          apiToken: ${{ secrets.STYRIGX_SPACE_CORE_DEPLOY }}
+          apiToken: ${{ secrets.STYRIGX_JANUS_DEPLOY }}
           accountId: ${{ secrets.CLOUDFLARE_STYRIGX_ACCOUNT_ID }}
           workingDirectory: space/workers/janus
           wranglerVersion: ${{ env.WRANGLER_VERSION }}
@@ -1748,7 +1748,7 @@ jobs:
 
       - name: Verify routes (styrigx.com/* → styrigx-janus, no separate share routes)
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.STYRIGX_SPACE_CORE_DEPLOY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.STYRIGX_JANUS_DEPLOY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_STYRIGX_ACCOUNT_ID }}
         run: node space/scripts/check/verify-core-routes.mjs
 
@@ -1852,7 +1852,7 @@ jobs:
         if: failure() && steps.live.outputs.version != ''
         working-directory: space/workers/janus
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.STYRIGX_SPACE_CORE_DEPLOY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.STYRIGX_JANUS_DEPLOY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_STYRIGX_ACCOUNT_ID }}
           PREVIOUS: ${{ steps.live.outputs.version }}
         run: node "$GITHUB_WORKSPACE/space/scripts/deploy/deploy-rollback.mjs" worker-rollback --to "$PREVIOUS"

@@ -294,10 +294,10 @@ const WORKER_JOBS = {
   'deploy-ai-worker': { dir: 'space/workers/ai', secret: 'STYRIGX_AI_DEPLOY', internal: true },
   'deploy-status-worker': { dir: 'space/workers/status', secret: 'STYRIGX_STATUS_DEPLOY', internal: true },
   'deploy-proxy-worker': { dir: 'space/workers/proxy', secret: 'STYRIGX_PROXY_DEPLOY', internal: false },
-  'deploy-janus': { dir: 'space/workers/janus', secret: 'STYRIGX_SPACE_CORE_DEPLOY', internal: false },
+  'deploy-janus': { dir: 'space/workers/janus', secret: 'STYRIGX_JANUS_DEPLOY', internal: false },
   'deploy-account-worker': { dir: 'space/workers/account', secret: 'STYRIGX_ACCOUNT_DEPLOY', internal: false },
   /* 2026-11-14 Atlas 后端合并：原 deploy-curio-core / deploy-daymark-core 合成一个 job（GitHub 环境 / 环境密钥名字同 token） */
-  'deploy-atlas': { dir: 'space/workers/atlas', secret: 'STYRIGX_ATLAS_CORE_DEPLOY', internal: false },
+  'deploy-atlas': { dir: 'space/workers/atlas', secret: 'STYRIGX_ATLAS_DEPLOY', internal: false },
 };
 const isDeploy = (/** @type {any} */ st) => st.uses && String(st.uses).startsWith('cloudflare/wrangler-action') && /^deploy\b/.test(String(st.with && st.with.command));
 
@@ -362,7 +362,7 @@ test('deploy.yml：部署顺序 ai → status → 账号 → styrigx-janus → �
   for (const n of ['deploy-ai-worker', 'deploy-status-worker', 'deploy-account-worker']) assert.ok(needs('deploy-janus').includes(n), n);
   for (const n of ['deploy-janus', 'deploy-atlas']) assert.ok(needs('build-and-deploy').includes(n), n);
   for (const j of Object.keys(wf.jobs)) assert.ok(!/^deploy-(curio|daymark)-core$/.test(j) && !needs(j).some((n) => /^deploy-(curio|daymark)-core$/.test(n)), j + '：curio-core / daymark-core 不再部署');
-  assert.equal(wf.jobs['deploy-janus'].environment, 'STYRIGX_SPACE_CORE_DEPLOY');
+  assert.equal(wf.jobs['deploy-janus'].environment, 'STYRIGX_JANUS_DEPLOY');
   /* janus 自己跑迁移（进站 v3 L2b：一个绑定 D1_JANUS、一份基线），在部署之前；没有 D1_SHARE_LINK 了 */
   const core = wf.jobs['deploy-janus'].steps;
   const migs = core.map((st, k) => [st, k]).filter(([st]) => st.with && /^d1 migrations apply D1_[A-Z_]+ --remote$/.test(String(st.with.command)));
@@ -374,7 +374,7 @@ test('deploy.yml：部署顺序 ai → status → 账号 → styrigx-janus → �
   const ver = idx(/verify-core-routes\.mjs$/);
   assert.ok(ver > core.findIndex(isDeploy), 'verify 在部署之后');
   assert.equal(core[ver].if, undefined);
-  assert.equal(core[ver].env.CLOUDFLARE_API_TOKEN, '${{ secrets.STYRIGX_SPACE_CORE_DEPLOY }}');
+  assert.equal(core[ver].env.CLOUDFLARE_API_TOKEN, '${{ secrets.STYRIGX_JANUS_DEPLOY }}');
   assert.ok(!Object.keys(wf.jobs).includes('d1-cutover-gate'), '没有搬迁闸门 job');
   for (const j of Object.keys(wf.jobs)) assert.ok(!needs(j).includes('d1-cutover-gate') && !/d1-cutover-gate/.test(String(wf.jobs[j].if || '')), j);
   /* 子站接口 Worker（atlas，奇趣 + 日刻）：服务绑定 JANUS 指向 janus，所以排在它之后 */
