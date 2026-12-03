@@ -9,7 +9,7 @@
 
 ## 1. 背景
 
-1.1 原来的三级命名是 Platform（`space/` 前端）/ Products / Services（`space/workers/`）。三个词各有一处别扭：Platform 只指前端，但人们说「平台」时指的是整个网站；Services 把全部 Worker 叫成「服务」，和「账号服务 = 接口 + 页面 + 终端命令」这种说法撞车；首页、状态页、外壳既不是产品也说不清归谁。
+1.1 原来的三级命名是 Platform（`space/` 前端）/ Products / Services（`workers/`）。三个词各有一处别扭：Platform 只指前端，但人们说「平台」时指的是整个网站；Services 把全部 Worker 叫成「服务」，和「账号服务 = 接口 + 页面 + 终端命令」这种说法撞车；首页、状态页、外壳既不是产品也说不清归谁。
 
 1.2 构思阶段以为「骨架」由 `check-layers.mjs` 强制执行，所以「放宽形状」要改 CI。核对后不成立：CI 对 Worker 只拦跨 Worker import（规则 14、15）和几样必需文件（18–21），从不查目录形状和 Worker 内部的 import 方向。
 
@@ -29,7 +29,7 @@ API 是内核；规则由后端裁决；终端、GUI、API token 三种调用形
 
 ### 2.3 Core 内的角色（角色不是层）
 
-裁决（`account`）、接入（`janus`）、领域（`atlas`、`ai`、`proxy`、`status`）。
+裁决（`account`）、接入（`space-core`）、领域（`atlas`、`ai`、`proxy`、`status`）。
 
 ### 2.4 首页与状态页归 Framework（Gray 2026-12-02 16:28）
 
@@ -52,7 +52,7 @@ API 是内核；规则由后端裁决；终端、GUI、API token 三种调用形
 |---|---|
 | Platform（`space/` 前端） | UI；其中通用部分（`common/`、根模板、首页、状态页）是 Framework |
 | Products | Product UI |
-| Services（`space/workers/`） | Core 及其模块 |
+| Services（`workers/`） | Core 及其模块 |
 | Services 骨架 / Platform 骨架 | Core 模块骨架约定 / UI 骨架契约 |
 | （无） | Platform 改指整站 |
 
@@ -62,9 +62,11 @@ API 是内核；规则由后端裁决；终端、GUI、API token 三种调用形
 
 3.1 只改文档与检查的报错文案：`check-layers.mjs` 规则 23、24 的文案与注释、对应单测的正则改用新词，判定逻辑、规则编号、例外表不动。
 
-3.2 Worker 名、目录名（含 `src/core/`）、`SpaceVerifier` / `SPACE` 不在本决定里改，归后续命名设计稿（2026-12-03 命名稿二批次 2b 已改为 `styrigx-janus`、`JanusVerifier` / `JANUS`）；API 契约另议。
+3.2 Worker 名、目录名（含 `src/core/`）、`SpaceVerifier` / `SPACE` 不在本决定里改，归后续命名设计稿；API 契约另议。
 
 ## 4. 不做的事
 
 - 不把形状检查或 Worker 内依赖方向加进 CI。
 - 不把「公开还是要登录」的三处判定收拢到 account，只登记现状。
+
+路径注记（2026-12-03）：命名稿二批次 2b（PR #556）把接入 Worker `space-core` 改名 `janus`（Worker `styrigx-janus`，`SpaceVerifier` / `SPACE` 改为 `JanusVerifier` / `JANUS`），即 3.2 所说的「后续命名设计稿」；稿四（PR #557）把 `workers/` 整体搬进 `space/workers/`。上文的 `workers/`、`space-core` 现为 `space/workers/`、`janus`。上文保留当时的写法。
