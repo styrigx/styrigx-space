@@ -1,6 +1,6 @@
 # space/workers/：Core 模块（Cloudflare Workers）骨架约定
 
-> 范围：`space/workers/`（Core 层，ADR-0008）下各 Worker 共用的推荐骨架、依赖纪律、防回退规则与新增步骤；各 Worker 自己的路由、绑定、数据写在 `space/workers/<名字>/README.md`，分层与术语写在 `docs/architecture/overview.md`；UI 不在这里（见 `space/README.md`）。
+> 范围：`space/workers/`（Core 层，ADR-0008）下各 Worker 共用的推荐骨架、依赖纪律、防回退规则与新增步骤；各 Worker 自己的路由、绑定、数据写在 `space/workers/<名字>/README.md`，分层与术语写在 `docs/architecture/overview.md`；UI 不在这里（见 `space/web/README.md`）。
 > 依据：各 `space/workers/<名字>/` 的实际目录与 `wrangler.toml`；`space/scripts/check/check-layers.mjs`（规则 14–21）、`space/scripts/check/check-worker-routes.mjs`、`space/scripts/check/check-toml-reads.mjs`。
 > 对账：2026-12-02（#546）
 

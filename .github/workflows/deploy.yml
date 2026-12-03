@@ -151,7 +151,7 @@ jobs:
         run: node space/scripts/gen/gen-ui-cookie-contract.mjs --check
 
       - name: Layer boundary check (SGX 3.0 分层规范)
-        # 前端依赖方向与落点见 space/README.md「约定」「检查」（规则 1–9、23–28）；Worker 规则见 docs/architecture/overview.md §7；
+        # 前端依赖方向与落点见 space/web/README.md「约定」「检查」（规则 1–9、23–28）；Worker 规则见 docs/architecture/overview.md §7；
         # Worker 之间：每个 Worker 只 import 自己目录下的文件，没有 space/workers/shared；网关不许出现账号鉴权标识；账号 Worker 不许有路由（规则 14–17）；Worker 骨架防回退（规则 18–21，见 space/workers/README.md）；
         # 相对 import 解析不到文件也算失败；前端禁止 sgx-space-session（cookie 名）/sgx-lock-shown；禁止用 storage 存解锁状态
         run: node space/scripts/check/check-layers.mjs

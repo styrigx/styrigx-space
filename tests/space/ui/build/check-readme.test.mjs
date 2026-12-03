@@ -37,11 +37,11 @@ test('历史词组按词组匹配：「原来」报，「原则」「原因」�
 
 test('run：缺 README、多余 README、不达标都报；全部达标时为空', () => {
   const root = mkdtempSync(join(tmpdir(), 'readme-'));
-  for (const d of ['.github/actions', 'docs/archive', 'space', 'tests', 'space/workers/a/migrations', 'space/extra']) mkdirSync(join(root, d), { recursive: true });
+  for (const d of ['.github/actions', 'docs/archive', 'space', 'space/web', 'tests', 'space/workers/a/migrations', 'space/extra']) mkdirSync(join(root, d), { recursive: true });
   const INTRO_ZH = 'Cloudflare Workers（1 个）\n';
   const INTRO_EN = 'Cloudflare Workers (1)\n';
   const ARCHIVE_OK = HEAD('docs/archive/') + '\n## 职责\n## 命名与文件头\n## 索引\n';
-  for (const d of ['.github/actions', 'docs', 'space', 'tests', 'space/workers']) writeFileSync(join(root, d, 'README.md'), ROOT_OK);
+  for (const d of ['.github/actions', 'docs', 'space', 'space/web', 'tests', 'space/workers']) writeFileSync(join(root, d, 'README.md'), ROOT_OK);
   writeFileSync(join(root, 'docs/archive/README.md'), ARCHIVE_OK);
   writeFileSync(join(root, 'space/workers/a/README.md'), WORKER_OK);
   writeFileSync(join(root, 'space/workers/a/migrations/README.md'), MIG_OK);
