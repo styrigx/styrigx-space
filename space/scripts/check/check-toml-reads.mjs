@@ -15,22 +15,22 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 /**
- * workers/ 以外的 toml 与它对应的代码（相对仓库根）。Pages 的预览环境跑站点核心 + 账号 Worker 的组合入口，
+ * space/workers/ 以外的 toml 与它对应的代码（相对仓库根）。Pages 的预览环境跑站点核心 + 账号 Worker 的组合入口，
  * 只给 passkey-e2e 用、只绑 D1，其余绑定由组合入口换成进程内适配器或按缺失处理，所以只查第 1 条（声明 → 读点）。
  */
 export const TOML_CODE = Object.freeze({
-  'space/web/wrangler.toml': Object.freeze({ dirs: Object.freeze(['workers/janus/src', 'workers/account/src', 'tests/space/e2e/helpers/preview-worker.js']), reverse: false }),
+  'space/web/wrangler.toml': Object.freeze({ dirs: Object.freeze(['space/workers/janus/src', 'space/workers/account/src', 'tests/space/e2e/helpers/preview-worker.js']), reverse: false }),
 });
 
-/** toml 路径 → { dirs: 代码路径, reverse: 是否查第 2 条 }；workers/<名字>/wrangler.toml 对 workers/<名字>/src */
+/** toml 路径 → { dirs: 代码路径, reverse: 是否查第 2 条 }；space/workers/<名字>/wrangler.toml 对 space/workers/<名字>/src */
 export function tomlTargets(root) {
   /** @type {Map<string,{dirs:string[], reverse:boolean}>} */
   const m = new Map();
-  const wdir = join(root, 'workers');
+  const wdir = join(root, 'space/workers');
   if (existsSync(wdir)) {
     for (const n of readdirSync(wdir).sort()) {
-      const t = 'workers/' + n + '/wrangler.toml';
-      if (existsSync(join(root, t))) m.set(t, { dirs: ['workers/' + n + '/src'], reverse: true });
+      const t = 'space/workers/' + n + '/wrangler.toml';
+      if (existsSync(join(root, t))) m.set(t, { dirs: ['space/workers/' + n + '/src'], reverse: true });
     }
   }
   for (const [t, o] of Object.entries(TOML_CODE)) if (existsSync(join(root, t))) m.set(t, { dirs: [...o.dirs], reverse: o.reverse });

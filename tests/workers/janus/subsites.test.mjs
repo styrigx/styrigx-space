@@ -1,5 +1,5 @@
 /**
- * 网关子站门禁（workers/janus/src/gate.js，合并 PR3）：主域名 styrigx.com 的 /blog/、/curio/、/daymark/ 前缀
+ * 网关子站门禁（space/workers/janus/src/gate.js，合并 PR3）：主域名 styrigx.com 的 /blog/、/curio/、/daymark/ 前缀
  * - v5 S3 整站放开：页面、RSS、站点地图、index.json 谁都能看；HTML 注入会话状态（valid / locked）+ no-store；不再 302 到锁屏
  * - 编码 / 大小写 / 多斜杠 / .. 绕法都按子站处理（同一套放行，绕不出别的结果）
  * - 静态资源后缀直接回源
@@ -18,8 +18,8 @@ import { makeAuthD1 } from '../_harness.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(__dirname, '../../..');
-const worker = (await import(REPO + '/workers/janus/src/handler.js')).default;
-const { isStaticAsset, subsiteOf, siteOf, normPath, stripSessionAttrs } = await import(REPO + '/workers/janus/src/gate.js');
+const worker = (await import(REPO + '/space/workers/janus/src/handler.js')).default;
+const { isStaticAsset, subsiteOf, siteOf, normPath, stripSessionAttrs } = await import(REPO + '/space/workers/janus/src/gate.js');
 
 const CTX = { waitUntil() {} };
 function env() {

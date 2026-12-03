@@ -4,7 +4,7 @@
  * 每个异步方法先让出一次（await 微任务），Promise.all 发出的两个请求会交错执行，用来测并发。
  *
  *
- * makeAccountD1({ migrations })：migrations 默认 true = 按文件名顺序跑 workers/account/migrations/*.sql（0003 / 0004 的旧表，
+ * makeAccountD1({ migrations })：migrations 默认 true = 按文件名顺序跑 space/workers/account/migrations/*.sql（0003 / 0004 的旧表，
  *   再经 0005_account_tables.sql 换成 account_*；空库上 0005 会把全部应用写成已授权，同线上首次切换）；
  *   false = 空库（测没有 "no such table" 自愈：直接报错）；'data' = 只跑数据表（0001 / 0002）；
  *   'pre-uid' = 跑到 0006 为止（不跑 0007_v6_uid_columns.sql：数据表还没 uid 列，测迁移前的表结构）。
@@ -14,7 +14,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 
-const MIG = new URL('../../../workers/account/migrations/', import.meta.url).pathname;
+const MIG = new URL('../../../space/workers/account/migrations/', import.meta.url).pathname;
 
 /** 只建数据表的迁移（'data' 模式只跑这两个） */
 export const DATA_MIGRATIONS = Object.freeze(['0001_wellbeing.sql', '0002_settings_sync.sql']);

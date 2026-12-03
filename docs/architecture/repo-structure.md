@@ -12,9 +12,9 @@
 
 > 本文件只讲顶层分工。`space/` 内部的骨架、落点、依赖规矩和检查以 space 骨架契约 [`space/README.md`](../../space/README.md) 为唯一出处（架构规范 v1.12 §6 第 6 条），下面 §3、§4 只给概览，冲突时以契约为准。
 
-1.1 按用途分层，根目录只放入口文件与顶层目录。改一处不牵连别处：换网站构建工具只动 `space/web/`，加 Worker 只动 `workers/`。
+1.1 按用途分层，根目录只放入口文件与顶层目录。改一处不牵连别处：换网站构建工具只动 `space/web/`，加 Worker 只动 `space/workers/`。
 
-1.2 网站只有一个：`space/web/` 是一个 Hugo 站（一份 `hugo.yaml`），一次构建出主站与六个子站（`blog` `curio` `daymark` `music` `games` `book`，`workers/janus/src/gate.js` `SUBSITES`），产物 `space/web/public/` 随 Pages 部署（ADR-0001）。
+1.2 网站只有一个：`space/web/` 是一个 Hugo 站（一份 `hugo.yaml`），一次构建出主站与六个子站（`blog` `curio` `daymark` `music` `games` `book`，`space/workers/janus/src/gate.js` `SUBSITES`），产物 `space/web/public/` 随 Pages 部署（ADR-0001）。
 
 1.3 子站内容按站分目录放在同一个 Hugo 站里；共享外壳直接用主站的 partial 与 JS，MUST NOT 维护副本或同步脚本。
 
@@ -24,11 +24,11 @@
 styrigx-space/
 ├─ .github/        CI 工作流、共享 action
 ├─ docs/           规范书（本目录）
-├─ space/          网站 + 构建 / 检查脚本
+├─ space/          网站、构建 / 检查脚本、全部 Cloudflare Worker
 │  ├─ scripts/
-│  └─ web/
+│  ├─ web/
+│  └─ workers/
 ├─ tests/          全部测试
-├─ workers/        全部 Cloudflare Worker
 ├─ .gitignore
 ├─ LICENSE
 ├─ README.md / README.en.md
@@ -39,7 +39,7 @@ styrigx-space/
 |---|---|
 | `space/web/` | 网站本体（Hugo），Cloudflare Pages 项目 `styrigx-space` 发布 |
 | `space/scripts/` | 全仓共用的构建、生成、静态检查脚本（CI 调用）；子站自己的脚本在 `space/scripts/<站>/` |
-| `workers/` | 一个 Worker 一个目录，目录名 = Worker 名去掉 `styrigx-` |
+| `space/workers/` | 一个 Worker 一个目录，目录名 = Worker 名去掉 `styrigx-` |
 | `tests/` | 按测试对象分目录 |
 | `docs/` | 规范书，入口 `docs/README.md` |
 | `.github/` | `workflows/`（`deploy.yml`、`update-snapshots.yml`）、`actions/`（setup-hugo / setup-node-deps / setup-playwright） |
@@ -65,7 +65,7 @@ space/web/
 
 3.1 地址规则：主站与子站英文为默认语言；中文主站在 `/zh/`，子站中文在 `/<站>/zh/…`，由各页 front matter 的 `url` 给出，模板里有守卫，写错直接构建失败。
 
-3.2 生成物，MUST NOT 手改（CI 跑 `--check`）：`assets/common/css/main.css`、`assets/<站>/css/main.css`、`data/common/tailwind.json`（`build-css.cjs`）；`assets/common/css/tokens.css`、`frame.css`、`data/common/*.json`（`gen-common.mjs`）；`data/common/palette-roles.json` 与 `input.css` 的 `@gen-palettes` 段（`gen-palettes.mjs`）；`static/_headers` 与 `workers/*/src/lib/csp-hashes.js`（`gen-csp.mjs`）。
+3.2 生成物，MUST NOT 手改（CI 跑 `--check`）：`assets/common/css/main.css`、`assets/<站>/css/main.css`、`data/common/tailwind.json`（`build-css.cjs`）；`assets/common/css/tokens.css`、`frame.css`、`data/common/*.json`（`gen-common.mjs`）；`data/common/palette-roles.json` 与 `input.css` 的 `@gen-palettes` 段（`gen-palettes.mjs`）；`static/_headers` 与 `space/workers/*/src/lib/csp-hashes.js`（`gen-csp.mjs`）。
 
 3.3 `static/_worker.js` 只把 `*.pages.dev` 301 回 `styrigx.com`。旧地址的 301 写在 `static/_redirects`。
 
@@ -101,9 +101,9 @@ hugo server -s space/web   # 主站与六个子站一起
 | `deploy/ci-local.sh` | 本地按 CI 顺序跑 |
 | `blog/` | 博客：`build-css.mjs`、`build-search-index.mjs`、`gen-code-tokens.mjs`、`serve-static.mjs` |
 
-## 5. `workers/`
+## 5. `space/workers/`
 
-骨架、依赖链、防回退规则与新增步骤只写在 [`workers/README.md`](../../workers/README.md)。每个 Worker 的职责、路由、绑定、数据与迁移写在各自的 `README.md`。资源名清单见 SGX-OPS-002。
+骨架、依赖链、防回退规则与新增步骤只写在 [`space/workers/README.md`](../../space/workers/README.md)。每个 Worker 的职责、路由、绑定、数据与迁移写在各自的 `README.md`。资源名清单见 SGX-OPS-002。
 
 ## 6. `tests/`
 

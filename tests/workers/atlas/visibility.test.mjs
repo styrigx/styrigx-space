@@ -1,5 +1,5 @@
 /**
- * atlas 公用 visibility（workers/atlas/src/common/visibility.js，组权限重设计 v1.1 §八）：
+ * atlas 公用 visibility（space/workers/atlas/src/common/visibility.js，组权限重设计 v1.1 §八）：
  * - visibility(context)：产品取 context.data.route（命中的本 Worker 路由行）的 product，分别问 action private / manage，回 { showPrivate, canManage }；
  *   没有命中行 / 行上没有 product / 没有 ask → 两样都 false（fail closed）；ask 抛错 → 两样都 false
  * - 两份 _auth.js 里的 readAccess 已删；奇趣 / 日刻 / 音乐的公开读接口都只经 visibility 判
@@ -16,14 +16,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-const SRC = REPO + '/workers/atlas/src/';
+const SRC = REPO + '/space/workers/atlas/src/';
 const V = await import(SRC + 'common/visibility.js');
 const CR = await import(SRC + 'curio/routes.js');
 const DR = await import(SRC + 'daymark/routes.js');
 const MR = await import(SRC + 'music/routes.js');
 const GR = await import(SRC + 'games/routes.js');
 const BR = await import(SRC + 'book/routes.js');
-const RA = await import(REPO + '/workers/account/src/access/route-access.js');
+const RA = await import(REPO + '/space/workers/account/src/access/route-access.js');
 
 const ctxOf = (route, answers, log = []) => ({
   data: { route, ask: async (_c, action) => { log.push(action); if (answers === 'throw') throw new Error('down'); return { allowed: !!answers[action] }; } },

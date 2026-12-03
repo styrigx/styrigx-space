@@ -1,7 +1,7 @@
-// styrigx-atlas（workers/atlas，Atlas 后端合并 PR1，2026-11-14）：
-// - 旧 workers/curio-core、workers/daymark-core 2026-11-14 下线后删目录；两边业务用例迁到本目录 curio*.test.mjs / daymark*.test.mjs
+// styrigx-atlas（space/workers/atlas，Atlas 后端合并 PR1，2026-11-14）：
+// - 旧 space/workers/curio-core、space/workers/daymark-core 2026-11-14 下线后删目录；两边业务用例迁到本目录 curio*.test.mjs / daymark*.test.mjs
 // - 分流：/curio/api/* 交奇趣、/daymark/api/* 交日刻、其他 404；两边真跑在同一个 SQLite 库上（同一个 D1）
-// - 迁移账本 0001–0004 跑完的表清单 == workers/atlas/README.md「现状表」；代码不建表
+// - 迁移账本 0001–0004 跑完的表清单 == space/workers/atlas/README.md「现状表」；代码不建表
 // - HourlyJob：先奇趣后日刻，一边失败不拖另一边
 // - wrangler.toml：挂 /curio/api/*、/daymark/api/*，不开 workers.dev、无 Cron；绑定名沿用旧两个 Worker 的，D1 / R2 各只一个
 // 运行：node --test tests/workers/atlas/*.test.mjs（CI 用 Node 22，node:sqlite）
@@ -15,7 +15,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { whoAuth } from '../_v6who.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-const A = REPO + '/workers/atlas';
+const A = REPO + '/space/workers/atlas';
 const app = await import(A + '/src/app.js');
 const worker = app.default;
 const { HourlyJob } = await import(A + '/src/rpc/hourly-job.js');
@@ -28,7 +28,7 @@ function schemaOf(files) {
   const rows = db.prepare("SELECT type, name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY type, name").all();
   return Object.fromEntries(rows.map((r) => [r.type + ' ' + r.name, String(r.sql).replace(/\s+/g, ' ').replace(/IF NOT EXISTS /g, '').replace(/\( /g, '(').replace(/ (?=[),])/g, '')]));
 }
-const mig = (w) => readdirSync(REPO + '/workers/' + w + '/migrations').filter((n) => n.endsWith('.sql')).sort().map((n) => REPO + '/workers/' + w + '/migrations/' + n);
+const mig = (w) => readdirSync(REPO + '/space/workers/' + w + '/migrations').filter((n) => n.endsWith('.sql')).sort().map((n) => REPO + '/space/workers/' + w + '/migrations/' + n);
 
 
 test('迁移账本：0001_curio + 0002_daymark + 0003_book + 0004_drop_legacy；空库终态 == README「现状表」；代码不建表', async () => {

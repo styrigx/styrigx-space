@@ -8,15 +8,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import * as aiApi from '../../../workers/janus/src/http/ai.js';
-import * as L from '../../../workers/janus/src/limit/ai-limit.js';
-import { API_ROUTES } from '../../../workers/janus/src/router.js';
+import * as aiApi from '../../../space/workers/janus/src/http/ai.js';
+import * as L from '../../../space/workers/janus/src/limit/ai-limit.js';
+import { API_ROUTES } from '../../../space/workers/janus/src/router.js';
 import '../account/_cf-workers.mjs';
 import { withAuthD1, makeAuthD1 } from '../_harness.mjs';
 import { admitFor } from '../_v6admit.mjs';
 
 const REPO = new URL('../../../', import.meta.url).pathname;
-const worker = (await import(REPO + 'workers/janus/src/handler.js')).default;
+const worker = (await import(REPO + 'space/workers/janus/src/handler.js')).default;
 const CTX = { waitUntil() {} };
 
 /* v6 身份（../_v6admit.mjs）：bob = ai 组、不是站长（只召回公开）；styrigx = 站长（私密）；temp = 无组 */
@@ -272,7 +272,7 @@ test('浏览器断开：转进去的请求带着浏览器请求的 signal', asyn
 });
 
 test('wrangler.toml：AI_SERVICE → styrigx-ai、AI_LIMITER 2802（6 次 / 60 秒）；没有 AI_GLOBAL_LIMITER；SEARCH / CHAT 在 P4-2b 删除', () => {
-  const toml = readFileSync(REPO + 'workers/janus/wrangler.toml', 'utf8').replace(/^#.*$/gm, '');
+  const toml = readFileSync(REPO + 'space/workers/janus/wrangler.toml', 'utf8').replace(/^#.*$/gm, '');
   assert.match(toml, /\[\[services\]\]\s*\nbinding = "AI_SERVICE"\s*\nservice = "styrigx-ai"/);
   assert.match(toml, /\[\[ratelimits\]\]\s*\nname = "AI_LIMITER"\s*\nnamespace_id = "2802"\s*\nsimple = \{ limit = 6, period = 60 \}/);
   assert.doesNotMatch(toml, /AI_GLOBAL_LIMITER|2803/);

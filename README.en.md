@@ -99,7 +99,7 @@ browser ──► styrigx.com/*             styrigx-janus   page gate (asks the 
         ──► proxy.styrigx.com          styrigx-proxy        rule-set accelerating proxy, proxy subscriptions
 ```
 
-Request paths, the role of each Worker, the front/back-end layering and the boundary rules CI enforces are in [System overview SGX-ARCH-001](docs/architecture/overview.md); each Worker's routes, bindings and data are in `workers/<name>/README.md`.
+Request paths, the role of each Worker, the front/back-end layering and the boundary rules CI enforces are in [System overview SGX-ARCH-001](docs/architecture/overview.md); each Worker's routes, bindings and data are in `space/workers/<name>/README.md`.
 
 ## Repository layout
 
@@ -107,8 +107,8 @@ Request paths, the role of each Worker, the front/back-end layering and the boun
 styrigx-space/
 ├─ space/
 │  ├─ web/       the one Hugo site: main site + sub-sites (kept apart as <dir>/<site>/), output in space/web/public/
-│  └─ scripts/   build, generator and static-check scripts (sub-site scripts in scripts/<site>/)
-├─ workers/      all Workers, one directory each (directory = Worker name without styrigx-)
+│  ├─ scripts/   build, generator and static-check scripts (sub-site scripts in scripts/<site>/)
+│  └─ workers/   all Workers, one directory each (directory = Worker name without styrigx-)
 ├─ tests/        all tests, grouped by what they test
 ├─ docs/         specifications and ADRs (index: docs/README.md)
 └─ .github/      CI workflows, shared composite actions
@@ -130,7 +130,7 @@ hugo server -s space/web     # http://localhost:1313 — main site and all six s
 
 Locally nothing goes through the site core, so pages render as a visitor sees them; parts that need an identity (sign-in, AI, listening) don't work locally.
 
-Production build: `npm run build` (CSS + one Hugo run), output in `space/web/public/`. Each Worker's routes, bindings and data are in `workers/<name>/README.md`; the Worker skeleton is defined in [`workers/README.md`](workers/README.md).
+Production build: `npm run build` (CSS + one Hugo run), output in `space/web/public/`. Each Worker's routes, bindings and data are in `space/workers/<name>/README.md`; the Worker skeleton is defined in [`space/workers/README.md`](space/workers/README.md).
 
 ## Testing
 
@@ -171,7 +171,7 @@ The specifications live in [`docs/`](docs/README.md) (written in Chinese); the i
 | [System overview](docs/architecture/overview.md) | Request paths, Worker responsibilities, layering rules |
 | [Main site](docs/architecture/space.md) · [Blog](docs/architecture/blog.md) · [Curio and Daymark](docs/architecture/curio-daymark.md) | Pages and code locations per site |
 | [v6 route inventory](docs/architecture/v6-route-inventory.md) | Which level each route needs (public / user / group / root) |
-| [Content APIs atlas](workers/atlas/README.md) | APIs for the five products: Curio, Daymark, Music, Games, Book |
+| [Content APIs atlas](space/workers/atlas/README.md) | APIs for the five products: Curio, Daymark, Music, Games, Book |
 | [Terminal-style UI system](docs/architecture/ui-system.md) · [Palette](docs/architecture/palette.md) | Interface rules |
 | [CI and deployment](docs/guides/operations/deploy.md) | Check jobs, deploy order, rollback |
 | [PRs and commits](docs/guides/contributing/pr-and-commits.md) · [Writing posts](docs/guides/contributing/blog-writing.md) | Contribution conventions |

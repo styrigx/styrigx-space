@@ -1,4 +1,4 @@
-// 日刻 · 全站搜索索引（workers/atlas/src/daymark/search-index.js，2026-11-14 合并进 atlas）：
+// 日刻 · 全站搜索索引（space/workers/atlas/src/daymark/search-index.js，2026-11-14 合并进 atlas）：
 // - 每句出 zh + en 两条：标题截断、署名同页面、text 全文 ≤2000、链到作者分组或拾录
 // - 私密句子 private:true；随手一笔只进私密句子的 text，公开句子的索引里搜不到
 // - 写接口成功后 waitUntil 重建并 put site:daymark；读接口、失败的写不触发
@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-const W = REPO + '/workers/atlas/src/daymark';
+const W = REPO + '/space/workers/atlas/src/daymark';
 const worker = (await import(W + '/index.js')).default;
 const S = await import(W + '/search-index.js');
 

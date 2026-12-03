@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import { makeAccountD1 } from './_d1.mjs';
 import { routeAccess as RA } from './_identity.mjs';
 
-const SRC = new URL('../../../workers/account/src/', import.meta.url).pathname;
+const SRC = new URL('../../../space/workers/account/src/', import.meta.url).pathname;
 const { serviceFetch } = await import(SRC + 'rpc/account-service.js');
 const { checkAdmit, checkAuditRoot, REMOTE_AUDIT_COMMANDS } = await import(SRC + 'rpc/account-verifier.js');
 const { _resetSecretCache } = await import(SRC + 'secrets.js');

@@ -5,7 +5,7 @@
  * 从生产构建（hugo --minify -s space/web，产物在 space/web/public/）里找出所有页面会执行的内联 <script>，取并集
  * （没有 src，type 为空 / text/javascript / module；application/json 等数据块不算），算 sha256，写两处：
  * （含各子站页面：书库阅读器 /book/read/ 强制的 script-src 要用到书库页面的哈希，设计稿 space-tasks「2026-12-01 书库阅读器 CSP 设计稿」3.1）
- *   1. 各 Worker 自己的 csp-hashes.js（站点核心 workers/janus/src/lib/、账号 workers/account/src/lib/，
+ *   1. 各 Worker 自己的 csp-hashes.js（站点核心 space/workers/janus/src/lib/、账号 space/workers/account/src/lib/，
  *      各自一份、内容相同）—— 各自 Report-Only CSP 用
  *   2. space/web/static/_headers 里 @gen-security-headers 那一段 —— Pages 静态响应的同一套安全头
  *      （值取自网关 src/lib/security-headers.js 的 mainSiteHeaderList()，两边不会不一致；
@@ -27,11 +27,11 @@ import { parseHeaders } from '../lib/pages-headers.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 export const HASHES_FILES = Object.freeze([
-  path.join(REPO, 'workers/janus/src/lib/csp-hashes.js'),
-  path.join(REPO, 'workers/account/src/lib/csp-hashes.js'),
+  path.join(REPO, 'space/workers/janus/src/lib/csp-hashes.js'),
+  path.join(REPO, 'space/workers/account/src/lib/csp-hashes.js'),
 ]);
 export const HEADERS_FILE = path.join(REPO, 'space/web/static/_headers');
-const SECURITY = path.join(REPO, 'workers/janus/src/lib/security-headers.js');
+const SECURITY = path.join(REPO, 'space/workers/janus/src/lib/security-headers.js');
 export const GEN_START = '# @gen-security-headers start';
 export const GEN_END = '# @gen-security-headers end';
 /* CF 文档：_headers 每行最多 2000 字符 */
@@ -157,7 +157,7 @@ export function renderHeadersBlock(list, special = []) {
     }
   }
   return [
-    GEN_START + '（space/scripts/gen/gen-csp.mjs 按 workers/janus/src/lib/security-headers.js 生成，别手改）',
+    GEN_START + '（space/scripts/gen/gen-csp.mjs 按 space/workers/janus/src/lib/security-headers.js 生成，别手改）',
     '/*',
     ...list.map(([k, v]) => '  ' + k + ': ' + v),
     ...extra,

@@ -9,13 +9,13 @@
 
 ## 1. 范围
 
-两个带数据的子站：页面在 `space/web/` 的 Hugo 站里，数据接口同在一个 Worker `styrigx-atlas`。两站结构相同，本文合并描述，差异分列；书库见 3.6、3.7。音乐（`/music/`）、游戏（`/games/`）两个子站的接口与档见 SGX-SPEC-004 和 `workers/atlas/README.md`。
+两个带数据的子站：页面在 `space/web/` 的 Hugo 站里，数据接口同在一个 Worker `styrigx-atlas`。两站结构相同，本文合并描述，差异分列；书库见 3.6、3.7。音乐（`/music/`）、游戏（`/games/`）两个子站的接口与档见 SGX-SPEC-004 和 `space/workers/atlas/README.md`。
 
 | | 奇趣 | 日刻 |
 |---|---|---|
 | 地址 | `https://styrigx.com/curio/`，中文 `/curio/zh/` | `https://styrigx.com/daymark/`，中文 `/daymark/zh/` |
 | 接口 | `styrigx.com/curio/api/*` → `styrigx-atlas` | `styrigx.com/daymark/api/*` → `styrigx-atlas` |
-| Worker 代码 | `workers/atlas/src/curio/` | `workers/atlas/src/daymark/` |
+| Worker 代码 | `space/workers/atlas/src/curio/` | `space/workers/atlas/src/daymark/` |
 | 数据 | D1 `styrigx-atlas`；R2 `styrigx-atlas`（两站共用） | D1 `styrigx-atlas`（两站共用） |
 | 测试 | `tests/curio/`、`tests/workers/atlas/curio*.test.mjs` | `tests/daymark/`、`tests/workers/atlas/daymark*.test.mjs` |
 
@@ -35,7 +35,7 @@
 
 ## 3. 接口
 
-3.1 两站的接口各在 `workers/atlas/src/<站>/routes.js` 登记，与同目录 `api/` 一一对应（单测核对）；`_` 开头的是接口共用模块。
+3.1 两站的接口各在 `space/workers/atlas/src/<站>/routes.js` 登记，与同目录 `api/` 一一对应（单测核对）；`_` 开头的是接口共用模块。
 
 | 奇趣 `/curio/api/*` | 档 |
 |---|---|
@@ -58,7 +58,7 @@
 
 3.5 奇趣图片响应 `private, no-cache` + ETag + `Vary: Cookie`，304 排在会话与可见性检查之后。
 
-3.6 书库接口 `/book/api/*`（设计稿 space-tasks「2026-11-28 书库并入 space 设计稿-v1.0」；页面见 3.7）。同一个 Worker `styrigx-atlas`：代码 `workers/atlas/src/book/`（`app.js` 分流、`routes.js` 路由表与访问表、`api/` 一一对应），由 `src/app.js` 按前缀 `/book/api/` 交给 `book/app.js`（响应头 `X-Book-Runtime: worker`）。product `book`，组 `book-use` / `book-manage` 由账号 Worker 路由表按 product 推出。
+3.6 书库接口 `/book/api/*`（设计稿 space-tasks「2026-11-28 书库并入 space 设计稿-v1.0」；页面见 3.7）。同一个 Worker `styrigx-atlas`：代码 `space/workers/atlas/src/book/`（`app.js` 分流、`routes.js` 路由表与访问表、`api/` 一一对应），由 `src/app.js` 按前缀 `/book/api/` 交给 `book/app.js`（响应头 `X-Book-Runtime: worker`）。product `book`，组 `book-use` / `book-manage` 由账号 Worker 路由表按 product 推出。
 
 | 书库 `/book/api/*` | 鉴权 |
 |---|---|
@@ -90,7 +90,7 @@
 
 4.1 迁移文件 `NNNN_snake_case.sql`，已上线的文件 MUST NOT 改名、重新编号或修改；只进不退，新迁移 MUST 兼容旧代码（部署回滚不回滚 D1）。
 
-4.2 迁移账本与现状表见 `workers/atlas/README.md`「数据与迁移」。首批种子在 `docs/ops/curio-seed.sql`、`docs/ops/daymark-seed.sql`，只给空库用，MUST NOT 放进 `migrations/`。
+4.2 迁移账本与现状表见 `space/workers/atlas/README.md`「数据与迁移」。首批种子在 `docs/ops/curio-seed.sql`、`docs/ops/daymark-seed.sql`，只给空库用，MUST NOT 放进 `migrations/`。
 
 ## 5. 部署
 

@@ -9,12 +9,12 @@
  * - serviceCall(request, env)：账号 Worker 的 AccountService（serviceFetch）
  */
 import './_cf-workers.mjs';
-import { STYRIGX_DEFAULT_GROUPS } from '../../../workers/account/src/access/groups.js';
-import { sessionIdOf } from '../../../workers/account/src/identity/session.js';
+import { STYRIGX_DEFAULT_GROUPS } from '../../../space/workers/account/src/access/groups.js';
+import { sessionIdOf } from '../../../space/workers/account/src/identity/session.js';
 
 /* rpc/*.js 静态 import 了 cloudflare:workers：替身（_cf-workers.mjs）注册好之后再动态 import */
-const { headerAuth } = await import('../../../workers/account/src/gate.js');
-const { serviceFetch } = await import('../../../workers/account/src/rpc/account-service.js');
+const { headerAuth } = await import('../../../space/workers/account/src/gate.js');
+const { serviceFetch } = await import('../../../space/workers/account/src/rpc/account-service.js');
 
 export const V6_TOKEN = 'v6testtokenv6testtokenv6testtokenv6testtoke';
 export const V6_COOKIE = 'sgx-session=' + V6_TOKEN;

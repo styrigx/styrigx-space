@@ -99,7 +99,7 @@ Sloan Gray（styrigx）的个人数字空间：一个终端风格的个人网站
        ──► proxy.styrigx.com          styrigx-proxy        规则集加速反代、代理订阅
 ```
 
-请求路径、Worker 分工、前后端分层和 CI 守住的边界规则见 [系统总览 SGX-ARCH-001](docs/architecture/overview.md)；每个 Worker 的路由、绑定与数据见 `workers/<名字>/README.md`。
+请求路径、Worker 分工、前后端分层和 CI 守住的边界规则见 [系统总览 SGX-ARCH-001](docs/architecture/overview.md)；每个 Worker 的路由、绑定与数据见 `space/workers/<名字>/README.md`。
 
 ## 仓库结构
 
@@ -107,8 +107,8 @@ Sloan Gray（styrigx）的个人数字空间：一个终端风格的个人网站
 styrigx-space/
 ├─ space/
 │  ├─ web/       唯一的 Hugo 站：主站 + 子站（子站按 <目录>/<站>/ 分开），产物 space/web/public/
-│  └─ scripts/   构建、生成、静态检查脚本（子站自己的在 scripts/<站>/）
-├─ workers/      全部 Worker，一个目录一个（目录名 = Worker 名去掉 styrigx-）
+│  ├─ scripts/   构建、生成、静态检查脚本（子站自己的在 scripts/<站>/）
+│  └─ workers/   全部 Worker，一个目录一个（目录名 = Worker 名去掉 styrigx-）
 ├─ tests/        全部测试，按对象分目录
 ├─ docs/         规范书与 ADR（入口 docs/README.md）
 └─ .github/      CI 工作流、共享 composite action
@@ -130,7 +130,7 @@ hugo server -s space/web     # http://localhost:1313 ，主站与六个子站一
 
 本地不经站点核心，页面按访客态显示；登录、AI、听歌这些要身份的部件在本地用不了。
 
-生产构建：`npm run build`（CSS + 一次 Hugo），产物在 `space/web/public/`。各 Worker 的路由、绑定与数据见 `workers/<名字>/README.md`，骨架约定见 [`workers/README.md`](workers/README.md)。
+生产构建：`npm run build`（CSS + 一次 Hugo），产物在 `space/web/public/`。各 Worker 的路由、绑定与数据见 `space/workers/<名字>/README.md`，骨架约定见 [`space/workers/README.md`](space/workers/README.md)。
 
 ## 测试
 
@@ -171,7 +171,7 @@ GitHub Actions（[`deploy.yml`](.github/workflows/deploy.yml)）：
 | [系统总览](docs/architecture/overview.md) | 请求路径、Worker 分工、分层规则 |
 | [主站](docs/architecture/space.md) · [博客](docs/architecture/blog.md) · [奇趣与日刻](docs/architecture/curio-daymark.md) | 各站页面与代码位置 |
 | [v6 路由盘点](docs/architecture/v6-route-inventory.md) | 每条路由要哪一档（public / user / 组 / root） |
-| [内容接口 atlas](workers/atlas/README.md) | 奇趣、日刻、音乐、游戏、书库五个产品的接口 |
+| [内容接口 atlas](space/workers/atlas/README.md) | 奇趣、日刻、音乐、游戏、书库五个产品的接口 |
 | [终端风格 UI 系统](docs/architecture/ui-system.md) · [调色板](docs/architecture/palette.md) | 界面规则 |
 | [CI 与部署](docs/guides/operations/deploy.md) | 检查作业、部署顺序、回滚 |
 | [PR 与提交](docs/guides/contributing/pr-and-commits.md) · [写博客](docs/guides/contributing/blog-writing.md) | 贡献约定 |

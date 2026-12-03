@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isMainStaticPassthrough } from '../../../workers/janus/src/handler.js';
+import { isMainStaticPassthrough } from '../../../space/workers/janus/src/handler.js';
 
 const u = (p, h = 'styrigx.com') => new URL(`https://${h}${p}`);
 

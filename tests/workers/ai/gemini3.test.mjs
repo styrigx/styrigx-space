@@ -10,7 +10,7 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 
-const W = '../../../workers/ai/src/';
+const W = '../../../space/workers/ai/src/';
 const app = (await import(W + 'handler.js')).default;
 const R = await import(W + 'recall/recall.js');
 const M = await import(W + 'model/models.js');

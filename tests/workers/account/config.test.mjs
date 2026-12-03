@@ -14,7 +14,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { makeAccountD1, ACCOUNT_TABLES, IDENTITY_TABLES } from './_d1.mjs';
 
 const REPO = new URL('../../../', import.meta.url).pathname;
-const SRC = REPO + 'workers/account/src/';
+const SRC = REPO + 'space/workers/account/src/';
 const config = await import(SRC + 'config.js');
 const db = await import(SRC + 'lib/db.js');
 const { SECRET_NAMES, resolveSecrets, _resetSecretCache } = await import(SRC + 'secrets.js');
@@ -58,7 +58,7 @@ test('secrets：两个名字 = 账号密码 pepper + 救援钥匙（v6 P4 删旧
 });
 
 test('wrangler.toml：正式段恰好这两个 Secrets Store 绑定，binding = secret_name，store 同网关；预览不绑；不再绑 SGX_ACCOUNT_ROOT_KEY / SGX_ACCOUNT_RECOVERY_KEY / SGX_SPACE_PASSWORD_PEPPER', () => {
-  const toml = readFileSync(REPO + 'workers/account/wrangler.toml', 'utf8');
+  const toml = readFileSync(REPO + 'space/workers/account/wrangler.toml', 'utf8');
   const code = toml.split('\n').map((l) => l.replace(/#.*$/, '')).join('\n');
   const [prod, preview] = code.split(/^\[env\.preview\]$/m);
   const mine = [...prod.matchAll(/\[\[secrets_store_secrets\]\]\nbinding = "([A-Z_]+)"\nstore_id = "([0-9a-f]+)"\nsecret_name = "([A-Z_]+)"/g)].map((m) => ({ binding: m[1], store: m[2], name: m[3] }));
@@ -121,7 +121,7 @@ function walk(dir) {
 test('退役名单：space/scripts/check/retired-names.json 里的旧名不出现在账号 Worker 源码（含注释）和 wrangler.toml 的配置里', () => {
   const retired = JSON.parse(readFileSync(REPO + 'space/scripts/check/retired-names.json', 'utf8'));
   assert.ok(Array.isArray(retired.account) && retired.account.length > 10);
-  const files = walk(SRC).concat([REPO + 'workers/account/wrangler.toml']);
+  const files = walk(SRC).concat([REPO + 'space/workers/account/wrangler.toml']);
   const hits = [];
   for (const f of files) {
     let text = readFileSync(f, 'utf8');
@@ -135,10 +135,10 @@ test('退役名单：space/scripts/check/retired-names.json 里的旧名不出�
   assert.deepEqual(hits, []);
 });
 
-test('账本终态：空库跑完 migrations/ 的表清单 == workers/account/README.md「现状表」', () => {
+test('账本终态：空库跑完 migrations/ 的表清单 == space/workers/account/README.md「现状表」', () => {
   const c = makeAccountD1().raw;
   const tables = c.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'd1_%' ORDER BY name").all().map((r) => r.name);
-  const md = readFileSync(REPO + 'workers/account/README.md', 'utf8');
+  const md = readFileSync(REPO + 'space/workers/account/README.md', 'utf8');
   const sec = md.split(/^#{2,3} /m).find((x) => x.startsWith('现状表'));
   assert.ok(sec, 'README 有「现状表」');
   const listed = sec.split('\n').filter((l) => /^\| `[a-z_]+` \|/.test(l)).map((l) => /^\| `([a-z_]+)`/.exec(l)[1]).sort();

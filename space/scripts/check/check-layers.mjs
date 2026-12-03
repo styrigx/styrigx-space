@@ -17,7 +17,7 @@
  *  2. auth/ 只能 import 基础层和 auth/（鉴权与凭证流程；不得 import 其它功能组、apps/）
  *  3. 功能组（auth/ 以外）不得 import apps/
  *  4. apps/ 不得 import apps/entries/
- *  5. 前端不得 import space/web/assets/common/js/ 以外的文件（前后端隔离，含 functions/、workers/）
+ *  5. 前端不得 import space/web/assets/common/js/ 以外的文件（前后端隔离，含 functions/、space/workers/）
  *  6. 基础层（原 lib/）不得包含鉴权逻辑：不得出现鉴权接口地址（/api/lock-*、/api/space-*、/api/account）
  *     和 navigator.credentials（这些放 auth/）
  *  7. 前端代码禁止出现 cookie 名 `sgx-space-session`（HttpOnly，前端读不到；`data-sgx-lock-session` 属性名不算）
@@ -28,30 +28,30 @@
  * 10–13（网关 functions/_kernel、functions/api、_middleware、src 之间的方向）：2026-11-02 Worker 骨架统一后网关没有 functions/ 了，
  *     这四条随之退役（编号不复用）；防止退回旧目录的是规则 18。
  *
- * 所有 Worker（workers/<名字>/，2026-10-30 起没有共享目录，每个 Worker 各自实现）：
- * 14. 每个 Worker 只能相对 import 自己目录 workers/<名字>/ 下的文件；账号（workers/account/）和网关（workers/janus/）
+ * 所有 Worker（space/workers/<名字>/，2026-10-30 起没有共享目录，每个 Worker 各自实现）：
+ * 14. 每个 Worker 只能相对 import 自己目录 space/workers/<名字>/ 下的文件；账号（space/workers/account/）和网关（space/workers/janus/）
  *     互相不许 import，别的 Worker 之间也一样，没有任何例外；非相对 import 只认 cloudflare:workers
  *     （唯一的按文件例外 EXTERNAL_BY_FILE：proxy-rules 的 age 加密要 node:crypto 的 chacha20-poly1305，WebCrypto 没有；2026-11-10）
- * 15. 不许有 workers/shared（2026-10-30 删除，账号拆分 PR3a）：目录本身存在就失败，任何文件 import workers/shared/ 也失败
+ * 15. 不许有 space/workers/shared（2026-10-30 删除，账号拆分 PR3a）：目录本身存在就失败，任何文件 import space/workers/shared/ 也失败
  *
  * Worker 边界（账号拆分 PR3e，按 PR3d 之后的事实）：
- * 16. 网关源码（workers/janus/ 下的 .js / .mjs / .cjs 和 wrangler.toml）去掉注释后不许出现账号鉴权标识
+ * 16. 网关源码（space/workers/janus/ 下的 .js / .mjs / .cjs 和 wrangler.toml）去掉注释后不许出现账号鉴权标识
  *     （GATEWAY_ACCOUNT_AUTH_RE：SGX_ACCOUNT_*、SGX_ROOT_KEY、D1_ACCOUNT（含旧名）、D1_ROOT_AUTH、REALM_ACCOUNT、REALM_ROOT、
  *     checkAccountSession、verifyAccountSession、Account*Ticket / ACCOUNT_*_TICKET、账号 cookie 名等）。
  *     账号鉴权全在账号 Worker；网关只经 ACCOUNT_VERIFIER 的 RPC（admit / sudoAdmit / auditList / auditRoot）拿结论，旧首帧提示属性名 data-sgx-account-session（网关只清不写）不算。
- * 17. 账号 Worker 的 workers/account/wrangler.toml 不许有路由：[[routes]] / [[env.*.routes]]、route = …、非空的 routes = [...]
+ * 17. 账号 Worker 的 space/workers/account/wrangler.toml 不许有路由：[[routes]] / [[env.*.routes]]、route = …、非空的 routes = [...]
  *     （[env.preview] 的 routes = [] 允许）；账号请求只经网关的服务绑定 ACCOUNT / ACCOUNT_VERIFIER 进来。
  *
- * Core 模块的必需文件与防回退（骨架约定见 workers/README.md）：
- * 18. workers/** 下不许有 functions/ 或 _kernel/ 目录（Pages Functions 时代的旧目录，网关 2026-11-02 已全部并进 src/）
+ * Core 模块的必需文件与防回退（骨架约定见 space/workers/README.md）：
+ * 18. space/workers/** 下不许有 functions/ 或 _kernel/ 目录（Pages Functions 时代的旧目录，网关 2026-11-02 已全部并进 src/）
  * 19. 每个 Worker 的 wrangler.toml 顶层 main 必须是 "src/index.js"
  * 20. 每个 Worker 目录必须有 README.md
  * 21. 每个 Worker 的 package.json 必须有非空字符串 name
  *
  * 账号命名 v2（2026-11-08）：
- * 22. 退役名单（space/scripts/check/retired-names.json 的 account）里的旧名字不许出现在账号 Worker（workers/account/src/）
+ * 22. 退役名单（space/scripts/check/retired-names.json 的 account）里的旧名字不许出现在账号 Worker（space/workers/account/src/）
  *     和账号前端（space/web/assets/common/js/frame/account/）——注释也算，旧名字只留在退役名单这一处
- *     （19–21 的 Worker 目录 = workers/ 下有 wrangler.toml 的子目录；workers/ 下每个子目录都得有 wrangler.toml，
+ *     （19–21 的 Worker 目录 = space/workers/ 下有 wrangler.toml 的子目录；space/workers/ 下每个子目录都得有 wrangler.toml，
  *     tests/space/ui/build/check-layers.test.mjs 核对。只管这四条，依赖方向不在这里查）
  *
  * UI 骨架契约（space/README.md）：
@@ -69,7 +69,7 @@
  *     common 是底座，frame 是建在底座上的外壳。允许例外（写进例外表与 space/README.md「例外」）。
  *
  * Worker 命名（命名稿二 §3.4，批次 2b 起；归在「所有 Worker」那组）：
- * 29. retired-names.json 的 worker.pattern（带 -core 后缀的旧 Worker 名）不许出现在 workers/、space/scripts/、space/web/、
+ * 29. retired-names.json 的 worker.pattern（带 -core 后缀的旧 Worker 名）不许出现在 space/workers/、space/scripts/、space/web/、
  *     .github/workflows/ 下的 .js / .mjs / .cjs / .html / .toml / .yml / .json 里（注释也算；不扫 tests/、名单本身、docs/archive）。
  *     worker.keep 里的条目放行（写了 file 的只在这些文件放行），用不上的 keep 条目报错（同规则 27 对例外的处理）。
  *     只在仓库根有 .github/workflows/deploy.yml 时查（单测的临时小仓库没有，单测直接调 checkWorkerNames）。
@@ -156,7 +156,7 @@ export function stripComments(src) {
  * @param {string} root 仓库根
  * @param {string} abs 绝对路径
  * @returns {{area:'frontend'|'gateway'|'worker'|'other', layer:string, rel:string, worker?:string}}
- *   gateway / worker 带 worker（workers/ 下的目录名）
+ *   gateway / worker 带 worker（space/workers/ 下的目录名）
  */
 export function layerOf(root, abs) {
   const rel = relative(root, abs).split(sep).join('/');
@@ -168,15 +168,15 @@ export function layerOf(root, abs) {
   if (rel.startsWith('space/web/assets/common/js/')) return { area: 'frontend', layer: '(root)', rel };
   const g = gatewayLayer(rel);
   if (g) return { area: 'gateway', layer: g, rel, worker: 'janus' };
-  m = rel.match(/^workers\/([^/]+)\//);
+  m = rel.match(/^space\/workers\/([^/]+)\//);
   if (m) return { area: 'worker', layer: m[1], rel, worker: m[1] };
   return { area: 'other', layer: 'other', rel };
 }
 
 /** 网关内的层（2026-11-02 起只分 src / 其他，方向规则 10–13 随 functions/ 一起退役）；不在网关目录 → null @param {string} rel */
 function gatewayLayer(rel) {
-  if (rel.startsWith('workers/janus/src/')) return 'src';
-  if (rel.startsWith('workers/janus/')) return 'gateway-other';
+  if (rel.startsWith('space/workers/janus/src/')) return 'src';
+  if (rel.startsWith('space/workers/janus/')) return 'gateway-other';
   return null;
 }
 
@@ -196,10 +196,10 @@ const LIB_AUTH_RE = /\/api\/(?:lock-|space-|account\b)|navigator\s*\.\s*credenti
 
 const EXTERNAL_OK = new Set(['cloudflare:workers']);
 /** 规则 14 的按文件例外（只此一处）：proxy-rules 的 age 加密（wrangler.toml 开 nodejs_compat） */
-export const EXTERNAL_BY_FILE = Object.freeze({ 'workers/proxy/src/lib/age.js': Object.freeze(['node:crypto']) });
+export const EXTERNAL_BY_FILE = Object.freeze({ 'space/workers/proxy/src/lib/age.js': Object.freeze(['node:crypto']) });
 
 /* 规则 15 */
-export const SHARED_DIR = 'workers/shared';
+export const SHARED_DIR = 'space/workers/shared';
 
 /* 规则 16：网关源码里不许出现的账号鉴权标识（参照 PR3d 的残留 grep 列表；大小写敏感） */
 export const GATEWAY_ACCOUNT_AUTH_RE = new RegExp([
@@ -296,14 +296,14 @@ export function checkGatewayAccountAuth(rel, src, kind = 'js') {
     const re = new RegExp(GATEWAY_ACCOUNT_AUTH_RE.source, 'g');
     let m;
     while ((m = re.exec(lines[ln]))) {
-      errors.push(`${rel}:${ln + 1}: 网关源码禁止出现账号鉴权标识 ${m[0]}（规则 16：账号鉴权只在 workers/account/，网关只经 ACCOUNT_VERIFIER 的 RPC（admit / sudoAdmit / auditList / auditRoot）拿结论）`);
+      errors.push(`${rel}:${ln + 1}: 网关源码禁止出现账号鉴权标识 ${m[0]}（规则 16：账号鉴权只在 space/workers/account/，网关只经 ACCOUNT_VERIFIER 的 RPC（admit / sudoAdmit / auditList / auditRoot）拿结论）`);
     }
   }
   return errors;
 }
 
 /* 规则 22：退役名单的检查范围（账号 Worker 源码、账号前端） */
-export const RETIRED_SCOPE_RE = /^(?:workers\/account\/src\/|space\/web\/assets\/common\/js\/frame\/account\/)/;
+export const RETIRED_SCOPE_RE = /^(?:space\/workers\/account\/src\/|space\/web\/assets\/common\/js\/frame\/account\/)/;
 /** @type {string[]|null} */
 let retiredCache = null;
 /** 退役名单（space/scripts/check/retired-names.json 的 account） */
@@ -329,7 +329,7 @@ export function checkRetiredNames(rel, src) {
 }
 
 /* 规则 29：Worker 名禁用 -core 后缀（命名稿二 §3.4） */
-export const WORKER_NAME_SCOPE_RE = /^(?:workers\/|space\/scripts\/|space\/web\/|\.github\/workflows\/)/;
+export const WORKER_NAME_SCOPE_RE = /^(?:space\/workers\/|space\/scripts\/|space\/web\/|\.github\/workflows\/)/;
 export const WORKER_NAME_EXT_RE = /\.(?:js|mjs|cjs|html|toml|ya?ml|json)$/;
 const WORKER_NAME_SELF = 'space/scripts/check/retired-names.json';
 /** worker 名单（retired-names.json 的 worker：pattern、keep） @returns {{pattern:string[], keep:{text:string, why:string, file?:string[]}[]}} */
@@ -374,7 +374,7 @@ export function checkWorkerNames(files, rules = workerNameRules()) {
 function workerNameFiles(root) {
   let list = [];
   try {
-    list = execFileSync('git', ['-C', root, 'ls-files', '-z', '--', 'workers', 'space/scripts', 'space/web', '.github/workflows'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 }).split('\0').filter(Boolean);
+    list = execFileSync('git', ['-C', root, 'ls-files', '-z', '--', 'space/workers', 'space/scripts', 'space/web', '.github/workflows'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 }).split('\0').filter(Boolean);
   } catch (e) {
     list = [];
   }
@@ -396,7 +396,7 @@ export function checkAccountToml(rel, src) {
     if (/^\[\[\s*(?:env\.[\w-]+\.)?routes\s*\]\]$/.test(t)) bad = t;
     const kv = t.match(/^(?:env\.[\w-]+\.)?(route|routes)\s*=\s*(.*)$/);
     if (kv && (kv[1] === 'route' || !/^\[\s*\]$/.test(kv[2]))) bad = t;
-    if (bad) errors.push(`${rel}:${ln + 1}: 账号 Worker 不许有公开路由，发现「${bad}」（规则 17：账号请求只经网关服务绑定 ACCOUNT 进来，路径在 workers/janus/src/router.js 登记）`);
+    if (bad) errors.push(`${rel}:${ln + 1}: 账号 Worker 不许有公开路由，发现「${bad}」（规则 17：账号请求只经网关服务绑定 ACCOUNT 进来，路径在 space/workers/janus/src/router.js 登记）`);
   }
   return errors;
 }
@@ -427,7 +427,7 @@ export function checkFile(root, abs, srcOverride) {
     const target = resolve(dirname(abs), spec);
     const targetRel = relative(root, target).split(sep).join('/');
     if (targetRel === SHARED_DIR || targetRel.startsWith(SHARED_DIR + '/')) {
-      errors.push(`${r}: 禁止 import workers/shared（规则 15：没有跨 Worker 的共享目录，每个 Worker 各自一份）(${spec})`);
+      errors.push(`${r}: 禁止 import space/workers/shared（规则 15：没有跨 Worker 的共享目录，每个 Worker 各自一份）(${spec})`);
       continue;
     }
     if (!existsSync(target) || statSync(target).isDirectory()) {
@@ -458,7 +458,7 @@ export function checkFile(root, abs, srcOverride) {
         } else if (self.area === 'gateway') {
           errors.push(`${r}: 网关禁止 import 网关目录以外的文件 (${spec})`);
         } else {
-          errors.push(`${r}: Worker 只能 import 自己目录 workers/${self.worker}/ 下的文件，发现 ${t.rel} (${spec})`);
+          errors.push(`${r}: Worker 只能 import 自己目录 space/workers/${self.worker}/ 下的文件，发现 ${t.rel} (${spec})`);
         }
         continue;
       }
@@ -504,7 +504,7 @@ export const LEGACY_WORKER_DIRS = Object.freeze(['functions', '_kernel']);
  */
 export function checkWorkerSkeleton(root) {
   const errors = [];
-  const base = join(root, 'workers');
+  const base = join(root, 'space/workers');
   if (!existsSync(base)) return errors;
   const workers = readdirSync(base, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort();
   for (const w of workers) {
@@ -517,7 +517,7 @@ export function checkWorkerSkeleton(root) {
         if (!e.isDirectory() || e.name === 'node_modules' || e.name === '.wrangler') continue;
         const p = join(d, e.name);
         if (LEGACY_WORKER_DIRS.includes(e.name)) {
-          errors.push(`${relative(root, p).split(sep).join('/')}: 不许有 ${e.name}/ 目录（规则 18：代码一律放 src/，骨架见 workers/README.md）`);
+          errors.push(`${relative(root, p).split(sep).join('/')}: 不许有 ${e.name}/ 目录（规则 18：代码一律放 src/，骨架见 space/workers/README.md）`);
         }
         stack.push(p);
       }
@@ -530,18 +530,18 @@ export function checkWorkerSkeleton(root) {
       const top = stripTomlComments(readFileSync(tomlPath, 'utf8')).split(/^\s*\[/m)[0];
       const m = top.match(/^\s*main\s*=\s*"([^"]*)"\s*$/m);
       if (!m || m[1] !== 'src/index.js') {
-        errors.push(`workers/${w}/wrangler.toml: main 必须是 "src/index.js"，现在是 ${m ? JSON.stringify(m[1]) : '（没写）'}（规则 19）`);
+        errors.push(`space/workers/${w}/wrangler.toml: main 必须是 "src/index.js"，现在是 ${m ? JSON.stringify(m[1]) : '（没写）'}（规则 19）`);
       }
     }
     /* 规则 20 */
-    if (!existsSync(join(dir, 'README.md'))) errors.push(`workers/${w}: 缺 README.md（规则 20）`);
+    if (!existsSync(join(dir, 'README.md'))) errors.push(`space/workers/${w}: 缺 README.md（规则 20）`);
     /* 规则 21 */
     const pkgPath = join(dir, 'package.json');
     let name = null;
     if (existsSync(pkgPath)) {
       try { name = JSON.parse(readFileSync(pkgPath, 'utf8')).name; } catch (e) { name = null; }
     }
-    if (typeof name !== 'string' || !name) errors.push(`workers/${w}/package.json: 必须有 name（规则 21）`);
+    if (typeof name !== 'string' || !name) errors.push(`space/workers/${w}/package.json: 必须有 name（规则 21）`);
   }
   return errors;
 }
@@ -783,16 +783,16 @@ function listFiles(root) {
  * @returns {{files:number, errors:string[]}}
  */
 export function checkRepo(root, opts = {}) {
-  const files = walk(join(root, 'space/web/assets/common/js')).concat(walk(join(root, 'workers')));
+  const files = walk(join(root, 'space/web/assets/common/js')).concat(walk(join(root, 'space/workers')));
   const errors = [];
   for (const f of files) errors.push(...checkFile(root, f));
   if (existsSync(join(root, SHARED_DIR))) {
     errors.push(`${SHARED_DIR}: 不许存在（规则 15：2026-10-30 起没有跨 Worker 的共享目录，每个 Worker 各自实现）`);
   }
-  const gwToml = join(root, 'workers/janus/wrangler.toml');
-  if (existsSync(gwToml)) errors.push(...checkGatewayAccountAuth('workers/janus/wrangler.toml', readFileSync(gwToml, 'utf8'), 'toml'));
-  const acToml = join(root, 'workers/account/wrangler.toml');
-  if (existsSync(acToml)) errors.push(...checkAccountToml('workers/account/wrangler.toml', readFileSync(acToml, 'utf8')));
+  const gwToml = join(root, 'space/workers/janus/wrangler.toml');
+  if (existsSync(gwToml)) errors.push(...checkGatewayAccountAuth('space/workers/janus/wrangler.toml', readFileSync(gwToml, 'utf8'), 'toml'));
+  const acToml = join(root, 'space/workers/account/wrangler.toml');
+  if (existsSync(acToml)) errors.push(...checkAccountToml('space/workers/account/wrangler.toml', readFileSync(acToml, 'utf8')));
   errors.push(...checkWorkerSkeleton(root));
   let n = files.length;
   if (opts.workerNames ?? existsSync(join(root, '.github/workflows/deploy.yml'))) {

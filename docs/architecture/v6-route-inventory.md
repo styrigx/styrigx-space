@@ -8,7 +8,7 @@
 | 状态 | 现行 |
 
 
-> 机器可读的唯一来源是 `workers/account/src/access/route-access.js` 的 `ROUTE_ACCESS`；
+> 机器可读的唯一来源是 `space/workers/account/src/access/route-access.js` 的 `ROUTE_ACCESS`；
 > 本页由它生成，`tests/workers/account/identity-route-access.test.mjs` 核对两边一致、并核对每个 Worker 的路由表都在表里（漏一条 CI 红）。
 > 相关：ADR-0006（v6 身份统一）、ADR-0007（组权限重设计 v1.1：use / manage）、`docs/archive/architecture/v6-identity-migration@2026-11-21--2026-12-01.md`（历史）。
 
@@ -21,7 +21,7 @@
 4. 一个接口多个 action 的，「档」是进接口的最低一档，「action 另定」列出更高的档，由接口读完 body 后按同一张表判断。网关 admit 只看路由这一档。
 5. 删除两级：**单条内容删除归 manage 组**；**批量 / 结构删除只属 root**。
 6. 需要再验证的操作一律 **root 档**：sudoers 经 `sudo` 每次输自己的凭据借 root 执行（atlas 的 root 档接口用一次性 sudo 票，`sudoTicket`）。
-9. **private / manage**（组权限 v1.1 §七、§八）：公开读接口里的私密行与 canManage 提示分两档。GET 的档是 public（谁都能读公开部分），「action 另定」里的 `private` 是能看私密行的那一档（= `<产品>-use`，v1.1 §七 方案 A），`manage` 是能管内容的那一档（= `<产品>-manage`，前端据此显示管理入口）；atlas 的公用 `visibility(context)`（`workers/atlas/src/common/visibility.js`）读完路由后分别按 action `private`、`manage` 问 admit，不自己比组。接口回给前端的字段是 `canManage`。
+9. **private / manage**（组权限 v1.1 §七、§八）：公开读接口里的私密行与 canManage 提示分两档。GET 的档是 public（谁都能读公开部分），「action 另定」里的 `private` 是能看私密行的那一档（= `<产品>-use`，v1.1 §七 方案 A），`manage` 是能管内容的那一档（= `<产品>-manage`，前端据此显示管理入口）；atlas 的公用 `visibility(context)`（`space/workers/atlas/src/common/visibility.js`）读完路由后分别按 action `private`、`manage` 问 admit，不自己比组。接口回给前端的字段是 `canManage`。
 10. **product / kind**（组权限 v1.1 §八）：产品组的组名不手写，行上写 `product`（和 `kind`），组名由它推出——`kind: 'read'` → 档 public、`private` = `<产品>-use`、`manage` = `<产品>-manage`；`kind: 'use'` → 档 `<产品>-use`；`kind: 'manage'` → 档 `<产品>-manage`。手写的档 / action 仍可覆盖，覆盖处写 `overrideWhy`（目前只有 `POST /api/ai` 的 `private` = webmaster）。单测断言推出的组都在 `GROUPS` 里。
 
 ## 摘要
@@ -105,7 +105,7 @@ user 档的硬要求（ADR-0006）：所有 user 档 handler 的 uid 只取服�
 | GET | `/curio/api/export` | **root** |  |  | 保留 | 导出全部收藏（含私密） | Gray 2026-11-11 定 root：导出全部收藏含私密 |
 | POST | `/curio/api/import` | **root** |  |  | 保留 | 批量导入书签（sudo 每次重验 = root） |  |
 
-### 音乐接口 styrigx-atlas（styrigx.com/music/api/*，不经网关；路由表 workers/atlas/src/music/routes.js，handler 在 src/music/api/music*.js）
+### 音乐接口 styrigx-atlas（styrigx.com/music/api/*，不经网关；路由表 space/workers/atlas/src/music/routes.js，handler 在 src/music/api/music*.js）
 
 | 方法 | 路径 | 档 | action 另定 | 删除 | 去向 | 说明 | 已定 |
 |---|---|---|---|---|---|---|---|
@@ -117,7 +117,7 @@ user 档的硬要求（ADR-0006）：所有 user 档 handler 的 uid 只取服�
 | HEAD | `/music/api/music-stream` | **music-use** |  |  | 新增（搬家第 2 步） | 同上 |  |
 | POST | `/music/api/music-upload` | **music-manage** |  |  | 新增（搬家第 2 步） | 上传音轨 / 封面 / 歌手头像（kind=avatar，M4） |  |
 
-### 游戏接口 styrigx-atlas（styrigx.com/games/api/*，不经网关；路由表 workers/atlas/src/games/routes.js，handler 在 src/games/api/，复用 src/curio/api/_items.js、_items-post.js、_photo.js）
+### 游戏接口 styrigx-atlas（styrigx.com/games/api/*，不经网关；路由表 space/workers/atlas/src/games/routes.js，handler 在 src/games/api/，复用 src/curio/api/_items.js、_items-post.js、_photo.js）
 
 | 方法 | 路径 | 档 | action 另定 | 删除 | 去向 | 说明 | 已定 |
 |---|---|---|---|---|---|---|---|
@@ -127,7 +127,7 @@ user 档的硬要求（ADR-0006）：所有 user 档 handler 的 uid 只取服�
 | POST | `/games/api/cover` | **games-manage** |  |  | 新增（奇趣重组 PR 1） | 上传 / 换游戏封面 |  |
 | DELETE | `/games/api/cover` | **games-manage** |  | 单条 → manage 组 | 新增（奇趣重组 PR 1） | 删一张游戏封面 |  |
 
-### 书库接口 styrigx-atlas（styrigx.com/book/api/*，不经网关；路由表 workers/atlas/src/book/routes.js，handler 在 src/book/api/）
+### 书库接口 styrigx-atlas（styrigx.com/book/api/*，不经网关；路由表 space/workers/atlas/src/book/routes.js，handler 在 src/book/api/）
 
 | 方法 | 路径 | 档 | action 另定 | 删除 | 去向 | 说明 | 已定 |
 |---|---|---|---|---|---|---|---|

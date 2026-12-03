@@ -13,7 +13,7 @@
  */
 import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
-import { REALM_LOCK } from '../../../workers/janus/src/admit/realms.js';
+import { REALM_LOCK } from '../../workers/janus/src/admit/realms.js';
 
 /**
  * 一次 passkey-e2e 运行的用量估算（上限）。KV：网关和测试都不再碰 KV，全为 0。
@@ -55,7 +55,7 @@ export function d1DatabaseId(toml, binding) {
  */
 export function previewD1Id(repo) {
   const pv = d1DatabaseId(readFileSync(repo + '/space/web/wrangler.toml', 'utf8'), REALM_LOCK.d1Binding);
-  const prod = d1DatabaseId(readFileSync(repo + '/workers/janus/wrangler.toml', 'utf8'), REALM_LOCK.d1Binding);
+  const prod = d1DatabaseId(readFileSync(repo + '/space/workers/janus/wrangler.toml', 'utf8'), REALM_LOCK.d1Binding);
   if (!pv || !prod || pv === prod) throw new Error('preview D1 id missing or equal to the production gateway D1');
   return pv;
 }

@@ -1,25 +1,25 @@
 /**
- * styrigx-status 免费额度（workers/status/src/quota.js，2026-10-27）：mock Cloudflare GraphQL。
+ * styrigx-status 免费额度（space/workers/status/src/quota.js，2026-10-27）：mock Cloudflare GraphQL。
  *   额度常量 · 成功（五个数据集）· 部分失败 · 全部失败 · 超时 · 没配 token / 没表 · 5 分钟缓存 · 失败退避 + stale ·
  *   跨 UTC 零点不显示昨天 · GET /summary 带 quota、额度挂了不影响站点数据。
  * 运行：node --test tests/workers/status/quota.test.mjs
  * 真 SQL 用 node:sqlite（Node 22+；没有就跳过用库的那几条）。
  */
 import { test } from 'node:test';
-import { TARGETS } from '../../../workers/status/src/targets.js';
+import { TARGETS } from '../../../space/workers/status/src/targets.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   collectQuota, readQuota, quotaWindow, QUOTA_LIMITS, QUOTA_TTL_MS, QUOTA_DEADLINE_MS, R2_CLASS_A, R2_CLASS_B,
   Q_Q_WORKERS, Q_Q_PAGES, Q_Q_KV, Q_Q_D1, Q_Q_R2,
-} from '../../../workers/status/src/quota.js';
-import { CF_API } from '../../../workers/status/src/usage.js';
-import worker from '../../../workers/status/src/index.js';
+} from '../../../space/workers/status/src/quota.js';
+import { CF_API } from '../../../space/workers/status/src/usage.js';
+import worker from '../../../space/workers/status/src/index.js';
 
 let sqlite = null;
 try { sqlite = await import('node:sqlite'); } catch {}
 /* 表结构 = migrations/0001_baseline.sql（库 styrigx-status，表名带 status_）；without(...) = 基线里去掉这几张表（模拟表不在） */
-const BASELINE = readFileSync(new URL('../../../workers/status/migrations/0001_baseline.sql', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../../../workers/status/migrations/0002_status_minute.sql', import.meta.url), 'utf8');
+const BASELINE = readFileSync(new URL('../../../space/workers/status/migrations/0001_baseline.sql', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../../../space/workers/status/migrations/0002_status_minute.sql', import.meta.url), 'utf8');
 const without = (...tables) => BASELINE + '\n' + tables.map((t) => 'DROP TABLE ' + t + ';').join('\n');
 
 /** node:sqlite 模拟 D1（prepare / bind / first / run / batch） */

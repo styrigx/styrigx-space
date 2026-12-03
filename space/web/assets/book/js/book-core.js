@@ -2,7 +2,7 @@
  * @fileoverview 书库三页（书架 shelf.js、阅读器 reader.js、上传 admin.js）共用：接口地址、能力探测、取书目、封面、格式化。
  * 没有 DOM 副作用（除了 installCoverFallback 挂一个全局 error 监听），Node 单测直接 import（tests/book/book-core.test.mjs）。
  *
- * 接口（styrigx-atlas 的 /book/api/*，workers/atlas/src/book/routes.js）：
+ * 接口（styrigx-atlas 的 /book/api/*，space/workers/atlas/src/book/routes.js）：
  * - 公开：books（访客只有公开书）、cover?key=、file?id=、status
  * - book-use：private/me、private/books（含进度 percent / progress_updated_at）、private/cover?key=、private/file?id=、private/progress
  * - book-manage：admin/*（上传、改信息、删、补封面）；页面用 GET admin/books 是否 200 判断能不能管理

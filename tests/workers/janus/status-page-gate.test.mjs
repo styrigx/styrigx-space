@@ -7,7 +7,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { onRequest as mw } from '../../../workers/janus/src/gate.js';
+import { onRequest as mw } from '../../../space/workers/janus/src/gate.js';
 import '../account/_cf-workers.mjs';
 import { withAuthD1 } from '../_harness.mjs';
 import { admitFor } from '../_v6admit.mjs';

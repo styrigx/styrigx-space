@@ -1,4 +1,4 @@
-// 奇趣照片兜底清扫（workers/atlas/src/curio/photo-sweep.js，2026-11-14 合并进 atlas）：
+// 奇趣照片兜底清扫（space/workers/atlas/src/curio/photo-sweep.js，2026-11-14 合并进 atlas）：
 // - 只删 photos/game/ 下没被 games.cover 引用、且上传超过 1 小时的（奇趣重组 PR 3 起只看游戏封面）
 // - photos/device/、photos/movie/（删掉的设备照片 / 电影海报，等备份后按 docs/archive/ops/2026-11-23-drop-devices-movies@2026-11-23--2026-11-30.sql（历史） 手动删）、icons/、imports/ 不动；D1 读不到整轮不删
 // - Cron 只在 UTC 19 点那轮扫
@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-const W = REPO + '/workers/atlas/src/curio';
+const W = REPO + '/space/workers/atlas/src/curio';
 const S = await import(W + '/photo-sweep.js');
 const worker = (await import(W + '/app.js')).default;
 

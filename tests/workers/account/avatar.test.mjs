@@ -6,7 +6,7 @@
  *   缺尺寸 400；不是 WebP/PNG 415；太大 413；v6 会话 + 四张合法图 → 写四张 + 版本号。
  * - DELETE /api/avatar：同一道门；没 v6 会话 401 session；有 → 删版本号和四张。
  *
- * 账号 Worker styrigx-account（workers/account，2026-10-24 从网关搬来）；v6 会话测试台见 _auth.mjs。
+ * 账号 Worker styrigx-account（space/workers/account，2026-10-24 从网关搬来）；v6 会话测试台见 _auth.mjs。
  *
  * 运行：node --test tests/workers/account/avatar.test.mjs
  */
@@ -20,11 +20,11 @@ import { makeAccountD1 } from './_d1.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(__dirname, '../../..');
-const { onRequestGet } = await import(REPO + '/workers/account/src/http/avatar-file.js');
-const avatarApi = await import(REPO + '/workers/account/src/http/avatar.js');
+const { onRequestGet } = await import(REPO + '/space/workers/account/src/http/avatar-file.js');
+const avatarApi = await import(REPO + '/space/workers/account/src/http/avatar.js');
 const onRequestPut = wrap(avatarApi.onRequestPut);
 const onRequestDelete = wrap(avatarApi.onRequestDelete);
-const { sniffImage, sizeOfFile } = await import(REPO + '/workers/account/src/lib/avatar.js');
+const { sniffImage, sizeOfFile } = await import(REPO + '/space/workers/account/src/lib/avatar.js');
 
 const WEBP = new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50, 1, 2, 3]);
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 9]);

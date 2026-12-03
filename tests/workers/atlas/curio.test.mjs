@@ -1,4 +1,4 @@
-// 奇趣接口（workers/atlas/src/curio）（2026-11-14 合并进 styrigx-atlas；本文件由 tests/workers/curio-core/ 迁来，旧迁移 / 种子 / wrangler.toml 的用例随旧目录删除，配置与迁移结构见 core.test.mjs）：
+// 奇趣接口（space/workers/atlas/src/curio）（2026-11-14 合并进 styrigx-atlas；本文件由 tests/workers/curio-core/ 迁来，旧迁移 / 种子 / wrangler.toml 的用例随旧目录删除，配置与迁移结构见 core.test.mjs）：
 // - 路由表与 src/api 接口文件一一对应；访问表 ROUTE_ACCESS（v5 S3）：读公开，写 / 导出 / 预览按 v6 路由档，每个请求最多问网关一次；网关出错当没有 v6
 // - 鉴权（v6，定稿 v5.3 §十二）：没有身份 401 unauthorized、档不够 403 forbidden；导入 / 导出 = root
 // - 收藏：没有 use / manage 组只看公开（私密分类 / 私密收藏 / 空分类都不给），有 use 组看全部；写：非同源 403、校验、增改删排序
@@ -17,10 +17,10 @@ import { DatabaseSync } from 'node:sqlite';
 import { whoAuth } from '../_v6who.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-const W = REPO + '/workers/atlas/src/curio';
+const W = REPO + '/space/workers/atlas/src/curio';
 const worker = (await import(W + '/app.js')).default;
 const { API_ROUTES, ROUTE_ACCESS, accessOf } = await import(W + '/routes.js');
-const MR = await import(REPO + '/workers/atlas/src/music/routes.js');
+const MR = await import(REPO + '/space/workers/atlas/src/music/routes.js');
 const { GUARDS } = await import(W + '/api/_auth.js');
 const S = await import(W + '/api/_store.js');
 const N = await import(W + '/api/_netscape.js');
@@ -91,7 +91,7 @@ const list = async (db, who) => (await call('/curio/api/links', { who, db })).js
 test('路由表与接口文件一一对应（奇趣表 = src/curio/api/，音乐表 = src/music/api/；两张表不重叠，音乐表只有 music*）', () => {
   const ls = (d) => readdirSync(d).filter((n) => n.endsWith('.js') && !n.startsWith('_')).map((n) => '/api/' + n.slice(0, -3)).sort();
   assert.deepEqual([...API_ROUTES.keys()].sort(), ls(W + '/api'), '奇趣表 = src/curio/api/ 下的接口文件');
-  assert.deepEqual([...MR.API_ROUTES.keys()].sort(), ls(REPO + '/workers/atlas/src/music/api'), '音乐表 = src/music/api/ 下的接口文件（2026-11-23 从 curio/api 挪来）');
+  assert.deepEqual([...MR.API_ROUTES.keys()].sort(), ls(REPO + '/space/workers/atlas/src/music/api'), '音乐表 = src/music/api/ 下的接口文件（2026-11-23 从 curio/api 挪来）');
   for (const k of MR.API_ROUTES.keys()) assert.equal(API_ROUTES.has(k), false, k + ' 不在奇趣表（music 搬家第 4 步删掉旧 /curio/api/music*）');
   assert.ok([...MR.API_ROUTES.keys()].every((k) => /^\/api\/music(-|$)/.test(k)));
 });

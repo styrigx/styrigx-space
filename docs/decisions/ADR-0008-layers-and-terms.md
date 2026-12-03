@@ -9,7 +9,7 @@
 
 ## 1. 背景
 
-1.1 原来的三级命名是 Platform（`space/` 前端）/ Products / Services（`workers/`）。三个词各有一处别扭：Platform 只指前端，但人们说「平台」时指的是整个网站；Services 把全部 Worker 叫成「服务」，和「账号服务 = 接口 + 页面 + 终端命令」这种说法撞车；首页、状态页、外壳既不是产品也说不清归谁。
+1.1 原来的三级命名是 Platform（`space/` 前端）/ Products / Services（`space/workers/`）。三个词各有一处别扭：Platform 只指前端，但人们说「平台」时指的是整个网站；Services 把全部 Worker 叫成「服务」，和「账号服务 = 接口 + 页面 + 终端命令」这种说法撞车；首页、状态页、外壳既不是产品也说不清归谁。
 
 1.2 构思阶段以为「骨架」由 `check-layers.mjs` 强制执行，所以「放宽形状」要改 CI。核对后不成立：CI 对 Worker 只拦跨 Worker import（规则 14、15）和几样必需文件（18–21），从不查目录形状和 Worker 内部的 import 方向。
 
@@ -52,7 +52,7 @@ API 是内核；规则由后端裁决；终端、GUI、API token 三种调用形
 |---|---|
 | Platform（`space/` 前端） | UI；其中通用部分（`common/`、根模板、首页、状态页）是 Framework |
 | Products | Product UI |
-| Services（`workers/`） | Core 及其模块 |
+| Services（`space/workers/`） | Core 及其模块 |
 | Services 骨架 / Platform 骨架 | Core 模块骨架约定 / UI 骨架契约 |
 | （无） | Platform 改指整站 |
 

@@ -16,7 +16,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { v6Space } from '../_v6admit.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-const worker = (await import(REPO + '/workers/atlas/src/daymark/index.js')).default;
+const worker = (await import(REPO + '/space/workers/atlas/src/daymark/index.js')).default;
 
 function makeD1(db = migratedDb()) {
   const stmt = (sql, args = []) => ({

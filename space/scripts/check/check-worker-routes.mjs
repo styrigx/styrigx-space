@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * 核对网关 Worker 路由登记（workers/janus/wrangler.toml 的 [[routes]]）、网关转发表（workers/janus/src/router.js），
- * 账号 Worker styrigx-account（workers/account/wrangler.toml：账号拆分 PR3 起一条路由都没有）。
+ * 核对网关 Worker 路由登记（space/workers/janus/wrangler.toml 的 [[routes]]）、网关转发表（space/workers/janus/src/router.js），
+ * 账号 Worker styrigx-account（space/workers/account/wrangler.toml：账号拆分 PR3 起一条路由都没有）。
  * 分享短链（原 styrigx-share 的 styrigx.com/s/*、/api/share*）进站 v3 L2 并入 styrigx-janus，v6 P4（定稿 v5.3 §十三）整套删除。
  * 路由匹配按线上实测的规则（space/scripts/lib/cf-routes.mjs）：不带 * 的规则遇到查询串不命中。
  * 以前这里写的是「不看查询串」，于是 styrigx.com/ 这类精确规则看着覆盖了首页，
@@ -14,7 +14,7 @@
  * 3. 路由不重复，只登记 styrigx.com（旧图志域名的 301 和接口 Worker 的旧路由已于 P4-3 PR-1 删除，别的域名一律报错）
  * 4. 子站（SUBSITES：styrigx.com/blog/ /curio/ /daymark/ /music/ /games/ /book/）必须登记的路径（含各站首页 + 查询串、RSS、站点地图）和各子站产物里的每个页面
  *    都归网关（页面公开，网关按路径前缀注入会话标记）
- * 5. 子站接口 Worker styrigx-atlas（workers/atlas/wrangler.toml；2026-11-14 由 curio-core、daymark-core 合并而来）：
+ * 5. 子站接口 Worker styrigx-atlas（space/workers/atlas/wrangler.toml；2026-11-14 由 curio-core、daymark-core 合并而来）：
  *    styrigx.com/curio/api/*、styrigx.com/daymark/api/*、styrigx.com/music/api/*（music 搬家设计稿 v1.0 第 2 步）、styrigx.com/games/api/*（奇趣重组 PR 1）、
  *    styrigx.com/book/api/*（书库）必须登记、归它，只许登记这五条；
  *    网关不得有更具体的规则抢走，
@@ -31,7 +31,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readRoutes, routeMatches, pickRoute } from '../lib/cf-routes.mjs';
-import { API_ROUTES, FORWARDING, matchForwarding } from '../../../workers/janus/src/router.js';
+import { API_ROUTES, FORWARDING, matchForwarding } from '../../workers/janus/src/router.js';
 
 export { readRoutes, routeMatches };
 
@@ -65,7 +65,7 @@ const SUBSITE_MUST = ['/blog/', '/blog/?utm=1', '/blog/post/x/', '/blog/post/x/?
   '/book/', '/book/zh/', '/book/read/?id=x', '/book/zh/read/?id=x', '/book/admin/', '/book/zh/admin/', '/book/sitemap.xml'];
 /* 子站接口 Worker：必须登记的路由（每个站一条 /<站>/api/*）和归它的样例路径（主域名） */
 export const CORE_WORKERS = [
-  { name: 'atlas', label: '内容层接口 Worker（styrigx-atlas）', dir: 'workers/atlas', sites: ['curio', 'daymark', 'music', 'games', 'book'],
+  { name: 'atlas', label: '内容层接口 Worker（styrigx-atlas）', dir: 'space/workers/atlas', sites: ['curio', 'daymark', 'music', 'games', 'book'],
     samples: ['/curio/api/links', '/curio/api/icon?id=1', '/curio/api/import', '/curio/api/export', '/curio/api/preview?url=x',
       /* 奇趣重组 PR 3 删掉了 /curio/api/items、/curio/api/movies、/curio/api/photo（地址仍落在 /curio/api/* 上、由 atlas 当表外路径回 401） */
       '/daymark/api/quotes', '/daymark/api/today', '/daymark/api/today?x=1', '/daymark/api/collections', '/daymark/api/days',
@@ -115,7 +115,7 @@ export function check(routes, pagePaths) {
   return errors;
 }
 
-/** 网关路由表里的接口路径（workers/janus/src/router.js 的 ['/api/x', mod]） @param {string} js */
+/** 网关路由表里的接口路径（space/workers/janus/src/router.js 的 ['/api/x', mod]） @param {string} js */
 export function readApiRoutes(js) {
   return [...js.matchAll(/\[\s*'(\/api\/[a-z0-9-]+)'\s*,/g)].map((m) => m[1]);
 }
@@ -216,7 +216,7 @@ export function checkCores(gateway, cores, gatewayApis, pagePaths) {
 export function checkAccount(gateway, account, gatewayApis, pagePaths, forwarding = FORWARDING) {
   const errors = [];
   for (const r of account) errors.push('账号 Worker 不许有路由（账号路径归网关、经转发表转发）：' + r);
-  if (!forwarding || !forwarding.length) return errors.concat('转发表是空的（workers/janus/src/router.js）');
+  if (!forwarding || !forwarding.length) return errors.concat('转发表是空的（space/workers/janus/src/router.js）');
   const ruleFor = (p) => forwarding.find((r) => (r.path.endsWith('/') ? p.startsWith(r.path) : (p === r.path || p.startsWith(r.path + '/')))) || null;
   const seen = new Set();
   for (const r of forwarding) {
@@ -256,7 +256,7 @@ export { matchForwarding };
 
 /** 没有公开地址的 Worker：只经网关服务绑定进来（P4-1 起登记 styrigx-ai） */
 export const NO_ROUTE_WORKERS = Object.freeze([
-  Object.freeze({ name: 'styrigx-ai', dir: 'workers/ai', binding: 'AI_SERVICE' }),
+  Object.freeze({ name: 'styrigx-ai', dir: 'space/workers/ai', binding: 'AI_SERVICE' }),
 ]);
 
 /**
@@ -277,9 +277,9 @@ export function checkNoRoutes(list) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const routes = readRoutes(readFileSync(path.join(REPO, 'workers/janus/wrangler.toml'), 'utf8'));
-  const accountRoutes = readRoutes(readFileSync(path.join(REPO, 'workers/account/wrangler.toml'), 'utf8'));
-  const gatewayApis = readApiRoutes(readFileSync(path.join(REPO, 'workers/janus/src/router.js'), 'utf8'));
+  const routes = readRoutes(readFileSync(path.join(REPO, 'space/workers/janus/wrangler.toml'), 'utf8'));
+  const accountRoutes = readRoutes(readFileSync(path.join(REPO, 'space/workers/account/wrangler.toml'), 'utf8'));
+  const gatewayApis = readApiRoutes(readFileSync(path.join(REPO, 'space/workers/janus/src/router.js'), 'utf8'));
   const cores = CORE_WORKERS.map((c) => ({ ...c, routes: readRoutes(readFileSync(path.join(REPO, c.dir, 'wrangler.toml'), 'utf8')) }));
   let all;
   try {
@@ -304,7 +304,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   }
   /* v6 P4 起网关自己的接口只剩 5 个（ai / find / geo / space-audit / status）：不再按「至少 10 条」判，改成源码读到的条数 = 运行时 API_ROUTES 的条数 */
   if (!gatewayApis.length || gatewayApis.length !== API_ROUTES.size) {
-    console.error('check-worker-routes.mjs: 没读到网关路由表（workers/janus/src/router.js）：读到 ' + gatewayApis.length + ' 条，API_ROUTES 有 ' + API_ROUTES.size + ' 条');
+    console.error('check-worker-routes.mjs: 没读到网关路由表（space/workers/janus/src/router.js）：读到 ' + gatewayApis.length + ' 条，API_ROUTES 有 ' + API_ROUTES.size + ' 条');
     process.exit(1);
   }
   const allPages = pages.concat(subPages);

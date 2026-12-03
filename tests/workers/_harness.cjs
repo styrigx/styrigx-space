@@ -5,7 +5,7 @@
  *
  * - derToPem(der, label)：DER → PEM（64 列折行，结尾带换行；Web Crypto importKey / 网关 pemToDer 都认）
  * - makeKV(seed?, opts?)：内存 KV，实现 handler 用到的 get / put / delete / list 子集，外加测试用的观测与故障注入
- * - makeAuthD1(opts?)：站点核心 D1（D1_JANUS；正式库 styrigx-janus）的 node:sqlite 替身，表结构就是 workers/janus/migrations/*.sql
+ * - makeAuthD1(opts?)：站点核心 D1（D1_JANUS；正式库 styrigx-janus）的 node:sqlite 替身，表结构就是 space/workers/janus/migrations/*.sql
  */
 'use strict';
 
@@ -90,7 +90,7 @@ function makeKV(seed, opts) {
   return kv;
 }
 
-const AUTH_MIGRATIONS = path.join(__dirname, '..', '..', 'workers/janus/migrations');
+const AUTH_MIGRATIONS = path.join(__dirname, '..', '..', 'space/workers/janus/migrations');
 
 /**
  * 网关 D1 替身（D1_JANUS / D1_ACCOUNT_AUTH / D1_ROOT_AUTH 同一个库）：node:sqlite 内存库，

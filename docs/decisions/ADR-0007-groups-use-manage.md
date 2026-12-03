@@ -23,7 +23,7 @@
 
 批量 / 结构删除（album.del、artist.merge / del、删整个专题、导入导出）仍只属 root；root 不进任何组。
 
-### 2.2 组表（`workers/account/src/access/groups.js`）
+### 2.2 组表（`space/workers/account/src/access/groups.js`）
 
 ```js
 SPECIAL_GROUPS = ['wheel', 'sudoers']
@@ -49,7 +49,7 @@ STYRIGX_DEFAULT_GROUPS = GROUPS
 
 ### 2.6 一个公用入口、一个公用过滤
 
-- `workers/atlas/src/common/visibility.js` 的 `visibility(context)`：产品取 context 里命中路由行（atlas 自己的路由表行也写 `product`）的 product，分别问 action `private`、`manage` 两档，返回 `{ showPrivate, canManage }`；奇趣、日刻、音乐都用它，两份 `readAccess` 删除。
+- `space/workers/atlas/src/common/visibility.js` 的 `visibility(context)`：产品取 context 里命中路由行（atlas 自己的路由表行也写 `product`）的 product，分别问 action `private`、`manage` 两档，返回 `{ showPrivate, canManage }`；奇趣、日刻、音乐都用它，两份 `readAccess` 删除。
 - 列表用 `filterPrivate()`（约定列 `private` 0/1；没有这一列 = 整表公开；日刻句子的 `visibility` 列用自定的判断，不改列）；附件（照片、图标）用 `privateNotFound()`：看不到 = 404，同不存在。
 - 接口回给前端的字段 `canWrite` 改名 **`canManage`**，不留别名；前端只改字段名，界面不动。
 

@@ -1,4 +1,4 @@
-// 书库接口（workers/atlas/src/book，公开地址 /book/api/*；设计稿 space-tasks「2026-11-28 书库并入 space 设计稿-v1.0」）：
+// 书库接口（space/workers/atlas/src/book，公开地址 /book/api/*；设计稿 space-tasks「2026-11-28 书库并入 space 设计稿-v1.0」）：
 // - 路由表与 src/book/api 接口文件一一对应；访问表快照（product 都是 book）；每一行在账号 Worker 路由表里都有
 // - 权限两档：/private/* = book-use（访客 401、别的组 403、book-use / book-manage / 站长 / root 放行）；/admin/* = book-manage（book-use 403）
 // - 私密 404：访客 / 没有 book-use 的拿不到私密书；私密书的文件、封面、书单封面 404，和不存在的回答一样
@@ -14,7 +14,7 @@ import { SRC, REPO, bookEnv, call, seedBook, UUID } from './_book-env.mjs';
 
 const BR = await import(SRC + '/book/routes.js');
 const BA = await import(SRC + '/book/app.js');
-const RA = await import(REPO + '/workers/account/src/access/route-access.js');
+const RA = await import(REPO + '/space/workers/account/src/access/route-access.js');
 
 /** src/book/api 下的接口文件 → /api/<路径>（下划线开头不是接口） */
 function apiFiles(dir = SRC + '/book/api', base = '/api') {

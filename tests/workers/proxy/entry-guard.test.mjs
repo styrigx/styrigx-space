@@ -5,7 +5,7 @@
 import '../account/_cf-workers.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-const { default: app } = await import('../../../workers/proxy/src/handler.js'); /* 动态导入：先装好 cloudflare:workers 替身 */
+const { default: app } = await import('../../../space/workers/proxy/src/handler.js'); /* 动态导入：先装好 cloudflare:workers 替身 */
 
 test('proxy：handler 抛错 → 500 JSON，不带栈', async () => {
   const err = console.error; const seen = [];

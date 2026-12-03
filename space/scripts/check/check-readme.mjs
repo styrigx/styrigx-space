@@ -7,7 +7,7 @@
  *  3. 小节：`## ` 标题名与顺序和第 7 节模板一致；Worker 有 migrations/ 时 `## 数据与迁移` 下有 `### 现状表`。
  *  4. 历史词组（第 8 节）不出现在 README 里。账本（docs/decisions/、各 migrations/、docs/archive/ 的归档件）不扫；migrations/README.md 是固定三句，也不扫。
  *  5. 项目介绍（根 README.md / README.en.md，第 4–5 节）不套模板，只核三个硬事实（checkIntro）：
- *     产品清单 = space/web/content/ 下的子站目录，每个 `/<站>/` 都写到；Worker 数 = workers/ 下的目录数；
+ *     产品清单 = space/web/content/ 下的子站目录，每个 `/<站>/` 都写到；Worker 数 = space/workers/ 下的目录数；
  *     docs/decisions/ 的每个 ADR 编号都写到。
  *
  * 用法：node space/scripts/check/check-readme.mjs [--root <仓库根>]
@@ -30,7 +30,7 @@ export const TEMPLATES = Object.freeze({
 });
 
 /** `.github/` 不在内：GitHub 主页按 .github/ > 根目录 > docs/ 取 README，放了会顶掉项目介绍（docs-discipline.md 第 5 节） */
-const ROOT_DIRS = ['docs', 'space', 'tests', 'workers'];
+const ROOT_DIRS = ['docs', 'space', 'tests', 'space/workers'];
 
 /** 项目介绍：两份文件 → 技术栈里写 Worker 数的句式 */
 export const INTRO_FILES = Object.freeze({
@@ -48,13 +48,13 @@ export function requiredReadmes(root) {
   for (const d of ROOT_DIRS) m.set(d + '/README.md', 'root');
   m.set('.github/actions/README.md', 'actions');
   m.set('docs/archive/README.md', 'archive');
-  const wdir = join(root, 'workers');
+  const wdir = join(root, 'space/workers');
   if (existsSync(wdir)) {
     for (const n of readdirSync(wdir).sort()) {
       const p = join(wdir, n);
       if (!statSync(p).isDirectory()) continue;
-      m.set('workers/' + n + '/README.md', 'worker');
-      if (existsSync(join(p, 'migrations'))) m.set('workers/' + n + '/migrations/README.md', 'migrations');
+      m.set('space/workers/' + n + '/README.md', 'worker');
+      if (existsSync(join(p, 'migrations'))) m.set('space/workers/' + n + '/migrations/README.md', 'migrations');
     }
   }
   return m;
@@ -107,7 +107,7 @@ export function checkReadme(text, type, o = {}) {
 export function introFacts(root) {
   const dirs = (d) => (existsSync(d) ? readdirSync(d).filter((n) => statSync(join(d, n)).isDirectory()).sort() : []);
   const subsites = dirs(join(root, 'space/web/content')).filter((n) => !NOT_SUBSITES.has(n));
-  const workers = dirs(join(root, 'workers')).length;
+  const workers = dirs(join(root, 'space/workers')).length;
   const ddir = join(root, 'docs/decisions');
   const adrs = existsSync(ddir) ? readdirSync(ddir).map((n) => (/^(ADR-\d{4})-/.exec(n) || [])[1]).filter(Boolean).sort() : [];
   return { subsites, workers, adrs };

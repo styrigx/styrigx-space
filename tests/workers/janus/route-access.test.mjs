@@ -1,5 +1,5 @@
 /**
- * v5 S3 网关分层（workers/janus/src/gate.js 访问表 ROUTE_ACCESS）：整站页面公开，只有三处上锁。
+ * v5 S3 网关分层（space/workers/janus/src/gate.js 访问表 ROUTE_ACCESS）：整站页面公开，只有三处上锁。
  * - 快照：访问表整张写在这里，改表必须改这条测试（评审里一眼看得见谁被放开了）
  * - 规则：页面 / 静态文件一律 public；/api/* 和 /<站>/api/* 只有表里逐条的「方法 + 路径」public，其余 entry（fail closed）
  * - 精确匹配：多一段 /x、换方法、编码 / 大小写绕法都不算 public
@@ -15,10 +15,10 @@ import { v6Space } from '../_v6admit.mjs';
 import { makeAuthD1 } from '../_harness.mjs';
 
 const REPO = new URL('../../../', import.meta.url).pathname;
-const worker = (await import(REPO + 'workers/janus/src/handler.js')).default;
-const { ROUTE_ACCESS, ACCESS, accessOf, isApiPath } = await import(REPO + 'workers/janus/src/gate.js');
-const { API_ROUTES, FORWARDING } = await import(REPO + 'workers/janus/src/router.js');
-const { PUBLIC_API: ACCOUNT_PUBLIC_API } = await import(REPO + 'workers/account/src/gate.js');
+const worker = (await import(REPO + 'space/workers/janus/src/handler.js')).default;
+const { ROUTE_ACCESS, ACCESS, accessOf, isApiPath } = await import(REPO + 'space/workers/janus/src/gate.js');
+const { API_ROUTES, FORWARDING } = await import(REPO + 'space/workers/janus/src/router.js');
+const { PUBLIC_API: ACCOUNT_PUBLIC_API } = await import(REPO + 'space/workers/account/src/gate.js');
 
 const CTX = { waitUntil() {} };
 
@@ -151,7 +151,7 @@ test('坏 / 过期的 v6 令牌：和没会话一样 401，页面照常 200（�
 });
 
 test('源码里没有旧的门：没有 302 到锁屏、没有瘦身、没有路径白名单', () => {
-  const src = readFileSync(REPO + 'workers/janus/src/gate.js', 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+  const src = readFileSync(REPO + 'space/workers/janus/src/gate.js', 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
   for (const old of ['lockRedirect', 'SGX-DESKTOP', 'API_WHITELIST', 'isWhitelisted', 'GATED_DATA', 'RSS_FEED_RE', 'LOCK_RESET_PATHS', 'PUBLIC_PAGE_PATHS', 'X-Robots-Tag', "'lock-reset'", '?lock=1']) {
     assert.ok(!src.includes(old), old);
   }

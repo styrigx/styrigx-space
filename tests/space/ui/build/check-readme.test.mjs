@@ -37,24 +37,24 @@ test('历史词组按词组匹配：「原来」报，「原则」「原因」�
 
 test('run：缺 README、多余 README、不达标都报；全部达标时为空', () => {
   const root = mkdtempSync(join(tmpdir(), 'readme-'));
-  for (const d of ['.github/actions', 'docs/archive', 'space', 'tests', 'workers/a/migrations', 'space/extra']) mkdirSync(join(root, d), { recursive: true });
+  for (const d of ['.github/actions', 'docs/archive', 'space', 'tests', 'space/workers/a/migrations', 'space/extra']) mkdirSync(join(root, d), { recursive: true });
   const INTRO_ZH = 'Cloudflare Workers（1 个）\n';
   const INTRO_EN = 'Cloudflare Workers (1)\n';
   const ARCHIVE_OK = HEAD('docs/archive/') + '\n## 职责\n## 命名与文件头\n## 索引\n';
-  for (const d of ['.github/actions', 'docs', 'space', 'tests', 'workers']) writeFileSync(join(root, d, 'README.md'), ROOT_OK);
+  for (const d of ['.github/actions', 'docs', 'space', 'tests', 'space/workers']) writeFileSync(join(root, d, 'README.md'), ROOT_OK);
   writeFileSync(join(root, 'docs/archive/README.md'), ARCHIVE_OK);
-  writeFileSync(join(root, 'workers/a/README.md'), WORKER_OK);
-  writeFileSync(join(root, 'workers/a/migrations/README.md'), MIG_OK);
+  writeFileSync(join(root, 'space/workers/a/README.md'), WORKER_OK);
+  writeFileSync(join(root, 'space/workers/a/migrations/README.md'), MIG_OK);
   writeFileSync(join(root, 'README.md'), INTRO_ZH);
   writeFileSync(join(root, 'README.en.md'), INTRO_EN);
   assert.deepEqual(run(root), []);
   writeFileSync(join(root, 'space/extra/README.md'), ROOT_OK);
-  writeFileSync(join(root, 'workers/a/README.md'), WORKER_OK.replace('### 现状表\n', ''));
-  rmSync(join(root, 'workers/a/migrations/README.md'));
+  writeFileSync(join(root, 'space/workers/a/README.md'), WORKER_OK.replace('### 现状表\n', ''));
+  rmSync(join(root, 'space/workers/a/migrations/README.md'));
   const p = run(root);
   assert.ok(p.some((x) => x.startsWith('space/extra/README.md') && x.includes('不该有')));
-  assert.ok(p.some((x) => x.startsWith('workers/a/README.md') && x.includes('现状表')));
-  assert.ok(p.some((x) => x.startsWith('workers/a/migrations/README.md') && x.includes('缺')));
+  assert.ok(p.some((x) => x.startsWith('space/workers/a/README.md') && x.includes('现状表')));
+  assert.ok(p.some((x) => x.startsWith('space/workers/a/migrations/README.md') && x.includes('缺')));
   assert.equal(p.length, 3, p.join('\n'));
   writeFileSync(join(root, '.github/README.md'), ROOT_OK);
   assert.ok(run(root).some((x) => x.startsWith('.github/README.md') && x.includes('仓库主页')), '.github/README.md 会抢仓库主页，必须报');
@@ -73,8 +73,8 @@ test('项目介绍：三个硬事实齐了才过', () => {
 
 test('项目介绍：硬事实按仓库现状取（子站目录去掉 tags、zh）', () => {
   const root = mkdtempSync(join(tmpdir(), 'intro-'));
-  for (const d of ['space/web/content/blog', 'space/web/content/tags', 'space/web/content/zh', 'workers/a', 'workers/b', 'docs/decisions']) mkdirSync(join(root, d), { recursive: true });
-  writeFileSync(join(root, 'workers/README.md'), '');
+  for (const d of ['space/web/content/blog', 'space/web/content/tags', 'space/web/content/zh', 'space/workers/a', 'space/workers/b', 'docs/decisions']) mkdirSync(join(root, d), { recursive: true });
+  writeFileSync(join(root, 'space/workers/README.md'), '');
   writeFileSync(join(root, 'docs/decisions/ADR-0001-x.md'), '');
   assert.deepEqual(introFacts(root), { subsites: ['blog'], workers: 2, adrs: ['ADR-0001'] });
   rmSync(root, { recursive: true, force: true });

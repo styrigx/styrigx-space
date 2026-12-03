@@ -1,7 +1,7 @@
 /**
  * 账号云同步 /api/prefs（2026-10-22）：v6 会话 + 路由档 user（v6 P4，定稿 v5.3 §十三 起旧进站会话 + 账号会话 + 作用域 prefs.sync 删除）；逐项新的赢。
  *
- * 2026-10-24 搬到账号 Worker styrigx-account（workers/account）；v6 会话夹具见 _auth.mjs。
+ * 2026-10-24 搬到账号 Worker styrigx-account（space/workers/account）；v6 会话夹具见 _auth.mjs。
  *
  * 2026-10-28 存储从 KV 搬到 D1（styrigx-account 的 settings_sync；命名 v2 起绑定只叫 D1_ACCOUNT）：
  * 逐项新的赢在 SQL 里原子完成（旧 t 写不进、并发写不丢）、运行时不碰任何 KV、表不存在时自愈。
@@ -14,7 +14,7 @@ import assert from 'node:assert/strict';
 import { makeKV, forbiddenKV } from '../_harness.mjs';
 import { makeAccountD1, splitD1 } from './_d1.mjs';
 
-const PREFS = '../../../workers/account/src/http/prefs.js';
+const PREFS = '../../../space/workers/account/src/http/prefs.js';
 
 /** 同一份 kv（一次测试）对应同一个账号库替身（seedV6：styrigx uid 1000 + alice uid 1001 的 v6 会话） */
 const accountD1ByKv = new WeakMap();

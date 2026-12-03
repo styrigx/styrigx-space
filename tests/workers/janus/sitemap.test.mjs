@@ -19,7 +19,7 @@ test('public-pages.yaml 只列首页两种语言（其余主站页 noindex）', 
 });
 
 test('网关不再有公开页清单：gate.js 不导出 PUBLIC_PAGE_PATHS / isPublicPage', async () => {
-  const gate = await import('../../../workers/janus/src/gate.js');
+  const gate = await import('../../../space/workers/janus/src/gate.js');
   assert.equal(gate.PUBLIC_PAGE_PATHS, undefined);
   assert.equal(gate.isPublicPage, undefined);
 });

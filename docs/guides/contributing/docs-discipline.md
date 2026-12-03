@@ -46,13 +46,13 @@
 | 账本 | 只追加、不改写的记录 | `docs/decisions/`、各 `migrations/`、`docs/archive/` |
 | 项目介绍 | 仓库门面：网站是什么、有哪些站、怎么跑起来 | 仓库根 `README.md` / `README.en.md` |
 
-一个事实只写在一处，别处只链接：Worker 的绑定、表、路由只在该 Worker 的 README；Core 模块骨架只在 `workers/README.md`、UI 骨架只在 `space/README.md`；系统分层与术语只在 `docs/architecture/overview.md`；目录划分只在上一级 README。
+一个事实只写在一处，别处只链接：Worker 的绑定、表、路由只在该 Worker 的 README；Core 模块骨架只在 `space/workers/README.md`、UI 骨架只在 `space/README.md`；系统分层与术语只在 `docs/architecture/overview.md`；目录划分只在上一级 README。
 
 ## 5. 哪些目录有 README
 
 - 仓库根：`README.md` / `README.en.md`（项目介绍）：不套第 6–7 节的头部与模板，对账义务与其他 README 相同——产品、身份、Worker、文档表随现状改；中英两份同步改。
-- 根级目录：`docs/`、`space/`、`tests/`、`workers/`。`.github/` 不放 README：GitHub 仓库主页按 `.github/` > 仓库根 > `docs/` 的优先级取 README，放了会顶掉根目录的项目介绍（#540；space-tasks「2026-11-30 兼容与文档纪律设计稿」第十一节）。CI 与部署的说明在 `docs/guides/operations/deploy.md`。
-- 单元目录：`workers/<名字>/`、每个 `migrations/`、`docs/archive/`、`.github/actions/`。
+- 根级目录：`docs/`、`space/`、`tests/`、`space/workers/`。`.github/` 不放 README：GitHub 仓库主页按 `.github/` > 仓库根 > `docs/` 的优先级取 README，放了会顶掉根目录的项目介绍（#540；space-tasks「2026-11-30 兼容与文档纪律设计稿」第十一节）。CI 与部署的说明在 `docs/guides/operations/deploy.md`。
+- 单元目录：`space/workers/<名字>/`、每个 `migrations/`、`docs/archive/`、`.github/actions/`。
 - 其他目录不放 README，说明写进上一级 README 的「目录结构」表。新增类别改本节。
 
 ## 6. 统一头部
@@ -88,13 +88,13 @@
 
 ## 9. 检查
 
-`node space/scripts/check/check-readme.mjs`（CI quality）核：第 5 节的 README 都在、别处没有（`.github/README.md` 单独报原因）；第 6 节头部三项；第 7 节小节名与顺序；第 8 节历史词组（账本不扫）。项目介绍两份只核三个硬事实：`space/web/content/` 下每个子站的 `/<站>/` 都写到；技术栈里的 Worker 数等于 `workers/` 下的目录数；`docs/decisions/` 的每个 ADR 编号都写到。
+`node space/scripts/check/check-readme.mjs`（CI quality）核：第 5 节的 README 都在、别处没有（`.github/README.md` 单独报原因）；第 6 节头部三项；第 7 节小节名与顺序；第 8 节历史词组（账本不扫）。项目介绍两份只核三个硬事实：`space/web/content/` 下每个子站的 `/<站>/` 都写到；技术栈里的 Worker 数等于 `space/workers/` 下的目录数；`docs/decisions/` 的每个 ADR 编号都写到。
 
 没有豁免：新增或改动的 README 一次达标。
 
 ## 10. toml 与代码对照
 
-`node space/scripts/check/check-toml-reads.mjs`（CI quality）核每份 `wrangler.toml`（`workers/*/` 与 `space/web/`）：
+`node space/scripts/check/check-toml-reads.mjs`（CI quality）核每份 `wrangler.toml`（`space/workers/*/` 与 `space/web/`）：
 
 - 声明的每个变量与绑定（`[vars]`、各类 `binding`、`[[send_email]]` / `[[ratelimits]]` 的 `name`，含 `[env.*]` 下的）在对应代码里有读点：`env.NAME`、`env['NAME']`、从 `env` 解构，或名字写成字符串常量再经 `env[常量]` 取。
 - 代码读的 `env.NAME`（全大写）在 toml 里有声明。`space/web/wrangler.toml` 只给 passkey-e2e 预览用，只查上一条。

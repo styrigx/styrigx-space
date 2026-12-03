@@ -11,7 +11,7 @@
  *
  * 模拟的东西：
  * - 网关 + 账号 Worker：组合入口 tests/space/e2e/helpers/preview-worker.js（和 CI 打成预览 _worker.js 的是同一个文件：网关
- *   workers/janus/src/handler.js + 账号 workers/account/src/rpc/ 的 AccountService / AccountVerifier 实现，
+ *   space/workers/janus/src/handler.js + 账号 space/workers/account/src/rpc/ 的 AccountService / AccountVerifier 实现，
  *   网关的服务绑定 ACCOUNT / ACCOUNT_VERIFIER 换成进程内适配器），SGX_ENV=preview，env.ASSETS 读 space/web/public（先 hugo 构建生产版）。
  *   cloudflare:workers 用 tests/workers/account/_cf-workers.mjs 的替身。
  * - KV：网关不再绑定 KV（2026-10-27 起认证状态全在 D1）。内存 KV 只留给 Cloudflare KV REST（一次性导入脚本 migrate-kv-to-d1.mjs
@@ -20,7 +20,7 @@
  *   appKV（现在没人用）生效，保留是为了和以前的运行方式一致（staleReads 应为 0）。D1 强一致，不模拟旧值。
  * - D1：node:sqlite 内存库（预览测试库 styrigx-test-preview 的替身，只建网关的表），实现网关用到的 prepare().bind().run() / first() / all()
  *   和 batch()（一个事务，任何一条失败整批回滚，同 D1）。D1_JANUS（进站 + 分享链接）、D1_ACCOUNT（账号）绑同一个库（同预览 wrangler.toml）。
- *   启动时按文件名顺序先跑 workers/janus/migrations/*.sql，再跑 workers/account/migrations/*.sql（同 CI 的「Apply D1 migrations to preview」）；
+ *   启动时按文件名顺序先跑 space/workers/janus/migrations/*.sql，再跑 space/workers/account/migrations/*.sql（同 CI 的「Apply D1 migrations to preview」）；
  *   --no-migrations 不跑，模拟正式网关（部署 job 不跑迁移，表由 d1-state.js 遇到 no such table 时自建）。
  *   /__kv/stats 的 d1 一栏按语句类型（select / insert / update / delete / other）记数。
  * - Cloudflare KV REST：/client/v4/accounts/<a>/storage/kv/namespaces/<id>/values/<key>（GET/PUT/DELETE）、/keys（列表，
@@ -148,8 +148,8 @@ const appKV = {
 /* ---------- D1（node:sqlite） ---------- */
 const { DatabaseSync } = require('node:sqlite');
 const db = new DatabaseSync(':memory:');
-/* 同 CI「Apply D1 migrations to preview」的顺序：站点核心（space/web/wrangler.toml：D1_JANUS）→ 账号（workers/account/wrangler.toml [env.preview]） */
-const MIGRATIONS = [path.join(REPO, 'workers/janus/migrations'), path.join(REPO, 'workers/account/migrations')];
+/* 同 CI「Apply D1 migrations to preview」的顺序：站点核心（space/web/wrangler.toml：D1_JANUS）→ 账号（space/workers/account/wrangler.toml [env.preview]） */
+const MIGRATIONS = [path.join(REPO, 'space/workers/janus/migrations'), path.join(REPO, 'space/workers/account/migrations')];
 function applyMigrations() {
   for (const dir of MIGRATIONS) {
     for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.sql')).sort()) db.exec(fs.readFileSync(path.join(dir, f), 'utf8'));

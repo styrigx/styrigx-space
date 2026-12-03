@@ -9,7 +9,7 @@
  */
 import { makeAccountD1 } from './_d1.mjs';
 
-const SRC = '../../../workers/account/src/';
+const SRC = '../../../space/workers/account/src/';
 export const groups = await import(SRC + 'access/groups.js');
 export const idSession = await import(SRC + 'identity/session.js');
 export const users = await import(SRC + 'users/users.js');

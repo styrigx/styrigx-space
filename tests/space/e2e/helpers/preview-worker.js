@@ -4,8 +4,8 @@
  * 正式环境是两个 Worker：网关 styrigx-janus 经服务绑定 ACCOUNT（AccountService）/ ACCOUNT_VERIFIER（AccountVerifier）
  * 调账号 Worker styrigx-account。预览只有一个 Pages 项目（测试空间 Styrigx-Test 的 styrigx-space-test，passkey-e2e.styrigx-space-test.pages.dev），它的 _worker.js 只能是一个脚本，
  * 所以这里把两边仓库里的真实代码装进同一个脚本：
- * - 网关那一半 = workers/janus/src/handler.js 的 default.fetch（剥头、门、转发表、锁屏接口全是正式代码）；
- * - 账号那一半 = workers/account/src/rpc/account-service.js 的 serviceFetch（AccountService.fetch 的实现）和 rpc/account-verifier.js 的
+ * - 网关那一半 = space/workers/janus/src/handler.js 的 default.fetch（剥头、门、转发表、锁屏接口全是正式代码）；
+ * - 账号那一半 = space/workers/account/src/rpc/account-service.js 的 serviceFetch（AccountService.fetch 的实现）和 rpc/account-verifier.js 的
  *   checkAdmit / checkAuditRoot（AccountVerifier.admit / auditRoot 的实现；v6 P4 起 authorize 删除），包成和服务绑定同形状的进程内适配器，
  *   挂到网关 env 的 ACCOUNT / ACCOUNT_VERIFIER 上。
  *
@@ -20,11 +20,11 @@
  * 打包：deploy.yml「Bundle preview _worker.js」用 wrangler deploy --dry-run 打这个文件；本地模拟器 preview-emulator.cjs 直接 import。
  * cloudflare:workers 由 rpc/*.js 引入（WorkerEntrypoint，这里不用）；node 里由 tests/workers/account/_cf-workers.mjs 提供替身。
  */
-import gateway from '../../../../workers/janus/src/handler.js';
-import { serviceFetch } from '../../../../workers/account/src/rpc/account-service.js';
-import { checkAdmit, checkAuditRoot, checkAuditList, checkSudoAdmit } from '../../../../workers/account/src/rpc/account-verifier.js';
+import gateway from '../../../../space/workers/janus/src/handler.js';
+import { serviceFetch } from '../../../../space/workers/account/src/rpc/account-service.js';
+import { checkAdmit, checkAuditRoot, checkAuditList, checkSudoAdmit } from '../../../../space/workers/account/src/rpc/account-verifier.js';
 
-/** 账号那一半能看到的 env 键（同 workers/account/wrangler.toml 的绑定 / 变量；预览不绑账号资料库，有就带上） */
+/** 账号那一半能看到的 env 键（同 space/workers/account/wrangler.toml 的绑定 / 变量；预览不绑账号资料库，有就带上） */
 export const ACCOUNT_ENV_KEYS = Object.freeze([
   'SGX_ENV', 'SGX_SITE', 'SGX_RP_ID', 'SGX_ORIGIN',
   'SGX_ACCOUNT_PASSWORD_PEPPER',

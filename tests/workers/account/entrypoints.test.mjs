@@ -1,5 +1,5 @@
 /**
- * 账号 Worker 命名入口（workers/account/src/rpc/account-service.js、rpc/account-verifier.js、gate.js；部署入口 index.js）。
+ * 账号 Worker 命名入口（space/workers/account/src/rpc/account-service.js、rpc/account-verifier.js、gate.js；部署入口 index.js）。
  * v6 P4（定稿 v5.2 §十三）起只认 v6 会话（sgx-session）：旧进站身份头（X-Styrigx-Space-*）、旧账号会话（sgx-account-session）、
  * AccountVerifier.authorize（作用域结论）与 /api/account 状态、session / reauth / reset / keys 四个入口全部删除，对应用例一并删除。
  * - index.js：默认导出 = handler.js 的 default（一律 404），另导出 AccountService / AccountVerifier / AccountJanitor / AccountAlert
@@ -12,7 +12,7 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeAccountD1 } from './_d1.mjs';
 
-const SRC = '../../../workers/account/src/';
+const SRC = '../../../space/workers/account/src/';
 const { WorkerEntrypoint } = await import('cloudflare:workers');
 const app = await import(SRC + 'handler.js');
 const router = await import(SRC + 'router.js');

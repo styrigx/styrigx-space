@@ -4,12 +4,12 @@
  * - 浏览器经本地 HTTP 代理（CONNECT）访问真实域名 https://styrigx.com（含子站 /blog/ /curio/ /daymark/，合并 PR3；旧图志域名的 301 已于 P4-3 PR-1 删除，不再接）；
  *   代理把 TLS 接到本机 HTTPS 服务（临时自签证书，
  *   Chromium 用 --ignore-certificate-errors-spki-list 信任它，页面是正常安全上下文，WebAuthn 可用）。
- * - 路由按 workers/janus/wrangler.toml、workers/account/wrangler.toml 的 [[routes]]，用 space/scripts/lib/cf-routes.mjs
+ * - 路由按 space/workers/janus/wrangler.toml、space/workers/account/wrangler.toml 的 [[routes]]，用 space/scripts/lib/cf-routes.mjs
  *   （线上实测的匹配规则：不带 * 的规则遇到查询串不命中；多条命中取最具体的）决定这次请求走站点核心 Worker 还是直达 Pages。
  *   账号 Worker 账号拆分 PR3 起没有路由（读到有就照样挂上，测试会因此红），只经网关的服务绑定 ACCOUNT / ACCOUNT_VERIFIER 进来。
  *   这样「路由表漏了某种 URL」在本地也能复现，不再被 http-server + page.route 的 mock 掩盖。
- * - 网关 = 仓库里真实的 workers/janus/src/handler.js，env 只给正式网关绑的东西（D1_JANUS、站点变量；v6 P4 起没有任何 SGX_SPACE_* 钥匙）；
- *   服务绑定 ACCOUNT / ACCOUNT_VERIFIER 接账号 Worker 命名入口的实现（workers/account/src/rpc/account-service.js serviceFetch /
+ * - 网关 = 仓库里真实的 space/workers/janus/src/handler.js，env 只给正式网关绑的东西（D1_JANUS、站点变量；v6 P4 起没有任何 SGX_SPACE_* 钥匙）；
+ *   服务绑定 ACCOUNT / ACCOUNT_VERIFIER 接账号 Worker 命名入口的实现（space/workers/account/src/rpc/account-service.js serviceFetch /
  *   rpc/account-verifier.js checkAdmit / checkAuditRoot，AccountService / AccountVerifier 里跑的同一份代码）。
  *   账号 Worker 自己的账号密码 pepper 和库（tests/workers/account/_d1.mjs：account_* 表 + 云同步），
  *   头像 KV_PROFILE 用内存 KV。转发到账号的每一跳在 log 里另记一条 'account'。
@@ -34,8 +34,8 @@ const { makeKV, makeAuthD1 } = require('../../../workers/_harness.cjs');
 const REPO = process.env.SGX_EDGE_REPO || path.join(__dirname, '..', '..', '..', '..');
 const PROXY_PORT = Number(process.env.SGX_EDGE_PROXY_PORT || 8941);
 const HOSTS = ['styrigx.com'];
-/* 别的 Worker 的路由：奇趣、日刻的接口 Worker styrigx-atlas（workers/atlas/wrangler.toml；测试台里一律 404，只为让路由按线上取最具体的） */
-const OTHER_WORKER_TOMLS = ['workers/atlas/wrangler.toml'];
+/* 别的 Worker 的路由：奇趣、日刻的接口 Worker styrigx-atlas（space/workers/atlas/wrangler.toml；测试台里一律 404，只为让路由按线上取最具体的） */
+const OTHER_WORKER_TOMLS = ['space/workers/atlas/wrangler.toml'];
 
 /* ---------- 证书（模块加载时同步生成，spec 的 test.use 要用 SPKI） ---------- */
 const CERT_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'sgx-edge-'));
@@ -133,16 +133,16 @@ function pagesFor(req) {
  */
 async function startEdge() {
   const { readRoutes, pickRoute } = await dynImport(pathToFileURL(path.join(__dirname, '..', '..', '..', '..', 'space/scripts/lib/cf-routes.mjs')).href);
-  const routes = readRoutes(fs.readFileSync(path.join(REPO, 'workers/janus/wrangler.toml'), 'utf8'));
-  const accountRoutes = readRoutes(fs.readFileSync(path.join(REPO, 'workers/account/wrangler.toml'), 'utf8'));
+  const routes = readRoutes(fs.readFileSync(path.join(REPO, 'space/workers/janus/wrangler.toml'), 'utf8'));
+  const accountRoutes = readRoutes(fs.readFileSync(path.join(REPO, 'space/workers/account/wrangler.toml'), 'utf8'));
   const allRoutes = routes.concat(accountRoutes);
   const OTHER_WORKER_ROUTES = OTHER_WORKER_TOMLS.flatMap((f) => readRoutes(fs.readFileSync(path.join(REPO, f), 'utf8')));
-  const gateway = (await mod('workers/janus/src/handler.js')).default;
+  const gateway = (await mod('space/workers/janus/src/handler.js')).default;
   await mod('tests/workers/account/_cf-workers.mjs'); /* cloudflare:workers 替身，要在 import rpc/*.js 之前 */
-  const accountEntry = { ...(await mod('workers/account/src/rpc/account-service.js')), ...(await mod('workers/account/src/rpc/account-verifier.js')) };
-  const account = (await mod('workers/account/src/handler.js')).default; /* 默认 fetch：一律 404（只在 toml 里还有路由时用到） */
-  const { sessionIdOf } = await mod('workers/account/src/identity/session.js');
-  const { STYRIGX_DEFAULT_GROUPS } = await mod('workers/account/src/access/groups.js');
+  const accountEntry = { ...(await mod('space/workers/account/src/rpc/account-service.js')), ...(await mod('space/workers/account/src/rpc/account-verifier.js')) };
+  const account = (await mod('space/workers/account/src/handler.js')).default; /* 默认 fetch：一律 404（只在 toml 里还有路由时用到） */
+  const { sessionIdOf } = await mod('space/workers/account/src/identity/session.js');
+  const { STYRIGX_DEFAULT_GROUPS } = await mod('space/workers/account/src/access/groups.js');
 
   const kv = makeKV();
   const d1 = makeAuthD1(); /* 网关 D1（D1_JANUS） */
@@ -151,7 +151,7 @@ async function startEdge() {
   /* 账号 Worker：自己的密码 pepper 和库（styrigx-account：一个绑定 D1_ACCOUNT），不绑任何网关的东西 */
   const accountKv = makeKV();
   const { makeAccountD1 } = await mod('tests/workers/account/_d1.mjs');
-  const accountD1 = makeAccountD1(); /* 跑 workers/account/migrations/*.sql：account_* 表 + 设置同步 settings_sync */
+  const accountD1 = makeAccountD1(); /* 跑 space/workers/account/migrations/*.sql：account_* 表 + 设置同步 settings_sync */
   const accountEnv = {
     SGX_ENV: 'production', SGX_ORIGIN: 'https://styrigx.com', SGX_RP_ID: 'styrigx.com',
     D1_ACCOUNT: accountD1, KV_PROFILE: accountKv,

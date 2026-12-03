@@ -2,8 +2,8 @@
  * Lighthouse CI 用的接口假数据（只给 tests/config/lhci-server.mjs，不进生产构建）。
  * 静态测试构建里没有 Worker，音乐 / 游戏页取接口会 404 进控制台（errors-in-console）；这里按线上接口的字段形状给几条数据。
  * 形状对齐：
- *   music()  = GET /music/api/music（workers/atlas/src/music，2026-11-24 线上：ok / canManage / albums[] / artists[]）
- *   games()  = GET /games/api/games（workers/atlas 游戏接口：ok / showPrivate / canManage / games[]）
+ *   music()  = GET /music/api/music（space/workers/atlas/src/music，2026-11-24 线上：ok / canManage / albums[] / artists[]）
+ *   games()  = GET /games/api/games（space/workers/atlas 游戏接口：ok / showPrivate / canManage / games[]）
  *   状态    = tests/fixtures/status-summary.cjs normal()（/api/status，lhci-server 直接引用）
  * 接口本身对不对靠单测和 e2e 验，不靠 lhci。
  */

@@ -1,4 +1,4 @@
-// 日刻接口（workers/atlas/src/daymark）（2026-11-14 合并进 styrigx-atlas；本文件由 tests/workers/daymark-core/ 迁来，旧迁移 / 种子 / wrangler.toml 的用例随旧目录删除，配置与迁移结构见 core.test.mjs）：
+// 日刻接口（space/workers/atlas/src/daymark）（2026-11-14 合并进 styrigx-atlas；本文件由 tests/workers/daymark-core/ 迁来，旧迁移 / 种子 / wrangler.toml 的用例随旧目录删除，配置与迁移结构见 core.test.mjs）：
 // - 路由表与 src/api 接口文件一一对应
 // - /api/today 公开（CORS 只给 styrigx.com），其余按 v6 路由档问网关（JANUS.admit，每个请求每个 action 最多一次）；网关出错当没有 v6
 // - 鉴权（v6，定稿 v5.3 §十二）：没有身份 401 unauthorized、档不够 403 forbidden（写 = daymark-manage，删整个专题 = root）
@@ -20,7 +20,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { whoAuth } from '../_v6who.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-const W = REPO + '/workers/atlas/src/daymark';
+const W = REPO + '/space/workers/atlas/src/daymark';
 const worker = (await import(W + '/index.js')).default;
 const { API_ROUTES } = await import(W + '/routes.js');
 const Q = await import(W + '/api/_quotes.js');
@@ -199,7 +199,7 @@ test('每个接口请求每个 action 最多问网关一次（守卫问到的 v6
   /* 同一个 context 同一个 action 只问一次；旧结论的接口随应用授权删除（定稿 v5.3 §十二） */
   const A = await import(W + '/api/_auth.js');
   calls.length = 0;
-  const V = await import(REPO + '/workers/atlas/src/common/visibility.js');
+  const V = await import(REPO + '/space/workers/atlas/src/common/visibility.js');
   const RT = await import(W + '/routes.js');
   const ctx = { request: req('/daymark/api/quotes'), env: env('owner'), data: { route: RT.routeOf('GET', '/api/quotes'), ask: A.v6Of } };
   assert.deepEqual(await V.visibility(ctx), { showPrivate: true, canManage: true });

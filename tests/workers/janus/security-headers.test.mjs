@@ -20,9 +20,9 @@ import { genKeyPair, authD1For } from '../_harness.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(__dirname, '../../..');
-const SH = await import(REPO + '/workers/janus/src/lib/security-headers.js');
-const { INLINE_SCRIPT_HASHES } = await import(REPO + '/workers/janus/src/lib/csp-hashes.js');
-const worker = (await import(REPO + '/workers/janus/src/handler.js')).default;
+const SH = await import(REPO + '/space/workers/janus/src/lib/security-headers.js');
+const { INLINE_SCRIPT_HASHES } = await import(REPO + '/space/workers/janus/src/lib/csp-hashes.js');
+const worker = (await import(REPO + '/space/workers/janus/src/handler.js')).default;
 const { parseHeaders, headersFor, matchPattern } = await import(REPO + '/space/scripts/lib/pages-headers.mjs');
 const gen = await import(REPO + '/space/scripts/gen/gen-csp.mjs');
 
@@ -297,7 +297,7 @@ test('网关·/api/*：401、有身份但档不够的 403 forbidden、404 都带
   const r2 = await worker.fetch(new Request('https://styrigx.com/api/space-audit', { headers: { Cookie: tk } }), baseEnv(), CTX);
   assert.equal(r2.status, 403);
   assert.equal((await r2.clone().json()).error, 'forbidden');
-  /* JSON 响应统一由 workers/janus/src/lib/http.js json() 发，默认 private, no-store（以前这一处手写 no-store） */
+  /* JSON 响应统一由 space/workers/janus/src/lib/http.js json() 发，默认 private, no-store（以前这一处手写 no-store） */
   assert.equal(r2.headers.get('Cache-Control'), 'private, no-store');
   assertMainHeaders(r2, '403 forbidden');
   const r3 = await worker.fetch(new Request('https://styrigx.com/api/geo/x'), baseEnv(), CTX);
@@ -556,21 +556,21 @@ test('模板：会执行的内联脚本只在 baseof（6 段：P4-3 PR-4c 加了
 
 test('账号 Worker 自己的 security-headers.js、csp-hashes.js 与 janus 那份值相同（gen-csp 一起生成；分享链接 L2 起并进 janus，没有自己的一份）', async () => {
   const gen = await import(REPO + '/space/scripts/gen/gen-csp.mjs');
-  for (const dir of ['/workers/account/src/lib/']) {
+  for (const dir of ['/space/workers/account/src/lib/']) {
     const other = await import(REPO + dir + 'security-headers.js');
     assert.deepEqual(other.mainSiteHeaderList(), SH.mainSiteHeaderList(), dir);
     const h = await import(REPO + dir + 'csp-hashes.js');
     assert.deepEqual([...h.INLINE_SCRIPT_HASHES], [...INLINE_SCRIPT_HASHES], dir);
-    assert.equal(readFileSync(REPO + dir + 'csp-hashes.js', 'utf8'), readFileSync(REPO + '/workers/janus/src/lib/csp-hashes.js', 'utf8'), dir + ' csp-hashes.js 逐字相同');
+    assert.equal(readFileSync(REPO + dir + 'csp-hashes.js', 'utf8'), readFileSync(REPO + '/space/workers/janus/src/lib/csp-hashes.js', 'utf8'), dir + ' csp-hashes.js 逐字相同');
   }
   assert.deepEqual(gen.HASHES_FILES.map((f) => f.slice(REPO.length)), [
-    '/workers/janus/src/lib/csp-hashes.js',
-    '/workers/account/src/lib/csp-hashes.js',
+    '/space/workers/janus/src/lib/csp-hashes.js',
+    '/space/workers/account/src/lib/csp-hashes.js',
   ]);
 });
 
 test('账号 Worker 的响应安全头与 janus 主站逐项相同（applyMainSiteHeaders 同输入同输出）', async () => {
-  for (const dir of ['/workers/account/src/lib/']) {
+  for (const dir of ['/space/workers/account/src/lib/']) {
     const other = await import(REPO + dir + 'security-headers.js');
     const a = SH.applyMainSiteHeaders(new Response('x', { headers: { 'Content-Type': 'text/html' } }));
     const b = other.applyMainSiteHeaders(new Response('x', { headers: { 'Content-Type': 'text/html' } }));

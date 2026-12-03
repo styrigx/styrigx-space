@@ -1,5 +1,5 @@
 /**
- * 规则集反代 + 代理订阅 styrigx-proxy：目录结构（workers/README.md 的骨架）。
+ * 规则集反代 + 代理订阅 styrigx-proxy：目录结构（space/workers/README.md 的骨架）。
  * index.js 只接线（默认 handler + 命名入口 ProxyAdmin）；来源一个文件一个；依赖只沿 index → app / rpc → router → api → core → lib；
  * 绑定只有 D1 D1_PROXY、Secrets Store SGX_PROXY_DB_KEY、自绑 SELF、限流 RL_SUB；公网没有管理 / 刷新路径。
  * 运行：node --test tests/workers/proxy/*.test.mjs
@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
-const ROOT = new URL('../../../workers/proxy/', import.meta.url).pathname;
+const ROOT = new URL('../../../space/workers/proxy/', import.meta.url).pathname;
 const SRC = join(ROOT, 'src');
 const walk = (d) => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p]; });
 const strip = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
@@ -55,8 +55,8 @@ test('文件清单：入口、路由、接口、命名入口、业务、通用�
 test('index.js 只再导出 handler.js 的默认 handler 和命名入口 ProxyAdmin', async () => {
   assert.deepEqual(strip(readFileSync(join(SRC, 'index.js'), 'utf8')).trim().split('\n').map((l) => l.trim()),
     ["export { default } from './handler.js';", "export { ProxyAdmin } from './rpc/proxy-admin.js';", "export { ProxyRefresher } from './rpc/proxy-refresher.js';"]);
-  const mod = await import('../../../workers/proxy/src/index.js');
-  const app = (await import('../../../workers/proxy/src/handler.js')).default;
+  const mod = await import('../../../space/workers/proxy/src/index.js');
+  const app = (await import('../../../space/workers/proxy/src/handler.js')).default;
   assert.equal(mod.default, app);
   assert.equal(typeof app.fetch, 'function');
   assert.equal(typeof app.scheduled, 'function');

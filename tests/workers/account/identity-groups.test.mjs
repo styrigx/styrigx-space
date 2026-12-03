@@ -1,5 +1,5 @@
 /**
- * v6 组模型与集中权限判断（workers/account/src/access/groups.js）：
+ * v6 组模型与集中权限判断（space/workers/account/src/access/groups.js）：
  * - 组：特殊组、use 组、manage 组三类，styrigx 默认组钉死（组权限重设计 v1.1 §五）；manage 包含 use（permits 第 3 步）
  * - permits 顺序固定（P2，定稿 v4 §三）：救援 → root → 路由档；public 谁都行；访客只有 public；user = 任一已登录身份；
  *   root 只有 uid 0；webmaster = 站长 styrigx（root 由第 2 步放行）；组名：root 全过、普通用户要在组里；不认识的档拒绝
@@ -127,7 +127,7 @@ test('用户名规则', () => {
 
 test('Muse v5 注意点 2：「救援 → root」只写一处——precedence() 是唯一实现，permits 与 admit 的 root 快速放行都调它', async () => {
   const { readFileSync } = await import('node:fs');
-  const SRC = new URL('../../../workers/account/src/access/', import.meta.url).pathname;
+  const SRC = new URL('../../../space/workers/account/src/access/', import.meta.url).pathname;
   assert.equal(G.precedence(rescue, { rescue: true }), true);
   assert.equal(G.precedence(rescue, {}), false, '救援先判');
   assert.equal(G.precedence(root, {}), true);

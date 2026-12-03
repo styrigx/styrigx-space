@@ -18,8 +18,8 @@ import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 
 export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-export const SRC = REPO + '/workers/atlas/src';
-const ACC = REPO + '/workers/account/src/access/';
+export const SRC = REPO + '/space/workers/atlas/src';
+const ACC = REPO + '/space/workers/account/src/access/';
 const RA = await import(ACC + 'route-access.js');
 const AD = await import(ACC + 'admit.js');
 const G = await import(ACC + 'groups.js');
@@ -56,7 +56,7 @@ export function bookSpace(who, calls) {
 /** node:sqlite 包成 D1（按 migrations/0003_book.sql 建表） */
 export function makeD1() {
   const db = new DatabaseSync(':memory:');
-  db.exec(readFileSync(REPO + '/workers/atlas/migrations/0003_book.sql', 'utf8'));
+  db.exec(readFileSync(REPO + '/space/workers/atlas/migrations/0003_book.sql', 'utf8'));
   const runIt = (sql, args) => ({ meta: { changes: Number(db.prepare(sql).run(...args).changes) } });
   const stmt = (sql, args = []) => ({
     bind: (...a) => stmt(sql, a),

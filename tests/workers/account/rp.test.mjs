@@ -15,7 +15,7 @@ import { makeAccountD1 } from './_d1.mjs';
 import { assertion, b64url, ORIGIN } from './_fixtures.mjs';
 
 const REPO = new URL('../../../', import.meta.url).pathname;
-const SRC = REPO + 'workers/account/src/';
+const SRC = REPO + 'space/workers/account/src/';
 const { serviceFetch } = await import(SRC + 'rpc/account-service.js');
 const { _resetSecretCache } = await import(SRC + 'secrets.js');
 const { makePasswordRecord } = await import(SRC + 'identity/password.js');
@@ -60,10 +60,10 @@ async function login(env) {
 }
 
 test('wrangler.toml：账号 Worker 的 SGX_RP_ID / SGX_ORIGIN 钉死 styrigx.com；站点核心不读、不声明', () => {
-  const toml = readFileSync(REPO + 'workers/account/wrangler.toml', 'utf8');
+  const toml = readFileSync(REPO + 'space/workers/account/wrangler.toml', 'utf8');
   assert.match(toml, /^SGX_RP_ID = "styrigx\.com"$/m);
   assert.match(toml, /^SGX_ORIGIN = "https:\/\/styrigx\.com"$/m);
-  const core = readFileSync(REPO + 'workers/janus/wrangler.toml', 'utf8');
+  const core = readFileSync(REPO + 'space/workers/janus/wrangler.toml', 'utf8');
   assert.doesNotMatch(core, /^SGX_(RP_ID|ORIGIN) = /m);
 });
 

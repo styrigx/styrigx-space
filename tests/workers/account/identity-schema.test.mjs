@@ -1,5 +1,5 @@
 /**
- * v6 身份表（P1，workers/account/migrations/0006_identity.sql）：
+ * v6 身份表（P1，space/workers/account/migrations/0006_identity.sql）：
  * - 迁移里的 CREATE 语句都 IF NOT EXISTS、带 account_ 前缀
  * - 只建表不放数据、不动旧表：跑 0006 前后旧表的行一模一样；新表全空
  * - 约束：身份栈只有深度 1（访客 → 普通用户 → root 最多三层）；恢复钥匙同一时刻最多一把有效；用户名唯一
@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { MIGRATION_FILES, migrationSql, IDENTITY_SQL, IDENTITY_TABLES, makeAccountD1 } from './_d1.mjs';
 
-const db = await import('../../../workers/account/src/lib/db.js');
+const db = await import('../../../space/workers/account/src/lib/db.js');
 
 test('0006 的 CREATE 语句全部 IF NOT EXISTS、表名带 account_ 前缀（重复跑不出错）', () => {
   const fromSql = IDENTITY_SQL.split('\n').filter((l) => l.startsWith('CREATE')).map((l) => l.trim().replace(/;$/, ''));

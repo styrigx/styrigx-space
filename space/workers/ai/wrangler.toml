@@ -1,0 +1,73 @@
+# styrigx-ai：站内对话助手（CI 部署）。站内召回 + 模型流式回答；职责、路由、绑定见 README.md。
+#
+# 没有公开地址：不开 workers.dev、不挂路由、不挂域名。入口只有服务绑定：
+#   站点核心 styrigx-janus 的 AI_SERVICE（POST /ask、GET /find、GET /models）、styrigx-status 的 AI_SERVICE（GET /healthz）与 JOB_AI（HourlyJob）。
+# 这里不验 cookie；账号结论头（X-Styrigx-Account-Session）只可能是站点核心写的。不存对话；没有 D1、R2。
+
+name = "styrigx-ai"
+main = "src/index.js"
+compatibility_date = "2026-10-09"
+workers_dev = false
+preview_urls = false
+
+[observability]
+enabled = true
+head_sampling_rate = 1
+
+# 固定在离 gcp:us-east4 最近的数据中心执行（Placement Hints，与 smart 互斥；只管 fetch 处理函数）：Gemini API 不支持部分地区，
+# 就近执行会回「User location is not supported」（日志 gemini upstream 的 reason 可核对）。
+[placement]
+region = "gcp:us-east4"
+
+# 本 Worker 不自带 Cron：每小时同步语义召回由 styrigx-status 经服务绑定 JOB_AI 调命名入口 HourlyJob.run()（免费账号整个账号只有 5 个 Cron Trigger）。
+# crons = [] 显式写空：不写 [triggers] 时线上已有的 Cron 会保留。
+[triggers]
+crons = []
+
+# Workers AI：自营模型与嵌入模型（单次封顶靠下面的变量）
+[ai]
+binding = "AI"
+
+# 语义召回：Vectorize 索引 styrigx-ai-recall（1024 维、cosine，对应嵌入模型 @cf/baai/bge-m3；元数据索引 private 布尔）。
+# 须在 Cloudflare 先建好，否则部署失败。HourlyJob 写、/ask 查。
+[[vectorize]]
+binding = "VECTORIZE"
+index_name = "styrigx-ai-recall"
+
+# 奇趣只读固定查询：styrigx-atlas 的 RPC 入口 CurioReader（space/workers/atlas/src/curio/rpc/reader.js），只有预先写好的参数化查询
+[[services]]
+binding = "CURIO"
+service = "styrigx-atlas"
+entrypoint = "CurioReader"
+
+# 日刻今日一句：styrigx-atlas 的 RPC 入口 DaymarkReader（space/workers/atlas/src/rpc/daymark-reader.js），只读、只出公开句子
+[[services]]
+binding = "DAYMARK"
+service = "styrigx-atlas"
+entrypoint = "DaymarkReader"
+
+# 全站搜索索引（KV styrigx-search；2026-12-02 改过名，ID 不变）。读：site:space / site:blog / site:curio / site:daymark（各站 CI 与 atlas 每小时任务写），
+# 模型登记 ai:models（手写的值，model/models.js；换模型改这个 KV 值即可）。写：只有向量同步状态 ai:recall:<站名>。
+[[kv_namespaces]]
+binding = "KV_SEARCH_INDEX"
+id = "4bcdb84f205541b9b6c8d230bc2b106f"
+
+[vars]
+# 模型登记的退路（KV ai:models 没有 / 坏时用）：自营 Gemma 4（默认）+ GPT-OSS 20B 走 Workers AI；外部 Gemini 走 Gemini API：
+# 3.5 Flash Lite（主力）+ 3.8 Flash（429 时自动换 Lite 一次）。KV 里的退役 id 由 model/gemini.js RETIRED_GEMINI 展开。
+# 默认模型以真实站内内容的中文能力实测为准（Gray 实测后改 KV 的 default）。
+AI_MODELS = '{"default":"@cf/google/gemma-4-26b-a4b-it","models":[{"id":"@cf/google/gemma-4-26b-a4b-it","label":"Gemma 4","provider":"workers-ai"},{"id":"@cf/openai/gpt-oss-20b","label":"GPT-OSS 20B","provider":"workers-ai"},{"id":"gemini-3.5-flash-lite","label":"Gemini 3.5 Flash Lite","provider":"gemini"},{"id":"gemini-3.8-flash","label":"Gemini 3.8 Flash","provider":"gemini"}]}'
+AI_MAX_TOKENS = "1024"
+AI_CONTEXT_HITS = "6"
+# 语义召回的最低相似度（余弦）
+AI_RECALL_MIN_SCORE = "0.42"
+# gemini 模型带 Google 搜索（"0" 关）
+AI_GEMINI_SEARCH = "1"
+
+# ---- 密钥：Secrets Store（与站点核心同一个 store；store_id 是存储的编号，不是密值）----
+# 外部模型钥匙（Gemini API key）。只有选中 gemini 模型且要调用时才读（model/gemini.js）。
+# 本段必须留在文件最后：deploy.yml 的退路部署按「从第一个 [[secrets_store_secrets]] 到文件末尾」整段删掉。
+[[secrets_store_secrets]]
+binding = "SGX_CHAT_API_KEY"
+store_id = "a5a984f365424401bad5ad6ddcd44479"
+secret_name = "SGX_CHAT_API_KEY"

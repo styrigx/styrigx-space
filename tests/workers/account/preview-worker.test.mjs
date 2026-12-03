@@ -26,7 +26,7 @@ test('preview-worker：网关那一半没有任何账号钥匙 / 账号库，有
 });
 
 test('preview-worker：ACCOUNT_VERIFIER 桩的方法集与正式 AccountVerifier 一致（缺一个预览就测了个假的）', async () => {
-  const { AccountVerifier } = await import('../../../workers/account/src/rpc/account-verifier.js');
+  const { AccountVerifier } = await import('../../../space/workers/account/src/rpc/account-verifier.js');
   const real = Object.getOwnPropertyNames(AccountVerifier.prototype).filter((k) => k !== 'constructor' && typeof AccountVerifier.prototype[k] === 'function').sort();
   const g = pw.gatewayEnvOf(FULL, { waitUntil() {} });
   const stub = Object.keys(g.ACCOUNT_VERIFIER).filter((k) => typeof g.ACCOUNT_VERIFIER[k] === 'function').sort();

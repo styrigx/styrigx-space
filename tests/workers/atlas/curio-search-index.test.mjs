@@ -1,4 +1,4 @@
-// 奇趣的全站搜索索引（workers/atlas/src/curio/search-index.js，2026-11-14 合并进 atlas，KV styrigx-search 的 site:curio）：
+// 奇趣的全站搜索索引（space/workers/atlas/src/curio/search-index.js，2026-11-14 合并进 atlas，KV styrigx-search 的 site:curio）：
 // - 条目映射：收藏 / 游戏各出 zh + en 两条；标题、副标题（页签 · 分类 / 平台 · 状态）、text、url 深链（设备、电影奇趣重组 PR 3 删了，不进索引）
 // - 私密：分类或收藏任一私密 → private:true；私密游戏同样；公开的不带 private
 // - 改内容的写接口（links / import / 游戏 /games/api/games）成功后 ctx.waitUntil 重建并 put；读接口、失败的写、封面接口不重建
@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-const W = REPO + '/workers/atlas/src/curio';
+const W = REPO + '/space/workers/atlas/src/curio';
 const worker = (await import(W + '/app.js')).default;
 const SI = await import(W + '/search-index.js');
 

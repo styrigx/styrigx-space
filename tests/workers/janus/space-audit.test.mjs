@@ -1,5 +1,5 @@
 /**
- * GET /api/space-audit（workers/janus/src/http/space-audit.js）：
+ * GET /api/space-audit（space/workers/janus/src/http/space-audit.js）：
  * - 门是 v6 会话的路由档 root（账号 Worker 判）：没身份 401 session，有身份不是 root 403 forbidden，都不问 auditList
  * - 数据只来自 ACCOUNT_VERIFIER.auditList（账号侧 su / sudo），新的在前、最多 50 条；会话 cookie 原样交过去
  * - auditList 失败 → 503；没绑 / 没有 auditList → 500 config；本 Worker 不碰自己 D1 的审计行；响应不缓存
@@ -9,7 +9,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { onRequestGet, AUDIT_SHOW } from '../../../workers/janus/src/http/space-audit.js';
+import { onRequestGet, AUDIT_SHOW } from '../../../space/workers/janus/src/http/space-audit.js';
 import { v6Space } from '../_v6admit.mjs';
 
 const NOW = Date.now();
@@ -61,13 +61,13 @@ test('auditList 回错 / 抛错 → 503 server；没绑 ACCOUNT_VERIFIER 或没�
 });
 
 test('源码：本接口不碰 D1（不读写 audit 表）', () => {
-  const src = fs.readFileSync(new URL('../../../workers/janus/src/http/space-audit.js', import.meta.url), 'utf8');
+  const src = fs.readFileSync(new URL('../../../space/workers/janus/src/http/space-audit.js', import.meta.url), 'utf8');
   assert.doesNotMatch(src, /D1_JANUS|onAuthDb|FROM audit|INTO audit/);
-  assert.equal(fs.existsSync(new URL('../../../workers/janus/src/core/space-audit.js', import.meta.url)), false);
+  assert.equal(fs.existsSync(new URL('../../../space/workers/janus/src/core/space-audit.js', import.meta.url)), false);
 });
 
 test('API_ROUTES 有 /api/space-audit；/api/space-auth、/api/root-auth、/api/root-audit 回 404 not-found', async () => {
-  const { API_ROUTES, route } = await import('../../../workers/janus/src/router.js');
+  const { API_ROUTES, route } = await import('../../../space/workers/janus/src/router.js');
   assert.ok(API_ROUTES.has('/api/space-audit'));
   for (const old of ['/api/space-auth', '/api/root-auth', '/api/root-audit']) {
     assert.equal(API_ROUTES.has(old), false, old);

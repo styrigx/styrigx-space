@@ -1,4 +1,4 @@
-// 音乐空记录清理（workers/atlas/src/music/janitor.js）：
+// 音乐空记录清理（space/workers/atlas/src/music/janitor.js）：
 // - 空 = 0 首、created_at > 0、created_at / updated_at 都早于 24 小时、没有未过期令牌
 // - 开关 MUSIC_JANITOR：缺省 / 写错 = report（只报不删）；singles 只删空单曲；all 空单曲 + 空专辑连封面一起删
 // - 删的时候 DELETE 再核一遍条件；D1 提交后才删 R2 封面，有人引用的封面不删；每轮最多 20 条
@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-const A = REPO + '/workers/atlas/src';
+const A = REPO + '/space/workers/atlas/src';
 const J = await import(A + '/music/janitor.js');
 const M = await import(A + '/curio/api/_music.js');
 const worker = (await import(A + '/curio/app.js')).default;

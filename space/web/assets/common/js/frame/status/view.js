@@ -4,7 +4,7 @@
  * 没有 DOM、没有请求（apps/space-status.js 负责取 /api/status、插进页面、每 60 秒刷新），node --test 直接测
  * （tests/space/ui/status/status-view.test.mjs）。
  *
- * 数据形状 = /api/status（网关转 styrigx-status 的 /summary，见 workers/status/src/monitor.js summary）：
+ * 数据形状 = /api/status（网关转 styrigx-status 的 /summary，见 space/workers/status/src/monitor.js summary）：
  *   { ok, now, today, all_up,
  *     sites: [{ site, name（英文原文；界面用字符串表 site_<site>）, url, checked, up, fails, last:{at,ok,code,ms,err}|null,
  *               uptime:{h24,d30,d90}, days:[{day,total,ok,avg_ms}], recent:[[at,ok,ms]] }],
@@ -18,17 +18,17 @@ import { esc } from '../../core/util.js';
 export { esc };
 
 export const DAY_MS = 24 * 3600 * 1000;
-const BJ_OFFSET_MS = 8 * 3600 * 1000; /* 北京时间，没有夏令时（同 workers/status/src/monitor.js dayOf） */
-/** 连续失败几次才算故障（同 workers/status/src/targets.js FAIL_THRESHOLD）：一天里少于这么多次失败只是零星抖动 */
+const BJ_OFFSET_MS = 8 * 3600 * 1000; /* 北京时间，没有夏令时（同 space/workers/status/src/monitor.js dayOf） */
+/** 连续失败几次才算故障（同 space/workers/status/src/targets.js FAIL_THRESHOLD）：一天里少于这么多次失败只是零星抖动 */
 export const BLIP_FAILS = 3;
 /** 一天的可用率低于它算「故障日」，介于中间算「部分故障」 */
 export const DOWN_RATIO = 0.95;
 /** 可用率条的天数 */
 export const BAR_DAYS = 90;
 
-/* 页面上的站名（= workers/status/src/targets.js 的 TARGETS：主站 / 规则集 / AI 助手）在字符串表 js.status.site_<站 id>
+/* 页面上的站名（= space/workers/status/src/targets.js 的 TARGETS：主站 / 规则集 / AI 助手）在字符串表 js.status.site_<站 id>
    （语言包化第二部分 2026-11-07：英文为底、中文是汉化层）；表里没有的站用接口回的英文名 name，再没有用站 id。
-   2026-11 博客 / 日刻 / 奇趣 / 站内搜索 / 聊天等退役站的名字删掉：它们的历史记录由 workers/status/migrations/0005 删除 */
+   2026-11 博客 / 日刻 / 奇趣 / 站内搜索 / 聊天等退役站的名字删掉：它们的历史记录由 space/workers/status/migrations/0005 删除 */
 
 /** 北京时间的 Intl 日期（坏语言代码退回英文） @param {number} ms @param {string} lang @param {Intl.DateTimeFormatOptions} opts */
 function bjFmt(ms, lang, opts) {
@@ -400,7 +400,7 @@ export function renderIncidents(incidents, ctx) {
 /* ===== 进站凭证使用记录（GET /api/space-audit；设置 → 服务状态页底部的折叠区，展开才请求）=====
  * 接口给 { ok, items: [{ ts, ipPrefix, ok }] }，已按新到旧排好、最多 AUDIT_MAX 条，记录保留 7 天。 */
 
-/** 接口一次最多给几条（同 workers/janus/src/http/space-audit.js AUDIT_SHOW） */
+/** 接口一次最多给几条（同 space/workers/janus/src/http/space-audit.js AUDIT_SHOW） */
 export const AUDIT_MAX = 50;
 
 /**
@@ -430,7 +430,7 @@ export function renderAudit(items, ctx) {
 }
 
 /* ===== 用量（2026-10-22 PR3）=====
- * 数据 = /api/status 的 usage / usage_reason（workers/status/src/usage.js readUsage）：
+ * 数据 = /api/status 的 usage / usage_reason（space/workers/status/src/usage.js readUsage）：
  *   usage: { fetched_at, stale?, last_error?,
  *            workers: { requests, limit, day } | null,
  *            d1: { total_bytes, limit_bytes, per_db_limit_bytes, databases: [{ name, bytes }] } | null,
@@ -591,7 +591,7 @@ export function usageRow(x, ctx) {
 }
 
 /* ===== 免费额度（今天的操作次数，2026-10-27）=====
- * 数据 = /api/status 的 quota / quota_reason（workers/status/src/quota.js readQuota，按需查、5 分钟缓存）：
+ * 数据 = /api/status 的 quota / quota_reason（space/workers/status/src/quota.js readQuota，按需查、5 分钟缓存）：
  *   quota: { fetched_at, day, month, stale?, last_error?,
  *            workers: { requests, workers, pages|null, limit } | null,
  *            kv: { read, write, delete, list, other, limits: { read, write, delete, list } } | null,
