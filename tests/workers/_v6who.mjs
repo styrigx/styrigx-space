@@ -1,6 +1,6 @@
 /**
- * 子站接口 Worker（atlas 的奇趣 / 日刻，2026-11-14 前是 curio-core / daymark-core）单测共用：网关 SpaceVerifier 的 v6 替身，按「谁」给结论（应用授权与旧结论 conclusion() 删除后，
- * 定稿 v5.3 §十二：奇趣 / 日刻只经 SpaceVerifier.admit 问 v6 会话的档）。
+ * 子站接口 Worker（atlas 的奇趣 / 日刻，2026-11-14 前是 curio-core / daymark-core）单测共用：网关 JanusVerifier 的 v6 替身，按「谁」给结论（应用授权与旧结论 conclusion() 删除后，
+ * 定稿 v5.3 §十二：奇趣 / 日刻只经 JanusVerifier.admit 问 v6 会话的档）。
  *
  * 放行判断用真的账号路由表 + permits（_v6admit.mjs admitFor），身份按「谁」，不看 cookie 的值（请求里仍要带 sgx-session，
  * 子站 _auth.js 没有这个 cookie 不问网关）：
@@ -11,7 +11,7 @@
  * - 'lock'      temp（有身份、没有组）
  * - 'garbage'   网关回了看不懂的东西（当没有身份）
  *
- * whoAuth(who, { throws, calls, audits }) → env.SPACE：admit(cookie, method, path, opts) / auditRoot(cookie, command, ip)；
+ * whoAuth(who, { throws, calls, audits }) → env.JANUS：admit(cookie, method, path, opts) / auditRoot(cookie, command, ip)；
  * calls 记每次 admit 的参数，audits 记 auditRoot。
  */
 import { admitFor } from './_v6admit.mjs';

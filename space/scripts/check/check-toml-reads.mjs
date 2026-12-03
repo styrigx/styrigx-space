@@ -19,7 +19,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
  * 只给 passkey-e2e 用、只绑 D1，其余绑定由组合入口换成进程内适配器或按缺失处理，所以只查第 1 条（声明 → 读点）。
  */
 export const TOML_CODE = Object.freeze({
-  'space/web/wrangler.toml': Object.freeze({ dirs: Object.freeze(['workers/space-core/src', 'workers/account/src', 'tests/space/e2e/helpers/preview-worker.js']), reverse: false }),
+  'space/web/wrangler.toml': Object.freeze({ dirs: Object.freeze(['workers/janus/src', 'workers/account/src', 'tests/space/e2e/helpers/preview-worker.js']), reverse: false }),
 });
 
 /** toml 路径 → { dirs: 代码路径, reverse: 是否查第 2 条 }；workers/<名字>/wrangler.toml 对 workers/<名字>/src */

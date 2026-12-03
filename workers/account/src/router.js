@@ -28,7 +28,7 @@ import * as identity from './http/identity.js';
 import * as accountDevices from './http/account/devices.js';
 import * as accountProxy from './http/account/proxy.js';
 
-/** 接口路由表（只经 AccountService 用；网关转发表 workers/space-core/src/router.js FORWARDING 里的 /api/* 路径与这里一一对应） */
+/** 接口路由表（只经 AccountService 用；网关转发表 workers/janus/src/router.js FORWARDING 里的 /api/* 路径与这里一一对应） */
 /** @type {Map<string, Record<string, Function>>} */
 export const API_ROUTES = new Map([
   ['/api/account/devices', accountDevices],

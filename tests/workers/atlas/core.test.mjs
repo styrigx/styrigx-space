@@ -82,7 +82,7 @@ function atlasEnv(who = null) {
   return {
     db,
     env: {
-      SPACE: whoAuth(who),
+      JANUS: whoAuth(who),
       D1_FINDS: d1, D1_GAMES: d1, D1_MUSIC: d1, D1_QUOTES: d1, D1_BOOKS: d1,
       R2_PHOTOS: { async get() { return null; }, async put() {}, async delete() {}, async list() { return { objects: [], truncated: false }; } },
       R2_MUSIC: { async get() { return null; }, async put() {}, async delete() {}, async list() { return { objects: [], truncated: false }; } },
@@ -128,7 +128,7 @@ test('分流：前缀定产品；奇趣、日刻读在同一个库上照常工�
 
 test('分流：不是两个产品的路径 404，带 Atlas 运行标记和安全头，不问网关', async () => {
   let asked = 0;
-  const env = { SPACE: { async admit() { asked++; return null; } } };
+  const env = { JANUS: { async admit() { asked++; return null; } } };
   for (const p of ['/', '/api/links', '/blog/api/x', '/curio/links', '/daymark']) {
     const r = await worker.fetch(req(p), env, CTX);
     assert.equal(r.status, 404, p);
@@ -198,14 +198,14 @@ test('wrangler.toml：挂 /curio/api/*、/daymark/api/*、/music/api/*（music �
   /* 绑定名沿用旧两个 Worker 的（业务代码按这些名字取） */
   const want = {
     d1_databases: ['D1_BOOKS', 'D1_FINDS', 'D1_GAMES', 'D1_MUSIC', 'D1_QUOTES'], /* D1_DEVICES、D1_MOVIES 奇趣重组 PR 3 删；D1_BOOKS 书库 */
-    r2_buckets: ['R2_BOOKS', 'R2_MUSIC', 'R2_PHOTOS'], services: ['SPACE'], kv_namespaces: ['KV_SEARCH_INDEX'],
+    r2_buckets: ['R2_BOOKS', 'R2_MUSIC', 'R2_PHOTOS'], services: ['JANUS'], kv_namespaces: ['KV_SEARCH_INDEX'],
   };
   for (const [block, names] of Object.entries(want)) assert.deepEqual(bindings(t, block).map((b) => b.binding).sort(), names, block);
   assert.equal(bindings(t, 'd1_databases').filter((b) => b.migrations_dir).length, 1, 'migrations_dir 只配一次');
   assert.deepEqual([...new Set(bindings(t, 'd1_databases').map((b) => b.database_name))], ['styrigx-atlas']);
   assert.deepEqual([...new Set(bindings(t, 'd1_databases').map((b) => b.database_id))], ['5d86b612-b1a4-4d96-bb61-8abd83c1ed0a']);
   assert.deepEqual([...new Set(bindings(t, 'r2_buckets').map((b) => b.bucket_name))], ['styrigx-atlas']);
-  assert.deepEqual(bindings(t, 'services'), [{ binding: 'SPACE', service: 'styrigx-space-core', entrypoint: 'SpaceVerifier' }]);
+  assert.deepEqual(bindings(t, 'services'), [{ binding: 'JANUS', service: 'styrigx-janus', entrypoint: 'JanusVerifier' }]);
   assert.equal(bindings(t, 'kv_namespaces')[0].id, '4bcdb84f205541b9b6c8d230bc2b106f', '全站搜索索引 KV（styrigx-search），ai 读的同一个');
   assert.doesNotMatch(t, /secret|api_key|token/i, '不持钥匙');
 });

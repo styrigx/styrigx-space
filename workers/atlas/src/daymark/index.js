@@ -2,12 +2,12 @@
  * @fileoverview 日刻接口（styrigx-atlas 的 /daymark/api/*，由 src/app.js 分流进来；2026-11-14 前是独立的 styrigx-daymark-core）。
  *
  * 数据接口都在这里，D1（D1_QUOTES）只绑在本 Worker 上；Pages 只放静态文件。
- * 本 Worker 不持任何钥匙：会话交给主站鉴权网关验（服务绑定 SPACE，见 src/api/_auth.js）。
+ * 本 Worker 不持任何钥匙：会话交给主站鉴权网关验（服务绑定 JANUS，见 src/api/_auth.js）。
  *
  * 请求顺序（下面的 /api/* 都是去掉 /daymark 前缀后的路径，公开地址是 styrigx.com/daymark/api/*）：
  *   1. 访问档（v5 S3）：routes.js ROUTE_ACCESS 按「方法 + 路径」给出 public / entry（不在表里 = entry），在这里套上那一档的守卫
  *      （api/_auth.js GUARDS）。public：今日一句（主站首页跨站调用，带 CORS，只给北京时间的今天，边缘缓存最多 60 秒，见 api/today.js）、
- *      句子 / 专题 / 往日的读（没有 v6 档只拿公开的）。entry：经网关 SpaceVerifier.admit 问 v6 会话的档，没有身份 → 401 unauthorized（不 302，fetch 不跟跳转）。
+ *      句子 / 专题 / 往日的读（没有 v6 档只拿公开的）。entry：经网关 JanusVerifier.admit 问 v6 会话的档，没有身份 → 401 unauthorized（不 302，fetch 不跟跳转）。
  *   2. 按路由表交给 src/api/<路径>.js；读私密（私密句子、随手一笔）按 v6 action 'private' 的档（= daymark-use）、管理提示按 action 'manage'（= daymark-manage），都经公用 visibility()（common/visibility.js），
  *      写按路由表的档 + 同源（_auth.js requireScope）
  * 不在路由表里的路径 → 404；方法不支持 → 405。

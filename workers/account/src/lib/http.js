@@ -22,7 +22,7 @@ export function json(status, body, headers) {
 }
 
 /**
- * 错误响应：{ ok:false, error:<code>, ...extra }。code 必须登记在 workers/space-core/src/lib/http.js 的 ERROR_CODES（全仓一份，tests/workers/space-core/error-codes.test.mjs 核对）。
+ * 错误响应：{ ok:false, error:<code>, ...extra }。code 必须登记在 workers/janus/src/lib/http.js 的 ERROR_CODES（全仓一份，tests/workers/janus/error-codes.test.mjs 核对）。
  * 状态码按各接口原样（前端和测试依赖），这里不改写。
  * @param {number} status
  * @param {string} code

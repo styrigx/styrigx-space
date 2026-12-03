@@ -72,11 +72,11 @@ bucket_name = "styrigx-atlas"
 binding = "R2_BOOKS"
 bucket_name = "styrigx-atlas"
 
-# 门：站点核心的 SpaceVerifier（admit / sudoAdmit / auditRoot 原样转给账号 Worker）。
+# 门：站点核心的 JanusVerifier（admit / sudoAdmit / auditRoot 原样转给账号 Worker）。
 [[services]]
-binding = "SPACE"
-service = "styrigx-space-core"
-entrypoint = "SpaceVerifier"
+binding = "JANUS"
+service = "styrigx-janus"
+entrypoint = "JanusVerifier"
 
 # 全站搜索索引（KV styrigx-search；奇趣写 site:curio、日刻写 site:daymark）。
 [[kv_namespaces]]

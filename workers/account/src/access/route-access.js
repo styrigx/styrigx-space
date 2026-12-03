@@ -99,14 +99,14 @@ const R = (r) => {
 
 /** @type {ReadonlyArray<Readonly<RouteRule>>} */
 export const ROUTE_ACCESS = Object.freeze([
-  /* ---------- 站点核心 styrigx-space-core 自己的接口（workers/space-core/src/router.js API_ROUTES） ---------- */
-  R({ method: 'POST', path: '/api/ai', product: 'ai', kind: 'use', worker: 'space-core', why: 'AI 对话（转 styrigx-ai /ask；私密召回与切模型只给 webmaster，见 actions.private）', actions: { private: 'webmaster' },
+  /* ---------- 站点核心 styrigx-janus 自己的接口（workers/janus/src/router.js API_ROUTES） ---------- */
+  R({ method: 'POST', path: '/api/ai', product: 'ai', kind: 'use', worker: 'janus', why: 'AI 对话（转 styrigx-ai /ask；私密召回与切模型只给 webmaster，见 actions.private）', actions: { private: 'webmaster' },
     overrideWhy: '组权限 v1.1 §六：AI 的私密召回跨奇趣 / 日刻 / 博客，仍只给站长与 root（webmaster），不按 ai-use' }),
-  R({ method: 'GET', path: '/api/ai', product: 'ai', kind: 'use', worker: 'space-core', why: 'AI 可选模型列表（转 styrigx-ai /models）' }),
-  R({ method: 'GET', path: '/api/find', level: 'public', worker: 'space-core', why: '关键词搜索，只回公开页面元数据（IP 限流）' }),
-  R({ method: 'GET', path: '/api/geo', level: 'public', worker: 'space-core', why: '只回调用者自己的城市 / 时区' }),
-  R({ method: 'GET', path: '/api/status', product: 'status', kind: 'use', worker: 'space-core', why: '旷野状态卡 / 监测页（转 styrigx-status /summary）' }),
-  R({ method: 'GET', path: '/api/space-audit', level: 'root', worker: 'space-core', why: '状态页审计卡：v6 su / sudo 身份审计（含 IP 前缀；网关经 AccountVerifier.auditList 读，users/audit.js）' }),
+  R({ method: 'GET', path: '/api/ai', product: 'ai', kind: 'use', worker: 'janus', why: 'AI 可选模型列表（转 styrigx-ai /models）' }),
+  R({ method: 'GET', path: '/api/find', level: 'public', worker: 'janus', why: '关键词搜索，只回公开页面元数据（IP 限流）' }),
+  R({ method: 'GET', path: '/api/geo', level: 'public', worker: 'janus', why: '只回调用者自己的城市 / 时区' }),
+  R({ method: 'GET', path: '/api/status', product: 'status', kind: 'use', worker: 'janus', why: '旷野状态卡 / 监测页（转 styrigx-status /summary）' }),
+  R({ method: 'GET', path: '/api/space-audit', level: 'root', worker: 'janus', why: '状态页审计卡：v6 su / sudo 身份审计（含 IP 前缀；网关经 AccountVerifier.auditList 读，users/audit.js）' }),
 
   /* ---------- 账号 styrigx-account（网关 FORWARDING 转来；workers/account/src/router.js API_ROUTES） ---------- */
   R({ method: 'POST', path: '/api/identity', level: 'public', worker: 'account', why: 'v6 身份命令（P2）：whoami / su / sudo / exit / lock / passwd / passkey（R-34 起先验证，self-challenge） / groups / who / useradd / userdel / usermod / passwd <名>；P3 救援入口 rescue；每个 action 一档',
@@ -222,14 +222,14 @@ export const ROUTE_ACCESS = Object.freeze([
  * @type {ReadonlyArray<Readonly<{worker:string, entry:string, caller:string, why:string}>>}
  */
 export const SERVICE_ONLY = Object.freeze([
-  { worker: 'ai', entry: 'POST /ask', caller: 'space-core POST /api/ai（AI_SERVICE）', why: '回答本身；门在网关（ai-use 组）' },
-  { worker: 'ai', entry: 'GET /find', caller: 'space-core GET /api/find', why: '关键词搜索（公开）' },
-  { worker: 'ai', entry: 'GET /models', caller: 'space-core GET /api/ai', why: '模型列表（ai-use 组）' },
+  { worker: 'ai', entry: 'POST /ask', caller: 'janus POST /api/ai（AI_SERVICE）', why: '回答本身；门在网关（ai-use 组）' },
+  { worker: 'ai', entry: 'GET /find', caller: 'janus GET /api/find', why: '关键词搜索（公开）' },
+  { worker: 'ai', entry: 'GET /models', caller: 'janus GET /api/ai', why: '模型列表（ai-use 组）' },
   { worker: 'ai', entry: 'GET /healthz', caller: 'styrigx-status 监测', why: '健康检查' },
-  { worker: 'status', entry: 'GET /summary', caller: 'space-core GET /api/status（STATUS）', why: '监测数据（status-use 组）' },
-  { worker: 'account', entry: 'AccountService.fetch', caller: 'space-core FORWARDING（ACCOUNT）', why: '上表 /api/account*、/api/avatar*、/api/profile、/api/prefs、/avatar/*' },
-  { worker: 'account', entry: 'AccountVerifier.admit / auditRoot / sudoAdmit', caller: 'space-core（ACCOUNT_VERIFIER）', why: 'v6 会话判定（只读）/ root 特权操作留痕（v6 P4 起 authorize 删除）/ D-3 a′ 一次性 sudo 票核销' },
-  { worker: 'space-core', entry: 'SpaceVerifier.admit / auditRoot / sudoAdmit', caller: 'atlas（SPACE）', why: 'admit / auditRoot / sudoAdmit 原样转给账号 Worker（v6 P4 起 session、ShareJanitor、conclusion 删除）' },
+  { worker: 'status', entry: 'GET /summary', caller: 'janus GET /api/status（STATUS）', why: '监测数据（status-use 组）' },
+  { worker: 'account', entry: 'AccountService.fetch', caller: 'janus FORWARDING（ACCOUNT）', why: '上表 /api/account*、/api/avatar*、/api/profile、/api/prefs、/avatar/*' },
+  { worker: 'account', entry: 'AccountVerifier.admit / auditRoot / sudoAdmit', caller: 'janus（ACCOUNT_VERIFIER）', why: 'v6 会话判定（只读）/ root 特权操作留痕（v6 P4 起 authorize 删除）/ D-3 a′ 一次性 sudo 票核销' },
+  { worker: 'janus', entry: 'JanusVerifier.admit / auditRoot / sudoAdmit', caller: 'atlas（JANUS）', why: 'admit / auditRoot / sudoAdmit 原样转给账号 Worker（v6 P4 起 session、ShareJanitor、conclusion 删除）' },
   { worker: 'account', entry: 'AccountJanitor.purgeExpiredUsers', caller: 'styrigx-status 每日一轮（JOB_ACCOUNT）', why: '到期满 30 天的用户自动删除（v6 P2c）' },
   { worker: 'account', entry: 'AccountAlert.notify / summary', caller: 'styrigx-status 巡检与定时任务（ALERT）', why: '邮件提醒：种类、字段白名单，模板在账号 Worker 内拼' },
   { worker: 'proxy', entry: 'ProxyAdmin.*', caller: 'account POST /api/account/proxy（PROXY）', why: '代理订阅管理（root 档在调用方）' },

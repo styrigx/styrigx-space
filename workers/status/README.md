@@ -12,7 +12,7 @@
 
 | 导出 | 文件 | 做什么 | 调用方 |
 |---|---|---|---|
-| `default.fetch` | `src/index.js` | 只接 `GET /summary`：站点状态 + 用量 + 额度；库不可用 503 `{ ok:false, error:'db' }`；其他路径 404、方法不对 405 | styrigx-space-core 的服务绑定 `STATUS`（`/api/status`） |
+| `default.fetch` | `src/index.js` | 只接 `GET /summary`：站点状态 + 用量 + 额度；库不可用 503 `{ ok:false, error:'db' }`；其他路径 404、方法不对 405 | styrigx-janus 的服务绑定 `STATUS`（`/api/status`） |
 | `default.scheduled` | `src/index.js` | `* * * * *` → `monitor.js runOnce`；`41 * * * *` → `usage.js runUsage`、`hourly.js runHourlyJobs`、`daily.js runDailyJobs`（只在 03:41 CST 那一轮）、`monitor.js aggregate` | Cloudflare Cron |
 
 ## 路由

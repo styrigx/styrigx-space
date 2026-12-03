@@ -1,5 +1,5 @@
 /**
- * 割接（v6 cutover）单测共用：网关 SpaceVerifier 的 v6 部分替身——admit(cookie, method, path, opts) / auditRoot(cookie, command, ip)。
+ * 割接（v6 cutover）单测共用：网关 JanusVerifier 的 v6 部分替身——admit(cookie, method, path, opts) / auditRoot(cookie, command, ip)。
  *
  * 放行判断用真的账号代码（workers/account/src/access/route-access.js 的 ROUTE_ACCESS + access/admit.js admitDecision = permits），
  * 和账号 Worker rpc/account-verifier.js checkAdmit 一样：问 action 的，路由必须真列了这个 action，回答里带回 action。

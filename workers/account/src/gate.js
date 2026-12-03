@@ -1,5 +1,5 @@
 /**
- * @fileoverview 账号 Worker 的门（纵深防御的最小检查；门本身在网关 workers/space-core/src/gate.js：
+ * @fileoverview 账号 Worker 的门（纵深防御的最小检查；门本身在网关 workers/janus/src/gate.js：
  * 无身份 /api/* 401、头像文件公开）。
  * v6 P4（定稿 v5.2 §十三）起只认 v6 会话（sgx-session）：旧进站会话的身份头（X-Styrigx-Space-*）和旧账号会话（sgx-account-session）
  * 连同作用域授权（core/authorize.js）一并删除，服务端不再接受旧 cookie。
@@ -70,7 +70,7 @@ export async function scopeDenial(auth, _scope, headers) {
 }
 
 /**
- * 不要身份的接口（方法 + 路径，精确匹配）。必须是网关访问表（workers/space-core/src/gate.js ROUTE_ACCESS）里
+ * 不要身份的接口（方法 + 路径，精确匹配）。必须是网关访问表（workers/janus/src/gate.js ROUTE_ACCESS）里
  * 转发到本 Worker 的 public 条目的同一份；tests/workers/account/service.test.mjs 核对两边一致。
  */
 export const PUBLIC_API = Object.freeze(['POST /api/identity', 'GET /api/profile']);

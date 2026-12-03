@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
- * @fileoverview 部署后核对 styrigx.com 的 Worker 路由（deploy.yml 的 deploy-space-core「Verify routes」用）：
- *   styrigx.com/* 正好一条、挂在 styrigx-space-core；不再有单独的短链路由 styrigx.com/s/*、styrigx.com/api/share*
+ * @fileoverview 部署后核对 styrigx.com 的 Worker 路由（deploy.yml 的 deploy-janus「Verify routes」用）：
+ *   styrigx.com/* 正好一条、挂在 styrigx-janus；不再有单独的短链路由 styrigx.com/s/*、styrigx.com/api/share*
  *   （进站 v3 L2 起 /s/*、/api/share 由整站路由接；v6 P4 分享短链整套删除，这两条旧路由仍不许回来）。
  * 只读，不改任何路由。进站 v3 L2 的一次性路由接管（plan / takeover / restore，原 route-takeover.mjs）在 L3 删旧 Worker 后去掉，见 git 历史（PR #337）。
  *
  * 用法：node space/scripts/check/verify-core-routes.mjs
- * 环境变量：CLOUDFLARE_API_TOKEN（同部署那一步：styrigx-space-core-deploy，有 styrigx.com 的 Workers Routes 编辑）；
+ * 环境变量：CLOUDFLARE_API_TOKEN（同部署那一步：styrigx-space-core-deploy（保留旧名，见 retired-names.json worker.keep），有 styrigx.com 的 Workers Routes 编辑）；
  *   CLOUDFLARE_ACCOUNT_ID（区域查询带上 account.id，同 wrangler）；CF_ZONE_ID（可选，给了就不查区域）；
  *   CF_API_BASE（默认 https://api.cloudflare.com/client/v4，测试用）；ZONE_NAME（默认 styrigx.com）。
  * 只打印路由的 pattern / script / id，不打印 token。
@@ -14,7 +14,7 @@
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
-export const TARGET = 'styrigx-space-core';
+export const TARGET = 'styrigx-janus';
 export const MAIN_PATTERN = 'styrigx.com/*';
 /** 原来分享短链 Worker 的两条路由：不该再有（v6 P4 分享短链删除；styrigx.com/* 整站路由照旧接所有路径） */
 export const SHARE_PATTERNS = Object.freeze(['styrigx.com/s/*', 'styrigx.com/api/share*']);
@@ -22,7 +22,7 @@ export const SHARE_PATTERNS = Object.freeze(['styrigx.com/s/*', 'styrigx.com/api
 const DEFAULT_API = 'https://api.cloudflare.com/client/v4';
 
 /**
- * 核对：styrigx.com/* → styrigx-space-core；没有短链两条。
+ * 核对：styrigx.com/* → styrigx-janus；没有短链两条。
  * @param {{pattern:string, script?:string}[]} routes
  * @returns {string[]} 错误
  */

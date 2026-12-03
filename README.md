@@ -86,7 +86,7 @@ Sloan Gray（styrigx）的个人数字空间：一个终端风格的个人网站
 ## 架构
 
 ```
-浏览器 ──► styrigx.com/*             styrigx-space-core   页面关口（问账号 Worker 验 v6 会话）、主站接口、转发
+浏览器 ──► styrigx.com/*             styrigx-janus   页面关口（问账号 Worker 验 v6 会话）、主站接口、转发
                                         ├─ Pages  styrigx-space（主站 + 六个子站的静态文件）
                                         ├─ 服务绑定 → styrigx-account   身份签发、用户与组、凭据、个人数据（无公开路由）
                                         ├─ 服务绑定 → styrigx-ai        站内 AI 对话与关键词搜索
@@ -138,7 +138,7 @@ hugo server -s space/web     # http://localhost:1313 ，主站与六个子站一
 
 ```bash
 # 单元测试（Worker + 主站前端），先 npm run build:css
-node --test tests/workers/space-core/*.test.mjs tests/workers/account/*.test.mjs tests/workers/ai/*.test.mjs \
+node --test tests/workers/janus/*.test.mjs tests/workers/account/*.test.mjs tests/workers/ai/*.test.mjs \
   tests/workers/status/*.test.mjs tests/workers/proxy/*.test.mjs "tests/space/ui/**/*.test.mjs"
 
 npm run build && npm run test:sites                                   # 子站单测（先构建）

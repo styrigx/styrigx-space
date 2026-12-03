@@ -6,13 +6,13 @@
 
 ## 职责
 
-一个 Worker 一个子目录，目录名 = Cloudflare 上的 Worker 名去掉 `styrigx-` 前缀（`workers/space-core/` ↔ `styrigx-space-core`）。每个 Worker 是 Core 里平级的独立模块，在 Core 内承担一个角色：裁决（`account`）、接入（`space-core`）、领域（`atlas`、`ai`、`proxy`、`status`），见 `docs/architecture/overview.md` 2.6。本文件是 Core 模块骨架约定的唯一出处，分两部分：**纪律**（必须守）与**推荐形状**（新模块照它起步，已有模块不强求对齐）。
+一个 Worker 一个子目录，目录名 = Cloudflare 上的 Worker 名去掉 `styrigx-` 前缀（`workers/janus/` ↔ `styrigx-janus`）。每个 Worker 是 Core 里平级的独立模块，在 Core 内承担一个角色：裁决（`account`）、接入（`janus`）、领域（`atlas`、`ai`、`proxy`、`status`），见 `docs/architecture/overview.md` 2.6。本文件是 Core 模块骨架约定的唯一出处，分两部分：**纪律**（必须守）与**推荐形状**（新模块照它起步，已有模块不强求对齐）。
 
 ## 目录结构
 
 | 目录 | Worker | 结构 |
 |---|---|---|
-| `space-core/` | `styrigx-space-core` | 全量骨架：`index.js` / `handler.js` / `router.js` / `gate.js` / `forward.js` / `csp-report.js` / `d1-state.js` + `http/` `rpc/` `admit/` `limit/` `lib/`；`migrations/` |
+| `janus/` | `styrigx-janus` | 全量骨架：`index.js` / `handler.js` / `router.js` / `gate.js` / `forward.js` / `csp-report.js` / `d1-state.js` + `http/` `rpc/` `admit/` `limit/` `lib/`；`migrations/` |
 | `account/` | `styrigx-account` | 全量骨架：`index.js` / `handler.js` / `router.js` / `gate.js` / `secrets.js` / `config.js` + `http/`（`http/account/` 按入口分文件）`rpc/` `lib/`，功能目录 `identity/` `access/` `users/` `audit/` `alert/` `rescue/`；`migrations/` |
 | `ai/` | `styrigx-ai` | `index.js` / `handler.js` / `router.js` + `http/` `rpc/` `lib/`，功能目录 `vector/` `recall/` `model/`；没有关口（只经服务绑定进来） |
 | `proxy/` | `styrigx-proxy` | `index.js` / `handler.js` / `router.js` / `secrets.js` + `http/` `rpc/` `sources/`（一个来源一个文件）`sub/` `lib/`；没有关口；`migrations/` |
@@ -42,13 +42,13 @@ workers/<name>/
    ├─ secrets.js      按需。读取 Secrets Store 绑定的地方
    ├─ api/            按需。一个接口一个文件，文件名 = 路径最后一段（/api/lock-entry ↔ api/lock-entry.js）；
    │                  最后一段是变量时用固定段加用途（/avatar/<尺寸>.webp ↔ api/avatar-file.js）
-   ├─ rpc/            按需。WorkerEntrypoint 类，一个类一个文件，文件名 = 类名转 kebab（SpaceVerifier ↔ rpc/space-verifier.js）
+   ├─ rpc/            按需。WorkerEntrypoint 类，一个类一个文件，文件名 = 类名转 kebab（JanusVerifier ↔ rpc/janus-verifier.js）
    ├─ core/           按需。业务逻辑：会话、身份、票据、存储、限流……
    └─ lib/            按需。和业务无关的通用工具：http、cookies、crypto、security-headers、csp-hashes……
 ```
 
 - 同一个 Worker 里，一个概念只有一个文件。不同 Worker 里同名的 `lib/*.js` 必须同名同义（安全头、CSP 由 `space/scripts/gen/gen-csp.mjs` 生成或单测做同值核对）。
-- 单测在 `tests/workers/<name>/`。按推荐骨架摆的 Worker，单测 import `app.js`、`router.js`、`gate.js` 和 `api/ rpc/ core/ lib/` 里的文件，不 import `src/index.js`（入口只核对源码里的再导出，例如 `tests/workers/space-core/verifier.test.mjs`）；逻辑在 `index.js` 或顶层文件的小 Worker，单测直接 import 它们。`rpc/` 里的类 import 了 `cloudflare:workers`，单测先装替身 `tests/workers/account/_cf-workers.mjs`。
+- 单测在 `tests/workers/<name>/`。按推荐骨架摆的 Worker，单测 import `app.js`、`router.js`、`gate.js` 和 `api/ rpc/ core/ lib/` 里的文件，不 import `src/index.js`（入口只核对源码里的再导出，例如 `tests/workers/janus/verifier.test.mjs`）；逻辑在 `index.js` 或顶层文件的小 Worker，单测直接 import 它们。`rpc/` 里的类 import 了 `cloudflare:workers`，单测先装替身 `tests/workers/account/_cf-workers.mjs`。
 
 ### 依赖纪律
 
@@ -73,7 +73,7 @@ index.js → app.js / rpc/* → router.js → gate.js → api/ → core/ → lib
 
 1. 建 `workers/<name>/`：`wrangler.toml`（`name = "styrigx-<name>"`、`main = "src/index.js"`、`workers_dev` / `preview_urls` 按需关）、`package.json`（`{"name":"styrigx-<name>","private":true,"type":"module"}`）、`README.md`（Worker 模板七节）、`src/index.js`。其余文件按需加。
 2. 有路由就写进它自己 `wrangler.toml` 的 `[[routes]]`，再在 `space/scripts/check/check-worker-routes.mjs` 里登记它的路径，确认不抢站点核心的路由；没有公开地址的 Worker 经服务绑定进来，在调用方 `wrangler.toml` 加 `[[services]]`。
-3. 绑 D1 就加 `migrations/0001_<名字>.sql` 和 `migrations/README.md`；预览 / 测试资源只用共用的 `styrigx-test-preview`（`tests/workers/space-core/preview-resources.test.mjs` 守卫）。
+3. 绑 D1 就加 `migrations/0001_<名字>.sql` 和 `migrations/README.md`；预览 / 测试资源只用共用的 `styrigx-test-preview`（`tests/workers/janus/preview-resources.test.mjs` 守卫）。
 4. toml 里声明的每个变量与绑定代码里都要读得到，代码读的 `env` 名字 toml 都要声明（`check-toml-reads.mjs`）。
 5. 单测放 `tests/workers/<name>/*.test.mjs`；在 `.github/workflows/deploy.yml` 的 Unit tests 步骤加上这个目录，加一步 `wrangler deploy --dry-run` 打包检查和部署作业。
 6. 本地跑 `node space/scripts/check/check-layers.mjs`、`check-worker-routes.mjs`、`check-toml-reads.mjs`、`check-readme.mjs` 和单测。

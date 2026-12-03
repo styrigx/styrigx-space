@@ -1,6 +1,6 @@
 /**
  * 进站入口测试（与视觉回归 / Lighthouse 分离；生产构建，锁屏启用）。
- * v5 S5 起没有锁屏界面；v6 P4（定稿 v5.2 §十三 P4：删 space-core 进站签发、sudo styrigx / sudo -v / 分享短链）起登录 = 全站终端里 su <用户>：
+ * v5 S5 起没有锁屏界面；v6 P4（定稿 v5.2 §十三 P4：删 janus 进站签发、sudo styrigx / sudo -v / 分享短链）起登录 = 全站终端里 su <用户>：
  * - 旧地址 ?entry=1 / ?entry=sudo / ?lock=1：打开终端、预填 su （不替人回车）；上锁的地方发 sgx:sudo 同样预填
  * - 访客页面不画锁屏；man 只列访客能用的命令；^C / esc 退出 su 的密码态
  * 后端都是 page.route 替身。

@@ -1,10 +1,10 @@
 // workers/atlas/src/daymark/api/_auth.js
 // 接口鉴权（v6 P4，定稿 v5.3 §十二）：本 Worker 不持任何钥匙，只认 v6 会话（sgx-session）。
-// 经网关 SpaceVerifier.admit 问账号 Worker「这个会话能不能走这条路由」（路由表 ROUTE_ACCESS + permits 只在账号 Worker），本文件只认结论：
+// 经网关 JanusVerifier.admit 问账号 Worker「这个会话能不能走这条路由」（路由表 ROUTE_ACCESS + permits 只在账号 Worker），本文件只认结论：
 //   - 两档守卫（v5 S3，GUARDS；index.js 按 routes.js ROUTE_ACCESS 套用）：publicRead（不拒绝）· requireEntry（按路由表的档问 admit）
 //   - 写：requireScope（同上）；读私密 / canManage 提示：公用 visibility()（common/visibility.js，组权限 v1.1 §八），经本文件 v6Of 问 action private / manage
 // 错误码：没有 v6 身份 401 unauthorized；有身份但档不够 403 forbidden；非同源 403 origin（_write.js / 各接口自己查）。
-// 旧的进站 / 账号结论（SpaceVerifier.conclusion）随应用授权删除（定稿 v5.3 §十二）。
+// 旧的进站 / 账号结论（JanusVerifier.conclusion）随应用授权删除（定稿 v5.3 §十二）。
 // fail closed：绑定没有 admit / 出错 → 当没有 v6 身份。
 import { err } from './_lib.js';
 
@@ -35,7 +35,7 @@ export async function requireEntry(context) {
 export const GUARDS = Object.freeze({ public: publicRead, entry: requireEntry });
 
 /* ---------- v6 会话（ADR-0006） ----------
- * 浏览器带了 sgx-session 时，经网关 SpaceVerifier.admit 问账号 Worker「这个新会话能不能走这条路由」
+ * 浏览器带了 sgx-session 时，经网关 JanusVerifier.admit 问账号 Worker「这个新会话能不能走这条路由」
  * （路由表 ROUTE_ACCESS + permits 只在账号 Worker，本 Worker 只传方法、公开地址的路径和 action，不自己比组）。
  * 结论放在 context.data.v6[action]，每个请求每个 action 最多问一次。绑定没有 admit / 出错 → 当没有 v6（fail closed，不抛错）。 */
 
@@ -46,7 +46,7 @@ const V6_ACTION_RE = /^[a-z0-9.-]{1,32}$/;
 export const V6_DENIED = Object.freeze({ allowed: false, signedIn: false, uid: null, root: false });
 
 /**
- * 网关回答 → 四项（白名单；同 space-core admit/identity-admit.js normalizeAdmit）：allowed 要 allowed === true 且有 uid，
+ * 网关回答 → 四项（白名单；同 janus admit/identity-admit.js normalizeAdmit）：allowed 要 allowed === true 且有 uid，
  * 问了 action 的还要回答里带回同一个 action（旧版本不认 action 时回的是路由档，不能当 action 的结论）；root = 非救援的 root。
  * @param {any} r @param {string} [action]
  */
@@ -81,7 +81,7 @@ async function askV6(request, env, action) {
   const cookie = (request.headers.get('Cookie') || '').slice(0, 8192);
   if (!V6_COOKIE_RE.test(cookie)) return V6_DENIED;
   if (action !== undefined && !V6_ACTION_RE.test(action)) return V6_DENIED;
-  const g = env && env.SPACE;
+  const g = env && env.JANUS;
   if (!g || typeof g.admit !== 'function') return V6_DENIED;
   try {
     const path = new URL(request.url).pathname;
@@ -95,7 +95,7 @@ async function askV6(request, env, action) {
 
 /* ---------- D-3 a′：一次性 sudo 票（偏离稿 v3.12 第 9 节） ----------
  * root 档的接口（导出 / 导入 / 删专辑 / 删专题），sudoers 先在账号 Worker 验自己的凭据领票（POST /api/identity sudo-grant），
- * 再带 X-Sgx-Sudo: <票> 发这一次真请求；这里经网关 SpaceVerifier.sudoAdmit 交账号 Worker 核销（绑会话 + 方法 + 路径 + action，只能用一次）。
+ * 再带 X-Sgx-Sudo: <票> 发这一次真请求；这里经网关 JanusVerifier.sudoAdmit 交账号 Worker 核销（绑会话 + 方法 + 路径 + action，只能用一次）。
  * 本 Worker 不见凭据；票不进日志（出错只记错误名）。 */
 
 /** 票的请求头 */
@@ -123,7 +123,7 @@ async function askSudo(request, env) {
   const method = String(request.method || 'GET').toUpperCase();
   const action = await sudoActionOf(request, method + ' ' + path);
   if (action === null) return fail('');
-  const g = env && env.SPACE;
+  const g = env && env.JANUS;
   if (!g || typeof g.sudoAdmit !== 'function') return fail(action);
   try {
     const r = await g.sudoAdmit(cookie, ticket, method, path, action ? { action } : {});
@@ -142,7 +142,7 @@ export function viaV6(context) {
 }
 
 /**
- * root 的特权内容操作留痕（批量 / 结构删除 rm-bulk、导入 / 导出）：只对经 v6 放进来的 root 记，经网关 SpaceVerifier.auditRoot
+ * root 的特权内容操作留痕（批量 / 结构删除 rm-bulk、导入 / 导出）：只对经 v6 放进来的 root 记，经网关 JanusVerifier.auditRoot
  * 写进账号侧身份审计（会话在账号 Worker 重新判）。尽力而为，从不抛错。
  * @param {any} context @param {string} command
  */
@@ -151,7 +151,7 @@ export async function auditRootOp(context, command) {
   const v = await v6Of(context);
   if (!v.root) return false;
   if (v.sudo === true) return false; /* D-3 a′：经票进来的，发票时账号 Worker 已记 sudo <方法> <路径> [action] */
-  const g = context.env && context.env.SPACE;
+  const g = context.env && context.env.JANUS;
   if (!g || typeof g.auditRoot !== 'function') return false;
   try {
     return (await g.auditRoot((context.request.headers.get('Cookie') || '').slice(0, 8192), command, context.request.headers.get('CF-Connecting-IP') || '')) === true;

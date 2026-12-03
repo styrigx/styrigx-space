@@ -7,7 +7,7 @@
  * 阅读器页面的安全头（设计稿 space-tasks「2026-12-01 书库阅读器 CSP 设计稿」3.3）：serve-static.mjs 不加任何头、网关也不在链路上，
  * 所以 /book/read/、/book/zh/read/ 的文档响应在这里按部署产物里的 _headers（space/web/public/_headers，和 Pages 同一套合并规则：
  * space/scripts/lib/pages-headers.mjs）补上头再交给浏览器，阅读器的所有 e2e 都跑在线上同一套 CSP 下。
- * 网关给同一路径的头和 _headers 逐字相同，由 tests/workers/space-core/security-headers.test.mjs 守着。
+ * 网关给同一路径的头和 _headers 逐字相同，由 tests/workers/janus/security-headers.test.mjs 守着。
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -73,7 +73,7 @@ export async function routeBook(page, be, o = {}) {
     const ct = req.headers()['content-type'];
     if (ct) headers['Content-Type'] = ct;
     const body = method === 'GET' || method === 'HEAD' ? undefined : (req.postDataBuffer() || undefined);
-    const res = await worker.fetch(new Request(ORIGIN + u.pathname + u.search, { method, headers, body }), { SPACE: bookSpace(be.who), D1_BOOKS: be.db, R2_BOOKS: be.r2 }, CTX);
+    const res = await worker.fetch(new Request(ORIGIN + u.pathname + u.search, { method, headers, body }), { JANUS: bookSpace(be.who), D1_BOOKS: be.db, R2_BOOKS: be.r2 }, CTX);
     be.log.push(tag + ' ' + res.status);
     /** @type {Record<string, string>} */
     const h = {};

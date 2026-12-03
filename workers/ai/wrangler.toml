@@ -1,7 +1,7 @@
 # styrigx-ai：站内对话助手（CI 部署）。站内召回 + 模型流式回答；职责、路由、绑定见 README.md。
 #
 # 没有公开地址：不开 workers.dev、不挂路由、不挂域名。入口只有服务绑定：
-#   站点核心 styrigx-space-core 的 AI_SERVICE（POST /ask、GET /find、GET /models）、styrigx-status 的 AI_SERVICE（GET /healthz）与 JOB_AI（HourlyJob）。
+#   站点核心 styrigx-janus 的 AI_SERVICE（POST /ask、GET /find、GET /models）、styrigx-status 的 AI_SERVICE（GET /healthz）与 JOB_AI（HourlyJob）。
 # 这里不验 cookie；账号结论头（X-Styrigx-Account-Session）只可能是站点核心写的。不存对话；没有 D1、R2。
 
 name = "styrigx-ai"
@@ -46,7 +46,7 @@ binding = "DAYMARK"
 service = "styrigx-atlas"
 entrypoint = "DaymarkReader"
 
-# 全站搜索索引（KV styrigx-search；2026-12-02 前叫 styrigx-space-core，ID 不变）。读：site:space / site:blog / site:curio / site:daymark（各站 CI 与 atlas 每小时任务写），
+# 全站搜索索引（KV styrigx-search；2026-12-02 改过名，ID 不变）。读：site:space / site:blog / site:curio / site:daymark（各站 CI 与 atlas 每小时任务写），
 # 模型登记 ai:models（手写的值，model/models.js；换模型改这个 KV 值即可）。写：只有向量同步状态 ai:recall:<站名>。
 [[kv_namespaces]]
 binding = "KV_SEARCH_INDEX"

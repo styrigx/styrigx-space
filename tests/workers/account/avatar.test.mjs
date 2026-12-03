@@ -52,7 +52,7 @@ function makeKv(init = {}) {
 function env(kv) {
   return {
     KV_LOCK_DOOR: kv, KV_ACCOUNT_LOGIN: kv, KV_PROFILE: kv,
-    D1_SPACE: authD1For(kv), D1_ACCOUNT: seedV6(makeAccountD1()),
+    D1_JANUS: authD1For(kv), D1_ACCOUNT: seedV6(makeAccountD1()),
     ASSETS: { fetch: async (u) => new Response('DEFAULT:' + new URL(u).pathname, { status: 200 }) },
   };
 }

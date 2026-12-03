@@ -29,13 +29,13 @@
  *     这四条随之退役（编号不复用）；防止退回旧目录的是规则 18。
  *
  * 所有 Worker（workers/<名字>/，2026-10-30 起没有共享目录，每个 Worker 各自实现）：
- * 14. 每个 Worker 只能相对 import 自己目录 workers/<名字>/ 下的文件；账号（workers/account/）和网关（workers/space-core/）
+ * 14. 每个 Worker 只能相对 import 自己目录 workers/<名字>/ 下的文件；账号（workers/account/）和网关（workers/janus/）
  *     互相不许 import，别的 Worker 之间也一样，没有任何例外；非相对 import 只认 cloudflare:workers
  *     （唯一的按文件例外 EXTERNAL_BY_FILE：proxy-rules 的 age 加密要 node:crypto 的 chacha20-poly1305，WebCrypto 没有；2026-11-10）
  * 15. 不许有 workers/shared（2026-10-30 删除，账号拆分 PR3a）：目录本身存在就失败，任何文件 import workers/shared/ 也失败
  *
  * Worker 边界（账号拆分 PR3e，按 PR3d 之后的事实）：
- * 16. 网关源码（workers/space-core/ 下的 .js / .mjs / .cjs 和 wrangler.toml）去掉注释后不许出现账号鉴权标识
+ * 16. 网关源码（workers/janus/ 下的 .js / .mjs / .cjs 和 wrangler.toml）去掉注释后不许出现账号鉴权标识
  *     （GATEWAY_ACCOUNT_AUTH_RE：SGX_ACCOUNT_*、SGX_ROOT_KEY、D1_ACCOUNT（含旧名）、D1_ROOT_AUTH、REALM_ACCOUNT、REALM_ROOT、
  *     checkAccountSession、verifyAccountSession、Account*Ticket / ACCOUNT_*_TICKET、账号 cookie 名等）。
  *     账号鉴权全在账号 Worker；网关只经 ACCOUNT_VERIFIER 的 RPC（admit / sudoAdmit / auditList / auditRoot）拿结论，旧首帧提示属性名 data-sgx-account-session（网关只清不写）不算。
@@ -67,6 +67,12 @@
  * common 分层（目录改名定稿 v1.6 §3，2026-11-13）：
  * 28. common 的库（space/web/assets/common/js/ 下 frame/ 以外的文件）不许 import 外壳 frame/（common/js/frame/**）；
  *     common 是底座，frame 是建在底座上的外壳。允许例外（写进例外表与 space/README.md「例外」）。
+ *
+ * Worker 命名（命名稿二 §3.4，批次 2b 起；归在「所有 Worker」那组）：
+ * 29. retired-names.json 的 worker.pattern（带 -core 后缀的旧 Worker 名）不许出现在 workers/、space/scripts/、space/web/、
+ *     .github/workflows/ 下的 .js / .mjs / .cjs / .html / .toml / .yml / .json 里（注释也算；不扫 tests/、名单本身、docs/archive）。
+ *     worker.keep 里的条目放行（写了 file 的只在这些文件放行），用不上的 keep 条目报错（同规则 27 对例外的处理）。
+ *     只在仓库根有 .github/workflows/deploy.yml 时查（单测的临时小仓库没有，单测直接调 checkWorkerNames）。
  *
  * 用法：node space/scripts/check/check-layers.mjs [--root <仓库根>]
  * 规则函数导出给 tests/space/ui/build/check-layers.test.mjs 用。
@@ -161,7 +167,7 @@ export function layerOf(root, abs) {
   if (m) return { area: 'frontend', layer: m[1], rel };
   if (rel.startsWith('space/web/assets/common/js/')) return { area: 'frontend', layer: '(root)', rel };
   const g = gatewayLayer(rel);
-  if (g) return { area: 'gateway', layer: g, rel, worker: 'space-core' };
+  if (g) return { area: 'gateway', layer: g, rel, worker: 'janus' };
   m = rel.match(/^workers\/([^/]+)\//);
   if (m) return { area: 'worker', layer: m[1], rel, worker: m[1] };
   return { area: 'other', layer: 'other', rel };
@@ -169,8 +175,8 @@ export function layerOf(root, abs) {
 
 /** 网关内的层（2026-11-02 起只分 src / 其他，方向规则 10–13 随 functions/ 一起退役）；不在网关目录 → null @param {string} rel */
 function gatewayLayer(rel) {
-  if (rel.startsWith('workers/space-core/src/')) return 'src';
-  if (rel.startsWith('workers/space-core/')) return 'gateway-other';
+  if (rel.startsWith('workers/janus/src/')) return 'src';
+  if (rel.startsWith('workers/janus/')) return 'gateway-other';
   return null;
 }
 
@@ -322,6 +328,59 @@ export function checkRetiredNames(rel, src) {
   return errors;
 }
 
+/* 规则 29：Worker 名禁用 -core 后缀（命名稿二 §3.4） */
+export const WORKER_NAME_SCOPE_RE = /^(?:workers\/|space\/scripts\/|space\/web\/|\.github\/workflows\/)/;
+export const WORKER_NAME_EXT_RE = /\.(?:js|mjs|cjs|html|toml|ya?ml|json)$/;
+const WORKER_NAME_SELF = 'space/scripts/check/retired-names.json';
+/** worker 名单（retired-names.json 的 worker：pattern、keep） @returns {{pattern:string[], keep:{text:string, why:string, file?:string[]}[]}} */
+export function workerNameRules() {
+  return JSON.parse(readFileSync(new URL('./retired-names.json', import.meta.url), 'utf8')).worker;
+}
+
+/**
+ * 规则 29：在给定文件里找 -core 旧名。
+ * @param {{rel:string, src:string}[]} files 仓库相对路径和内容（范围外的会被跳过）
+ * @param {{pattern:string[], keep:{text:string, why?:string, file?:string[]}[]}} [rules]
+ * @returns {string[]}
+ */
+export function checkWorkerNames(files, rules = workerNameRules()) {
+  const errors = [];
+  const keep = rules.keep || [];
+  const used = new Set();
+  keep.forEach((k, i) => {
+    if (!k || !k.text || !k.why) errors.push(`${WORKER_NAME_SELF}: worker.keep 第 ${i + 1} 条要写 text 和 why（规则 29）`);
+  });
+  for (const { rel, src } of files) {
+    if (!WORKER_NAME_SCOPE_RE.test(rel) || !WORKER_NAME_EXT_RE.test(rel) || rel === WORKER_NAME_SELF) continue;
+    if (rel.startsWith('tests/') || rel.startsWith('docs/archive/')) continue;
+    String(src).split('\n').forEach((line, ln) => {
+      let l = line;
+      keep.forEach((k, i) => {
+        if (!k || !k.text || (k.file && !k.file.includes(rel))) return;
+        if (l.includes(k.text)) { used.add(i); l = l.split(k.text).join(''); }
+      });
+      for (const p of rules.pattern) {
+        if (l.includes(p)) errors.push(`${rel}:${ln + 1}: Worker 旧名 ${p}（规则 29：-core 后缀全场禁用，暂留的写进 ${WORKER_NAME_SELF} 的 worker.keep）`);
+      }
+    });
+  }
+  keep.forEach((k, i) => {
+    if (k && k.text && k.why && !used.has(i)) errors.push(`${WORKER_NAME_SELF}: worker.keep 第 ${i + 1} 条（${k.text}）已经用不上了，删掉（规则 29）`);
+  });
+  return errors;
+}
+
+/** 规则 29 的扫描对象（git 里的文件） @param {string} root @returns {{rel:string, src:string}[]} */
+function workerNameFiles(root) {
+  let list = [];
+  try {
+    list = execFileSync('git', ['-C', root, 'ls-files', '-z', '--', 'workers', 'space/scripts', 'space/web', '.github/workflows'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 }).split('\0').filter(Boolean);
+  } catch (e) {
+    list = [];
+  }
+  return list.filter((rel) => WORKER_NAME_EXT_RE.test(rel) && existsSync(join(root, rel))).map((rel) => ({ rel, src: readFileSync(join(root, rel), 'utf8') }));
+}
+
 /**
  * 规则 17：账号 Worker 的 wrangler.toml 不许有路由。
  * @param {string} rel
@@ -337,7 +396,7 @@ export function checkAccountToml(rel, src) {
     if (/^\[\[\s*(?:env\.[\w-]+\.)?routes\s*\]\]$/.test(t)) bad = t;
     const kv = t.match(/^(?:env\.[\w-]+\.)?(route|routes)\s*=\s*(.*)$/);
     if (kv && (kv[1] === 'route' || !/^\[\s*\]$/.test(kv[2]))) bad = t;
-    if (bad) errors.push(`${rel}:${ln + 1}: 账号 Worker 不许有公开路由，发现「${bad}」（规则 17：账号请求只经网关服务绑定 ACCOUNT 进来，路径在 workers/space-core/src/router.js 登记）`);
+    if (bad) errors.push(`${rel}:${ln + 1}: 账号 Worker 不许有公开路由，发现「${bad}」（规则 17：账号请求只经网关服务绑定 ACCOUNT 进来，路径在 workers/janus/src/router.js 登记）`);
   }
   return errors;
 }
@@ -394,7 +453,7 @@ export function checkFile(root, abs, srcOverride) {
       if (t.worker !== self.worker) {
         /* 规则 14 */
         const pair = new Set([self.worker, t.worker]);
-        if (pair.has('account') && pair.has('space-core')) {
+        if (pair.has('account') && pair.has('janus')) {
           errors.push(`${r}: 账号和网关互相不许 import，发现 ${t.rel} (${spec})`);
         } else if (self.area === 'gateway') {
           errors.push(`${r}: 网关禁止 import 网关目录以外的文件 (${spec})`);
@@ -720,7 +779,7 @@ function listFiles(root) {
 /**
  * 查整个仓库。
  * @param {string} root
- * @param {{space?: boolean}} [opts] space：查 23–27（默认：仓库根有 space/README.md 才查）
+ * @param {{space?: boolean, workerNames?: boolean}} [opts] space：查 23–27（默认：仓库根有 space/README.md 才查）；workerNames：查 29（默认：仓库根有 .github/workflows/deploy.yml 才查）
  * @returns {{files:number, errors:string[]}}
  */
 export function checkRepo(root, opts = {}) {
@@ -730,12 +789,17 @@ export function checkRepo(root, opts = {}) {
   if (existsSync(join(root, SHARED_DIR))) {
     errors.push(`${SHARED_DIR}: 不许存在（规则 15：2026-10-30 起没有跨 Worker 的共享目录，每个 Worker 各自实现）`);
   }
-  const gwToml = join(root, 'workers/space-core/wrangler.toml');
-  if (existsSync(gwToml)) errors.push(...checkGatewayAccountAuth('workers/space-core/wrangler.toml', readFileSync(gwToml, 'utf8'), 'toml'));
+  const gwToml = join(root, 'workers/janus/wrangler.toml');
+  if (existsSync(gwToml)) errors.push(...checkGatewayAccountAuth('workers/janus/wrangler.toml', readFileSync(gwToml, 'utf8'), 'toml'));
   const acToml = join(root, 'workers/account/wrangler.toml');
   if (existsSync(acToml)) errors.push(...checkAccountToml('workers/account/wrangler.toml', readFileSync(acToml, 'utf8')));
   errors.push(...checkWorkerSkeleton(root));
   let n = files.length;
+  if (opts.workerNames ?? existsSync(join(root, '.github/workflows/deploy.yml'))) {
+    const wf = workerNameFiles(root);
+    errors.push(...checkWorkerNames(wf));
+    n += wf.length;
+  }
   const space = opts.space ?? existsSync(join(root, 'space/README.md'));
   if (space) {
     if (!existsSync(join(root, 'space/README.md'))) errors.push('space/README.md: 缺 UI 骨架契约（规则 23–27 的依据）');

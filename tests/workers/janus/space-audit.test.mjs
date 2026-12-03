@@ -1,0 +1,80 @@
+/**
+ * GET /api/space-audit（workers/janus/src/http/space-audit.js）：
+ * - 门是 v6 会话的路由档 root（账号 Worker 判）：没身份 401 session，有身份不是 root 403 forbidden，都不问 auditList
+ * - 数据只来自 ACCOUNT_VERIFIER.auditList（账号侧 su / sudo），新的在前、最多 50 条；会话 cookie 原样交过去
+ * - auditList 失败 → 503；没绑 / 没有 auditList → 500 config；本 Worker 不碰自己 D1 的审计行；响应不缓存
+ *
+ * 运行：node --test tests/workers/janus/space-audit.test.mjs
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { onRequestGet, AUDIT_SHOW } from '../../../workers/janus/src/http/space-audit.js';
+import { v6Space } from '../_v6admit.mjs';
+
+const NOW = Date.now();
+const item = (i, extra = {}) => ({ ts: NOW - i * 60000, ipPrefix: 'p' + i, ok: i % 2 === 0, uid: 1000, command: 'su root', ...extra });
+
+function envWith(items) {
+  const seen = [];
+  const verifier = v6Space({});
+  verifier.auditList = async (cookie) => { seen.push(cookie); return typeof items === 'function' ? items() : { ok: true, items }; };
+  return { env: { ACCOUNT_VERIFIER: verifier }, seen };
+}
+const req = (cookie) => new Request('https://styrigx.com/api/space-audit', cookie ? { headers: { Cookie: cookie } } : {});
+
+test('root：auditList 的行按时间倒序、截到 50 条；cookie 原样交给账号 Worker', async () => {
+  const shuffled = Array.from({ length: 60 }, (_, i) => item(i)).sort((a, b) => (a.ipPrefix < b.ipPrefix ? 1 : -1));
+  const { env, seen } = envWith(shuffled);
+  const res = await onRequestGet({ request: req('sgx-session=root'), env });
+  assert.equal(res.status, 200);
+  const { ok, items } = await res.json();
+  assert.equal(ok, true);
+  assert.equal(items.length, AUDIT_SHOW);
+  assert.equal(items[0].ipPrefix, 'p0');
+  for (let i = 1; i < items.length; i++) assert.ok(items[i - 1].ts > items[i].ts);
+  assert.deepEqual(Object.keys(items[0]).sort(), ['command', 'ipPrefix', 'ok', 'ts', 'uid']);
+  assert.deepEqual(seen, ['sgx-session=root']);
+  assert.match(res.headers.get('Cache-Control') || '', /no-store/);
+});
+
+test('没身份 / 坏令牌 / 旧会话 → 401 session；有 v6 身份不是 root → 403 forbidden；都不问 auditList', async () => {
+  const cases = [['', 401, 'session'], ['sgx-session=nobody', 401, 'session'], ['sgx-space-session=password.0.9999999999999.sig', 401, 'session'],
+    ['sgx-session=styrigx', 403, 'forbidden'], ['sgx-session=alice', 403, 'forbidden'], ['sgx-session=rescue', 403, 'forbidden']];
+  for (const [cookie, status, error] of cases) {
+    const { env, seen } = envWith([item(0)]);
+    const res = await onRequestGet({ request: req(cookie), env });
+    assert.equal(res.status, status, cookie || '(无 cookie)');
+    assert.deepEqual(await res.json(), { ok: false, error });
+    assert.deepEqual(seen, []);
+  }
+});
+
+test('auditList 回错 / 抛错 → 503 server；没绑 ACCOUNT_VERIFIER 或没有 auditList → 500 config', async () => {
+  for (const bad of [() => ({ ok: false, error: 'server' }), () => { throw new Error('x'); }, () => ({ ok: true })]) {
+    const { env } = envWith(bad);
+    assert.equal((await onRequestGet({ request: req('sgx-session=root'), env })).status, 503);
+  }
+  assert.deepEqual(await (await onRequestGet({ request: req('sgx-session=root'), env: {} })).json(), { ok: false, error: 'config' });
+  const v = v6Space({});
+  assert.equal((await onRequestGet({ request: req('sgx-session=root'), env: { ACCOUNT_VERIFIER: v } })).status, 500);
+});
+
+test('源码：本接口不碰 D1（不读写 audit 表）', () => {
+  const src = fs.readFileSync(new URL('../../../workers/janus/src/http/space-audit.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /D1_JANUS|onAuthDb|FROM audit|INTO audit/);
+  assert.equal(fs.existsSync(new URL('../../../workers/janus/src/core/space-audit.js', import.meta.url)), false);
+});
+
+test('API_ROUTES 有 /api/space-audit；/api/space-auth、/api/root-auth、/api/root-audit 回 404 not-found', async () => {
+  const { API_ROUTES, route } = await import('../../../workers/janus/src/router.js');
+  assert.ok(API_ROUTES.has('/api/space-audit'));
+  for (const old of ['/api/space-auth', '/api/root-auth', '/api/root-audit']) {
+    assert.equal(API_ROUTES.has(old), false, old);
+    for (const method of ['GET', 'POST']) {
+      const res = await route(new Request('https://styrigx.com' + old, { method }), {}, {}, {});
+      assert.equal(res.status, 404, method + ' ' + old);
+      assert.equal((await res.json()).error, 'not-found');
+    }
+  }
+});

@@ -42,7 +42,7 @@
 | `links` | GET 公开：访客只有公开条目，`curio-use` 看私密行，`curio-manage` 另回 `canManage`；POST：`curio-manage` + 同源 |
 | `icon` | GET 公开：私密收藏的图标只给 `curio-use`，看不到 = 404 |
 | `preview` | `curio-manage`（添加收藏时抓标题 / 图标） |
-| `export`、`import` | `root`（导出全部收藏含私密、批量导入书签）；站长用页面预填的 `sudo` 行领一次性票（`SpaceVerifier.sudoAdmit`） |
+| `export`、`import` | `root`（导出全部收藏含私密、批量导入书签）；站长用页面预填的 `sudo` 行领一次性票（`JanusVerifier.sudoAdmit`） |
 
 | 日刻 `/daymark/api/*` | 档 |
 |---|---|
@@ -50,7 +50,7 @@
 | `days` | GET 公开：往前几天的「今日一句」（只读 `daily_pick`，最多 31 天） |
 | `quotes`、`collections` | GET 公开：私密句子只给 `daymark-use`，`daymark-manage` 另回 `canManage`；POST / PUT / DELETE `quotes`、POST / PUT `collections`：`daymark-manage` + 同源；DELETE `collections`（删整个专题）：`root` |
 
-3.2 访问档：每站的 `src/<站>/routes.js` 有自己的 `ROUTE_ACCESS`（方法 + 路径精确匹配，`public` / `entry`；表里没有的一律 `entry`，fail closed；单测对整张表快照）。`entry` 的接口经服务绑定 `SPACE`（`SpaceVerifier.admit()`）问站点核心、由账号 Worker 按它的路由表与 `permits()` 判档：没有身份 401 `unauthorized`，档不够 403 `forbidden`。公开读不拒绝，只在要私密行 / `canManage` 时经公用 `src/common/visibility.js` 的 `visibility()` 分别问 action `private`（= `<产品>-use`）、`manage`（= `<产品>-manage`）（ADR-0007，历史）。每条路由的档见 SGX-SPEC-004。
+3.2 访问档：每站的 `src/<站>/routes.js` 有自己的 `ROUTE_ACCESS`（方法 + 路径精确匹配，`public` / `entry`；表里没有的一律 `entry`，fail closed；单测对整张表快照）。`entry` 的接口经服务绑定 `JANUS`（`JanusVerifier.admit()`）问站点核心、由账号 Worker 按它的路由表与 `permits()` 判档：没有身份 401 `unauthorized`，档不够 403 `forbidden`。公开读不拒绝，只在要私密行 / `canManage` 时经公用 `src/common/visibility.js` 的 `visibility()` 分别问 action `private`（= `<产品>-use`）、`manage`（= `<产品>-manage`）（ADR-0007，历史）。每条路由的档见 SGX-SPEC-004。
 
 3.3 搜索索引：写接口成功后重建、每小时兜底（styrigx-status 的 41 分 Cron 经服务绑定 `JOB_ATLAS` 调 atlas 的 `HourlyJob`，先奇趣后日刻），写 KV `KV_SEARCH_INDEX` 的 `site:curio` / `site:daymark`（内容没变不写；私密条目标 `private`）。
 
@@ -94,4 +94,4 @@
 
 ## 5. 部署
 
-由 `.github/workflows/deploy.yml` 的 `deploy-atlas` 部署，排在 `deploy-space-core` 之后（服务绑定 `SPACE` 要它先在）。见 SGX-OPS-001。
+由 `.github/workflows/deploy.yml` 的 `deploy-atlas` 部署，排在 `deploy-janus` 之后（服务绑定 `JANUS` 要它先在）。见 SGX-OPS-001。

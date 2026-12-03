@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * 核对网关 Worker 路由登记（workers/space-core/wrangler.toml 的 [[routes]]）、网关转发表（workers/space-core/src/router.js），
+ * 核对网关 Worker 路由登记（workers/janus/wrangler.toml 的 [[routes]]）、网关转发表（workers/janus/src/router.js），
  * 账号 Worker styrigx-account（workers/account/wrangler.toml：账号拆分 PR3 起一条路由都没有）。
- * 分享短链（原 styrigx-share 的 styrigx.com/s/*、/api/share*）进站 v3 L2 并入 styrigx-space-core，v6 P4（定稿 v5.3 §十三）整套删除。
+ * 分享短链（原 styrigx-share 的 styrigx.com/s/*、/api/share*）进站 v3 L2 并入 styrigx-janus，v6 P4（定稿 v5.3 §十三）整套删除。
  * 路由匹配按线上实测的规则（space/scripts/lib/cf-routes.mjs）：不带 * 的规则遇到查询串不命中。
  * 以前这里写的是「不看查询串」，于是 styrigx.com/ 这类精确规则看着覆盖了首页，
  * 实际 /?lock=1&return=… 这类入口地址和子站首页 /?utm=… 都绕过了网关（2026-10-21）。
@@ -31,7 +31,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readRoutes, routeMatches, pickRoute } from '../lib/cf-routes.mjs';
-import { API_ROUTES, FORWARDING, matchForwarding } from '../../../workers/space-core/src/router.js';
+import { API_ROUTES, FORWARDING, matchForwarding } from '../../../workers/janus/src/router.js';
 
 export { readRoutes, routeMatches };
 
@@ -115,7 +115,7 @@ export function check(routes, pagePaths) {
   return errors;
 }
 
-/** 网关路由表里的接口路径（workers/space-core/src/router.js 的 ['/api/x', mod]） @param {string} js */
+/** 网关路由表里的接口路径（workers/janus/src/router.js 的 ['/api/x', mod]） @param {string} js */
 export function readApiRoutes(js) {
   return [...js.matchAll(/\[\s*'(\/api\/[a-z0-9-]+)'\s*,/g)].map((m) => m[1]);
 }
@@ -216,7 +216,7 @@ export function checkCores(gateway, cores, gatewayApis, pagePaths) {
 export function checkAccount(gateway, account, gatewayApis, pagePaths, forwarding = FORWARDING) {
   const errors = [];
   for (const r of account) errors.push('账号 Worker 不许有路由（账号路径归网关、经转发表转发）：' + r);
-  if (!forwarding || !forwarding.length) return errors.concat('转发表是空的（workers/space-core/src/router.js）');
+  if (!forwarding || !forwarding.length) return errors.concat('转发表是空的（workers/janus/src/router.js）');
   const ruleFor = (p) => forwarding.find((r) => (r.path.endsWith('/') ? p.startsWith(r.path) : (p === r.path || p.startsWith(r.path + '/')))) || null;
   const seen = new Set();
   for (const r of forwarding) {
@@ -240,7 +240,7 @@ export function checkAccount(gateway, account, gatewayApis, pagePaths, forwardin
 }
 
 /**
- * 网关（styrigx-space-core）+ 转发表 + 账号 Worker（+ 子站接口 Worker，合并 PR3）一起核对。
+ * 网关（styrigx-janus）+ 转发表 + 账号 Worker（+ 子站接口 Worker，合并 PR3）一起核对。
  * @param {string[]} gateway @param {string[]} account @param {string[]} gatewayApis @param {string[]} pagePaths
  * @param {{name:string, label:string, site:string, routes:string[], samples:string[]}[]} [cores] 不给就不核对子站接口 Worker
  */
@@ -277,9 +277,9 @@ export function checkNoRoutes(list) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const routes = readRoutes(readFileSync(path.join(REPO, 'workers/space-core/wrangler.toml'), 'utf8'));
+  const routes = readRoutes(readFileSync(path.join(REPO, 'workers/janus/wrangler.toml'), 'utf8'));
   const accountRoutes = readRoutes(readFileSync(path.join(REPO, 'workers/account/wrangler.toml'), 'utf8'));
-  const gatewayApis = readApiRoutes(readFileSync(path.join(REPO, 'workers/space-core/src/router.js'), 'utf8'));
+  const gatewayApis = readApiRoutes(readFileSync(path.join(REPO, 'workers/janus/src/router.js'), 'utf8'));
   const cores = CORE_WORKERS.map((c) => ({ ...c, routes: readRoutes(readFileSync(path.join(REPO, c.dir, 'wrangler.toml'), 'utf8')) }));
   let all;
   try {
@@ -304,7 +304,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   }
   /* v6 P4 起网关自己的接口只剩 5 个（ai / find / geo / space-audit / status）：不再按「至少 10 条」判，改成源码读到的条数 = 运行时 API_ROUTES 的条数 */
   if (!gatewayApis.length || gatewayApis.length !== API_ROUTES.size) {
-    console.error('check-worker-routes.mjs: 没读到网关路由表（workers/space-core/src/router.js）：读到 ' + gatewayApis.length + ' 条，API_ROUTES 有 ' + API_ROUTES.size + ' 条');
+    console.error('check-worker-routes.mjs: 没读到网关路由表（workers/janus/src/router.js）：读到 ' + gatewayApis.length + ' 条，API_ROUTES 有 ' + API_ROUTES.size + ' 条');
     process.exit(1);
   }
   const allPages = pages.concat(subPages);
@@ -315,5 +315,5 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     process.exit(1);
   }
   const coreCount = cores.map((c) => c.name + ' ' + c.routes.length + ' 条').join(' + ');
-  console.log(`check-worker-routes.mjs: 通过（styrigx-space-core ${routes.length} 条 + 账号 ${accountRoutes.length} 条 + ${coreCount}路由，${NO_ROUTE_WORKERS.map((w) => w.name).join('、')} 0 条，${gatewayApis.length} 个网关接口，转发表 ${FORWARDING.length} 条，主站 ${pages.length} 个页面 + 子站 ${subPages.length} 个页面）`);
+  console.log(`check-worker-routes.mjs: 通过（styrigx-janus ${routes.length} 条 + 账号 ${accountRoutes.length} 条 + ${coreCount}路由，${NO_ROUTE_WORKERS.map((w) => w.name).join('、')} 0 条，${gatewayApis.length} 个网关接口，转发表 ${FORWARDING.length} 条，主站 ${pages.length} 个页面 + 子站 ${subPages.length} 个页面）`);
 }

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 生成博客在全站索引里的条目（styrigx-ai 召回时读 KV styrigx-search（2026-12-02 前叫 styrigx-space-core，ID 不变）的 site:blog；P4-2b 起由 deploy-ai-worker 写）。
+ * 生成博客在全站索引里的条目（styrigx-ai 召回时读 KV styrigx-search（2026-12-02 改过名，ID 不变）的 site:blog；P4-2b 起由 deploy-ai-worker 写）。
  * 格式见主站 styrigx-space workers/ai/src/recall/rank.js 顶部：
  *   { site: 'blog', generated, items: [{ id, type: 'post', lang, title, subtitle?, text?, url, private? }] }
  *

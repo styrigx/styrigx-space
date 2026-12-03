@@ -14,7 +14,7 @@
 | 术语 | 英文 / 代码名 | 定义 |
 |---|---|---|
 | 主站 | space，`styrigx.com/`、`/zh/` | 首页与状态页所在的站点；也是全部子站的外壳提供者 |
-| 子站 | subsite：`/blog/`、`/curio/`、`/daymark/`、`/music/`、`/games/`、`/book/` | 和主站同一个 Hugo 站、同一次构建、同一个 Pages 项目，按路径前缀区分（`workers/space-core/src/gate.js` `SUBSITES`） |
+| 子站 | subsite：`/blog/`、`/curio/`、`/daymark/`、`/music/`、`/games/`、`/book/` | 和主站同一个 Hugo 站、同一次构建、同一个 Pages 项目，按路径前缀区分（`workers/janus/src/gate.js` `SUBSITES`） |
 | 博客 | blog | 子站，文章与专题 |
 | 奇趣 | curio | 子站：发现（收藏） |
 | 日刻 | daymark | 子站：句子收藏与「今日一句」 |
@@ -23,7 +23,7 @@
 | 书库 | book | 子站：书架、阅读器、上传 |
 | 状态页 | status，`/status/` | 主站的服务状态页 |
 | 外壳 | shell | 主站与各子站共用的顶栏、导航面板、快捷面板、终端、AI 窗、盾牌与账号卡片；源码在 `space/web/assets/common/js/frame/`（`topbar/`、`term/`、`ai/`、`account/` 等组）与 `layouts/partials/common/frame/` |
-| 站点核心 | `styrigx-space-core`（`workers/space-core/`） | 挂在 `styrigx.com/*` 的 Worker：页面关口与会话标记、访问表、接口路由与转发；不签发身份，身份判断问账号 Worker |
+| 站点核心 | `styrigx-janus`（`workers/janus/`） | 挂在 `styrigx.com/*` 的 Worker：页面关口与会话标记、访问表、接口路由与转发；不签发身份，身份判断问账号 Worker |
 | 接口 Worker | `styrigx-atlas`（`workers/atlas/`） | 奇趣、日刻、音乐、游戏、书库的数据接口，挂 `styrigx.com/<产品>/api/*` 五条路由 |
 | 账号 Worker | `styrigx-account`（`workers/account/`） | 全站唯一的身份签发者；没有公开路由，只经站点核心的服务绑定进入 |
 | 合站 | — | 主站和全部子站在一个仓库、一个 Hugo 站（见 ADR-0001） |
@@ -44,7 +44,7 @@
 | 访问档 | level | 每条路由要的档：`public` / `user` / 组名 / `webmaster` / `root`；登记在 `workers/account/src/access/route-access.js`，见 SGX-SPEC-004 |
 | permits | `permits()` | 全站唯一的权限判断（`workers/account/src/access/groups.js`）：救援会话只放救援白名单、root 一律放行、其余按档 |
 | admit | `AccountVerifier.admit()` | 站点核心与接口 Worker 问「这个会话能不能走这条路由（或 action）」的 RPC；只认 `allowed === true` |
-| 一次性 sudo 票 | sudo ticket，表 `account_sudo_tickets` | 页面预填的 `sudo` 行验过凭据后领到的票，60 秒内交给 atlas 换一次 root 结论（`SpaceVerifier.sudoAdmit()`） |
+| 一次性 sudo 票 | sudo ticket，表 `account_sudo_tickets` | 页面预填的 `sudo` 行验过凭据后领到的票，60 秒内交给 atlas 换一次 root 结论（`JanusVerifier.sudoAdmit()`） |
 | 救援钥匙 | rescue key，`SGX_ACCOUNT_RESCUE_KEY` | `rescue` 入口比对的钥匙，通过签 15 分钟一次性 root 救援会话，只能做救援白名单里的事；Gray 在 dashboard 设值 / 换值 |
 | 身份审计 | `account_user_audit` | 身份命令与登录失败的记录（90 天）；root 在状态页底部经 `/api/space-audit` 读 |
 

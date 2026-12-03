@@ -1,6 +1,6 @@
 // 日刻接口（workers/atlas/src/daymark）（2026-11-14 合并进 styrigx-atlas；本文件由 tests/workers/daymark-core/ 迁来，旧迁移 / 种子 / wrangler.toml 的用例随旧目录删除，配置与迁移结构见 core.test.mjs）：
 // - 路由表与 src/api 接口文件一一对应
-// - /api/today 公开（CORS 只给 styrigx.com），其余按 v6 路由档问网关（SPACE.admit，每个请求每个 action 最多一次）；网关出错当没有 v6
+// - /api/today 公开（CORS 只给 styrigx.com），其余按 v6 路由档问网关（JANUS.admit，每个请求每个 action 最多一次）；网关出错当没有 v6
 // - 鉴权（v6，定稿 v5.3 §十二）：没有身份 401 unauthorized、档不够 403 forbidden（写 = daymark-manage，删整个专题 = root）
 // - 读：没有 use / manage 组只看公开，有 use 组看全部；写：非同源 403、校验、增改删
 // - 今日一句：只从公开里挑，同一天固定，按北京时间换天；当天第一次请求锁进 daily_pick（加句子不变）；
@@ -63,7 +63,7 @@ function call(p, { who = null, db = makeD1(), method = 'GET', body, origin = ORI
   if (origin) headers.Origin = origin;
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   const req = new Request(ORIGIN + p, { method, headers, body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body) });
-  return worker.fetch(req, { SPACE: auth(who, throws), D1_QUOTES: db, KV_SEARCH_INDEX: { async put() {} } }, CTX);
+  return worker.fetch(req, { JANUS: auth(who, throws), D1_QUOTES: db, KV_SEARCH_INDEX: { async put() {} } }, CTX);
 }
 const add = async (db, q) => (await (await call('/daymark/api/quotes', { who: 'owner', db, method: 'POST', body: q })).json()).quote;
 
@@ -116,7 +116,7 @@ test('访客：读公开、写 401，带运行标记；不存在的路径一律 
   assert.equal((await call('/daymark/api/quotes', { throws: true, method: 'POST', body: {} })).status, 401, '网关出错：当没有 v6（fail closed）');
 });
 
-test('网关回答：只认 SpaceVerifier.admit 的 v6 结论；看不懂的、只有旧方法（session / lockSession / conclusion）的绑定当没有 v6', async () => {
+test('网关回答：只认 JanusVerifier.admit 的 v6 结论；看不懂的、只有旧方法（session / lockSession / conclusion）的绑定当没有 v6', async () => {
   assert.equal((await call('/daymark/api/quotes', { who: 'garbage', method: 'POST', body: {} })).status, 401);
   assert.equal((await (await call('/daymark/api/quotes', { who: 'garbage' })).json()).showPrivate, false);
   assert.equal((await call('/daymark/api/quotes', { who: 'owner' })).status, 200);
@@ -129,11 +129,11 @@ test('网关回答：只认 SpaceVerifier.admit 的 v6 结论；看不懂的、�
   console.error = () => {};
   try {
     for (const legacy of [{ async session() { return { ok: true, who: 'owner' }; } }, { async lockSession() { return { ok: true, who: 'owner' }; } }, { async conclusion() { return { space: { ok: true }, account: { ok: true, scopes: ['daymark.write'] } }; } }]) {
-      const r = await worker.fetch(req, { SPACE: legacy, D1_QUOTES: makeD1(), KV_SEARCH_INDEX: { async put() {} } }, CTX);
+      const r = await worker.fetch(req, { JANUS: legacy, D1_QUOTES: makeD1(), KV_SEARCH_INDEX: { async put() {} } }, CTX);
       assert.equal(r.status, 200);
       assert.equal((await r.json()).showPrivate, false);
       const w = new Request(ORIGIN + '/daymark/api/quotes', { method: 'POST', headers: { Cookie: 'sgx-session=x', Origin: ORIGIN, 'Content-Type': 'application/json' }, body: '{"text":"x"}' });
-      assert.equal((await worker.fetch(w, { SPACE: legacy, D1_QUOTES: makeD1(), KV_SEARCH_INDEX: { async put() {} } }, CTX)).status, 401);
+      assert.equal((await worker.fetch(w, { JANUS: legacy, D1_QUOTES: makeD1(), KV_SEARCH_INDEX: { async put() {} } }, CTX)).status, 401);
     }
   } finally {
     console.error = errs;
@@ -152,7 +152,7 @@ test('/daymark/api/today 公开：不验会话，CORS 只给 styrigx.com，空�
 test('每个接口请求每个 action 最多问网关一次（守卫问到的 v6 结论经 context.data.v6 传给 handler；公开读按 visibility 问 private、manage 两档）；公开的 GET /api/today 不问；cookie 原样转给 admit', async () => {
   const calls = [];
   const db = makeD1();
-  const env = (who) => ({ SPACE: whoAuth(who, { calls }), D1_QUOTES: db, KV_SEARCH_INDEX: { async put() {} } });
+  const env = (who) => ({ JANUS: whoAuth(who, { calls }), D1_QUOTES: db, KV_SEARCH_INDEX: { async put() {} } });
   const req = (p, method = 'GET', body) => new Request(ORIGIN + p, {
     method,
     headers: { Cookie: 'sgx-session=x', Origin: ORIGIN, 'User-Agent': 'UA/2', ...(body ? { 'Content-Type': 'application/json' } : {}) },
@@ -667,7 +667,7 @@ async function callWait(p, o = {}) {
   const headers = { Cookie: 'sgx-session=x', Origin: 'origin' in o ? o.origin : ORIGIN };
   if (o.body !== undefined) headers['Content-Type'] = 'application/json';
   const req = new Request(ORIGIN + p, { method: o.method || 'GET', headers, body: o.body === undefined ? undefined : JSON.stringify(o.body) });
-  const res = await worker.fetch(req, { SPACE: auth(o.who || null), D1_QUOTES: o.db, KV_SEARCH_INDEX: { async put() {} } }, ctx);
+  const res = await worker.fetch(req, { JANUS: auth(o.who || null), D1_QUOTES: o.db, KV_SEARCH_INDEX: { async put() {} } }, ctx);
   await Promise.all(pending);
   return res;
 }

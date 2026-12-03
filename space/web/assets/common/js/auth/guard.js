@@ -4,7 +4,7 @@
  * - 读网关注入的 <html data-sgx-lock-session>（valid / locked；没有 = 页面没经过网关，按没登录算）
  * - valid：绑自动回锁（切回前台问服务端 whoami，v6 身份没了 → 重载，服务端画访客态页面）
  * - 2c：v6 su / exit / lock 之后顶栏就地切标记（SESSION_EVENT live），这里切成 valid 时补绑自动回锁；标记是 locked 时自动回锁不查
- * v6 P4（定稿 v5.2 §十三：删 space-core 进站签发）起只认 v6 会话：不再问旧的 GET /api/lock-session-check，旧的进站 / 解锁流程删了。
+ * v6 P4（定稿 v5.2 §十三：删 janus 进站签发）起只认 v6 会话：不再问旧的 GET /api/lock-session-check，旧的进站 / 解锁流程删了。
  */
 import { sgxReload } from '../core/navigate.js';
 

@@ -24,7 +24,7 @@ function harness(who = 'keeper', fault) {
     log.push((opts.method || 'GET') + ' ' + url.pathname + (url.searchParams.get('partNumber') ? '#' + url.searchParams.get('partNumber') : ''));
     if (fault && fault(url) === 'net') throw new TypeError('Failed to fetch');
     const headers = { Cookie: 'sgx-session=x', Origin: ORIGIN, ...(opts.headers || {}) };
-    return worker.fetch(new Request(url, { method: opts.method || 'GET', headers, body: opts.body }), { SPACE: bookSpace(who), D1_BOOKS: db, R2_BOOKS: r2 }, CTX);
+    return worker.fetch(new Request(url, { method: opts.method || 'GET', headers, body: opts.body }), { JANUS: bookSpace(who), D1_BOOKS: db, R2_BOOKS: r2 }, CTX);
   };
   return { db, r2, api, log };
 }

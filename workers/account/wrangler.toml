@@ -1,7 +1,7 @@
 # styrigx-account：账号 Worker（CI 部署）。全站唯一的身份签发者；职责、入口、绑定、表见 README.md。
 #
 # 安全：
-# - 没有任何 [[routes]]：请求只经站点核心 styrigx-space-core 的服务绑定 ACCOUNT / ACCOUNT_VERIFIER 进来（站点核心先剥外部 x-styrigx-* 头）。
+# - 没有任何 [[routes]]：请求只经站点核心 styrigx-janus 的服务绑定 ACCOUNT / ACCOUNT_VERIFIER 进来（站点核心先剥外部 x-styrigx-* 头）。
 # - 默认 fetch 一律 404；命名入口见 src/index.js。
 # - workers_dev = false、preview_urls = false：不开 *.workers.dev 和预览地址。
 # - 不调站点核心。服务绑定只有 PROXY → styrigx-proxy 的 ProxyAdmin（代理订阅管理）。
@@ -20,7 +20,7 @@ mode = "smart"
 enabled = true
 head_sampling_rate = 1
 
-# 路由：没有。账号路径在站点核心的转发表 workers/space-core/src/router.js FORWARDING 里；
+# 路由：没有。账号路径在站点核心的转发表 workers/janus/src/router.js FORWARDING 里；
 # space/scripts/check/check-worker-routes.mjs 核对本 Worker 没有任何路由。
 
 [vars]

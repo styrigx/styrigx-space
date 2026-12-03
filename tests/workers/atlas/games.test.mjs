@@ -60,7 +60,7 @@ function call(p, { who = null, db, r2, method = 'GET', body, origin = ORIGIN, ty
   if (origin) headers.Origin = origin;
   if (body !== undefined) headers['Content-Type'] = type || 'application/json';
   const b = body === undefined ? undefined : body instanceof Uint8Array || typeof body === 'string' ? body : JSON.stringify(body);
-  return worker.fetch(new Request(ORIGIN + p, { method, headers, body: b }), { SPACE: whoAuth(who), D1_FINDS: db, D1_GAMES: db, R2_PHOTOS: r2 }, { waitUntil() {} });
+  return worker.fetch(new Request(ORIGIN + p, { method, headers, body: b }), { JANUS: whoAuth(who), D1_FINDS: db, D1_GAMES: db, R2_PHOTOS: r2 }, { waitUntil() {} });
 }
 const env = () => ({ db: makeD1(), r2: makeR2() });
 const post = (e, body, who = 'styrigx') => call('/games/api/games', { ...e, who, method: 'POST', body });

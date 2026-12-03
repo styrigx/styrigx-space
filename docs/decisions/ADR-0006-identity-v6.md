@@ -132,7 +132,7 @@
 - 别的 Worker 的接口接上 v6：判断仍只在账号 Worker（`ROUTE_ACCESS` + `permits` / `precedence`），别处只传方法、公开地址路径和 action。
   - 网关自己的 `/api/share`（root）、`/api/space-audit`（root）：旧进站会话不成立时问 `newSessionConclusion`（经 `ACCOUNT_VERIFIER.admit`）；v6 root 不要锁侧复验。
   - 账号 `/api/account/grants`、`/api/account/proxy`（root）：v6 放行时不要旧账号 session / reauth 票；sudo 借来的 root 也算（sudo 对它们自动生效）。
-  - 奇趣 / 日刻接口 Worker：守卫（entry / music）与写门槛（requireScope / requireAccount）在旧会话不够时经网关 `SpaceVerifier.admit(cookie, method, path, {action}?)` 问；有 v6 身份但档不够 → 403 `forbidden`，没有 → 照旧 401。`album.del`（root）按 op 再问一次；公开读的私密行 / canWrite 按路由表新加的 action `private`（= 本站写组）。
+  - 奇趣 / 日刻接口 Worker：守卫（entry / music）与写门槛（requireScope / requireAccount）在旧会话不够时经网关 `JanusVerifier.admit(cookie, method, path, {action}?)` 问；有 v6 身份但档不够 → 403 `forbidden`，没有 → 照旧 401。`album.del`（root）按 op 再问一次；公开读的私密行 / canWrite 按路由表新加的 action `private`（= 本站写组）。
   - `AccountVerifier.admit` 收 action：路由必须真列了这个 action 才按它判（`levelOf` 对没有 actions 的路由会退回路由档，RPC 这里不许退），回答带回 action，调用方核对（旧版本不认 action 时不会被当成 action 的结论）。
 - root 的特权内容操作留痕：奇趣导出 / 导入（`export` / `import`）、删整张专辑 / 整个专题（`rm-bulk`）、分享新建 / 作废（`share`）经 `AccountVerifier.auditRoot` 写 `account_user_audit`（账号侧重新判会话，只认真 root 层、救援不算，命令字白名单）；应用授权 `app allow|deny`、代理订阅 `sub <action>` 在账号 Worker 直接写（sudo 记真正执行的人 + `via sudo`）。
 - 新旧并存：旧会话的判定与规则原样（有旧会话够用时不问 v6）；旧 `sudo styrigx` / `sudo root` / `sudo -v` 都还在，P4 删。
@@ -146,7 +146,7 @@
 | P1 | 新表；迁移对照表与脚本（不写生产）；组模型与集中权限判断；路由盘点表；admit 新路径与旧路径并存（网关在请求带新会话 cookie、旧进站会话不成立时问 `AccountVerifier.admit`）；epoch bump；审计；STEPUP / APP 映射；本 ADR。旧入口、旧会话、旧命令不动 |
 | P2 | su、sudo、exit、lock、useradd / userdel / usermod / passwd <名>、groups、who；身份栈；前台空闲计时；头像 = whoami；接口改认新结论 |
 | P3 | 绑定 `SGX_ACCOUNT_RESCUE_KEY`（Gray 已在 Store 建好）+ 救援入口 `rescue`；端到端跑通（含真机） |
-| P4 | P3 合并后直接做，不设观察期（定稿 v5.5 §十三）：删分享短链（任其失效）、站点核心进站签发、STEPUP、sudo root reauth、sudo -v、lock passwd / passkey、旧恢复钥匙、旧 pepper、两对签名钥匙、旧账号会话；收尾：应用授权整套删、旧校验收尾、旧 space-core 8 张表与 share_link / share_fail / account_grant、数字健康整套删除、不再使用的文案删除、v5 旧文档加取代标注 |
+| P4 | P3 合并后直接做，不设观察期（定稿 v5.5 §十三）：删分享短链（任其失效）、站点核心进站签发、STEPUP、sudo root reauth、sudo -v、lock passwd / passkey、旧恢复钥匙、旧 pepper、两对签名钥匙、旧账号会话；收尾：应用授权整套删、旧校验收尾、旧 janus 8 张表与 share_link / share_fail / account_grant、数字健康整套删除、不再使用的文案删除、v5 旧文档加取代标注 |
 | 2g | P4 之后：sessions 设备列与 `sgx-device` 设备标记、设备列表全站视图、子站认 sudo 借来的 root（定稿 v5.5 §十三） |
 
 回滚：每段单独 PR；P4 前在 dashboard 演练一次重部署上一版 Worker，作为最后手段。外观改动先截图给 Gray 批；不 force-push。

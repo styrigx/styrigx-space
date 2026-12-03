@@ -36,7 +36,7 @@
 
 3.1 分支保护的必需检查是 `quality` 与 `passkey-e2e`，且要求分支与 `main` 同步（strict）。
 
-3.2 检查 MUST NOT 用 `continue-on-error` 掩盖失败（`tests/workers/space-core/shared-ci.test.mjs` 核对）。
+3.2 检查 MUST NOT 用 `continue-on-error` 掩盖失败（`tests/workers/janus/shared-ci.test.mjs` 核对）。
 
 ## 4. 部署顺序（仅 `main`）
 
@@ -45,10 +45,10 @@ quality + passkey-e2e
   └─ deploy-ai-worker
        ├─ deploy-status-worker ─┬─ rollback-ai-worker（监测的健康闸门判 ai 失败时）
        │                        └─┐
-       └─ deploy-proxy-worker ────┴─ deploy-account-worker ─ deploy-space-core ─ deploy-atlas ─ build-and-deploy（Pages）
+       └─ deploy-proxy-worker ────┴─ deploy-account-worker ─ deploy-janus ─ deploy-atlas ─ build-and-deploy（Pages）
 ```
 
-4.1 依赖理由：服务绑定要求被绑的 Worker 先在。账号 Worker 绑定 `PROXY`，排在规则集反代之后；站点核心绑定 `ACCOUNT`、`ACCOUNT_VERIFIER`、`STATUS`、`AI_SERVICE`，排在账号、监测、AI 之后；接口 Worker `styrigx-atlas` 绑定 `SPACE`，排在站点核心之后；Pages 最后（各 `workers/*/wrangler.toml` 的 `[[services]]`，`needs` 见 `deploy.yml`）。
+4.1 依赖理由：服务绑定要求被绑的 Worker 先在。账号 Worker 绑定 `PROXY`，排在规则集反代之后；站点核心绑定 `ACCOUNT`、`ACCOUNT_VERIFIER`、`STATUS`、`AI_SERVICE`，排在账号、监测、AI 之后；接口 Worker `styrigx-atlas` 绑定 `JANUS`，排在站点核心之后；Pages 最后（各 `workers/*/wrangler.toml` 的 `[[services]]`，`needs` 见 `deploy.yml`）。
 
 4.2 每个 Worker 作业：应用 D1 迁移（如有）→ 核对迁移确已入库 → 记录线上版本 → `wrangler deploy` → 部署后核对（路由、冒烟）→ 失败则回滚到记录的版本。
 
@@ -81,7 +81,7 @@ quality + passkey-e2e
 
 | 作业 | environment / secret |
 |---|---|
-| `deploy-space-core` | `STYRIGX_SPACE_CORE_DEPLOY` |
+| `deploy-janus` | `STYRIGX_SPACE_CORE_DEPLOY` |
 | `deploy-account-worker` | `STYRIGX_ACCOUNT_DEPLOY` |
 | `deploy-ai-worker`、`rollback-ai-worker` | `STYRIGX_AI_DEPLOY` |
 | `deploy-status-worker` | `STYRIGX_STATUS_DEPLOY` |
@@ -92,7 +92,7 @@ quality + passkey-e2e
 | 全部生产作业、passkey 作业里的「Pages 生产无私密变量」守卫 | `CLOUDFLARE_STYRIGX_ACCOUNT_ID`（主空间 Styrigx） |
 | passkey 真实预览（预览项目、预览 D1） | `CLOUDFLARE_STYRIGX_TEST_ACCOUNT_ID`（测试空间 Styrigx-Test） |
 
-7.1a 账号 id 的 secret 按平台命名（`CLOUDFLARE_<空间>_ACCOUNT_ID`），部署 token 按产品命名（`STYRIGX_<产品>_DEPLOY`），两类故意不同。`STYRIGX_TEST_CI_DEPLOY` 是测试空间的账号级 token，结构上管不到主空间；预览步骤 MUST NOT 用主空间的 token 或账号 id，生产步骤 MUST NOT 用它（`tests/workers/space-core/kv-budget.test.mjs` 守卫）。
+7.1a 账号 id 的 secret 按平台命名（`CLOUDFLARE_<空间>_ACCOUNT_ID`），部署 token 按产品命名（`STYRIGX_<产品>_DEPLOY`），两类故意不同。`STYRIGX_TEST_CI_DEPLOY` 是测试空间的账号级 token，结构上管不到主空间；预览步骤 MUST NOT 用主空间的 token 或账号 id，生产步骤 MUST NOT 用它（`tests/workers/janus/kv-budget.test.mjs` 守卫）。
 
 7.2 token 的值由拥有者在 Cloudflare 创建 / 轮换并填入 GitHub；自动化流程 MUST NOT 读取或打印 token 值。
 

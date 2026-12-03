@@ -1,6 +1,6 @@
 /**
  * 割接（v6 cutover）：奇趣接口 Worker 认 v6 会话（旧进站 / 账号结论随应用授权删除，定稿 v5.3 §十二）。
- * 判断经网关 SpaceVerifier.admit 问账号 Worker（这里的替身 ../_v6admit.mjs 用真的 ROUTE_ACCESS + permits）：
+ * 判断经网关 JanusVerifier.admit 问账号 Worker（这里的替身 ../_v6admit.mjs 用真的 ROUTE_ACCESS + permits）：
  * - 每条新接上的路由：v6 身份在对的档放行、访客 / 档不够被拒（401 / 403 forbidden）
  * - export / import / album.del = root（styrigx 也被拒，要 su root）；root 的这些操作经 auditRoot 留痕
  * - 公开读的私密行与 canManage（组权限 v1.1 §八：action private = curio-use、manage = curio-manage，两档分开问）
@@ -51,8 +51,8 @@ function call(b, p, o = {}) {
   if (o.body !== undefined) h['Content-Type'] = o.type || 'application/json';
   h['CF-Connecting-IP'] = '203.0.113.9';
   const body = o.body === undefined ? undefined : typeof o.body === 'string' ? o.body : JSON.stringify(o.body);
-  const SPACE = v6Space({}, { calls: b.calls, audits: b.audits, throws: o.throws });
-  const env = { SPACE, D1_FINDS: b.db, D1_GAMES: b.db, D1_MUSIC: b.db, R2_PHOTOS: b.r2, R2_MUSIC: b.r2m, KV_SEARCH_INDEX: { async put() {}, async get() { return null; } } };
+  const JANUS = v6Space({}, { calls: b.calls, audits: b.audits, throws: o.throws });
+  const env = { JANUS, D1_FINDS: b.db, D1_GAMES: b.db, D1_MUSIC: b.db, R2_PHOTOS: b.r2, R2_MUSIC: b.r2m, KV_SEARCH_INDEX: { async put() {}, async get() { return null; } } };
   return worker.fetch(new Request(ORIGIN + p, { method: o.method || 'GET', headers: h, body }), env, { waitUntil() {} });
 }
 const j = async (r) => ({ status: r.status, json: await r.json().catch(() => null) });
