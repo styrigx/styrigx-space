@@ -619,3 +619,22 @@ identity:
   rescueKey: "Recovery key:"
   rescueLimit: "only resets root’s credentials and styrigx’s password · 15 min"
   rescueRotate: "A used key can’t be used again · after a rescue, set a new value in Cloudflare"
+# Error code → copy (SGX-API-001 §7): the only table on the site, as <ns>: { <code>: copy }; check-error-codes.mjs checks it covers every code and that zh / en match.
+# A0 ships common.* only; each module's codes arrive with A1–A6.
+errors:
+  common:
+    bad_request: "Bad request"
+    bad_params: "Invalid parameters"
+    bad_json: "The request body isn’t valid JSON"
+    origin_denied: "Origin not allowed"
+    not_found: "Not found"
+    method_not_allowed: "That action isn’t supported"
+    too_large: "Too large"
+    unsupported_type: "Unsupported type"
+    unauthorized: "Please sign in first"
+    forbidden: "The current user doesn’t have this permission"
+    rate_limited: "Too many requests · try again shortly"
+    busy: "The service is busy · try again shortly"
+    internal: "Something went wrong · please retry"
+    upstream: "An upstream service failed · please retry"
+    unavailable: "Service temporarily unavailable"

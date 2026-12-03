@@ -1,0 +1,124 @@
+# API 词表
+
+| 项 | 值 |
+|---|---|
+| 文档编号 | SGX-API-002 |
+| 版本 | 1.0 |
+| 日期 | 2026-12-03 |
+| 状态 | 现行（分批落地，进度见 SGX-API-001 第 11 节） |
+
+> 规则在 [`api-contract.md`](api-contract.md)（SGX-API-001），决定在 [ADR-0009](../decisions/ADR-0009-api-contract.md)。本页是**登记处**：域、动作、资源、CLI 保留命令族。
+> `space/scripts/check/check-api-vocab.mjs` 读本页第 2–5 节的表（第一列的 `代码` 是登记的词），对照代码里的路径、RPC 方法、CLI 命令、`/api/identity` 的 action；`check-error-codes.mjs` 读第 2 节核错误码的命名空间。改表格式时一起改两个脚本和它们的单测。
+
+## 1. 用法
+
+1.1 同一个资源词在路径、RPC 方法、事件名、错误码命名空间、CLI 命令里写成同一个词（SGX-API-001 §2）。
+
+1.2 新词先登记再使用：加资源、加动作、加保留命令，都在同一个 PR 里改本页。
+
+1.3 第 4 节的「状态」：**已定**的词由检查脚本当作已登记；**待定（批次）**的行只记现行路径，词在那一批的 PR 里定下并改成已定。待定行不算登记，检查脚本照常报告它们。
+
+1.4 「默认排序」在该资源所属批次的 PR 里照代码现状填写（SGX-API-001 §5），A0 先空着。
+
+## 2. 域
+
+错误码的命名空间也取自本表，另加请求层公共的 `common`。
+
+| 域 | 宿主 | 说明 |
+|---|---|---|
+| `account` | account | 身份、会话、设备、用户与组、站点资料 |
+| `janus` | janus | 网关自有的接口（搜索、地理、审计转发） |
+| `ai` | ai | AI 对话与模型 |
+| `proxy` | proxy | 代理订阅 |
+| `status` | status | 服务状态汇总 |
+| `book` | atlas | 书库 |
+| `curio` | atlas | 奇趣 |
+| `daymark` | atlas | 日刻 |
+| `games` | atlas | 游戏 |
+| `music` | atlas | 音乐 |
+
+atlas 本身不是域，它是五个产品域的宿主。
+
+## 3. 动作
+
+| 动作 | 说明 |
+|---|---|
+| `list` | 列表（`GET /<资源>`） |
+| `get` | 取一个（`GET /<资源>/<id>`） |
+| `create` | 新建（`POST /<资源>`） |
+| `update` | 改（`PATCH /<资源>/<id>`） |
+| `delete` | 删（`DELETE /<资源>/<id>`） |
+| `count` | 计数（`GET /<资源>/count`） |
+| `import` | 批量导入 |
+| `export` | 导出 |
+| `upload` | 上传文件 |
+| `complete` | 完成一个多步操作（如分片上传） |
+| `abort` | 放弃一个多步操作 |
+| `play` | 签播放令牌 |
+| `revoke` | 吊销 |
+| `rotate` | 轮换 |
+| `refresh` | 刷新 |
+| `admit` | 准入判定 |
+| `notify` | 发通知 |
+| `run` | 跑一次定时任务 |
+
+## 4. 资源
+
+| 资源 | 域 | 现行路径 | 默认排序 | 状态 |
+|---|---|---|---|---|
+| `devices` | account | `POST /api/account/devices`（action：list、revoke、revoke-all） | — | 已定 |
+| `tokens` | account | 无（API 形态的凭证，只定规范） | — | 已定 |
+| `users` | account | `POST /api/identity`（useradd、userdel、usermod） | — | 已定 |
+| `groups` | account | `POST /api/identity`（groups、usermod） | — | 已定 |
+| `passkeys` | account | `POST /api/identity`（passkey-*） | — | 已定 |
+| `identity` | account | `POST /api/identity` | — | 已定（保留族入口，单数，见第 5 节） |
+| `profile`、`avatar`、`prefs` | account | `/api/profile`、`/api/avatar`、`/avatar/:file`、`/api/prefs` | — | 待定（A2） |
+| `models` | ai | `GET /api/ai` | — | 已定 |
+| `ai` | ai | `POST /api/ai`（对话） | — | 待定（A3） |
+| `find`、`geo`、`space-audit`、`status` | janus | `/api/find`、`/api/geo`、`/api/space-audit`、`/api/status` | — | 待定（A1） |
+| `proxy` | proxy | `POST /api/account/proxy`（转 `ProxyAdmin`）、`/s/:token/:source`、`/:rules`、`/healthz` | — | 待定（A2、A5） |
+| `summaries` | status | `GET /summary`（服务绑定） | — | 待定（A6） |
+| `books` | book | `/book/api/books`、`/book/api/private/books`、`/book/api/admin/books`、`/book/api/admin/book` | — | 已定 |
+| `covers` | book | `/book/api/cover`、`/book/api/private/cover`、`/book/api/admin/cover`、`/book/api/shelf/cover` | — | 已定 |
+| `uploads` | book | `/book/api/admin/upload/{init,part,complete,abort}` | — | 已定 |
+| `progress` | book | `/book/api/private/progress`（`books/<id>` 的子资源） | — | 已定 |
+| `file`、`shelf`、`me`、`status`、`backfill-covers` | book | `/book/api/file`、`/book/api/shelf`、`/book/api/private/me`、`/book/api/status`、`/book/api/admin/books/backfill-covers` | — | 待定（A4 book） |
+| `links` | curio | `/curio/api/links` | — | 已定 |
+| `icon`、`preview` | curio | `/curio/api/icon`、`/curio/api/preview` | — | 待定（A4 curio） |
+| `quotes` | daymark | `/daymark/api/quotes` | — | 已定 |
+| `collections` | daymark | `/daymark/api/collections` | — | 已定 |
+| `days` | daymark | `/daymark/api/days` | — | 已定 |
+| `today` | daymark | `/daymark/api/today`、RPC `DaymarkReader.today` | — | 待定（A4 daymark） |
+| `games` | games | `/games/api/games` | — | 已定 |
+| `covers` | games | `/games/api/cover` | — | 已定 |
+| `tracks` | music | `POST /music/api/music`（track.*） | — | 已定 |
+| `albums` | music | `/music/api/music`（album.*） | — | 已定 |
+| `artists` | music | `POST /music/api/music`（artist.*） | — | 已定 |
+| `covers` | music | `/music/api/music-cover` | — | 已定 |
+| `uploads` | music | `/music/api/music-upload` | — | 已定 |
+| `music-play`、`music-stream` | music | `/music/api/music-play`、`/music/api/music-stream` | — | 待定（A4 music） |
+
+daymark 的「一天」按哪个时区切，在 A4 daymark 那个 PR 里照代码现状补进 `days` 这一行（SGX-API-001 §6）。
+
+## 5. CLI 保留命令族
+
+身份命令沿用 Linux 名字，不照「资源 + 动作」文法（Gray 2026-12-03 定）。它们是 `account` 域的保留动作，语义以 [ADR-0006](../decisions/ADR-0006-identity-v6.md) 为准；信封与错误码照 SGX-API-001 执行，错误码挂在 `account` 下。第二列是 `POST /api/identity` 里对应的 `action` 值。
+
+| 命令 | `/api/identity` 的 action | 语义（ADR-0006） |
+|---|---|---|
+| `su` | `su-challenge`、`su` | 输入目标用户的凭据换身份并压栈；`su root` 只限 wheel，只压栈，最长 1 小时 |
+| `sudo` | `sudo-challenge`、`sudo`、`sudo-grant` | 只限 sudoers，每次输入自己的凭据，借 root 执行一条；不压栈 |
+| `exit` | `exit` | 弹出一层 |
+| `idle` | `idle` | 只弹出 root 那一层 |
+| `lock` | `lock` | 清空整个栈并删除服务端会话行 |
+| `passwd` | `self-challenge`、`passwd`、`passwd-user` | 改自己的密码；`passwd <名>` 给指定用户发一次性密码 |
+| `passkey` | `passkey-list`、`passkey-add-challenge`、`passkey-add`、`passkey-delete` | 站长管理自己的通行密钥 |
+| `useradd` | `useradd` | 建用户，一次性密码只显示一次 |
+| `userdel` | `userdel` | 删用户，留墓碑，uid 不复用 |
+| `usermod` | `usermod` | 加组、减组 |
+| `who` | `who` | 显示身份栈 |
+| `groups` | `groups` | 显示组 |
+| `whoami` | `whoami` | 显示当前身份 |
+| `rescue` | `rescue` | 救援会话 |
+
+以后新增的身份命令照 Linux 惯例命名并登记进本表；其余新命令照「资源 + 动作」文法（SGX-API-001 §8）。

@@ -70,3 +70,5 @@ API 是内核；规则由后端裁决；终端、GUI、API token 三种调用形
 - 不把「公开还是要登录」的三处判定收拢到 account，只登记现状。
 
 路径注记（2026-12-03）：命名稿二批次 2b（PR #556）把接入 Worker `space-core` 改名 `janus`（Worker `styrigx-janus`，`SpaceVerifier` / `SPACE` 改为 `JanusVerifier` / `JANUS`），即 3.2 所说的「后续命名设计稿」；稿四（PR #557）把 `workers/` 整体搬进 `space/workers/`。上文的 `workers/`、`space-core` 现为 `space/workers/`、`janus`。上文保留当时的写法。
+
+术语注记（2026-12-03）：ADR-0009（API 契约）把三种调用形态定名为 GUI / CLI / API。上文 2.1 的「终端、GUI、API token」现为「GUI、CLI、API」：在终端里敲命令的形态叫 CLI，「终端」留作那个窗口（UI 组件）的名字；API 形态的凭证是 token。上文保留当时的写法。

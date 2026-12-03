@@ -3,8 +3,8 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-DOC-001 |
-| 版本 | 1.4 |
-| 日期 | 2026-12-01 |
+| 版本 | 1.5 |
+| 日期 | 2026-12-03 |
 | 状态 | 现行 |
 
 本表按主题分组。「代码名」一列是代码里的标识符、cookie 名或接口路径，便于 grep。
@@ -62,7 +62,7 @@
 
 | 术语 | 英文 / 代码名 | 定义 |
 |---|---|---|
-| 终端 | terminal，`#sgx-term` | 全站唯一终端；提示符按身份：`nobody@space:~$` / `<名>@space:~$` / `root@space:~#`（SGX-DES-002 §7） |
+| 终端 | terminal，`#sgx-term` | 全站唯一终端，是窗口（UI 组件）的名字，在里面敲命令的调用形态叫 CLI（见第 6 节）；提示符按身份：`nobody@space:~$` / `<名>@space:~$` / `root@space:~#`（SGX-DES-002 §7） |
 | 盾牌 | shield | 顶栏最左的身份徽章，不开窗口：点击打开终端，按身份预填访客 `su `、普通用户 `exit`、站长 `su root`、root `exit` |
 | 提示符 | prompt | 终端风格界面前缀，如 `styrigx@space:~$`；规则见 SGX-DES-002 |
 | 环境提示符 | env prompt，`sgx-envps-*` | 终端以外的装饰性提示符（hero、子页窗口、AI 提问行），按身份三选一 |
@@ -76,3 +76,14 @@
 | 术语 | 定义 |
 |---|---|
 | ADR | Architecture Decision Record，架构决策记录，见 `decisions/` |
+
+## 6. API 契约
+
+| 术语 | 英文 / 代码名 | 定义 |
+|---|---|---|
+| 调用形态 | GUI / CLI / API | Core 的三种客户端，彼此对等、互不调用（ADR-0009）：GUI 是页面；CLI 是在终端里敲的命令；API 是机器直接调接口，凭证是 token |
+| 信封 | envelope | 所有 JSON 响应的同一个外形：成功 `{ ok: true, data, page? }`，失败 `{ ok: false, error: { code, detail? } }`（SGX-API-001 §4） |
+| 错误码 | error code | `<ns>.<snake_case>`，ns 是域或 `common`；一码一状态；各模块登记在 `src/errors.js` |
+| 域 | domain | 词表的第一级：account、janus、ai、proxy、status 与 atlas 的五个产品；也是错误码的命名空间（SGX-API-002） |
+| 资源 | resource | 域下的复数名词，路径、RPC、事件、CLI 里写成同一个词（SGX-API-002） |
+| 保留命令族 | reserved commands | 沿用 Linux 名字的身份命令（su、sudo、passwd 等），不照「资源 + 动作」文法，语义以 ADR-0006 为准（SGX-API-002 第 5 节） |

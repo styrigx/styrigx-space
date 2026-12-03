@@ -615,3 +615,22 @@ identity:
   rescueKey: "恢复钥匙："
   rescueLimit: "只能重设 root 凭据和 styrigx 的密码，15 分钟"
   rescueRotate: "用过的钥匙不能再用，救援后去 Cloudflare 换新值"
+# 错误码 → 文案（SGX-API-001 §7）：全站只有这一张表，按 <ns>: { <码>: 文案 }；check-error-codes.mjs 核对覆盖全部码、中英一致。
+# A0 先放 common.*，各模块的码随 A1–A6 加。
+errors:
+  common:
+    bad_request: "请求有误"
+    bad_params: "参数不对"
+    bad_json: "请求内容不是合法的 JSON"
+    origin_denied: "来源不被允许"
+    not_found: "找不到"
+    method_not_allowed: "不支持这个操作"
+    too_large: "内容太大"
+    unsupported_type: "不支持这种类型"
+    unauthorized: "请先登录"
+    forbidden: "当前用户没有这个权限"
+    rate_limited: "请求太频繁，请稍后再试"
+    busy: "服务正忙，请稍后再试"
+    internal: "服务出错了，请稍后重试"
+    upstream: "上游服务出错，请稍后重试"
+    unavailable: "服务暂时不可用"
