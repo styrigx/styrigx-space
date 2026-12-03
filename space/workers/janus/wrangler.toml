@@ -92,7 +92,7 @@ simple = { limit = 10, period = 60 }
 # D1 styrigx-janus（WNAM；2026-12-02 命名稿二 0b 由旧库迁来，新库从迁移账本建表；记录表名沿用 d1_migrations_core，不随库改名），一个绑定 D1_JANUS。读写的表只有 attempt_limit（AI 全站总闸），见 README.md「现状表」。
 # 表只由迁移建（migrations/ 是执行账本），代码不建表。deploy.yml 的 deploy-janus 部署前跑：
 #   cd space/workers/janus && wrangler d1 migrations apply D1_JANUS --remote
-# （token styrigx-space-core-deploy 有 D1 编辑；保留旧名，见 retired-names.json worker.keep）。只读主库：代码不开 read replication / withSession。不绑 KV。
+# （部署 token STYRIGX_JANUS_DEPLOY 有 D1 编辑）。只读主库：代码不开 read replication / withSession。不绑 KV。
 [[d1_databases]]
 binding = "D1_JANUS"
 database_name = "styrigx-janus"
