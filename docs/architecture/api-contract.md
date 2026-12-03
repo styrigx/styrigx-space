@@ -146,7 +146,7 @@
 
 | 批次 | 范围 | 状态 |
 |---|---|---|
-| A0 | 本规范、SGX-API-002、ADR-0009；两个检查脚本以只报告模式进 CI；GUI 文案表 `errors` 节骨架（`common.*`） | 本 PR |
+| A0 | 本规范、SGX-API-002、ADR-0009；两个检查脚本以只报告模式进 CI；GUI 文案表 `errors` 节骨架（`common.*`） | #560 |
 | A1 | janus：信封、`errors.js`、`common.*`；网关路径对齐词表 | 未开始 |
 | A2 | account：信封、错误码、`new_password`；devices、proxy 两个接口拆成资源路径；秒改毫秒的迁移 | 未开始 |
 | A3 | ai：信封、错误码、SSE 的 error 事件 | 未开始 |
