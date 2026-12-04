@@ -47,7 +47,7 @@
 
 4.1 外观、语言、布局偏好存在主站 localStorage（`sgx-*` 键）；镜像到 `sgx-ui` cookie 供子站首帧读取（SGX-SPEC-003）。
 
-4.2 设置云同步：全站一份配置，归站长。已登录时 `prefs/cloud-sync.js` 读 `GET /api/prefs`（`user` 档）；写 `POST /api/prefs` 是 `webmaster` 档，普通用户只能看。
+4.2 设置云同步：全站一份配置，归站长。已登录时 `prefs/cloud-sync.js` 读 `GET /api/prefs`（`user` 档）；写 `PUT /api/prefs` 是 `webmaster` 档，普通用户只能看。
 
 ## 5. 测试
 

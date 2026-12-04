@@ -14,6 +14,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { serviceCall, seedV6, V6_COOKIE } from './_auth.mjs';
 import { makeAccountD1 } from './_d1.mjs';
+import { unwrap } from '../../../space/web/assets/common/js/auth/post-json.js';
 
 const REPO = new URL('../../../', import.meta.url).pathname;
 const worker = (await import(REPO + 'space/workers/account/src/handler.js')).default;
@@ -96,7 +97,7 @@ test('默认 fetch：一律 404（任何路径、任何方法；伪造的 x-styr
   for (const [m, p] of [['GET', '/api/account'], ['POST', '/api/account'], ['GET', '/api/prefs'], ['PUT', '/api/avatar'], ['GET', '/avatar/96.webp'], ['GET', '/']]) {
     const r = await worker.fetch(new Request('https://styrigx.com' + p, { method: m, headers: { 'X-Styrigx-Space-Level': 'password', 'X-Styrigx-Space-By': 'password', Origin: 'https://styrigx.com' }, body: m === 'GET' ? undefined : '{"action":"passkey-challenge"}' }), {}, CTX);
     assert.equal(r.status, 404, m + ' ' + p);
-    assert.deepEqual(await r.json(), { ok: false, error: 'not-found' });
+    assert.deepEqual(unwrap(await r.json()), { ok: false, error: 'common.not_found' });
     assert.equal(r.headers.get('X-SGX-Runtime'), 'account');
     assert.ok(r.headers.get('Strict-Transport-Security'));
   }
@@ -113,13 +114,13 @@ test('数字健康（v6 P4 删除，定稿 v5.5 §四）：账号 Worker 运行�
   assert.equal(readdirSync(REPO + 'space/workers/janus/migrations').some((f) => /wellbeing/.test(f)), false);
 });
 
-test('路由表（v6 P4）：两个 /api/account/* 入口 + 四个账号数据接口 + v6 /api/identity；网关转发表按前缀转（/api/account 一条覆盖子路径）', async () => {
-  const ACCOUNT = ['/api/account/devices', '/api/account/proxy'];
-  assert.deepEqual([...API_ROUTES.keys()].sort(), [...ACCOUNT, '/api/avatar', '/api/identity', '/api/prefs', '/api/profile'].sort());
+test('路由表（API 契约 A2）：网关转发表的前缀覆盖本 Worker 每一条接口（/api/devices 一条覆盖子路径，/proxy/api/ 前缀覆盖代理订阅管理）', async () => {
   const { FORWARDING, matchForwarding } = await import(REPO + 'space/workers/janus/src/router.js');
-  const top = [...API_ROUTES.keys()].filter((k) => !k.startsWith('/api/account/'));
-  assert.deepEqual(FORWARDING.filter((r) => r.path.startsWith('/api/')).map((r) => r.path).sort(), ['/api/account', ...top].sort());
-  for (const k of ACCOUNT) assert.equal(matchForwarding(k).binding, 'ACCOUNT', k);
+  /* 路由表里的 `:名` 换成一段实际值再问转发表 */
+  for (const k of API_ROUTES.keys()) assert.equal((matchForwarding(k.replace(/:[a-z]+/g, 'x')) || {}).binding, 'ACCOUNT', k);
+  assert.deepEqual(FORWARDING.filter((r) => r.path.startsWith('/api/')).map((r) => r.path).sort(), ['/api/avatar', '/api/devices', '/api/identity', '/api/prefs', '/api/profile']);
+  assert.deepEqual(FORWARDING.filter((r) => !r.path.startsWith('/api/')).map((r) => r.path).sort(), ['/avatar/', '/proxy/api/']);
+  for (const p of ['/api/account', '/api/account/devices', '/api/account/proxy', '/proxy', '/proxy/x', '/api/devicesX']) assert.equal(matchForwarding(p), null, p);
 });
 
 test('AccountService：没有身份头 → /api/* 401 {ok:false} private, no-store（数字健康 /api/wellbeing v6 P4 删除，同未列入路径）；头像文件公开；不认识的头像尺寸 → 404', async () => {
@@ -129,7 +130,7 @@ test('AccountService：没有身份头 → /api/* 401 {ok:false} private, no-sto
     assert.equal(r.status, 401, m + ' ' + p);
     assert.equal(r.headers.get('Cache-Control'), 'private, no-store');
     assert.equal(r.headers.get('X-SGX-Runtime'), 'account');
-    assert.deepEqual(await r.json(), { ok: false });
+    assert.deepEqual(await r.json(), { ok: false, error: { code: 'common.unauthorized' } });
   }
   const prof = await call(new Request('https://styrigx.com/api/profile'), env);
   assert.equal(prof.status, 200, '名片 GET 公开（v6 P2c）');

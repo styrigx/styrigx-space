@@ -46,9 +46,9 @@ test('空密码回车：不发请求，还在密码态，焦点留在输入行',
   /* 只数凭证请求（su）；whoami 是问身份，不算 */
   await page.route('**/api/identity', (r) => {
     const a = (r.request().postDataJSON() || {}).action;
-    if (a === 'whoami') return r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true,"user":null}' });
+    if (a === 'whoami') return r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true,"data":{"user":null}}' });
     posted++;
-    return r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":false,"error":"denied"}' });
+    return r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":false,"error":{"code":"account.bad_credentials"}}' });
   });
   await openPwByTouch(page);
   const input = page.locator(SEL.in);
@@ -62,7 +62,7 @@ test('点 ^C：密码态回命令行；等通行密钥时 ^C 也能退出', asyn
   await openPwByTouch(page);
   await page.tap(SEL.hint + ' [data-term-cc]');
   await lockMode(page, 'cmd');
-  await page.route('**/api/identity', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true,"challenge":"dGVzdA","rpId":"localhost","allowCredentials":[]}' }));
+  await page.route('**/api/identity', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true,"data":{"challenge":"dGVzdA","rpId":"localhost","allowCredentials":[]}}' }));
   await page.evaluate(() => { window.__pkCalled = false; navigator.credentials.get = () => { window.__pkCalled = true; return new Promise(() => {}); }; });
   await lockCmd(page, 'su styrigx');
   await lockMode(page, 'pick');

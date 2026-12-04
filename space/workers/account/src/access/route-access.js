@@ -4,8 +4,9 @@
  * 规则：
  * 1. 只认表里逐条写出的「主机 + 方法 + 路径」；不在表里的接口一律拒绝（fail closed）。页面和静态文件（不在 /api/、/<子站>/api/ 下）
  *    一律 public，不进表（同 v5 S3：整站放开）。
- * 2. 路径参数只有两种，各自精确一段：/s/:token/:source（代理订阅，两段，主机 proxy.styrigx.com）、/avatar/:file。
- *    （/s/:code 分享短链一段的那条 v6 P4 删除，两段的代理订阅不受影响。）
+ * 2. 路径参数写 `:名`，每个参数精确一段（不含 /、不为空）：proxy.styrigx.com 的 /s/:token/:source 与 /:rules 按主机单独认；
+ *    主站上带参数的行（/avatar/:file、API 契约 A2 起的 /api/devices/:id/revoke、/proxy/api/sources/:name…）逐段比对，
+ *    字面段优先（/api/devices/revoke 不会被当成 :id）。（/s/:code 分享短链一段的那条 v6 P4 删除。）
  * 3. 一条路由下有多个 action / op 的（POST { action }），level 是进这个接口的最低一档；某个 action 要更高的档写在 actions 里，
  *    由接口在读完 body 后按同一张表判断（levelOf(method, path, { action })）。网关 admit 只看路由这一档。
  * 4. 删除两级（定稿 §十一、Muse 复盘 4）：单条内容删除（del: 'item'）归 manage 组；批量 / 结构删除（del: 'bulk'）只属 root。
@@ -106,7 +107,7 @@ export const ROUTE_ACCESS = Object.freeze([
   R({ method: 'GET', path: '/api/find', level: 'public', worker: 'janus', why: '关键词搜索，只回公开页面元数据（IP 限流）' }),
   R({ method: 'GET', path: '/api/geo', level: 'public', worker: 'janus', why: '只回调用者自己的城市 / 时区' }),
   R({ method: 'GET', path: '/api/status', product: 'status', kind: 'use', worker: 'janus', why: '旷野状态卡 / 监测页（转 styrigx-status /summary）' }),
-  R({ method: 'GET', path: '/api/audits', level: 'root', worker: 'janus', why: '状态页审计卡：v6 su / sudo 身份审计（含 IP 前缀；网关经 AccountVerifier.auditList 读，users/audit.js）' }),
+  R({ method: 'GET', path: '/api/audits', level: 'root', worker: 'janus', why: '状态页审计卡：v6 su / sudo 身份审计（含 IP 前缀；网关经 AccountVerifier.listAudits 读，users/audit.js）' }),
 
   /* ---------- 账号 styrigx-account（网关 FORWARDING 转来；space/workers/account/src/router.js API_ROUTES） ---------- */
   R({ method: 'POST', path: '/api/identity', level: 'public', worker: 'account', why: 'v6 身份命令（P2）：whoami / su / sudo / exit / lock / passwd / passkey（R-34 起先验证，self-challenge） / groups / who / useradd / userdel / usermod / passwd <名>；P3 救援入口 rescue；每个 action 一档',
@@ -122,12 +123,30 @@ export const ROUTE_ACCESS = Object.freeze([
     /* R-34：救援白名单加 passwd-user（passwd styrigx），服务端只收站长 styrigx（users/admin.js passwdReset rescue，按 uid 判） */
     rescue: true, rescueActions: ['whoami', 'exit', 'lock', 'passwd', 'passwd-user', 'passkey-list', 'passkey-add-challenge', 'passkey-add', 'passkey-delete', 'groups'] }),
   /* v6 P4：旧账号会话（GET /api/account、/session、/reauth、/reset、/keys）删除 */
-  R({ method: 'POST', path: '/api/account/devices', level: 'webmaster', worker: 'account', why: '设备会话（全站视图：列出全站会话，2g 按 sgx-device 合并同一台设备）',
-    actions: { list: 'webmaster', revoke: 'root', 'revoke-all': 'root' },
-    decided: '定稿 v5.5 §五：设备会话的列表与踢出属后台控制，root 档（站长 sudo），列表为全站视图；§七：站长打开账号页时设备卡列表直接可读，只有改动才预填 sudo（Gray 2026-11-11 19:59）→ list webmaster、revoke / revoke-all root' }),
-  R({ method: 'POST', path: '/api/account/proxy', level: 'root', worker: 'account', why: '代理订阅管理 sub（转 styrigx-proxy ProxyAdmin；含令牌、age 公钥）',
-    actions: { status: 'root', show: 'root', token: 'root', key: 'root', add: 'root', mv: 'root', on: 'root', off: 'root', upload: 'root', rm: 'root', update: 'root', map: 'root', map_set: 'root', map_rm: 'root', map_ls: 'root', fp: 'root' },
-    decided: 'Gray 2026-11-11 定 root，不加新组' }),
+  /* 设备会话（API 契约 A2：原 POST /api/account/devices { action } 按 SGX-API-001 §3 拆成资源路径；:id = 列表里的编号 n） */
+  R({ method: 'GET', path: '/api/devices', level: 'webmaster', worker: 'account', why: '设备会话列表（全站视图：列出全站会话，2g 按 sgx-device 合并同一台设备）',
+    decided: '定稿 v5.5 §五：设备会话的列表与踢出属后台控制，root 档（站长 sudo），列表为全站视图；§七：站长打开账号页时设备卡列表直接可读，只有改动才预填 sudo（Gray 2026-11-11 19:59）→ 列表 webmaster、踢出 root' }),
+  R({ method: 'POST', path: '/api/devices/:id/revoke', level: 'root', worker: 'account', why: '踢出第 n 台设备（它的全部会话）', decided: '定稿 v5.5 §五：同上' }),
+  R({ method: 'POST', path: '/api/devices/revoke', level: 'root', worker: 'account', why: '踢出自己（本会话栈底用户）的其他全部会话', decided: '定稿 v5.5 §五：同上；范围同 main（Gray 2026-11-11 22:35）' }),
+  /* 代理订阅管理（终端 sub；本 Worker 做门卫，转 styrigx-proxy ProxyAdmin）。API 契约 A2：原 POST /api/account/proxy { action } 拆成
+     /proxy/api/<资源>（Gray 2026-12-04 定：proxy 是一个站，同 atlas 产品 /<产品>/api/ 的写法）；全部 root（Gray 2026-11-11 定 root，不加新组） */
+  ...[
+    ['GET', '/proxy/api/sources', '状态：公钥头尾、令牌状态、各源（sub status）'],
+    ['POST', '/proxy/api/sources', '加机场 / 同名改链接（sub add）'],
+    ['PATCH', '/proxy/api/sources/:name', '改名 / 开关（sub mv、sub on、sub off）'],
+    ['DELETE', '/proxy/api/sources/:name', '删源（sub rm）'],
+    ['POST', '/proxy/api/sources/:name/upload', '上传文件 / 同名覆盖（sub upload）'],
+    ['POST', '/proxy/api/sources/:name/refresh', '立即拉这一个机场源（sub update）'],
+    ['GET', '/proxy/api/sources/:name/nodes', '该源没加上国旗的节点原名（sub map ls）'],
+    ['GET', '/proxy/api/mappings', '映射词与丢弃词（sub map）'],
+    ['POST', '/proxy/api/mappings', '加丢弃词 / 加改映射（sub map set）'],
+    ['DELETE', '/proxy/api/mappings/:word', '删映射词 / 丢弃词（sub map rm）'],
+    ['GET', '/proxy/api/subscriptions', '令牌原文 + base（sub show）'],
+    ['POST', '/proxy/api/subscriptions/rotate', '换新令牌，旧链接全部失效（sub token）'],
+    ['POST', '/proxy/api/keys', '换 age 公钥并重加密（sub key）'],
+    ['GET', '/proxy/api/fingerprints', '看指纹（sub fp）'],
+    ['POST', '/proxy/api/fingerprints', '改指纹（sub fp <值>）'],
+  ].map(([method, path, why]) => R({ method, path, level: 'root', worker: 'account', why: '代理订阅管理：' + why, decided: 'Gray 2026-11-11 定 root，不加新组' })),
   R({ method: 'PUT', path: '/api/avatar', level: 'webmaster', worker: 'account', why: '换站点头像（全站一份配置，归站长 styrigx）', decided: '定稿 v5.5 §五：avatar、prefs 写入 webmaster（站长 + root）；§七：全站只有一份配置（Gray 2026-11-11 18:10–18:39）' }),
   R({ method: 'DELETE', path: '/api/avatar', level: 'webmaster', worker: 'account', why: '删站点头像（回默认）', del: 'item', decided: '定稿 v5.5 §五：同上' }),
   R({ method: 'GET', path: '/avatar/:file', level: 'public', worker: 'account', why: '头像图片（页面路径）' }),
@@ -135,7 +154,7 @@ export const ROUTE_ACCESS = Object.freeze([
   R({ method: 'PUT', path: '/api/profile', level: 'webmaster', worker: 'account', why: '改站点个人资料（站长资料，不是每个用户一份）',
     decided: 'Gray 2026-11-11 定稿 v4：站长（styrigx）+ root（root 由 permits 放行），其余一律拒；名片只有一份，属于站长' }),
   R({ method: 'GET', path: '/api/prefs', level: 'user', worker: 'account', why: '读设置云同步（全站一份配置，归站长 styrigx；普通用户只能看）', decided: '定稿 v5.5 §七：全站只有一份配置，普通用户只能看' }),
-  R({ method: 'POST', path: '/api/prefs', level: 'webmaster', worker: 'account', why: '写设置云同步（全站一份配置）', decided: '定稿 v5.5 §五：avatar、prefs 写入 webmaster（站长 + root）' }),
+  R({ method: 'PUT', path: '/api/prefs', level: 'webmaster', worker: 'account', why: '写设置云同步（全站一份配置）', decided: '定稿 v5.5 §五：avatar、prefs 写入 webmaster（站长 + root）' }),
   /* v6 P4：数字健康 POST / GET /api/wellbeing 随数字健康整套删除（定稿 v5.5 §四、§五） */
 
   /* ---------- 奇趣接口 styrigx-atlas（styrigx.com/curio/api/*，不经网关；space/workers/atlas/src/curio/routes.js；2026-11-14 由 curio-core 合并进 atlas） ---------- */
@@ -227,12 +246,12 @@ export const SERVICE_ONLY = Object.freeze([
   { worker: 'ai', entry: 'GET /models', caller: 'janus GET /api/ai', why: '模型列表（ai-use 组）' },
   { worker: 'ai', entry: 'GET /healthz', caller: 'styrigx-status 监测', why: '健康检查' },
   { worker: 'status', entry: 'GET /summary', caller: 'janus GET /api/status（STATUS）', why: '监测数据（status-use 组）' },
-  { worker: 'account', entry: 'AccountService.fetch', caller: 'janus FORWARDING（ACCOUNT）', why: '上表 /api/account*、/api/avatar*、/api/profile、/api/prefs、/avatar/*' },
-  { worker: 'account', entry: 'AccountVerifier.admit / auditRoot / sudoAdmit', caller: 'janus（ACCOUNT_VERIFIER）', why: 'v6 会话判定（只读）/ root 特权操作留痕（v6 P4 起 authorize 删除）/ D-3 a′ 一次性 sudo 票核销' },
-  { worker: 'janus', entry: 'JanusVerifier.admit / auditRoot / sudoAdmit', caller: 'atlas（JANUS）', why: 'admit / auditRoot / sudoAdmit 原样转给账号 Worker（v6 P4 起 session、ShareJanitor、conclusion 删除）' },
+  { worker: 'account', entry: 'AccountService.fetch', caller: 'janus FORWARDING（ACCOUNT）', why: '上表 /api/devices*、/proxy/api/*、/api/avatar*、/api/profile、/api/prefs、/api/identity、/avatar/*' },
+  { worker: 'account', entry: 'AccountVerifier.admit / createAudits / admitSudoTickets', caller: 'janus（ACCOUNT_VERIFIER）', why: 'v6 会话判定（只读）/ root 特权操作留痕（v6 P4 起 authorize 删除）/ D-3 a′ 一次性 sudo 票核销' },
+  { worker: 'janus', entry: 'JanusVerifier.admit / createAudits / admitSudoTickets', caller: 'atlas（JANUS）', why: 'admit / createAudits / admitSudoTickets 原样转给账号 Worker（v6 P4 起 session、ShareJanitor、conclusion 删除）' },
   { worker: 'account', entry: 'AccountJanitor.purgeExpiredUsers', caller: 'styrigx-status 每日一轮（JOB_ACCOUNT）', why: '到期满 30 天的用户自动删除（v6 P2c）' },
   { worker: 'account', entry: 'AccountAlert.notify / summary', caller: 'styrigx-status 巡检与定时任务（ALERT）', why: '邮件提醒：种类、字段白名单，模板在账号 Worker 内拼' },
-  { worker: 'proxy', entry: 'ProxyAdmin.*', caller: 'account POST /api/account/proxy（PROXY）', why: '代理订阅管理（root 档在调用方）' },
+  { worker: 'proxy', entry: 'ProxyAdmin.*', caller: 'account /proxy/api/*（PROXY）', why: '代理订阅管理（root 档在调用方）' },
   { worker: 'atlas / ai', entry: 'HourlyJob.run', caller: 'styrigx-status 每小时一轮', why: '搜索索引 / 照片清理等定时任务' },
 ]);
 
@@ -244,7 +263,7 @@ function trimSlash(p) {
 }
 
 /**
- * 实际路径 → 表里的规范路径（只认三种参数段，每段不含 /、不为空）。
+ * 实际路径 → 表里的规范路径（参数段每段不含 /、不为空；见第 2 条）。
  * @param {string} host @param {string} p 已 trimSlash
  */
 function canonicalPath(host, p) {
@@ -253,11 +272,39 @@ function canonicalPath(host, p) {
     if (p === '/' || p === '/healthz') return p;
     return /^\/[^/]/.test(p) && !p.startsWith('/s/') ? '/:rules' : p;
   }
-  if (/^\/avatar\/[^/]+$/.test(p)) return '/avatar/:file';
+  if (EXACT_PATHS.has(host + ' ' + p)) return p;
+  const segs = p.split('/');
+  for (const pat of PARAM_PATHS) {
+    if (pat.host !== host || pat.segs.length !== segs.length) continue;
+    if (pat.segs.every((s, i) => (s.startsWith(':') ? segs[i] !== '' : s === segs[i]))) return pat.path;
+  }
   return p;
 }
 
 const KEYS = new Map(ROUTE_ACCESS.map((r) => [r.host + ' ' + r.method + ' ' + r.path, r]));
+/** 不带参数的表路径（字面路径优先，不再去套参数行） */
+const EXACT_PATHS = new Set(ROUTE_ACCESS.filter((r) => r.path && r.path.indexOf('/:') === -1).map((r) => r.host + ' ' + r.path));
+/** 主站带参数的表路径（逐段比对）；proxy.styrigx.com 的两条按主机单独认（上面） */
+const PARAM_PATHS = [...new Set(ROUTE_ACCESS.filter((r) => r.path && r.host === MAIN_HOST && r.path.indexOf('/:') !== -1).map((r) => r.path))]
+  .map((path) => ({ host: MAIN_HOST, path, segs: path.split('/') }));
+
+/**
+ * 实际路径 → 路径参数（{ 名: 段 }）；对不上表里的规范路径 → null。段原样（不解码）。
+ * @param {string} pattern 表里的规范路径 @param {string} pathname
+ * @returns {Record<string,string>|null}
+ */
+export function paramsOf(pattern, pathname) {
+  const a = pattern.split('/');
+  const b = trimSlash(String(pathname || '')).split('/');
+  if (a.length !== b.length) return null;
+  /** @type {Record<string,string>} */
+  const out = {};
+  for (let i = 0; i < a.length; i++) {
+    if (a[i].startsWith(':')) { if (!b[i]) return null; out[a[i].slice(1)] = b[i]; }
+    else if (a[i] !== b[i]) return null;
+  }
+  return out;
+}
 
 /**
  * 这一请求对应的表行（没有 → null = 拒绝）。

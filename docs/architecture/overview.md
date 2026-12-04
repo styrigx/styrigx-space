@@ -63,7 +63,7 @@ styrigx-janus（路由 styrigx.com/*，space/workers/janus/src/handler.js）
   └─ /api/*
        ├─ gate.js ROUTE_ACCESS 的公开条目 → 放行；其余带 sgx-session 问 ACCOUNT_VERIFIER.admit：
        │     够档 → 放行；有身份但档不够 → 403 forbidden；没有身份 → 401
-       ├─ FORWARDING（/api/account /api/prefs /api/avatar /api/profile /api/identity、/avatar/）
+       ├─ FORWARDING（/api/devices /proxy/api/ /api/prefs /api/avatar /api/profile /api/identity、/avatar/）
        │     → 服务绑定 ACCOUNT（AccountService）→ styrigx-account
        └─ API_ROUTES（router.js）
              /api/ai → AI_SERVICE → styrigx-ai（SSE 原样流回）
@@ -99,7 +99,7 @@ proxy.styrigx.com → styrigx-proxy（自定义域名，不经站点核心）
 
 | 层 | 位置 | 职责 |
 |---|---|---|
-| 入口 | `src/index.js` → `src/app.js`、`src/rpc/janus-verifier.js` | 只接线；`JanusVerifier` 的 `admit` / `sudoAdmit` / `auditRoot` 原样转给账号 Worker |
+| 入口 | `src/index.js` → `src/app.js`、`src/rpc/janus-verifier.js` | 只接线；`JanusVerifier` 的 `admit` / `admitSudoTickets` / `createAudits` 原样转给账号 Worker |
 | 路由 | `src/router.js` | `API_ROUTES`、`FORWARDING`、回源 |
 | 关口 | `src/gate.js` | 访问表 `ROUTE_ACCESS` 与放行函数 `admit`：主站 `onRequest`、子站 `handleSubsite` 共用；页面注入会话标记 |
 | 接口 | `src/api/*.js` | 一个接口一个文件：`ai`、`find`、`geo`、`audits`、`status` |
@@ -151,7 +151,7 @@ proxy.styrigx.com → styrigx-proxy（自定义域名，不经站点核心）
 
 账号 Worker 收到转发后自己从 `sgx-session` 判身份；`styrigx-status` 收到的请求不带身份头。
 
-8.3 RPC 下游（atlas）调 `JanusVerifier`：`admit(cookie, method, pathname, { action })`（路由档，或读接口的 action `private` / `manage`，`space/workers/atlas/src/common/visibility.js`）、`sudoAdmit(cookie, ticket, method, pathname, { action })`（一次性 sudo 票核销）、`auditRoot(cookie, command, address)`（root 特权操作留痕）。三者都原样转给账号 Worker。
+8.3 RPC 下游（atlas）调 `JanusVerifier`：`admit(cookie, method, pathname, { action })`（路由档，或读接口的 action `private` / `manage`，`space/workers/atlas/src/common/visibility.js`）、`admitSudoTickets(cookie, ticket, method, pathname, { action })`（一次性 sudo 票核销）、`createAudits(cookie, command, address)`（root 特权操作留痕）。三者都原样转给账号 Worker。
 
 ## 9. 一致性规则
 

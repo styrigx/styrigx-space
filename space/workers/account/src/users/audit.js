@@ -16,7 +16,7 @@ export const USER_AUDIT_TTL_MS = 90 * 24 * 3600 * 1000;
 export const USER_AUDIT_COMMANDS = Object.freeze(['useradd', 'userdel', 'usermod', 'passwd', 'passkey', 'su', 'sudo', 'exit', 'idle', 'lock', 'rescue', 'recovery-key', 'login-fail', 'expire',
   /* root 的特权内容操作（定稿 v4 §十：root 干的事都留痕）：root 改名片 profile、批量 / 结构删除 rm-bulk（P2 起账号侧；子站接口 Worker 接上新会话后同样写） */
   'profile', 'rm-bulk',
-  /* 割接（v6 cutover）：root 的其他特权操作——代理订阅 sub、奇趣导入 / 导出 import / export（子站经 AccountVerifier.auditRoot） */
+  /* 割接（v6 cutover）：root 的其他特权操作——代理订阅 sub、奇趣导入 / 导出 import / export（子站经 AccountVerifier.createAudits） */
   'sub', 'import', 'export']);
 /** command 最长字符数 */
 export const USER_AUDIT_COMMAND_MAX = 200;
@@ -49,7 +49,7 @@ export async function writeUserAudit(env, entry) {
 const SU_SUDO_WHERE = "(command = 'su' OR command LIKE 'su %' OR command = 'sudo' OR command LIKE 'sudo %')";
 
 /**
- * 状态页审计卡（GET /api/space-audit，网关经 AccountVerifier.auditList 读）：最近的 v6 su / sudo 审计，新的在前。
+ * 状态页审计卡（GET /api/space-audit，网关经 AccountVerifier.listAudits 读）：最近的 v6 su / sudo 审计，新的在前。
  * 字段按定稿 v5.5 §十 审计条：uid、命令、时间、IP 前缀（再加结果 ok）。只读；出错抛错（调用方 503）。
  * @param {any} env @param {{limit:number, since:number, now?:number}} q
  * @returns {Promise<Array<{ts:number, ipPrefix:string, ok:boolean, uid:number|null, command:string}>>}

@@ -127,7 +127,7 @@ test('GET /api/geo：成功信封 { ok: true, data: { city, latitude, longitude,
 });
 
 test('GET /api/audits：成功 { ok: true, data: [...] }；失败信封', async () => {
-  const verifier = Object.assign(v6Space({}), { auditList: async () => ({ ok: true, items: [{ ts: 1, ipPrefix: 'p', ok: true, uid: 0, command: 'su root' }] }) });
+  const verifier = Object.assign(v6Space({}), { listAudits: async () => ({ ok: true, items: [{ ts: 1, ipPrefix: 'p', ok: true, uid: 0, command: 'su root' }] }) });
   const mod = API_ROUTES.get('/api/audits');
   const r = await mod.onRequestGet({ request: new Request('https://styrigx.com/api/audits', { headers: { Cookie: 'sgx-session=root' } }), env: { ACCOUNT_VERIFIER: verifier } });
   const j = await r.json();

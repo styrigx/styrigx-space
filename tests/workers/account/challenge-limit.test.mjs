@@ -12,6 +12,7 @@ import './_cf-workers.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeAccountD1 } from './_d1.mjs';
+import { unwrap } from '../../../space/web/assets/common/js/auth/post-json.js';
 
 const REPO = new URL('../../../', import.meta.url).pathname;
 const SRC = REPO + 'space/workers/account/src/';
@@ -45,7 +46,7 @@ async function id(env, body, ip, cookie) {
   if (cookie) headers.Cookie = 'sgx-session=' + cookie;
   const res = await serviceFetch(new Request(ORIGIN + '/api/identity', { method: 'POST', headers, body: JSON.stringify(body) }), env, { waitUntil() {} });
   let json = null;
-  try { json = JSON.parse(await res.clone().text()); } catch (e) {}
+  try { json = unwrap(JSON.parse(await res.clone().text())); } catch (e) {}
   return { res, status: res.status, json };
 }
 const challenges = (env) => env.D1_ACCOUNT.raw.prepare('SELECT COUNT(*) AS n FROM account_challenge').get().n;
@@ -61,7 +62,7 @@ test('单 IP 每窗口 20 个 challenge：第 21 个 429 cooldown + Retry-After�
   }
   const over = await id(env, { action: 'su-challenge' }, ip);
   assert.equal(over.status, 429);
-  assert.equal(over.json.error, 'cooldown');
+  assert.equal(over.json.error, 'common.rate_limited');
   const ra = Number(over.res.headers.get('Retry-After'));
   assert.ok(ra >= 1 && ra <= 60, 'Retry-After ' + ra);
   assert.equal(challenges(env), CHALLENGE_IP_LIMIT.max, '被挡的不存');
@@ -92,7 +93,7 @@ test('sudo / self / passkey-add 的 challenge 也计数（和 su 共用一个桶
   assert.equal(add.status, 200, '第 20 个（add）照发');
   const add2 = await id(env, { action: 'passkey-add-challenge', as: 1000 }, ip, tok);
   assert.equal(add2.status, 429);
-  assert.equal(add2.json.error, 'cooldown');
+  assert.equal(add2.json.error, 'common.rate_limited');
 });
 
 test('窗口过了重新数', async () => {
@@ -114,7 +115,7 @@ test('全表未过期 challenge 满了 → 429；过期的不算', async () => {
   for (let i = 0; i < CHALLENGE_OUTSTANDING_MAX; i++) ins.run('c' + i, fut);
   const full = await id(env, { action: 'su-challenge' }, '198.51.100.40');
   assert.equal(full.status, 429);
-  assert.equal(full.json.error, 'cooldown');
+  assert.equal(full.json.error, 'common.rate_limited');
   assert.equal(challenges(env), CHALLENGE_OUTSTANDING_MAX, '满了不再存');
   raw.prepare('UPDATE account_challenge SET expires_at = ? WHERE id = \'c0\'').run(Date.now() - 1);
   const r = await id(env, { action: 'su-challenge' }, '198.51.100.41');
@@ -127,7 +128,7 @@ test('计数出错 fail closed：503 server，不发 challenge', async () => {
   env.D1_ACCOUNT.raw.exec('DROP TABLE account_attempt_limit');
   const r = await id(env, { action: 'su-challenge' }, '198.51.100.50');
   assert.equal(r.status, 503);
-  assert.equal(r.json.error, 'server');
+  assert.equal(r.json.error, 'common.unavailable');
   assert.equal(challenges(env), 0);
 });
 

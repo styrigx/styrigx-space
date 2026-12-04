@@ -42,7 +42,7 @@
 | `links` | GET 公开：访客只有公开条目，`curio-use` 看私密行，`curio-manage` 另回 `canManage`；POST：`curio-manage` + 同源 |
 | `icon` | GET 公开：私密收藏的图标只给 `curio-use`，看不到 = 404 |
 | `preview` | `curio-manage`（添加收藏时抓标题 / 图标） |
-| `export`、`import` | `root`（导出全部收藏含私密、批量导入书签）；站长用页面预填的 `sudo` 行领一次性票（`JanusVerifier.sudoAdmit`） |
+| `export`、`import` | `root`（导出全部收藏含私密、批量导入书签）；站长用页面预填的 `sudo` 行领一次性票（`JanusVerifier.admitSudoTickets`） |
 
 | 日刻 `/daymark/api/*` | 档 |
 |---|---|

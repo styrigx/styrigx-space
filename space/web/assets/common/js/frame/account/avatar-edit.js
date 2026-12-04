@@ -305,12 +305,14 @@ async function save() {
     const j = await r.json().catch(function () {
       return {};
     });
-    if (!r.ok || !j.ok) throw new Error(j.error || String(r.status));
-    await refreshAvatars(j.ver || String(Date.now()));
+    /* A2 起回信封 { ok, data: { ver } } / { ok:false, error:{ code } } */
+    if (!r.ok || !j.ok) throw new Error((j.error && j.error.code) || String(r.status));
+    const ver = j.data && j.data.ver ? String(j.data.ver) : '';
+    await refreshAvatars(ver || String(Date.now()));
     custom = true;
     closeCrop();
     toast(TXT.saved);
-    announce(j.ver || '');
+    announce(ver);
   } catch (e) {
     doneBtn.disabled = false;
     toast(TXT.failed);
@@ -332,7 +334,7 @@ export async function removeAvatar() {
     const j = await r.json().catch(function () {
       return {};
     });
-    if (!r.ok || !j.ok) throw new Error(j.error || String(r.status));
+    if (!r.ok || !j.ok) throw new Error((j.error && j.error.code) || String(r.status));
     await refreshAvatars('d' + Date.now());
     custom = false;
     toast(TXT.removed);

@@ -17,6 +17,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { authD1For } from '../_harness.mjs';
 import { makeAccountD1 } from './_d1.mjs';
+import { unwrap } from '../../../space/web/assets/common/js/auth/post-json.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(__dirname, '../../..');
@@ -115,11 +116,11 @@ test('PUT 不同源 → 403', async () => {
 });
 
 test('PUT 没有 v6 会话 401 session（只有旧进站会话 / 旧账号会话都一样），不写 KV', async () => {
-  for (const [role, acc, code] of [[null, false, 'session'], [null, true, 'session'], ['password', false, 'session'], ['link', false, 'session']]) {
+  for (const [role, acc, code] of [[null, false, 'common.unauthorized'], [null, true, 'common.unauthorized'], ['password', false, 'common.unauthorized'], ['link', false, 'common.unauthorized']]) {
     const kv = makeKv();
     const res = await onRequestPut({ request: await putReq({ role, acc, parts: ALL }), env: env(kv) });
     assert.equal(res.status, 401, String(role) + '/' + acc);
-    assert.equal((await res.json()).error, code);
+    assert.equal(unwrap(await res.json()).error, code);
     assert.match(res.headers.get('Cache-Control') || '', /no-store/);
     assert.equal(kv.m.size, 0);
   }
@@ -143,7 +144,7 @@ test('PUT v6 会话 → 写四张 + 版本号；GET 读到新图和新 ETag；DE
   const e = env(kv);
   const res = await onRequestPut({ request: await putReq({ role: 'password', parts: ALL }), env: e });
   assert.equal(res.status, 200);
-  const j = await res.json();
+  const j = unwrap(await res.json());
   assert.equal(j.ok, true);
   assert.ok(j.ver);
   assert.equal(kv.m.get('avatar:ver'), j.ver);
@@ -159,7 +160,7 @@ test('PUT v6 会话 → 写四张 + 版本号；GET 读到新图和新 ETag；DE
     env: e,
   });
   assert.equal(noAccDel.status, 401);
-  assert.equal((await noAccDel.json()).error, 'session');
+  assert.equal(unwrap(await noAccDel.json()).error, 'common.unauthorized');
   assert.ok(kv.m.has('avatar:ver'));
 
   const del = await onRequestDelete({

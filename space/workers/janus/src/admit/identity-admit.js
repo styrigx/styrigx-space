@@ -152,19 +152,19 @@ export async function newSessionSignedIn(env, request) {
   return normalizeAdmit(r).allowed;
 }
 
-/* ---------------- D-3 a′：一次性 sudo 票核销（atlas → JanusVerifier.sudoAdmit → 这里 → 账号 Worker） ---------------- */
+/* ---------------- D-3 a′：一次性 sudo 票核销（atlas → JanusVerifier.admitSudoTickets → 这里 → 账号 Worker） ---------------- */
 
 /** 票的写法（同账号 Worker identity/sudo-ticket.js SUDO_TICKET_RE） */
 const SUDO_TICKET_RE = /^[A-Za-z0-9_-]{43}$/;
 
 /**
- * 把票交给账号 Worker 核销（AccountVerifier.sudoAdmit）。原样回账号 Worker 的结论；没绑定 / 票或参数不合法 / 出错 → null。
+ * 把票交给账号 Worker 核销（AccountVerifier.admitSudoTickets）。原样回账号 Worker 的结论；没绑定 / 票或参数不合法 / 出错 → null。
  * 票只透传，不进日志（出错也只记错误名）。
  * @param {Record<string, any>} env @param {string} cookieHeader @param {string} ticket @param {string} method @param {string} pathname @param {string} [action]
  */
-export async function askSudoAdmit(env, cookieHeader, ticket, method, pathname, action) {
+export async function askAdmitSudoTickets(env, cookieHeader, ticket, method, pathname, action) {
   const v = env && env.ACCOUNT_VERIFIER;
-  if (!v || typeof v.sudoAdmit !== 'function') return null;
+  if (!v || typeof v.admitSudoTickets !== 'function') return null;
   if (typeof ticket !== 'string' || !SUDO_TICKET_RE.test(ticket)) return null;
   if (action !== undefined && action !== '' && (typeof action !== 'string' || !ACTION_RE.test(action))) return null;
   const cookie = typeof cookieHeader === 'string' ? cookieHeader.slice(0, MAX_COOKIE_HEADER) : '';
@@ -172,9 +172,9 @@ export async function askSudoAdmit(env, cookieHeader, ticket, method, pathname, 
   try {
     const m = typeof method === 'string' ? method.toUpperCase().slice(0, 10) : '';
     const p = typeof pathname === 'string' ? pathname.slice(0, 2048) : '';
-    return await v.sudoAdmit(cookie, ticket, m, p, action ? { action } : {});
+    return await v.admitSudoTickets(cookie, ticket, m, p, action ? { action } : {});
   } catch (e) {
-    console.error('[sgx-auth] account sudoAdmit rpc failed: ' + (e && /** @type {any} */ (e).name ? /** @type {any} */ (e).name : 'error'));
+    console.error('[sgx-auth] account admitSudoTickets rpc failed: ' + (e && /** @type {any} */ (e).name ? /** @type {any} */ (e).name : 'error'));
     return null;
   }
 }
@@ -183,17 +183,17 @@ export async function askSudoAdmit(env, cookieHeader, ticket, method, pathname, 
 const AUDIT_RE = /^(?:rm-bulk|import|export)(?:\s[\x20-\x7e]{0,190})?$/;
 
 /**
- * root 的特权内容操作留痕：经 ACCOUNT_VERIFIER.auditRoot 写账号侧身份审计（账号 Worker 重新判会话，只认真 root）。尽力而为，从不抛错。
+ * root 的特权内容操作留痕：经 ACCOUNT_VERIFIER.createAudits 写账号侧身份审计（账号 Worker 重新判会话，只认真 root）。尽力而为，从不抛错。
  * @param {Record<string, any>} env @param {string} cookieHeader @param {string} command @param {string} address 客户端 IP
  * @returns {Promise<boolean>}
  */
-export async function auditRoot(env, cookieHeader, command, address) {
+export async function createAudits(env, cookieHeader, command, address) {
   const v = env && env.ACCOUNT_VERIFIER;
-  if (!v || typeof v.auditRoot !== 'function') return false;
+  if (!v || typeof v.createAudits !== 'function') return false;
   if (typeof command !== 'string' || !AUDIT_RE.test(command)) return false;
   try {
     const cookie = typeof cookieHeader === 'string' ? cookieHeader.slice(0, MAX_COOKIE_HEADER) : '';
-    return (await v.auditRoot(cookie, command, typeof address === 'string' ? address.slice(0, 64) : '')) === true;
+    return (await v.createAudits(cookie, command, typeof address === 'string' ? address.slice(0, 64) : '')) === true;
   } catch (e) {
     return false;
   }

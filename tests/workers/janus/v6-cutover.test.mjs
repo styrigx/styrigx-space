@@ -1,7 +1,7 @@
 /**
  * 割接（v6 cutover）：网关这一侧（v6 P4 起 /api/share 随分享短链删除，旧进站会话删除，对应用例一并删除）——
  * - GET /api/audits（root）：v6 root 200；styrigx 403 forbidden（2b）
- * - JanusVerifier.admit / auditRoot：原样转给账号 Worker（判断不在网关），带 action；没 sgx-session 不问；出错 → allowed:false
+ * - JanusVerifier.admit / createAudits：原样转给账号 Worker（判断不在网关），带 action；没 sgx-session 不问；出错 → allowed:false
  * - normalizeAdmit：要 uid、问了 action 要带回同一个 action
  * 放行判断用 ../_v6admit.mjs（真的 ROUTE_ACCESS + permits）。
  * 运行：node --test tests/workers/janus/v6-cutover.test.mjs
@@ -23,8 +23,8 @@ const ctx = { waitUntil() {} };
 function verifier(rec) {
   return {
     async admit(...args) { const [c, m, p, opts] = args; rec.calls.push(args); if (rec.throws) throw new Error('down'); return admitFor(c, m, p, opts); },
-    async auditRoot(c, cmd, ip) { const id = whoOf(c); const ok = !!id && id.uid === 0 && !id.rescue; rec.audits.push([cmd, ip, ok]); return ok; },
-    async auditList() { return { ok: true, items: [] }; },
+    async createAudits(c, cmd, ip) { const id = whoOf(c); const ok = !!id && id.uid === 0 && !id.rescue; rec.audits.push([cmd, ip, ok]); return ok; },
+    async listAudits() { return { ok: true, items: [] }; },
   };
 }
 function setup() {
@@ -56,7 +56,7 @@ test('GET /api/audits（root）：v6 root 200；styrigx 403 forbidden（2b）；
   assert.equal(res.status, 200);
 });
 
-test('JanusVerifier.admit / auditRoot：原样转给账号 Worker（带 action）；没 sgx-session 不问；出错 → allowed:false；回答只留白名单字段', async () => {
+test('JanusVerifier.admit / createAudits：原样转给账号 Worker（带 action）；没 sgx-session 不问；出错 → allowed:false；回答只留白名单字段', async () => {
   const { env, rec } = setup();
   const v = new JanusVerifier({}, env);
   let r = await v.admit('a=1; sgx-session=styrigx', 'post', '/music/api/music', { action: 'album.del' });
@@ -72,9 +72,9 @@ test('JanusVerifier.admit / auditRoot：原样转给账号 Worker（带 action�
   rec.throws = true;
   assert.equal((await v.admit('sgx-session=root', 'GET', '/curio/api/export')).allowed, false);
   rec.throws = false;
-  assert.equal(await v.auditRoot('sgx-session=root', 'rm-bulk daymark collection x', '1.2.3.4'), true);
-  assert.equal(await v.auditRoot('sgx-session=root', 'useradd evil', '1.2.3.4'), false, '命令字不在白名单：网关先挡');
-  assert.equal(await v.auditRoot('sgx-session=styrigx', 'rm-bulk x', '1.2.3.4'), false);
+  assert.equal(await v.createAudits('sgx-session=root', 'rm-bulk daymark collection x', '1.2.3.4'), true);
+  assert.equal(await v.createAudits('sgx-session=root', 'useradd evil', '1.2.3.4'), false, '命令字不在白名单：网关先挡');
+  assert.equal(await v.createAudits('sgx-session=styrigx', 'rm-bulk x', '1.2.3.4'), false);
   assert.deepEqual(rec.audits.map((a) => a[0]), ['rm-bulk daymark collection x', 'rm-bulk x']);
 });
 

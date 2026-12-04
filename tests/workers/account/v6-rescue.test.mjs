@@ -22,6 +22,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { makeAccountD1 } from './_d1.mjs';
 import { admit as AD } from './_identity.mjs';
+import { unwrap } from '../../../space/web/assets/common/js/auth/post-json.js';
 
 const REPO = new URL('../../../', import.meta.url).pathname;
 const SRC = REPO + 'space/workers/account/src/';
@@ -66,7 +67,7 @@ async function call(env, body, cookie, ip) {
   if (cookie) headers.Cookie = 'sgx-session=' + cookie;
   const res = await serviceFetch(new Request(ORIGIN + '/api/identity', { method: 'POST', headers, body: JSON.stringify(body) }), env, { waitUntil() {} });
   let json = null;
-  try { json = JSON.parse(await res.clone().text()); } catch (e) {}
+  try { json = unwrap(JSON.parse(await res.clone().text())); } catch (e) {}
   return { status: res.status, json, cookies: res.headers.getSetCookie() };
 }
 const tokenOf = (r) => { const c = r.cookies.find((x) => x.startsWith('sgx-session=')); return c ? c.split(';')[0].slice('sgx-session='.length) : ''; };
@@ -94,7 +95,7 @@ test('钥匙错 → 401 auth（不签会话、记审计 login-fail rescue、不�
   const env = await setup();
   const bad = await call(env, { action: 'rescue', key: 'wrong-key' });
   assert.equal(bad.status, 401);
-  assert.equal(bad.json.error, 'auth');
+  assert.equal(bad.json.error, 'account.bad_credentials');
   assert.equal(tokenOf(bad), '');
   assert.equal(rows(env, 'SELECT * FROM account_sessions').length, 0);
   assert.equal((await call(env, { action: 'rescue', key: KEY })).status, 429, '第一次失败就进入退避：码对也不验');
@@ -131,7 +132,7 @@ test('同值再用直接拒（同一个 401 auth，审计记 reused）；Gray �
   await call(env, { action: 'exit' }, tok);
   const again = await call(env, { action: 'rescue', key: KEY });
   assert.equal(again.status, 401);
-  assert.equal(again.json.error, 'auth');
+  assert.equal(again.json.error, 'account.bad_credentials');
   assert.equal(tokenOf(again), '');
   assert.equal(rows(env, 'SELECT * FROM account_sessions').length, 0);
   assert.ok(rows(env, 'SELECT command FROM account_user_audit').some((a) => a.command === 'login-fail rescue reused'));
@@ -156,7 +157,7 @@ test('指纹写失败 → 拒绝救援（fail-closed）：503 server、会话作
   env.D1_ACCOUNT.raw.exec("CREATE TRIGGER fp_fail BEFORE INSERT ON account_recovery_key BEGIN SELECT RAISE(ABORT, 'boom'); END;");
   const r = await call(env, { action: 'rescue', key: KEY });
   assert.equal(r.status, 503);
-  assert.equal(r.json.error, 'server');
+  assert.equal(r.json.error, 'common.unavailable');
   assert.equal(tokenOf(r), '');
   assert.equal(rows(env, 'SELECT * FROM account_sessions').length, 0, '刚签的会话已删');
   assert.ok(rows(env, 'SELECT command FROM account_user_audit').some((a) => a.command === 'login-fail rescue fingerprint'));
@@ -167,7 +168,7 @@ test('没绑钥匙 / 值为空 → 503 config（fail closed，不计数）', asy
     const env = await setup({ key });
     const r = await call(env, { action: 'rescue', key: 'anything' });
     assert.equal(r.status, 503, String(key));
-    assert.equal(r.json.error, 'config');
+    assert.equal(r.json.error, 'common.unavailable');
     assert.equal(rows(env, 'SELECT * FROM account_sessions').length, 0);
   }
 });
@@ -178,13 +179,13 @@ test('已登录走 rescue → exit-first；救援会话里再 rescue → permits
   const st = tokenOf(su);
   const r = await call(env, { action: 'rescue', key: KEY }, st);
   assert.equal(r.status, 409);
-  assert.equal(r.json.error, 'exit-first');
+  assert.equal(r.json.error, 'account.exit_first');
   assert.equal(rows(env, 'SELECT * FROM account_recovery_key').length, 0, '没比对、没记指纹');
   await call(env, { action: 'exit' }, st);
   const { tok } = await rescueOk(env);
   const again = await call(env, { action: 'rescue', key: KEY + 'x' }, tok);
   assert.equal(again.status, 403);
-  assert.equal(again.json.error, 'permission');
+  assert.equal(again.json.error, 'account.permission_denied');
   assert.equal(RA.rescueOf('POST', '/api/identity', { action: 'rescue' }), false);
   assert.equal(RA.levelOf('POST', '/api/identity', { action: 'rescue' }), 'public');
 });
@@ -206,13 +207,13 @@ test('白名单只在 precedence() 一处：救援会话 whoami / groups / passk
   for (const action of ['whoami', 'groups', 'passkey-list']) assert.equal((await call(env, { action, as: 0 }, tok)).status, 200, action);
   for (const body of [{ action: 'useradd', name: 'x1' }, { action: 'userdel', name: 'styrigx' }, { action: 'usermod', op: '-aG', groups: ['ai-use'], name: 'styrigx' },
     { action: 'passwd-user', name: 'root' }, { action: 'passwd-user', name: 'alice' }, { action: 'who' }, { action: 'su', user: 'styrigx', password: PW.styrigx }, { action: 'idle' },
-    { action: 'sudo', password: PW.root, command: { action: 'who' } }, { action: 'sudo', password: PW.root, command: { method: 'POST', path: '/api/account/proxy', body: { action: 'status' } } }]) {
+    { action: 'sudo', password: PW.root, command: { action: 'who' } }, { action: 'sudo', password: PW.root, command: { method: 'GET', path: '/proxy/api/sources' } }]) {
     const r = await call(env, body, tok);
     assert.equal(r.status, 403, JSON.stringify(body));
-    assert.equal(r.json.error, 'permission');
+    assert.equal(r.json.error, 'account.permission_denied');
   }
   const req = new Request(ORIGIN + '/', { headers: { Cookie: 'sgx-session=' + tok } });
-  for (const [m, p] of [['GET', '/curio/api/export'], ['POST', '/api/account/proxy'], ['POST', '/curio/api/import'],
+  for (const [m, p] of [['GET', '/curio/api/export'], ['GET', '/proxy/api/sources'], ['POST', '/curio/api/import'],
     ['DELETE', '/daymark/api/collections'], ['GET', '/api/audits'], ['PUT', '/api/profile'], ['GET', '/api/prefs'], ['POST', '/api/ai']]) {
     const c = await AD.admitRoute(env, req, m, p);
     assert.equal(c.allowed, false, m + ' ' + p);
@@ -267,7 +268,7 @@ test('限流：单独计数（不影响 su）；按 uid 渐进退避 1s → 5s �
     assert.equal(lock(), want[i], 'backoff ' + i);
     const blocked = await call(env, { action: 'rescue', key: KEY });
     assert.equal(blocked.status, 429, '退避中码对也不验');
-    assert.equal(blocked.json.error, 'cooldown');
+    assert.equal(blocked.json.error, 'common.rate_limited');
     unblock(env);
   }
   assert.equal(rows(env, "SELECT * FROM account_attempt_limit WHERE kind = 'v6-uid' OR kind = 'v6-ip'").length, 0, '不和 su 共用计数');
@@ -310,10 +311,10 @@ test('R-34 救援 passwd styrigx：发 24 小时一次性密码、首登强制�
   assert.equal((await call(env, { action: 'whoami' }, tok)).json.user.rescue, true, '救援会话不自动退出');
   assert.ok(rows(env, 'SELECT command FROM account_user_audit').some((a) => a.command === 'passwd styrigx rescue'));
   const first = await call(env, { action: 'su', user: 'styrigx', password: r.json.password });
-  assert.equal(first.json.error, 'must-change', '首登强制改');
+  assert.equal(first.json.error, 'account.must_change_password', '首登强制改');
   for (const name of ['root', 'nobody', 'alice']) {
     const no = await call(env, { action: 'passwd-user', name }, tok);
     assert.equal(no.status, 403, name);
-    assert.equal(no.json.error, 'permission', name);
+    assert.equal(no.json.error, 'account.permission_denied', name);
   }
 });

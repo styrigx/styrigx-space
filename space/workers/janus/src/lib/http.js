@@ -73,57 +73,6 @@ export function fail(code, detail, headers) {
 }
 
 /**
- * 账号 Worker（space/workers/account）旧错误码的登记表：A1 起本 Worker 不再用它（本 Worker 的码在 src/errors.js），
- * 只留给 tests/workers/janus/error-codes.test.mjs 核对账号 Worker 返回的旧码。A2（account 套信封、码移进 account/src/errors.js）时删掉，
- * 那个测试 A7 删。新码不要加在这里。
- */
-export const ERROR_CODES = Object.freeze({
-  /* 请求本身 */
-  method: [405],
-  body: [400],
-  params: [400],
-  action: [400],
-  origin: [403],
-  /* 会话 / 票 */
-  session: [401],
-  unauthorized: [401],
-  challenge: [403],
-  /* 凭证 */
-  auth: [401],
-  verify: [403], /* 通行密钥签名没过（passkey add） */
-  exists: [403],
-  cooldown: [429],
-  /* 账号设备 */
-  name: [400],
-  current: [400],
-  'not-found': [404],
-  /* 账号 Worker 头像 */
-  'bad-form': [400],
-  missing: [400],
-  'too-large': [413],
-  'bad-type': [415],
-  target: [400],
-  /* v6 身份命令（P2，/api/identity） */
-  permission: [403], /* 档不够（带 need：要哪一档） */
-  'exit-first': [409], /* 普通用户态不能 su 到另一个普通用户，先 exit */
-  'already-root': [409],
-  identity: [409], /* 凭据命令带的身份（as）和服务端认定的对不上（root 层失效），不执行 */
-  'must-change': [403], /* 一次性密码首登：带 newPassword 再来一次 */
-  weak: [400], /* 新密码不合格（≥ 8 位、不等于用户名 / 旧密码） */
-  'root-creds': [403], /* sudo / passwd <名> 不能动 root 的凭据，只能在 su root 或救援会话里 passwd */
-  expiry: [400],
-  temporary: [400], /* 临时用户不能进 wheel / sudoers / 写组 */
-  group: [400],
-  protected: [403], /* userdel / usermod 不能动 root、styrigx（带 target） */
-  'last-member': [409], /* 减掉最后一个 wheel / sudoers 成员：带 force 再来一次 */
-  /* 服务端 / 配置 */
-  server: [500, 503],
-  config: [500, 503],
-  internal: [500],
-  upstream: [503],
-});
-
-/**
  * 客户端 IP（限速分桶用）：只认 Cloudflare 填的 CF-Connecting-IP；没有就是 'unknown'。
  * 不认 X-Forwarded-For（客户端可以伪造）。
  * @param {Request} request

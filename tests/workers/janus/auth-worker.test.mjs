@@ -248,11 +248,11 @@ test('一致性：无会话调非白名单接口', async () => {
 });
 
 test('账号路径（/api/account、头像、云同步）不在网关路由表（数字健康 v6 P4 删除）；有会话打过来但没绑 ACCOUNT → 503 common.unavailable（不落回 404 / 回源）', async () => {
-  for (const p of ['/api/account', '/api/avatar', '/api/prefs', '/api/wellbeing']) assert.equal(API_ROUTES.has(p), false, p);
+  for (const p of ['/api/account', '/api/devices', '/api/avatar', '/api/prefs', '/api/wellbeing']) assert.equal(API_ROUTES.has(p), false, p);
   const env = baseEnv();
   const ck = 'sgx-session=root';
   await withOrigin('X', async (calls) => {
-    for (const [m, p] of [['POST', '/api/account/devices'], ['PUT', '/api/avatar'], ['GET', '/api/prefs']]) {
+    for (const [m, p] of [['GET', '/api/devices'], ['POST', '/api/devices/2/revoke'], ['GET', '/proxy/api/sources'], ['DELETE', '/proxy/api/sources/jc'], ['PUT', '/api/avatar'], ['GET', '/api/prefs']]) {
       const res = await worker.fetch(new Request('https://styrigx.com' + p, { method: m, headers: { Cookie: ck } }), env, CTX);
       assert.equal(res.status, 503, p);
       assert.deepEqual(await res.json(), { ok: false, error: { code: 'common.unavailable' } }, p);

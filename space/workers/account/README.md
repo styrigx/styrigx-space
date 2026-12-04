@@ -1,8 +1,8 @@
 # space/workers/account/：账号 Worker styrigx-account
 
 > 范围：本 Worker 现在的职责、入口、路由、绑定、钥匙、数据与部署；v6 身份的设计见 `docs/decisions/ADR-0006-identity-v6.md`，路由档盘点见 `docs/architecture/v6-route-inventory.md`，骨架见 `../README.md`。
-> 依据：`wrangler.toml`；`src/index.js`、`src/rpc/*.js`、`src/gate.js`、`src/router.js`、`src/secrets.js`、`src/access/route-access.js`、`src/access/groups.js`；deploy.yml 的 deploy-account-worker。
-> 对账：2026-11-30（#533）
+> 依据：`wrangler.toml`；`src/index.js`、`src/rpc/*.js`、`src/gate.js`、`src/router.js`、`src/secrets.js`、`src/access/route-access.js`、`src/access/groups.js`、`src/lib/http.js`、`src/errors.js`；deploy.yml 的 deploy-account-worker。
+> 对账：2026-12-04（API 契约 A2）
 
 ## 职责
 
@@ -19,7 +19,7 @@
 |---|---|---|---|
 | `default` | `src/handler.js` | 默认 fetch 一律 404 | 无（没有公开路由） |
 | `AccountService` | `src/rpc/account-service.js` | `fetch`：`gate.js`（最小门：不在 `PUBLIC_API` 又没有够档的 v6 身份 → 401）→ `router.js` | styrigx-janus（`ACCOUNT`） |
-| `AccountVerifier` | `src/rpc/account-verifier.js` | `admit`（v6 会话能不能走这条路由）、`sudoAdmit`（核销一次性 sudo 票）、`auditRoot`（root 特权操作留痕）、`auditList`（状态页审计卡） | styrigx-janus（`ACCOUNT_VERIFIER`；atlas 经站点核心的 `JanusVerifier` 转来） |
+| `AccountVerifier` | `src/rpc/account-verifier.js` | `admit`（v6 会话能不能走这条路由）、`admitSudoTickets`（核销一次性 sudo 票）、`createAudits`（root 特权操作留痕）、`listAudits`（状态页审计卡） | styrigx-janus（`ACCOUNT_VERIFIER`；atlas 经站点核心的 `JanusVerifier` 转来） |
 | `AccountJanitor` | `src/rpc/account-janitor.js` | `purgeExpiredUsers(at)`：到期满 30 天的用户自动删除（永不删 root / styrigx）；`ping()` 给巡检 | styrigx-status（`JOB_ACCOUNT`，03:41 CST） |
 | `AccountAlert` | `src/rpc/account-alert.js` | `notify({ kind, fields })`、`summary()`：邮件提醒（`src/alert/alert.js`） | styrigx-status（`ALERT`） |
 
@@ -27,15 +27,17 @@
 
 无。`wrangler.toml` 没有 `[[routes]]`（`[env.preview]` 只写 `routes = []`），`workers_dev = false`、`preview_urls = false`；`space/scripts/check/check-worker-routes.mjs` 核对 0 条。请求只经站点核心转发表（`space/workers/janus/src/router.js` `FORWARDING`）进 `AccountService`：
 
-| 接口（`src/router.js` `API_ROUTES`） | 处理 |
+| 接口（`src/router.js` `API_ROUTES`；`:名` 是一段路径参数） | 处理 |
 |---|---|
-| `/api/identity` | `http/identity.js`：身份命令（whoami、su、sudo、exit、idle、lock、passwd、passkey-*、groups、who、useradd、userdel、usermod、passwd-user、rescue 等） |
-| `/api/account/devices` | `http/account/devices.js`：已登录设备列表与踢下线 |
-| `/api/account/proxy` | `http/account/proxy.js`：代理订阅管理，转 `PROXY` |
-| `/api/avatar` | `http/avatar.js`：上传 / 删除头像 |
-| `/api/profile` | `http/profile.js`：站点名片（GET 公开） |
-| `/api/prefs` | `http/prefs.js`：设置云同步 |
+| `POST /api/identity` | `http/identity.js`：身份命令（whoami、su、sudo、exit、idle、lock、passwd、passkey-*、groups、who、useradd、userdel、usermod、passwd-user、rescue 等） |
+| `GET /api/devices`、`POST /api/devices/:id/revoke`、`POST /api/devices/revoke` | `http/devices.js`：设备会话列表、踢出第 n 台、踢出自己的其他会话 |
+| `/proxy/api/sources[/:name[/upload\|refresh\|nodes]]`、`/proxy/api/mappings[/:word]`、`/proxy/api/subscriptions[/rotate]`、`/proxy/api/keys`、`/proxy/api/fingerprints` | `http/proxy.js`：代理订阅管理（终端 `sub`），本 Worker 做门卫（root），转 `PROXY` |
+| `PUT`、`DELETE /api/avatar` | `http/avatar.js`：上传 / 删除头像 |
+| `GET`、`PUT /api/profile` | `http/profile.js`：站点名片（GET 公开） |
+| `GET`、`PUT /api/prefs` | `http/prefs.js`：设置云同步 |
 | `/avatar/<尺寸>.webp` | `http/avatar-file.js`：头像文件（公开） |
+
+响应外形（SGX-API-001 §4，API 契约 A2）：JSON 一律套信封——成功 `{ ok: true, data }`，失败 `{ ok: false, error: { code, detail? } }`，经 `src/lib/http.js` 的 `ok` / `fail` 写；错误码登记在 `src/errors.js`（`common.*` 与 janus 一致，业务码 `account.*`，代理订阅管理的 `proxy.*`），`fail` 按它查状态码，429 / 503 带 `Retry-After`。ProxyAdmin 的业务拒绝统一回 `proxy.rejected`，原因词在 `detail.reason`（A5 再逐条登记）。头像文件不套信封。
 
 ## 绑定
 

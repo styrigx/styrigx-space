@@ -1,5 +1,5 @@
 /**
- * 割接（v6 cutover）单测共用：网关 JanusVerifier 的 v6 部分替身——admit(cookie, method, path, opts) / auditRoot(cookie, command, ip)。
+ * 割接（v6 cutover）单测共用：网关 JanusVerifier 的 v6 部分替身——admit(cookie, method, path, opts) / createAudits(cookie, command, ip)。
  *
  * 放行判断用真的账号代码（space/workers/account/src/access/route-access.js 的 ROUTE_ACCESS + access/admit.js admitDecision = permits），
  * 和账号 Worker rpc/account-verifier.js checkAdmit 一样：问 action 的，路由必须真列了这个 action，回答里带回 action。
@@ -16,7 +16,7 @@
  * - keeper   uid 1000，只有 manage 组（curio-manage、daymark-manage、music-manage：manage 包含 use，permits 第 3 步）
  * - 其他值   坏 / 过期令牌（没有身份）
  *
- * v6Space(base, { calls, audits }) → 在 base（conclusionAuth 那种 { conclusion }）上加 admit / auditRoot；calls 记每次 admit 的参数，audits 记 auditRoot。
+ * v6Space(base, { calls, audits }) → 在 base（conclusionAuth 那种 { conclusion }）上加 admit / createAudits；calls 记每次 admit 的参数，audits 记 createAudits。
  */
 const SRC = new URL('../../space/workers/account/src/', import.meta.url).href;
 const RA = await import(SRC + 'access/route-access.js');
@@ -62,7 +62,7 @@ export function v6Space(base, o = {}) {
       if (o.throws) throw new Error('down');
       return admitFor(cookie, method, path, opts);
     },
-    async auditRoot(cookie, command, ip) {
+    async createAudits(cookie, command, ip) {
       const id = whoOf(cookie);
       const ok = !!id && id.uid === 0 && !id.rescue;
       if (o.audits) o.audits.push({ command, ip, ok });

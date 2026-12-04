@@ -2,7 +2,7 @@
  * 割接（v6 cutover）：奇趣接口 Worker 认 v6 会话（旧进站 / 账号结论随应用授权删除，定稿 v5.3 §十二）。
  * 判断经网关 JanusVerifier.admit 问账号 Worker（这里的替身 ../_v6admit.mjs 用真的 ROUTE_ACCESS + permits）：
  * - 每条新接上的路由：v6 身份在对的档放行、访客 / 档不够被拒（401 / 403 forbidden）
- * - export / import / album.del = root（styrigx 也被拒，要 su root）；root 的这些操作经 auditRoot 留痕
+ * - export / import / album.del = root（styrigx 也被拒，要 su root）；root 的这些操作经 createAudits 留痕
  * - 公开读的私密行与 canManage（组权限 v1.1 §八：action private = curio-use、manage = curio-manage，两档分开问）
  * - 没带 sgx-session 不问 admit；网关出错 / 旧版本不认 action → 当没有 v6（fail closed）
  * 运行：node --test tests/workers/atlas/curio-v6-cutover.test.mjs

@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { envelope } from '../_envelope.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
 
@@ -68,7 +69,8 @@ globalThis.fetch = (url, init) => {
   const method = (init && init.method) || 'GET';
   calls.push({ url, method, body: init && init.body ? JSON.parse(init.body) : null });
   const r = method === 'GET' ? getReply : postReply;
-  return Promise.resolve({ status: r.s, json: () => Promise.resolve(r.j) });
+  /* A2 起回信封（_envelope.mjs 把旧形状套成信封） */
+  return Promise.resolve({ status: r.s, json: () => Promise.resolve(envelope(r.j)) });
 };
 
 const CS = await import('../../../../space/web/assets/common/js/prefs/cloud-sync.js');
@@ -86,7 +88,8 @@ async function tick(ms) {
   await settle();
 }
 const gets = () => calls.filter((c) => c.method === 'GET').length;
-const posts = () => calls.filter((c) => c.method === 'POST');
+/** 推送（A2 起 PUT /api/prefs） */
+const posts = () => calls.filter((c) => c.method === 'PUT');
 function foreground(state) {
   document.visibilityState = state || 'visible';
   (docListeners.visibilitychange || []).forEach((fn) => fn({ type: 'visibilitychange' }));

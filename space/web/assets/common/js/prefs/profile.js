@@ -186,8 +186,10 @@ export function fetchProfile() {
   if (pending) return pending;
   pending = fetch(PROFILE_API, { method: 'GET', credentials: 'same-origin', cache: 'no-store' })
     .then(function (r) { return r.ok ? r.json() : null; })
-    .then(function (j) {
-      if (!j || !j.ok || !j.profile || typeof j.profile !== 'object') return null;
+    .then(function (e) {
+      /* A2 起回信封 { ok, data: { profile, avatar, … } } */
+      const j = e && e.ok === true ? e.data : null;
+      if (!j || !j.profile || typeof j.profile !== 'object') return null;
       writeCache(j.profile);
       const p = effectiveProfile(cleanProfile(j.profile));
       applyProfile(p);
@@ -199,7 +201,7 @@ export function fetchProfile() {
 
 /**
  * PUT /api/profile（只传改的字段；null = 回默认值）。
- * 成功：写缓存、画页面、派发事件，回 { ok:true, profile, raw }；失败回 { ok:false, error, reason?, field? }（error = 接口错误码，网络错 'network'）。
+ * 成功：写缓存、画页面、派发事件，回 { ok:true, profile, raw }；失败回 { ok:false, error, reason?, field? }（error = 登记过的错误码，网络错 'network'）。
  * @param {Record<string, string|null>} changes
  */
 export function saveProfile(changes) {
@@ -212,8 +214,14 @@ export function saveProfile(changes) {
     .then(function (r) {
       return r.json().catch(function () { return { ok: false, error: String(r.status) }; });
     })
-    .then(function (j) {
-      if (!j || !j.ok || !j.profile) return { ok: false, error: (j && j.error) || 'server', reason: j && j.reason, field: j && j.field };
+    .then(function (e) {
+      /* A2 起回信封：成功 data = { profile, … }；失败 error = { code, detail: { reason?, field? } } */
+      const j = e && e.ok === true ? e.data : null;
+      if (!j || !j.profile) {
+        const er = e && e.error && typeof e.error === 'object' ? e.error : null;
+        const d = er && er.detail ? er.detail : {};
+        return { ok: false, error: er ? String(er.code || 'common.internal') : ((e && typeof e.error === 'string' && e.error) || 'common.internal'), reason: d.reason, field: d.field };
+      }
       writeCache(j.profile);
       const p = effectiveProfile(cleanProfile(j.profile));
       applyProfile(p);

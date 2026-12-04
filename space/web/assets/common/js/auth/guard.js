@@ -35,7 +35,8 @@ export function v6SignedIn() {
     method: 'POST', credentials: 'same-origin', cache: 'no-store',
     headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'whoami' }),
   }).then(function (r) { return r.ok ? r.json() : null; })
-    .then(function (j) { return j && j.ok === true ? !!(j.user && j.user.name) : null; }, function () { return null; });
+    /* A2 起回信封 { ok, data: { user } } */
+    .then(function (j) { return j && j.ok === true ? !!(j.data && j.data.user && j.data.user.name) : null; }, function () { return null; });
 }
 
 /* 已登录页面：切回前台 / bfcache 恢复 / 转屏时向服务端确认，v6 身份没了 → 重载（服务端画访客态页面）。

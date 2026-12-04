@@ -115,10 +115,11 @@ test('后端名字只在 api.js：入口、action 名、请求字段、状态字
   assert.deepEqual(sub.sort(), ['cmd/auth-err.js', 'cmd/devices.js', 'cmd/keys.js', 'cmd/layer.js', 'cmd/profile.js']);
   const files = top.concat(sub);
   const api = strip(rd(DIR + 'api.js'));
-  /* NAMING-V2 P2：POST /api/account/<入口> { action }，入口和 action 都只在 api.js 里写；v6 P4 起旧会话的 session / reauth / reset / keys 入口删了 */
-  for (const [e, acts] of Object.entries({ devices: ['list', 'revoke', 'revoke-all'] })) {
-    for (const a of acts) assert.ok(api.includes("post('" + e + "', '" + a + "'"), e + '/' + a);
-  }
+  /* API 契约 A2：设备会话与代理订阅管理按资源路径调（GET /api/devices、POST /api/devices/<n>/revoke、/proxy/api/<资源>），地址和方法都只在 api.js 里写 */
+  assert.ok(api.includes("const DEVICES_API = '/api/devices'") && api.includes("const PROXY_API = '/proxy/api'"), '接口地址');
+  for (const frag of ["call('GET', DEVICES_API)", "'/revoke')", "call('POST', DEVICES_API + '/revoke')", "PROXY_API + '/sources'", "PROXY_API + '/mappings'",
+    "PROXY_API + '/subscriptions'", "PROXY_API + '/subscriptions/rotate'", "PROXY_API + '/keys'", "PROXY_API + '/fingerprints'", "call('PATCH'", "call('DELETE'"]) assert.ok(api.includes(frag), frag);
+  assert.ok(!api.includes('/api/account'), 'A2：/api/account/<入口> 不再有');
   for (const e of ['session', 'reauth', 'reset', 'keys', 'grants']) assert.ok(!api.includes("post('" + e + "'") && !api.includes("ACCOUNT_API + '/" + e + "'"), '旧入口 ' + e + ' 删了');
   for (const a of ['passkey-list', 'passkey-add-challenge', 'passkey-add', 'passkey-delete']) assert.ok(api.includes("action: '" + a + "'"), 'v6 ' + a);
   /* 旧单入口 action 一个都不剩 */

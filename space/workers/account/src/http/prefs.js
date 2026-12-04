@@ -2,7 +2,7 @@
  * 账号云同步：设置项（外观 / 时区天气 / 搜索引擎 / Good Lock 等）跨设备同步。
  *
  * v6 会话 + 路由档（src/gate.js scopeDenial → access/route-access.js；v6 P4 起旧进站会话 + 账号会话 + 作用域 prefs.sync 删除）：
- * 没有 → 401 unauthorized。前端（lib/cloud-sync.js）遇到 401 / 403 停在「只存本机」。
+ * 没有 → 401 common.unauthorized。前端（lib/cloud-sync.js）遇到 401 / 403 停在「只存本机」。
  *
  * 存储：D1 styrigx-account 的 settings_sync 表（绑定 D1_ACCOUNT，migrations/0002_settings_sync.sql + 0007 加 uid），一项设置一行
  *   (uid, k, v, t, updated_at)。运行时不读 KV、没有回落。
@@ -11,15 +11,15 @@
  * - 只收 sgx- 开头的 key（前端 lib/cloud-sync.js 的白名单决定同步哪些，凭证类不在里面）
  * - 每次最多 80 项、值最长 600 字符、总共最多 160 项；t 不能比服务器时间快 1 分钟以上（防坏时钟把别的设备永久压住）
  * - updatedAt = 服务器最后一次真正写入的时间（MAX(updated_at)），没有数据为 0
- * - 没绑 D1_ACCOUNT → 500 config（正式 / 预览的 wrangler.toml 都绑了；缺绑定只会是配置错误）
+ * - 没绑 D1_ACCOUNT → 500 common.internal（正式 / 预览的 wrangler.toml 都绑了；缺绑定只会是配置错误）
  *
  * v6 P4-3（定稿 v5.5 §七「全站只有一份配置（头像、偏好、名片等），归站长 styrigx；root 与站长共同持有；普通用户只能看」）：
- * 读写的永远是站长那一份（WHERE uid = 1000）。写（POST）路由档 webmaster（站长 + root），普通用户只能读。
+ * 读写的永远是站长那一份（WHERE uid = 1000）。写（PUT）路由档 webmaster（站长 + root），普通用户只能读。
  *
- * GET  /api/prefs → { ok, items, updatedAt }
- * POST /api/prefs { changes: { key: { v, t } } } → 合并后 { ok, items, updatedAt }（只接受同源）
+ * GET /api/prefs → data { items, updatedAt }
+ * PUT /api/prefs { changes: { key: { v, t } } } → 合并后 data { items, updatedAt }（只接受同源；API 契约 A2 起由 POST 改 PUT，同 profile、avatar）
  */
-import { isSameOrigin, originDenied, json, apiError } from '../lib/http.js';
+import { isSameOrigin, originDenied, ok, fail } from '../lib/http.js';
 import { scopeDenial } from '../gate.js';
 import { STYRIGX_UID } from '../access/groups.js';
 
@@ -59,7 +59,7 @@ async function gate(context) {
   const { env, auth } = context;
   const denied = await scopeDenial(auth, 'prefs.sync');
   if (denied) return denied;
-  if (!prefsDb(env)) return apiError(500, 'config');
+  if (!prefsDb(env)) return fail('common.internal');
   return null;
 }
 
@@ -123,36 +123,36 @@ export async function onRequestGet(context) {
     if (g) return g;
     const db = prefsDb(env);
     const uid = await uidOf(context);
-    if (uid === null) return apiError(401, 'unauthorized');
+    if (uid === null) return fail('common.unauthorized');
     let p;
     try {
       p = rowsToPrefs((await db.prepare(SELECT_ALL).bind(uid).all()).results);
     } catch (e) {
       console.error('[api/prefs] d1 error', e && /** @type {any} */ (e).message);
-      return apiError(503, 'server');
+      return fail('common.unavailable');
     }
-    return json(200, { ok: true, items: p.items, updatedAt: p.updatedAt });
+    return ok({ items: p.items, updatedAt: p.updatedAt });
   } catch (e) {
-    return apiError(500, 'server');
+    return fail('common.internal');
   }
 }
 
 /** @param {any} context */
-export async function onRequestPost(context) {
+export async function onRequestPut(context) {
   try {
     const { request, env } = context;
-    if (request.method !== 'POST') return apiError(405, 'method');
+    if (request.method !== 'PUT') return fail('common.method_not_allowed');
     if (!isSameOrigin(request)) return originDenied();
     const g = await gate(context);
     if (g) return g;
     let body;
-    try { body = await request.json(); } catch (e) { return apiError(400, 'body'); }
+    try { body = await request.json(); } catch (e) { return fail('common.bad_json'); }
     const now = Date.now();
     const changes = cleanChanges(body && body.changes, now);
     const keys = Object.keys(changes);
     const db = prefsDb(env);
     const uid = await uidOf(context);
-    if (uid === null) return apiError(401, 'unauthorized');
+    if (uid === null) return fail('common.unauthorized');
     const sel = () => db.prepare(SELECT_ALL).bind(uid);
     let rows;
     try {
@@ -167,12 +167,12 @@ export async function onRequestPost(context) {
       })();
     } catch (e) {
       console.error('[api/prefs] d1 error', e && /** @type {any} */ (e).message);
-      return apiError(503, 'server');
+      return fail('common.unavailable');
     }
-    if (rows === null) return apiError(413, 'too-large');
+    if (rows === null) return fail('common.too_large');
     const p = rowsToPrefs(rows);
-    return json(200, { ok: true, items: p.items, updatedAt: p.updatedAt });
+    return ok({ items: p.items, updatedAt: p.updatedAt });
   } catch (e) {
-    return apiError(500, 'server');
+    return fail('common.internal');
   }
 }

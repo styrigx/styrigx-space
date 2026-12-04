@@ -69,6 +69,7 @@ export const ACCESS = Object.freeze({ PUBLIC: 'public', ENTRY: 'entry' });
  *    路径后面多一段 /x）一律 entry（fail closed）。精确匹配，从不按前缀；只把结尾一个 / 当同一条（/api/geo/ = /api/geo）。
  * 3. 表里没有路径参数。
  * 子站接口（/curio/api/*、/daymark/api/*、/music/api/*、/games/api/*、/book/api/*）归各自的接口 Worker，有它们自己的访问表；漏到网关时按第 2 条一律 entry。
+ * /proxy/api/*（API_SITES）同第 2 条一律 entry，经转发表交给账号 Worker。
  * /api/csp-report 在 handler.js 里先于网关回答（只记日志、204），不过这张表。
  * 改这张表 = 改谁能不登录调接口：tests/workers/janus/route-access.test.mjs 对整张表做快照，改动在评审里一眼可见。
  * @type {ReadonlyArray<Readonly<{method: string, path: string, access: 'public'|'entry', why: string}>>}
@@ -93,8 +94,17 @@ function trimSlash(p) {
 /** 接口路径：/api/… 或 /<子站>/api/…（按归一后的路径判断，编码 / 大小写绕不过去） @param {string} pathname */
 export function isApiPath(pathname) {
   const p = normPath(pathname);
-  return p === '/api' || p.startsWith('/api/') || /^\/[^/]+\/api(\/|$)/.test(p) && Object.prototype.hasOwnProperty.call(SUBSITES, p.split('/')[1]);
+  if (p === '/api' || p.startsWith('/api/')) return true;
+  if (!/^\/[^/]+\/api(\/|$)/.test(p)) return false;
+  const site = p.split('/')[1];
+  return Object.prototype.hasOwnProperty.call(SUBSITES, site) || API_SITES.indexOf(site) !== -1;
 }
+
+/**
+ * 没有页面、只有接口的站（API 契约 A2，Gray 2026-12-04）：proxy 的订阅管理挂 /proxy/api/，同子站 /<站>/api/ 的写法，
+ * 经转发表交给账号 Worker（门卫）。只用于判「是不是接口路径」（fail closed、no-store），不进 SUBSITES（没有页面、没有子站关口）。
+ */
+export const API_SITES = Object.freeze(['proxy']);
 
 /**
  * 这个请求要哪一档（上面三条规则）。
@@ -215,7 +225,7 @@ export async function onRequest(context) {
   const res = await handleRequest(context);
   /* /api/* 默认不缓存（各接口自己设过 Cache-Control 的不动） */
   try {
-    if (new URL(context.request.url).pathname.startsWith('/api/')) return withNoStore(res);
+    if (isApiPath(new URL(context.request.url).pathname)) return withNoStore(res);
   } catch (e) {}
   return res;
 }
@@ -252,7 +262,7 @@ async function handleRequest(context) {
     return Response.redirect(url.toString(), 301);
   }
   if (host !== 'styrigx.com') {
-    if (pathname.startsWith('/api/')) {
+    if (isApiPath(pathname)) {
       return fail('common.forbidden');
     }
     url.protocol = 'https:';
@@ -265,7 +275,7 @@ async function handleRequest(context) {
   const site = env && env.SGX_SITE;
   if (site !== 'space') {
     console.error('[sgx-mw] SGX_SITE misconfigured: ' + JSON.stringify(site));
-    if (pathname.startsWith('/api/')) {
+    if (isApiPath(pathname)) {
       return fail('common.internal');
     }
     return new Response('Server misconfigured', { status: 500 });

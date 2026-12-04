@@ -37,7 +37,7 @@ function handled() {
   const out = [];
   const add = (path, mod, file, host = RA.MAIN_HOST) => out.push({ host, path, methods: methodsOf(mod), generic: typeof mod.onRequest === 'function', file });
   for (const [p, mod] of gw.API_ROUTES) add(p, mod, 'janus/src/http' + p.slice(4) + '.js');
-  for (const [p, mod] of acc.API_ROUTES) add(p, mod, 'account/src/http/' + (p.startsWith('/api/account/') ? 'account/' + p.slice(13) : p.slice(5)) + '.js');
+  for (const [p, mod] of acc.API_ROUTES) add(p, mod, 'account/src/http/' + (p.startsWith('/proxy/api/') ? 'proxy' : p.startsWith('/api/devices') ? 'devices' : p.slice(5)) + '.js');
   out.push({ host: RA.MAIN_HOST, path: '/avatar/:file', methods: ['GET'], generic: false, file: 'account/src/http/avatar-file.js' });
   for (const [p, mod] of curio.API_ROUTES) add('/curio' + p, mod, 'atlas/src/curio/api' + p.slice(4) + '.js');
   /* 音乐：/music/api/*（atlas/src/music/routes.js；handler 在 music/api/music*.js）；music 搬家第 4 步起旧 /curio/api/music* 不再挂 */
@@ -115,15 +115,8 @@ test('action：源码里出现的 action / op 都在表里；没写 action 用�
     const src = readFileSync(W + file, 'utf8');
     return new Set([...src.matchAll(/action (?:===|!==) '([a-z0-9-]+)'/g)].map((m) => m[1]));
   };
-  const files = {
-    '/api/account/devices': 'account/src/http/account/devices.js',
-    '/api/account/proxy': 'account/src/http/account/proxy.js',
-  };
-  for (const [p, f] of Object.entries(files)) {
-    const r = RA.ruleOf('POST', p);
-    assert.ok(r && r.actions, p + ' 要列 actions');
-    for (const a of pick(f)) assert.ok(Object.prototype.hasOwnProperty.call(r.actions, a), p + ' 漏了 action ' + a);
-  }
+  /* API 契约 A2：设备会话与代理订阅管理按资源路径拆开，处理函数里不再有 action 分支 */
+  for (const f of ['account/src/http/devices.js', 'account/src/http/proxy.js']) assert.deepEqual([...pick(f)], [], f + ' 不再按 action 分支');
   const musicSrc = readFileSync(W + 'atlas/src/curio/api/_music.js', 'utf8');
   for (const m of musicSrc.matchAll(/case '([a-z]+\.[a-z]+)'/g)) assert.ok(RA.levelOf('POST', '/music/api/music', { action: m[1] }), 'music ' + m[1]);
   assert.equal(RA.levelOf('POST', '/music/api/music', { action: 'album.del' }), 'root');
@@ -132,12 +125,22 @@ test('action：源码里出现的 action / op 都在表里；没写 action 用�
   assert.equal(RA.levelOf('POST', '/music/api/music', { action: 'artist.edit' }), 'music-manage');
   assert.equal(RA.levelOf('POST', '/music/api/music', { action: 'artist.merge' }), 'root');
   assert.equal(RA.levelOf('POST', '/music/api/music', { action: 'artist.del' }), 'root');
-  /* 定稿 v5.5 §五 / §七：设备列表站长直读（webmaster），踢出属后台控制（root，站长 sudo） */
-  assert.equal(RA.levelOf('POST', '/api/account/devices'), 'webmaster');
-  assert.equal(RA.levelOf('POST', '/api/account/devices', { action: 'list' }), 'webmaster');
-  assert.equal(RA.levelOf('POST', '/api/account/devices', { action: 'revoke' }), 'root');
-  assert.equal(RA.levelOf('POST', '/api/account/devices', { action: 'revoke-all' }), 'root');
-  assert.equal(RA.levelOf('POST', '/api/account/devices', { action: 'hack' }), null);
+  /* 定稿 v5.5 §五 / §七：设备列表站长直读（webmaster），踢出属后台控制（root，站长 sudo）；A2 起各是一条路由 */
+  assert.equal(RA.levelOf('GET', '/api/devices'), 'webmaster');
+  assert.equal(RA.levelOf('POST', '/api/devices/3/revoke'), 'root');
+  assert.equal(RA.levelOf('POST', '/api/devices/revoke'), 'root', '字面路径优先，revoke 不当成 :id');
+  assert.equal(RA.ruleOf('POST', '/api/devices/revoke').path, '/api/devices/revoke');
+  assert.equal(RA.levelOf('GET', '/api/devices/3'), null);
+  assert.equal(RA.levelOf('POST', '/api/devices//revoke'), null, '参数段不能为空');
+  assert.equal(RA.ruleOf('POST', '/api/account/devices'), null, 'A2 拆掉');
+  assert.equal(RA.ruleOf('POST', '/api/account/proxy'), null, 'A2 拆掉');
+  /* 代理订阅管理：/proxy/api/* 全部 root（Gray 2026-11-11），带参数的逐段比对 */
+  for (const [m, p] of [['GET', '/proxy/api/sources'], ['POST', '/proxy/api/sources'], ['PATCH', '/proxy/api/sources/jc'], ['DELETE', '/proxy/api/sources/jc'],
+    ['POST', '/proxy/api/sources/jc/upload'], ['POST', '/proxy/api/sources/jc/refresh'], ['GET', '/proxy/api/sources/jc/nodes'], ['GET', '/proxy/api/mappings'],
+    ['POST', '/proxy/api/mappings'], ['DELETE', '/proxy/api/mappings/%E9%A6%99%E6%B8%AF'], ['GET', '/proxy/api/subscriptions'], ['POST', '/proxy/api/subscriptions/rotate'],
+    ['POST', '/proxy/api/keys'], ['GET', '/proxy/api/fingerprints'], ['POST', '/proxy/api/fingerprints']]) assert.equal(RA.levelOf(m, p), 'root', m + ' ' + p);
+  assert.deepEqual(RA.paramsOf('/proxy/api/sources/:name/nodes', '/proxy/api/sources/jc/nodes/'), { name: 'jc' });
+  assert.equal(RA.paramsOf('/proxy/api/sources/:name', '/proxy/api/sources'), null);
 });
 
 test('档合法；删除两级；sudo 继任；root 不能从访客直接登录', () => {
@@ -159,10 +162,10 @@ test('档合法；删除两级；sudo 继任；root 不能从访客直接登录'
 test('摘要快照：各档路由数（改表必须改这里）', () => {
   const count = {};
   for (const r of RA.ROUTE_ACCESS) count[r.level] = (count[r.level] || 0) + 1;
-  assert.deepEqual(count, { public: 31, 'ai-use': 2, 'status-use': 1, root: 5, webmaster: 5, user: 1, 'curio-manage': 2, 'music-manage': 2, 'music-use': 3, 'daymark-manage': 6, 'games-manage': 3, 'book-use': 6, 'book-manage': 9 },
-    'P4-3（定稿 v5.5 §五）：avatar PUT / DELETE、prefs POST、devices 由 user 改 webmaster；组权限 v1.1 §六：音乐的 POST music / music-upload 从 curio-write 拆到 music-manage；music 搬家第 2 步加 /music/api/* 7 行、第 4 步删旧 /curio/api/music* 7 行（音乐：public 2、music-manage 2、music-use 3）；奇趣重组 PR 1 加 /games/api/* 5 行（public 2、games-manage 3）；PR 3 删 /curio/api/items、movies、photo 7 行（public 3、curio-manage 4）；书库加 /book/api/* 23 行（public 8、book-use 6、book-manage 9）');
-  assert.equal(RA.ROUTE_ACCESS.length, 76, 'v6 P4 删旧入口 20 条（78 → 58），应用授权 /api/account/grants 删除（58 → 57），数字健康 POST / GET /api/wellbeing 删除（57 → 55），music 搬家第 2 步加 /music/api/* 7 行（55 → 62），第 4 步删旧 /curio/api/music* 7 行（62 → 55），奇趣重组 PR 1 加 /games/api/* 5 行（55 → 60），PR 3 删 /curio/api/items、movies、photo 7 行（60 → 53），书库加 /book/api/* 23 行（53 → 76）');
-  assert.equal(RA.ROUTE_ACCESS.filter((r) => r.decided).length, 12, 'Gray 2026-11-11 定稿的 17 条，P4 删 lock-all-devices 后 16 条，数字健康两条删除后 14 条，奇趣重组 PR 3 删 GET /curio/api/items、movies 后 12 条');
+  assert.deepEqual(count, { public: 31, 'ai-use': 2, 'status-use': 1, root: 21, webmaster: 5, user: 1, 'curio-manage': 2, 'music-manage': 2, 'music-use': 3, 'daymark-manage': 6, 'games-manage': 3, 'book-use': 6, 'book-manage': 9 },
+    'P4-3（定稿 v5.5 §五）：avatar PUT / DELETE、prefs POST、devices 由 user 改 webmaster；组权限 v1.1 §六：音乐的 POST music / music-upload 从 curio-write 拆到 music-manage；music 搬家第 2 步加 /music/api/* 7 行、第 4 步删旧 /curio/api/music* 7 行（音乐：public 2、music-manage 2、music-use 3）；奇趣重组 PR 1 加 /games/api/* 5 行（public 2、games-manage 3）；PR 3 删 /curio/api/items、movies、photo 7 行（public 3、curio-manage 4）；书库加 /book/api/* 23 行（public 8、book-use 6、book-manage 9）；API 契约 A2 拆设备会话（webmaster 1 + root 2）与代理订阅管理（root 15），代替原来的两条（webmaster 1、root 1）');
+  assert.equal(RA.ROUTE_ACCESS.length, 92, 'v6 P4 删旧入口 20 条（78 → 58），应用授权 /api/account/grants 删除（58 → 57），数字健康 POST / GET /api/wellbeing 删除（57 → 55），music 搬家第 2 步加 /music/api/* 7 行（55 → 62），第 4 步删旧 /curio/api/music* 7 行（62 → 55），奇趣重组 PR 1 加 /games/api/* 5 行（55 → 60），PR 3 删 /curio/api/items、movies、photo 7 行（60 → 53），书库加 /book/api/* 23 行（53 → 76），API 契约 A2 拆 /api/account/devices（1 → 3）与 /api/account/proxy（1 → 15）（76 → 92）');
+  assert.equal(RA.ROUTE_ACCESS.filter((r) => r.decided).length, 28, 'Gray 2026-11-11 定稿的 17 条，P4 删 lock-all-devices 后 16 条，数字健康两条删除后 14 条，奇趣重组 PR 3 删 GET /curio/api/items、movies 后 12 条；A2 拆设备会话（1 → 3）与代理订阅管理（1 → 15）后 28 条');
   assert.equal(RA.ROUTE_ACCESS.filter((r) => 'doubt' in r).length, 0, '不再有存疑');
   assert.equal(RA.levelOf('GET', '/curio/api/export'), 'root', '导出含私密 → root（Gray 2026-11-11）');
   assert.equal(RA.levelOf('PUT', '/api/profile'), 'webmaster', '站长名片只有一份：站长 + root（P2 定稿 v4）');
@@ -170,7 +173,8 @@ test('摘要快照：各档路由数（改表必须改这里）', () => {
   /* P4-3（定稿 v5.5 §五「avatar、prefs 写入 webmaster」、§七「全站只有一份配置……普通用户只能看」） */
   assert.equal(RA.levelOf('PUT', '/api/avatar'), 'webmaster');
   assert.equal(RA.levelOf('DELETE', '/api/avatar'), 'webmaster');
-  assert.equal(RA.levelOf('POST', '/api/prefs'), 'webmaster');
+  assert.equal(RA.levelOf('PUT', '/api/prefs'), 'webmaster', 'A2 起写设置云同步是 PUT（同 profile、avatar）');
+  assert.equal(RA.levelOf('POST', '/api/prefs'), null);
   assert.equal(RA.levelOf('GET', '/api/prefs'), 'user', '普通用户只能看');
 });
 

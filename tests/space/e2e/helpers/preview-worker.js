@@ -6,7 +6,7 @@
  * 所以这里把两边仓库里的真实代码装进同一个脚本：
  * - 网关那一半 = space/workers/janus/src/handler.js 的 default.fetch（剥头、门、转发表、锁屏接口全是正式代码）；
  * - 账号那一半 = space/workers/account/src/rpc/account-service.js 的 serviceFetch（AccountService.fetch 的实现）和 rpc/account-verifier.js 的
- *   checkAdmit / checkAuditRoot（AccountVerifier.admit / auditRoot 的实现；v6 P4 起 authorize 删除），包成和服务绑定同形状的进程内适配器，
+ *   checkAdmit / checkCreateAudits（AccountVerifier.admit / createAudits 的实现；v6 P4 起 authorize 删除），包成和服务绑定同形状的进程内适配器，
  *   挂到网关 env 的 ACCOUNT / ACCOUNT_VERIFIER 上。
  *
  * env 按正式的绑定拆开，两半互相看不到对方的钥匙和库（预览也验证「网关不碰账号钥匙」）：
@@ -22,7 +22,7 @@
  */
 import gateway from '../../../../space/workers/janus/src/handler.js';
 import { serviceFetch } from '../../../../space/workers/account/src/rpc/account-service.js';
-import { checkAdmit, checkAuditRoot, checkAuditList, checkSudoAdmit } from '../../../../space/workers/account/src/rpc/account-verifier.js';
+import { checkAdmit, checkCreateAudits, checkListAudits, checkAdmitSudoTickets } from '../../../../space/workers/account/src/rpc/account-verifier.js';
 
 /** 账号那一半能看到的 env 键（同 space/workers/account/wrangler.toml 的绑定 / 变量；预览不绑账号资料库，有就带上） */
 export const ACCOUNT_ENV_KEYS = Object.freeze([
@@ -88,11 +88,11 @@ export function gatewayEnvOf(env, ctx) {
   const acct = accountEnvOf(env);
   out.ACCOUNT = { fetch: (/** @type {Request} */ req) => serviceFetch(req, acct, ctx) };
   out.ACCOUNT_VERIFIER = {
-    /* 同正式 AccountVerifier 的四个方法 admit / auditRoot / sudoAdmit / auditList（方法集由 tests/workers/account/preview-worker.test.mjs 对正式类核对）：网关 admit/identity-admit.js 经它问 v6 会话、给 root 特权操作留痕 */
+    /* 同正式 AccountVerifier 的四个方法 admit / createAudits / admitSudoTickets / listAudits（方法集由 tests/workers/account/preview-worker.test.mjs 对正式类核对）：网关 admit/identity-admit.js 经它问 v6 会话、给 root 特权操作留痕 */
     admit: (/** @type {string} */ cookie, /** @type {string} */ method, /** @type {string} */ path, /** @type {any} */ opts) => checkAdmit(acct, cookie, method, path, opts),
-    auditRoot: (/** @type {string} */ cookie, /** @type {string} */ command, /** @type {string} */ address) => checkAuditRoot(acct, cookie, command, address),
-    auditList: (/** @type {string} */ cookie) => checkAuditList(acct, cookie),
-    sudoAdmit: (/** @type {string} */ cookie, /** @type {string} */ ticket, /** @type {string} */ method, /** @type {string} */ path, /** @type {any} */ opts) => checkSudoAdmit(acct, cookie, ticket, method, path, opts),
+    createAudits: (/** @type {string} */ cookie, /** @type {string} */ command, /** @type {string} */ address) => checkCreateAudits(acct, cookie, command, address),
+    listAudits: (/** @type {string} */ cookie) => checkListAudits(acct, cookie),
+    admitSudoTickets: (/** @type {string} */ cookie, /** @type {string} */ ticket, /** @type {string} */ method, /** @type {string} */ path, /** @type {any} */ opts) => checkAdmitSudoTickets(acct, cookie, ticket, method, path, opts),
   };
   /* P4-1：不调真实 Workers AI */
   out.AI_SERVICE = { fetch: previewAiService };

@@ -24,12 +24,12 @@ export function mmdd(ts) {
  */
 
 /**
- * 验证没过（401 auth / 429 cooldown）→ 用身份层现成的「认证失败」「尝试太多次」（不新造文案），回 true；别的回 false。
+ * 验证没过（401 account.bad_credentials / 429 common.rate_limited）→ 用身份层现成的「认证失败」「尝试太多次」（不新造文案），回 true；别的回 false。
  * @param {SelfProof|null|undefined} self @param {{s:number, j:any}} res
  */
 export function proofFailed(self, res) {
   const e = res && res.j ? res.j.error : '';
-  if (!self || !((res.s === 401 && e === 'auth') || (res.s === 429 && e === 'cooldown'))) return false;
+  if (!self || !((res.s === 401 && e === 'account.bad_credentials') || (res.s === 429 && e === 'common.rate_limited'))) return false;
   self.fail(res, 'passkey');
   return true;
 }

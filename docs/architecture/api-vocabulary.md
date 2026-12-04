@@ -3,8 +3,8 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-API-002 |
-| 版本 | 1.0 |
-| 日期 | 2026-12-03 |
+| 版本 | 1.1 |
+| 日期 | 2026-12-04 |
 | 状态 | 现行（分批落地，进度见 SGX-API-001 第 11 节） |
 
 > 规则在 [`api-contract.md`](api-contract.md)（SGX-API-001），决定在 [ADR-0009](../decisions/ADR-0009-api-contract.md)。本页是**登记处**：域、动作、资源、CLI 保留命令族。
@@ -66,19 +66,27 @@ atlas 本身不是域，它是五个产品域的宿主。
 
 | 资源 | 域 | 现行路径 | 默认排序 | 状态 |
 |---|---|---|---|---|
-| `devices` | account | `POST /api/account/devices`（action：list、revoke、revoke-all） | — | 已定 |
+| `devices` | account | `GET /api/devices`、`POST /api/devices/<n>/revoke`、`POST /api/devices/revoke`（A2 起；原 `POST /api/account/devices` 的 action） | 最早登录的在前（会话 `created_at` 升序；同一台设备按最早那个会话排） | 已定 |
 | `tokens` | account | 无（API 形态的凭证，只定规范） | — | 已定 |
 | `users` | account | `POST /api/identity`（useradd、userdel、usermod） | — | 已定 |
 | `groups` | account | `POST /api/identity`（groups、usermod） | — | 已定 |
 | `passkeys` | account | `POST /api/identity`（passkey-*） | — | 已定 |
 | `identity` | account | `POST /api/identity` | — | 已定（保留族入口，单数，见第 5 节） |
-| `profile`、`avatar`、`prefs` | account | `/api/profile`、`/api/avatar`、`/avatar/:file`、`/api/prefs` | — | 待定（A2） |
+| `profile`、`avatar`、`prefs` | account | `GET`、`PUT /api/profile`；`PUT`、`DELETE /api/avatar`，`GET /avatar/:file`；`GET`、`PUT /api/prefs`（A2 起写由 POST 改 PUT） | — | 已定（单例资源，单数；全站一份，归站长。Gray 2026-12-04 定） |
+| `audits`、`sudo-tickets` | account | RPC `AccountVerifier.listAudits`、`createAudits`、`admitSudoTickets`（A2 起；原 `auditList`、`auditRoot`、`sudoAdmit`）；票由 `POST /api/identity` 的 `sudo-grant` 发 | `audits`：新的在前（`ts` 降序） | 已定（Gray 2026-12-04 定） |
 | `models` | ai | `GET /api/ai` | — | 已定 |
 | `ai` | ai | `POST /api/ai`（对话） | — | 待定（A3） |
-| `audits` | janus | `GET /api/audits`（root 审计卡，转 `AccountVerifier.auditList`） | 新的在前（`ts` 降序） | 已定 |
+| `audits` | janus | `GET /api/audits`（root 审计卡，转 `AccountVerifier.listAudits`）；RPC `JanusVerifier.createAudits`（原样转 account） | 新的在前（`ts` 降序） | 已定 |
+| `sudo-tickets` | janus | RPC `JanusVerifier.admitSudoTickets`（A2 起；原 `sudoAdmit`，原样转 `AccountVerifier.admitSudoTickets`） | — | 已定 |
 | `find`、`geo` | janus | `GET /api/find`、`GET /api/geo` | — | 已定（保留现名：`find` 与 CLI 命令 `find` 同词；Gray 2026-12-03 定） |
 | `status` | status | `GET /api/status`（网关转 `STATUS` 的 `/summary`） | — | 已定（保留现名；Gray 2026-12-03 定。访问表里这一行的 product 是 `status`，所以挂在 status 域） |
-| `proxy` | proxy | `POST /api/account/proxy`（转 `ProxyAdmin`）、`/s/:token/:source`、`/:rules`、`/healthz` | — | 待定（A2、A5） |
+| `sources` | proxy | `GET`、`POST /proxy/api/sources`；`PATCH`、`DELETE /proxy/api/sources/<name>`；`POST …/<name>/upload`、`POST …/<name>/refresh`（A2 起；原 `POST /api/account/proxy` 的 action，account 做门卫转 `ProxyAdmin`） | — | 已定（Gray 2026-12-04 定挂 `/proxy/api/`） |
+| `nodes` | proxy | `GET /proxy/api/sources/<name>/nodes`（`sources/<name>` 的子资源：没加上国旗的节点原名） | — | 已定 |
+| `mappings` | proxy | `GET`、`POST /proxy/api/mappings`；`DELETE /proxy/api/mappings/<word>` | — | 已定 |
+| `subscriptions` | proxy | `GET /proxy/api/subscriptions`、`POST /proxy/api/subscriptions/rotate` | — | 已定 |
+| `keys` | proxy | `POST /proxy/api/keys`（age 公钥） | — | 已定 |
+| `fingerprints` | proxy | `GET`、`POST /proxy/api/fingerprints` | — | 已定 |
+| `proxy` | proxy | `/s/:token/:source`、`/:rules`、`/healthz`（proxy.styrigx.com）；RPC `ProxyAdmin.*` | — | 待定（A5） |
 | `summaries` | status | `GET /summary`（服务绑定） | — | 待定（A6） |
 | `books` | book | `/book/api/books`、`/book/api/private/books`、`/book/api/admin/books`、`/book/api/admin/book` | — | 已定 |
 | `covers` | book | `/book/api/cover`、`/book/api/private/cover`、`/book/api/admin/cover`、`/book/api/shelf/cover` | — | 已定 |

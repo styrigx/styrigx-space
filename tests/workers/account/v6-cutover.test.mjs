@@ -1,10 +1,10 @@
 /**
  * 割接（v6 cutover）：账号 Worker 这一侧——
- * - POST /api/account/proxy 认 v6 新会话（root 档）：su root 放行、不要旧 reauth 票；styrigx / 访客被拒；
+ * - /proxy/api/*（A2 前是 POST /api/account/proxy）认 v6 新会话（root 档）：su root 放行、不要旧 reauth 票；styrigx / 访客被拒；
  *   sudo 借来的 root 也放行（sudo 自动生效），审计记真正执行的人 + via sudo
  * - AccountVerifier.admit 带 action（子站接口 Worker 经网关转来）：按那个 action 的档判、回答带回 action；路由没列这个 action → 拒（不退回路由档）
  * - 公开读接口的 action private = 本站写组
- * - AccountVerifier.auditRoot：只认真 root 层（救援不算），只收 rm-bulk / import / export / share
+ * - AccountVerifier.createAudits：只认真 root 层（救援不算），只收 rm-bulk / import / export / share
  * 运行：node --test tests/workers/account/v6-cutover.test.mjs
  */
 import './_cf-workers.mjs';
@@ -12,10 +12,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeAccountD1 } from './_d1.mjs';
 import { routeAccess as RA } from './_identity.mjs';
+import { unwrap } from '../../../space/web/assets/common/js/auth/post-json.js';
 
 const SRC = new URL('../../../space/workers/account/src/', import.meta.url).pathname;
 const { serviceFetch } = await import(SRC + 'rpc/account-service.js');
-const { checkAdmit, checkAuditRoot, REMOTE_AUDIT_COMMANDS } = await import(SRC + 'rpc/account-verifier.js');
+const { checkAdmit, checkCreateAudits, REMOTE_AUDIT_COMMANDS } = await import(SRC + 'rpc/account-verifier.js');
 const { _resetSecretCache } = await import(SRC + 'secrets.js');
 const { makePasswordRecord } = await import(SRC + 'identity/password.js');
 const stack = await import(SRC + 'identity/stack.js');
@@ -55,7 +56,7 @@ async function call(env, method, path, o = {}) {
   if (o.body !== undefined) { init.body = JSON.stringify(o.body); headers['Content-Type'] = 'application/json'; }
   const res = await serviceFetch(new Request(ORIGIN + path, init), env, { waitUntil() {} });
   let json = null;
-  try { json = JSON.parse(await res.clone().text()); } catch (e) {}
+  try { json = unwrap(JSON.parse(await res.clone().text())); } catch (e) {}
   return { status: res.status, json, cookies: res.headers.getSetCookie() };
 }
 const tokenOf = (r) => { const c = r.cookies.find((x) => x.startsWith('sgx-session=')); return c ? c.split(';')[0].slice('sgx-session='.length) : ''; };
@@ -76,15 +77,15 @@ const rows = (env, sql, ...p) => env.D1_ACCOUNT.raw.prepare(sql).all(...p).map((
 test('proxy（root 档）：su root 后 status / show / rm 直接到 ProxyAdmin（不要 reauth 票），除 status 外审计 sub <action> [源名]（不记令牌 / 链接）；styrigx 401', async () => {
   const env = await setup();
   const sty = await login(env, 'styrigx');
-  assert.equal((await call(env, 'POST', '/api/account/proxy', { cookie: sty, body: { action: 'status' } })).status, 401);
+  assert.equal((await call(env, 'GET', '/proxy/api/sources', { cookie: sty })).status, 401);
   assert.equal(env.PROXY.calls.length, 0);
   const rt = await rootToken(env);
-  assert.equal((await call(env, 'POST', '/api/account/proxy', { cookie: rt, body: { action: 'status' } })).status, 200);
-  const show = await call(env, 'POST', '/api/account/proxy', { cookie: rt, body: { action: 'show' } });
+  assert.equal((await call(env, 'GET', '/proxy/api/sources', { cookie: rt })).status, 200);
+  const show = await call(env, 'GET', '/proxy/api/subscriptions', { cookie: rt });
   assert.equal(show.status, 200);
   assert.equal(show.json.base, 'https://proxy.styrigx.com/s/');
-  assert.equal((await call(env, 'POST', '/api/account/proxy', { cookie: rt, body: { action: 'add', name: 'jc', url: 'https://sub.example.com/x?token=SECRET' } })).status, 200);
-  assert.equal((await call(env, 'POST', '/api/account/proxy', { cookie: rt, body: { action: 'rm', name: 'jc' } })).status, 200);
+  assert.equal((await call(env, 'POST', '/proxy/api/sources', { cookie: rt, body: { name: 'jc', url: 'https://sub.example.com/x?token=SECRET' } })).status, 200);
+  assert.equal((await call(env, 'DELETE', '/proxy/api/sources/jc', { cookie: rt })).status, 200);
   assert.deepEqual(env.PROXY.calls.map((c) => c[0]), ['status', 'showToken', 'addAirport', 'remove']);
   const au = rows(env, "SELECT uid, command FROM account_user_audit WHERE command LIKE 'sub %' ORDER BY ts").map((a) => a.command);
   assert.deepEqual(au, ['sub show', 'sub add jc', 'sub rm jc']);
@@ -94,8 +95,8 @@ test('proxy（root 档）：su root 后 status / show / rm 直接到 ProxyAdmin�
 test('sudo 借 root 执行 proxy（割接后 sudo 自动生效）：每次验自己的凭据；审计记真正执行的人 + via sudo', async () => {
   const env = await setup();
   const at = await login(env, 'alice');
-  assert.equal((await call(env, 'POST', '/api/account/proxy', { cookie: at, body: { action: 'status' } })).status, 401, 'alice 直接调被拒');
-  const p = await id(env, { action: 'sudo', password: PW.alice, command: { method: 'POST', path: '/api/account/proxy', body: { action: 'on', name: 'jc' } } }, at);
+  assert.equal((await call(env, 'GET', '/proxy/api/sources', { cookie: at })).status, 401, 'alice 直接调被拒');
+  const p = await id(env, { action: 'sudo', password: PW.alice, command: { method: 'PATCH', path: '/proxy/api/sources/jc', body: { enabled: true } } }, at);
   assert.equal(p.status, 200, JSON.stringify(p.json));
   const au = rows(env, "SELECT uid, command FROM account_user_audit WHERE command LIKE 'sub %' ORDER BY ts");
   assert.deepEqual(au.map((a) => [a.uid, a.command]), [[1001, 'sub on jc via sudo']]);
@@ -181,17 +182,17 @@ test('2c：POST /api/ai 的 action private 经 admit + permits 判——styrigx�
   assert.equal((await checkAdmit(env, sty, 'GET', '/api/ai', { action: 'private' })).reason, 'action');
 });
 
-test('AccountVerifier.auditRoot：真 root 层才写；救援 / styrigx / 访客不写；命令字只收 rm-bulk / import / export / share', async () => {
+test('AccountVerifier.createAudits：真 root 层才写；救援 / styrigx / 访客不写；命令字只收 rm-bulk / import / export / share', async () => {
   const env = await setup();
   const rt = 'sgx-session=' + (await rootToken(env));
   const sty = 'sgx-session=' + (await login(env, 'styrigx'));
   assert.deepEqual([...REMOTE_AUDIT_COMMANDS], ['rm-bulk', 'import', 'export']);
-  assert.equal(await checkAuditRoot(env, rt, 'rm-bulk daymark collection abc', '203.0.113.77'), true);
-  assert.equal(await checkAuditRoot(env, rt, 'useradd x', '203.0.113.77'), false, '身份命令只在本 Worker 记');
-  assert.equal(await checkAuditRoot(env, sty, 'rm-bulk x', '1.2.3.4'), false);
-  assert.equal(await checkAuditRoot(env, '', 'rm-bulk x', '1.2.3.4'), false);
+  assert.equal(await checkCreateAudits(env, rt, 'rm-bulk daymark collection abc', '203.0.113.77'), true);
+  assert.equal(await checkCreateAudits(env, rt, 'useradd x', '203.0.113.77'), false, '身份命令只在本 Worker 记');
+  assert.equal(await checkCreateAudits(env, sty, 'rm-bulk x', '1.2.3.4'), false);
+  assert.equal(await checkCreateAudits(env, '', 'rm-bulk x', '1.2.3.4'), false);
   const s = await stack.issueRescueSession(env, { epoch: rows(env, 'SELECT epoch FROM account_users WHERE uid = 0')[0].epoch });
-  assert.equal(await checkAuditRoot(env, 'sgx-session=' + s.token, 'rm-bulk x', '1.2.3.4'), false, '救援不算');
+  assert.equal(await checkCreateAudits(env, 'sgx-session=' + s.token, 'rm-bulk x', '1.2.3.4'), false, '救援不算');
   const au = rows(env, "SELECT uid, command, ip_prefix FROM account_user_audit WHERE command LIKE 'rm-bulk%'");
   assert.deepEqual(au, [{ uid: 0, command: 'rm-bulk daymark collection abc', ip_prefix: '203.0.113.x' }]);
 });
