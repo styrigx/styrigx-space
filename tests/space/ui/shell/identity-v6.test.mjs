@@ -235,6 +235,7 @@ test('接线：头像 = whoami（R-33 起谁点都开账号小展示卡，不再
 /* ---------- 终端会话作废后身份同步 + 「无权限命令 = 找不到命令」（组权限 v1.1 §九，Gray 2026-11-21 01:43–02:24） ---------- */
 import { mountIdentityLayer } from '../../../../space/web/assets/common/js/frame/account/identity/layer.js';
 import { mountAuthErr } from '../../../../space/web/assets/common/js/frame/account/cmd/auth-err.js';
+import { envelope } from '../_envelope.mjs';
 
 const NOT_FOUND = 'command not found: {x} · try man';
 /** 身份层替身：假的输入行（记下每一行输出）、假 document（frame 字符串表只放 term.notFound）、假 fetch（按 action 回） */
@@ -247,7 +248,8 @@ function identRig(user, answer) {
     const b = JSON.parse(init.body);
     sent.push(b);
     const [s, j] = answer(b);
-    return Promise.resolve({ status: s, json: () => Promise.resolve(j) });
+    /* A2 起账号 Worker 回信封：替身按旧形状写，这里套成信封（_envelope.mjs） */
+    return Promise.resolve({ status: s, json: () => Promise.resolve(envelope(j)) });
   };
   const log = [];
   const line = {
@@ -293,7 +295,7 @@ test('§九 修法 1：站长 sudo usermod … styrigx（改自己，changed）�
 });
 
 test('§九 修法 2：任何 401（groups / who 的 unauthorized、账号层 authErr）→ 本地身份同步成 nobody，su 不再要求先 exit', async () => {
-  const a = identRig(STY, (b) => (b.action === 'groups' ? [401, { ok: false, error: 'unauthorized' }] : [200, { ok: true, user: STY }]));
+  const a = identRig(STY, (b) => (b.action === 'groups' ? [401, { ok: false, error: 'common.unauthorized' }] : [200, { ok: true, user: STY }]));
   try {
     a.I.cmdGroups('');
     await settle(); await settle();
@@ -310,18 +312,18 @@ test('§九 修法 2：任何 401（groups / who 的 unauthorized、账号层 au
   let cur = STY;
   const seen = [];
   mountAuthErr(C, { v6: () => cur, setV6: (u) => { seen.push(u); cur = u; }, refresh: () => seen.push('refresh') });
-  assert.equal(C.authErr({ s: 401, j: { ok: false, error: 'unauthorized' } }), true);
+  assert.equal(C.authErr({ s: 401, j: { ok: false, error: 'common.unauthorized' } }), true);
   assert.deepEqual(seen, [null], '账号层 401：setV6(null)，不只 refresh');
-  assert.equal(C.authErr({ s: 403, j: { ok: false, error: 'forbidden' } }), true);
-  assert.deepEqual(seen, [null, 'refresh'], '403 forbidden 照旧重问');
-  /* A1：网关关口的 403 是信封 common.forbidden，同样重问 */
+  assert.equal(C.authErr({ s: 403, j: { ok: false, error: 'common.forbidden' } }), true);
+  assert.deepEqual(seen, [null, 'refresh'], '403 common.forbidden（auth/post-json.js 拆过信封）照旧重问');
+  /* 没拆过的信封（error 是对象）也认 */
   assert.equal(C.authErr({ s: 403, j: { ok: false, error: { code: 'common.forbidden' } } }), true);
   assert.deepEqual(seen, [null, 'refresh', 'refresh']);
   assert.equal(C.authErr({ s: 403, j: { ok: false, error: { code: 'common.origin_denied' } } }), false, '别的 403 交给调用方');
 });
 
 test('§九 规则（02:23）：root 给普通用户加 manage 组 → 报真实原因「<组> 只给站长」；普通用户敲 usermod / sudo → 找不到命令', async () => {
-  const a = identRig(ROOT6, () => [400, { ok: false, error: 'action' }]);
+  const a = identRig(ROOT6, () => [400, { ok: false, error: 'common.bad_params', field: 'action' }]);
   try {
     a.I.cmdAdmin({ action: 'usermod', op: '-aG', groups: ['music-use', 'music-manage'], name: 'test' }, 'usermod -aG music-use,music-manage test');
     await settle(); await settle();

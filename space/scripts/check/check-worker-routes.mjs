@@ -45,7 +45,7 @@ const MUST_ROUTE = ['/api/geo',
   '/?entry=1', '/?entry=sudo&return=%2Fmusic%2F', '/?lock=1', '/?return=%2Fsettings%2Fsecurity%2Flock%2F',
   '/zh/?entry=1', '/files-index.json'];
 /* 账号路径：必须归网关、在转发表里转给 ACCOUNT（账号 Worker styrigx-account 没有路由） */
-const ACCOUNT_MUST = ['/api/account/devices', '/api/account/devices?x=1', '/api/avatar', '/api/prefs', '/api/prefs/', '/api/profile', '/api/profile/',
+const ACCOUNT_MUST = ['/api/devices', '/api/devices/3/revoke', '/api/devices/revoke?x=1', '/proxy/api/sources', '/proxy/api/sources/jc/nodes', '/api/avatar', '/api/prefs', '/api/prefs/', '/api/profile', '/api/profile/',
   '/avatar/32.webp', '/avatar/96.webp', '/avatar/192.webp?v=abc', '/avatar/512.webp'];
 /* 转发表允许的绑定 */
 const FORWARD_BINDINGS = new Set(['ACCOUNT']);

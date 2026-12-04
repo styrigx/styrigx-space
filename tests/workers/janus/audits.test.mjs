@@ -1,8 +1,8 @@
 /**
  * GET /api/audits（space/workers/janus/src/http/audits.js）：
- * - 门是 v6 会话的路由档 root（账号 Worker 判）：没身份 401 common.unauthorized，有身份不是 root 403 common.forbidden，都不问 auditList
- * - 数据只来自 ACCOUNT_VERIFIER.auditList（账号侧 su / sudo），新的在前、最多 50 条；会话 cookie 原样交过去
- * - 成功信封 { ok: true, data: [条目…] }；auditList 失败 → 503 common.unavailable；没绑 / 没有 auditList → 500 common.internal；本 Worker 不碰自己 D1 的审计行；响应不缓存
+ * - 门是 v6 会话的路由档 root（账号 Worker 判）：没身份 401 common.unauthorized，有身份不是 root 403 common.forbidden，都不问 listAudits
+ * - 数据只来自 ACCOUNT_VERIFIER.listAudits（账号侧 su / sudo），新的在前、最多 50 条；会话 cookie 原样交过去
+ * - 成功信封 { ok: true, data: [条目…] }；listAudits 失败 → 503 common.unavailable；没绑 / 没有 listAudits → 500 common.internal；本 Worker 不碰自己 D1 的审计行；响应不缓存
  *
  * 运行：node --test tests/workers/janus/audits.test.mjs
  */
@@ -18,12 +18,12 @@ const item = (i, extra = {}) => ({ ts: NOW - i * 60000, ipPrefix: 'p' + i, ok: i
 function envWith(items) {
   const seen = [];
   const verifier = v6Space({});
-  verifier.auditList = async (cookie) => { seen.push(cookie); return typeof items === 'function' ? items() : { ok: true, items }; };
+  verifier.listAudits = async (cookie) => { seen.push(cookie); return typeof items === 'function' ? items() : { ok: true, items }; };
   return { env: { ACCOUNT_VERIFIER: verifier }, seen };
 }
 const req = (cookie) => new Request('https://styrigx.com/api/audits', cookie ? { headers: { Cookie: cookie } } : {});
 
-test('root：auditList 的行按时间倒序、截到 50 条；cookie 原样交给账号 Worker', async () => {
+test('root：listAudits 的行按时间倒序、截到 50 条；cookie 原样交给账号 Worker', async () => {
   const shuffled = Array.from({ length: 60 }, (_, i) => item(i)).sort((a, b) => (a.ipPrefix < b.ipPrefix ? 1 : -1));
   const { env, seen } = envWith(shuffled);
   const res = await onRequestGet({ request: req('sgx-session=root'), env });
@@ -38,7 +38,7 @@ test('root：auditList 的行按时间倒序、截到 50 条；cookie 原样交�
   assert.match(res.headers.get('Cache-Control') || '', /no-store/);
 });
 
-test('没身份 / 坏令牌 / 旧会话 → 401 common.unauthorized；有 v6 身份不是 root → 403 common.forbidden；都不问 auditList', async () => {
+test('没身份 / 坏令牌 / 旧会话 → 401 common.unauthorized；有 v6 身份不是 root → 403 common.forbidden；都不问 listAudits', async () => {
   const U = 'common.unauthorized';
   const F = 'common.forbidden';
   const cases = [['', 401, U], ['sgx-session=nobody', 401, U], ['sgx-space-session=password.0.9999999999999.sig', 401, U],
@@ -52,7 +52,7 @@ test('没身份 / 坏令牌 / 旧会话 → 401 common.unauthorized；有 v6 身
   }
 });
 
-test('auditList 回错 / 抛错 → 503 common.unavailable；没绑 ACCOUNT_VERIFIER 或没有 auditList → 500 common.internal', async () => {
+test('listAudits 回错 / 抛错 → 503 common.unavailable；没绑 ACCOUNT_VERIFIER 或没有 listAudits → 500 common.internal', async () => {
   for (const bad of [() => ({ ok: false, error: 'server' }), () => { throw new Error('x'); }, () => ({ ok: true })]) {
     const { env } = envWith(bad);
     const res = await onRequestGet({ request: req('sgx-session=root'), env });

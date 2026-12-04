@@ -2,13 +2,13 @@
  * @fileoverview styrigx-account 的路由（AccountService 放行之后的去向）：接口路由表 API_ROUTES 与头像文件 /avatar/<尺寸>.webp。
  *
  * 管站点账号的全部身份和数据：
- * - 账号（api/account/，一个入口一个文件；子路径就是入口名）：POST /api/account/devices（自己的 v6 会话）、
- *   /proxy（代理订阅管理：经服务绑定 PROXY 转给 styrigx-proxy 的 ProxyAdmin）。v6 P4（定稿 v5.2 §十三）起旧账号会话的
- *   GET /api/account（状态）、/session（sudo root 登录）、/reauth、/reset（旧恢复密钥）、/keys 删除；
- *   应用授权 /grants 删除（定稿 v5.3 §十二）。
+ * - 设备会话（http/devices.js）：GET /api/devices、POST /api/devices/:id/revoke、POST /api/devices/revoke（API 契约 A2 起的资源路径，
+ *   原 POST /api/account/devices { action }）。
+ * - 代理订阅管理（http/proxy.js）：/proxy/api/{sources,mappings,subscriptions,keys,fingerprints}（经服务绑定 PROXY 转给 styrigx-proxy 的
+ *   ProxyAdmin；原 POST /api/account/proxy { action }）。
  * - 头像：GET /avatar/<尺寸>.webp（公开）、PUT / DELETE /api/avatar（v6 会话，档见 access/route-access.js）→ KV_PROFILE
  * - 个人资料（2026-11-07）：GET /api/profile（公开）、PUT /api/profile（v6 会话，webmaster 档）→ KV_PROFILE 的 profile 键
- * - 设置云同步：GET / POST /api/prefs（v6 会话）→ D1_ACCOUNT 的 settings_sync
+ * - 设置云同步：GET / PUT /api/prefs（v6 会话）→ D1_ACCOUNT 的 settings_sync
  * - v6 身份命令（P2）：POST /api/identity（whoami / su / sudo / exit / lock / passwd / passkey / groups / who / useradd / userdel / usermod；
  *   公开入口，每个 action 的档在 access/route-access.js，判断只经 access/groups.js permits）→ D1_ACCOUNT 的 account_users / account_sessions …
  * - 数字健康（/api/wellbeing）v6 P4 随数字健康整套删除（定稿 v5.5 §四）。
@@ -19,25 +19,58 @@
  * 默认头像（没上传过）：读 Pages 上的静态文件 static/avatar/<尺寸>.webp。生产没有 env.ASSETS，发子请求到同一地址
  * （Worker 发往同一 zone 的子请求不再进任何 Worker，直接到 Pages）。
  */
-import { apiError } from './lib/http.js';
+import { fail, isApiPath } from './lib/http.js';
 import * as avatar from './http/avatar.js';
 import * as avatarFile from './http/avatar-file.js';
 import * as prefs from './http/prefs.js';
 import * as profile from './http/profile.js';
 import * as identity from './http/identity.js';
-import * as accountDevices from './http/account/devices.js';
-import * as accountProxy from './http/account/proxy.js';
+import * as devices from './http/devices.js';
+import * as proxy from './http/proxy.js';
+import { paramsOf } from './access/route-access.js';
 
-/** 接口路由表（只经 AccountService 用；网关转发表 space/workers/janus/src/router.js FORWARDING 里的 /api/* 路径与这里一一对应） */
-/** @type {Map<string, Record<string, Function>>} */
+/**
+ * 接口路由表（只经 AccountService 用）：路径（`:名` 是一段参数，同 access/route-access.js）→ 模块或 { onRequest<方法> }。
+ * 网关转发表 space/workers/janus/src/router.js FORWARDING 的前缀覆盖这里每一条；档位在 access/route-access.js。
+ * 查找：先字面路径，再带参数的（matchRoute）。
+ * @type {Map<string, Record<string, Function>>}
+ */
 export const API_ROUTES = new Map([
-  ['/api/account/devices', accountDevices],
-  ['/api/account/proxy', accountProxy],
+  ['/api/devices', { onRequestGet: devices.list }],
+  ['/api/devices/revoke', { onRequestPost: devices.revokeAll }],
+  ['/api/devices/:id/revoke', { onRequestPost: devices.revoke }],
+  ['/proxy/api/sources', { onRequestGet: proxy.status, onRequestPost: proxy.addSource }],
+  ['/proxy/api/sources/:name', { onRequestPatch: proxy.updateSource, onRequestDelete: proxy.deleteSource }],
+  ['/proxy/api/sources/:name/upload', { onRequestPost: proxy.uploadSource }],
+  ['/proxy/api/sources/:name/refresh', { onRequestPost: proxy.refreshSource }],
+  ['/proxy/api/sources/:name/nodes', { onRequestGet: proxy.sourceNodes }],
+  ['/proxy/api/mappings', { onRequestGet: proxy.mappings, onRequestPost: proxy.setMapping }],
+  ['/proxy/api/mappings/:word', { onRequestDelete: proxy.deleteMapping }],
+  ['/proxy/api/subscriptions', { onRequestGet: proxy.subscription }],
+  ['/proxy/api/subscriptions/rotate', { onRequestPost: proxy.rotateSubscription }],
+  ['/proxy/api/keys', { onRequestPost: proxy.setKey }],
+  ['/proxy/api/fingerprints', { onRequestGet: proxy.fingerprint, onRequestPost: proxy.setFingerprint }],
   ['/api/avatar', avatar],
   ['/api/prefs', prefs],
   ['/api/profile', profile],
   ['/api/identity', identity],
 ]);
+
+/**
+ * 路径 → 路由表的一行与路径参数；没有 → null。字面路径优先，其次带参数的（每个参数精确一段）。
+ * @param {string} key 已 routeKey 的路径 @param {Map<string, Record<string, Function>>} [routes]
+ * @returns {{ pattern: string, mod: Record<string, Function>, params: Record<string, string> }|null}
+ */
+export function matchRoute(key, routes = API_ROUTES) {
+  const hit = routes.get(key);
+  if (hit && key.indexOf('/:') === -1) return { pattern: key, mod: hit, params: {} };
+  for (const [pattern, mod] of routes) {
+    if (pattern.indexOf('/:') === -1) continue;
+    const params = paramsOf(pattern, key);
+    if (params) return { pattern, mod, params };
+  }
+  return null;
+}
 
 /** /avatar/<文件名>（不认识的尺寸由处理函数回 404） */
 export const AVATAR_PATH_RE = /^\/avatar\/([^/]+)$/;
@@ -97,13 +130,13 @@ function makeContext(request, env, ctx, auth, functionPath, params, routes) {
  */
 export async function route(request, env, ctx, auth, routes = API_ROUTES) {
   const url = new URL(request.url);
-  if (url.pathname.startsWith('/api/')) {
+  if (isApiPath(url.pathname)) {
     const key = routeKey(url.pathname);
-    const mod = routes.get(key);
-    if (!mod) return apiError(404, 'not-found');
-    const handler = pickHandler(mod, request.method);
-    if (!handler) return apiError(405, 'method');
-    return handler(makeContext(request, env, ctx, auth, key, undefined, routes));
+    const m = matchRoute(key, routes);
+    if (!m) return fail('common.not_found');
+    const handler = pickHandler(m.mod, request.method);
+    if (!handler) return fail('common.method_not_allowed');
+    return handler(makeContext(request, env, ctx, auth, m.pattern, m.params, routes));
   }
   const m = AVATAR_PATH_RE.exec(url.pathname);
   if (m) {
@@ -112,5 +145,5 @@ export async function route(request, env, ctx, auth, routes = API_ROUTES) {
     return handler(makeContext(request, withAssets(env), ctx, auth, '/avatar/[file]', { file: m[1] }));
   }
   /* 网关只转发表里的路径；别的路径不在这里出页面，也不回源 */
-  return apiError(404, 'not-found');
+  return fail('common.not_found');
 }

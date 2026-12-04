@@ -125,7 +125,7 @@ test('账号层 sub：不看旧账号会话、show 不跑旧 reauth（v6 P4 旧�
 });
 
 test('账号层 sub：服务端 401 → 先 su <用户>；403 forbidden → 先 su root；都让身份重问；不走旧 authErr', async () => {
-  for (const [r, want] of [[{ s: 401, j: { ok: false, error: 'session' } }, ['err', 'v6.notSignedIn', undefined]], [{ s: 403, j: { ok: false, error: 'forbidden' } }, ['err', 'v6.forbidden', 'su root']]]) {
+  for (const [r, want] of [[{ s: 401, j: { ok: false, error: 'common.unauthorized' } }, ['err', 'v6.notSignedIn', undefined]], [{ s: 403, j: { ok: false, error: 'common.forbidden' } }, ['err', 'v6.forbidden', 'su root']]]) {
     const x = fakeCtx(r);
     const refreshed = [];
     mountAuthErr(x.C, { refresh: () => refreshed.push(1) });
@@ -137,7 +137,7 @@ test('账号层 sub：服务端 401 → 先 su <用户>；403 forbidden → 先 
     assert.ok(!x.log.some((l) => l[0] === 'authErr'));
   }
 
-  const y = fakeCtx({ s: 401, j: { ok: false, error: 'session' } }, 'in');
+  const y = fakeCtx({ s: 401, j: { ok: false, error: 'common.unauthorized' } }, 'in');
   mountAuthErr(y.C, null);
   mountProxy(y.C);
   y.C.cmdSub('sub');

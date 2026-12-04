@@ -48,7 +48,7 @@ const ARTISTS = [{ id: 2, name: 'Joni Mitchell', avatar: false, bio: '', style: 
 async function mockMusic(page, opts = {}) {
   await page.route('**/avatar/**', (r) => r.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>' }));
   await page.route('**/api/lock-session-check', (r) => r.fulfill({ json: { ok: true } }));
-  await page.route('**/api/identity', (r) => { const b = r.request().postData() || ''; return b.includes('"whoami"') ? r.fulfill({ json: { ok: true, user: { root: true } } }) : r.fallback(); });
+  await page.route('**/api/identity', (r) => { const b = r.request().postData() || ''; return b.includes('"whoami"') ? r.fulfill({ json: { ok: true, data: { user: { root: true } } } }) : r.fallback(); });
   const calls = [];
   const albums = opts.list ? opts.list() : LIST();
   let nextAlbum = 90, nextTrack = 900;

@@ -28,13 +28,13 @@ async function mockProfile(page, o = {}) {
   const puts = [];
   await page.route('**/api/profile', async (route) => {
     const req = route.request();
-    if (req.method() === 'GET') { await route.fulfill({ json: { ok: true, profile: stored, avatar: '', updatedAt: 0 } }); return; }
+    if (req.method() === 'GET') { await route.fulfill({ json: { ok: true, data: { profile: stored, avatar: '', updatedAt: 0 } } }); return; }
     let body = {};
     try { body = JSON.parse(req.postData() || '{}'); } catch (e) {}
     puts.push(body);
     if (o.putReply) { const [st, j] = o.putReply(body); await route.fulfill({ status: st, json: j }); return; }
     Object.assign(stored, body);
-    await route.fulfill({ json: { ok: true, profile: stored, avatar: '', updatedAt: Date.now() } });
+    await route.fulfill({ json: { ok: true, data: { profile: stored, avatar: '', updatedAt: Date.now() } } });
   });
   return puts;
 }
@@ -112,7 +112,7 @@ test('profile set：空 / 太长 / 邮箱格式报错不发请求；保存只 PU
 
 test('接口出错：通用失败文案报在终端里（v6 P4 删了 scope 分支）', async ({ page }) => {
   await mockAccount(page, { user: T.V6_USER('styrigx') });
-  await mockProfile(page, { putReply: () => [500, { ok: false, error: 'internal' }] });
+  await mockProfile(page, { putReply: () => [500, { ok: false, error: { code: 'common.internal' } }] });
   await T.goPage(page);
   await openTerm(page);
   await typeLine(page, 'profile set nick newnick');

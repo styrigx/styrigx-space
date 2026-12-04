@@ -6,15 +6,15 @@
  *   网关只在请求带 v6 会话 cookie（sgx-session）时问。
  *   割接（v6 cutover）：opts.action 给了就按那个 action 的档判（levelOf / rescueOf 同一张表），回答里回同一个 action（调用方核对，
  *   旧版本不认 action 时回的是路由档，不能当 action 的结论）；子站接口 Worker 经网关 JanusVerifier.admit 转来问。
- * - auditRoot(cookieHeader, command, address)：root 在别的 Worker 做了特权内容操作（批量 / 结构删除、导入导出、分享管理），
+ * - createAudits(cookieHeader, command, address)：root 在别的 Worker 做了特权内容操作（批量 / 结构删除、导入导出、分享管理），
  *   在账号侧身份审计（account_user_audit）留一行。会话由这里重新判定（只认真 root 层，救援不算），调用方给的身份一概不认。
- * - auditList(cookieHeader, opts)：状态页审计卡（GET /api/audits，网关）读 v6 的 su / sudo 审计（定稿 v5.5 §四「恢复写入」、§十 审计条）。
+ * - listAudits(cookieHeader, opts)：状态页审计卡（GET /api/audits，网关）读 v6 的 su / sudo 审计（定稿 v5.5 §四「恢复写入」、§十 审计条）。
  *   会话由这里重新判定（GET /api/audits 的路由档 root，救援不在白名单）；不够 → { ok:false }。
- * - sudoAdmit(cookieHeader, ticket, method, pathname, opts?)：D-3 a′ 一次性 sudo 票的核销（identity/sudo-ticket.js）。atlas 收到带
- *   X-Sgx-Sudo 头的请求，经 janus JanusVerifier.sudoAdmit 转来；会话由这里重新判定（栈顶身份、sudoers 档、非救援），
+ * - admitSudoTickets(cookieHeader, ticket, method, pathname, opts?)：D-3 a′ 一次性 sudo 票的核销（identity/sudo-ticket.js）。atlas 收到带
+ *   X-Sgx-Sudo 头的请求，经 janus JanusVerifier.admitSudoTickets 转来；会话由这里重新判定（栈顶身份、sudoers 档、非救援），
  *   票对得上（同 uid、同会话、同方法、同路径、同 action、没过期）就作废并回 root 结论 { allowed, root:true, sudo:true, sudoBy }。
  *   凭据从不经这里（发票时已在 POST /api/identity sudo-grant 验过）。
- * 除 sudoAdmit 核销票外，不签发、不写任何东西（auditRoot 写审计）。
+ * 除 admitSudoTickets 核销票外，不签发、不写任何东西（createAudits 写审计）。
  * cloudflare:workers 只在 Workers 里有：node 单测用 tests/workers/account/_cf-workers.mjs 的替身。
  */
 import { WorkerEntrypoint } from 'cloudflare:workers';
@@ -77,15 +77,15 @@ export async function checkAdmit(env, cookieHeader, method, pathname, opts) {
   }
 }
 
-/** 别的 Worker 能经 auditRoot 记的命令字（root 的特权内容操作；身份命令只在本 Worker 记） */
+/** 别的 Worker 能经 createAudits 记的命令字（root 的特权内容操作；身份命令只在本 Worker 记） */
 export const REMOTE_AUDIT_COMMANDS = Object.freeze(['rm-bulk', 'import', 'export']);
 
 /**
- * AccountVerifier.auditRoot 的实现：会话的当前身份是 root（非救援）才写；命令字不在 REMOTE_AUDIT_COMMANDS → 不写。永不抛错。
+ * AccountVerifier.createAudits 的实现：会话的当前身份是 root（非救援）才写；命令字不在 REMOTE_AUDIT_COMMANDS → 不写。永不抛错。
  * @param {Record<string, any>} env @param {string} cookieHeader @param {string} command @param {string} address 客户端 IP（这里只存前缀）
  * @returns {Promise<boolean>} 写进去了没有
  */
-export async function checkAuditRoot(env, cookieHeader, command, address) {
+export async function checkCreateAudits(env, cookieHeader, command, address) {
   try {
     const cmd = typeof command === 'string' ? command.trim().slice(0, 200) : '';
     if (REMOTE_AUDIT_COMMANDS.indexOf(cmd.split(/\s+/)[0]) === -1) return false;
@@ -103,11 +103,11 @@ const AUDIT_LIST_MAX = 50;
 const AUDIT_LIST_DAYS = 7;
 
 /**
- * AccountVerifier.auditList 的实现：会话够 GET /api/audits 的档（root，非救援）才读。永不抛错（读失败 → { ok:false, error:'server' }）。
+ * AccountVerifier.listAudits 的实现：会话够 GET /api/audits 的档（root，非救援）才读。永不抛错（读失败 → { ok:false, error:'server' }）。
  * @param {Record<string, any>} env @param {string} cookieHeader @param {{now?: number}} [opts]
  * @returns {Promise<{ok:true, items:Array<{ts:number, ipPrefix:string, ok:boolean, uid:number|null, command:string}>}|{ok:false, error:string}>}
  */
-export async function checkAuditList(env, cookieHeader, opts) {
+export async function checkListAudits(env, cookieHeader, opts) {
   try {
     const c = await admitRoute(env || {}, verifierRequest(cookieHeader), 'GET', '/api/audits');
     if (!c.allowed) return { ok: false, error: c.uid === null ? 'session' : 'forbidden' };
@@ -119,12 +119,12 @@ export async function checkAuditList(env, cookieHeader, opts) {
 }
 
 /**
- * AccountVerifier.sudoAdmit 的实现（D-3 a′）：会话栈顶的人仍是 sudoers（非救援）、票对得上 → 作废票、回 root 结论；否则拒。
+ * AccountVerifier.admitSudoTickets 的实现（D-3 a′）：会话栈顶的人仍是 sudoers（非救援）、票对得上 → 作废票、回 root 结论；否则拒。
  * 永不抛错；票本身不进日志。回 { allowed, reason, uid, root, rescue, sudo, sudoBy, action }（allowed 时 uid = 0、root = true）。
  * @param {Record<string, any>} env @param {string} cookieHeader @param {string} ticket @param {string} method @param {string} pathname
  * @param {{action?: string}} [opts] @param {number} [now]
  */
-export async function checkSudoAdmit(env, cookieHeader, ticket, method, pathname, opts, now) {
+export async function checkAdmitSudoTickets(env, cookieHeader, ticket, method, pathname, opts, now) {
   const action = opts && typeof opts === 'object' && typeof opts.action === 'string' ? opts.action : '';
   const deny = (/** @type {string} */ reason, /** @type {number|null} */ uid) => ({ allowed: false, reason, uid, root: false, rescue: false, sudo: false, sudoBy: null, action });
   try {
@@ -156,23 +156,23 @@ export class AccountVerifier extends WorkerEntrypoint {
    * root 的特权内容操作留痕（割接：子站 / 网关的 root 操作写进账号侧身份审计）。
    * @param {string} cookieHeader @param {string} command @param {string} address
    */
-  async auditRoot(cookieHeader, command, address) {
-    return checkAuditRoot(this.env, cookieHeader, command, address);
+  async createAudits(cookieHeader, command, address) {
+    return checkCreateAudits(this.env, cookieHeader, command, address);
   }
 
   /**
    * D-3 a′ 一次性 sudo 票核销（atlas → janus → 这里）。
    * @param {string} cookieHeader @param {string} ticket @param {string} method @param {string} pathname @param {{action?: string}} [opts]
    */
-  async sudoAdmit(cookieHeader, ticket, method, pathname, opts) {
-    return checkSudoAdmit(this.env, cookieHeader, ticket, method, pathname, opts);
+  async admitSudoTickets(cookieHeader, ticket, method, pathname, opts) {
+    return checkAdmitSudoTickets(this.env, cookieHeader, ticket, method, pathname, opts);
   }
 
   /**
    * 状态页审计卡：v6 的 su / sudo 审计（定稿 v5.5 §四、§十）。
    * @param {string} cookieHeader
    */
-  async auditList(cookieHeader) {
-    return checkAuditList(this.env, cookieHeader);
+  async listAudits(cookieHeader) {
+    return checkListAudits(this.env, cookieHeader);
   }
 }

@@ -7,7 +7,7 @@
  * 越界的语句照常执行（流程不被打断），但记下来，最后断言一条都没有。
  * env 里同时放上以前的 KV 绑定名和已删的 D1_ACCOUNT_AUTH / D1_ROOT_AUTH，换成碰一下就抛错的替身：运行时一次都不能碰。
  *
- * 跑的流程：/api/audits（门是 v6 会话的 root 档，数据只来自账号 Worker 的 auditList）——它不该碰 D1 的任何一行。
+ * 跑的流程：/api/audits（门是 v6 会话的 root 档，数据只来自账号 Worker 的 listAudits）——它不该碰 D1 的任何一行。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -82,7 +82,7 @@ test('/api/audits 跑一遍：D1 一行不碰，D1_ACCOUNT_AUTH / D1_ROOT_AUTH �
     D1_JANUS: d1.lock,
     SGX_ENV: 'production',
     /* /api/audits 的门问账号 Worker（v6 会话的路由档）：账号侧只给个替身，D1 一行不碰 */
-    ACCOUNT_VERIFIER: Object.assign(v6Space({}), { auditList: async () => ({ ok: true, items: [{ ts: 7, ipPrefix: 'v6', ok: true, uid: 1000, command: 'su root' }] }) }),
+    ACCOUNT_VERIFIER: Object.assign(v6Space({}), { listAudits: async () => ({ ok: true, items: [{ ts: 7, ipPrefix: 'v6', ok: true, uid: 1000, command: 'su root' }] }) }),
   };
   const call = async (mod, method, req) => (await import(API + mod))[method]({ request: req, env, waitUntil() {} });
 
@@ -93,7 +93,7 @@ test('/api/audits 跑一遍：D1 一行不碰，D1_ACCOUNT_AUTH / D1_ROOT_AUTH �
   r = await call('audits.js', 'onRequestGet', get('/api/audits', 'sgx-session=root'));
   assert.equal(r.status, 200, JSON.stringify(await r.clone().json()));
   const body = await r.json();
-  assert.deepEqual(body.data.map((x) => x.ipPrefix), ['v6'], '只来自 auditList');
+  assert.deepEqual(body.data.map((x) => x.ipPrefix), ['v6'], '只来自 listAudits');
 
   assert.equal(d1.used.lock, 0, JSON.stringify(d1.used));
   assert.deepEqual(d1.violations, []);

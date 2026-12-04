@@ -16,6 +16,7 @@ import path from 'node:path';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { makeAccountD1 } from './_d1.mjs';
+import { unwrap } from '../../../space/web/assets/common/js/auth/post-json.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(__dirname, '../../..');
@@ -101,17 +102,17 @@ test('GET 回退：KV 没存 → 四项都是 null（前端用默认值），头
   const res = await onGet({ request: getReq(), env: env(makeKv()) });
   assert.equal(res.status, 200);
   assert.match(res.headers.get('Cache-Control') || '', /no-store/);
-  assert.deepEqual(await res.json(), { ok: true, profile: { name: null, nickname: null, motto: null, email: null }, avatar: '', updatedAt: 0 });
+  assert.deepEqual(unwrap(await res.json()), { ok: true, profile: { name: null, nickname: null, motto: null, email: null }, avatar: '', updatedAt: 0 });
 });
 
 test('GET 回退：KV 没绑 / 读出错 / 坏 JSON / 存了不合法的字段 → 对应字段 null，照样 200', async () => {
   for (const kv of [null, { get: async () => { throw new Error('down'); } }, makeKv({ profile: '{not json' }), makeKv({ profile: '[1,2]' })]) {
     const res = await onGet({ request: getReq(), env: env(kv) });
     assert.equal(res.status, 200);
-    assert.deepEqual((await res.json()).profile, { name: null, nickname: null, motto: null, email: null });
+    assert.deepEqual(unwrap(await res.json()).profile, { name: null, nickname: null, motto: null, email: null });
   }
   const kv = makeKv({ profile: JSON.stringify({ v: 1, name: 'Sloan Gray', nickname: 'x'.repeat(99), email: 'nope', motto: 'Hi', extra: 'zzz' }), 'avatar:ver': 'abc' });
-  const j = await (await onGet({ request: getReq(), env: env(kv) })).json();
+  const j = unwrap(await (await onGet({ request: getReq(), env: env(kv) })).json());
   assert.deepEqual(j.profile, { name: 'Sloan Gray', nickname: null, motto: 'Hi', email: null });
   assert.equal(j.avatar, 'abc');
   assert.equal('extra' in j.profile, false, '只回字段表里的公开字段');
@@ -122,7 +123,7 @@ test('GET：公开（v6 P2c，定稿 v5 §五）——进站与否、有没有�
   for (const ck of [V6_COOKIE, V6_COOKIE_ALICE, OLD_COOKIES]) {
     const res = await onGet({ request: getReq(ck), env: env(kv) });
     assert.equal(res.status, 200, ck);
-    const j = await res.json();
+    const j = unwrap(await res.json());
     assert.equal(j.profile.nickname, 'Styrigx');
     assert.equal(j.updatedAt, 5);
   }
@@ -131,7 +132,7 @@ test('GET：公开（v6 P2c，定稿 v5 §五）——进站与否、有没有�
   for (const req of [getReq(OLD_COOKIES), getReq(''), new Request('https://styrigx.com/api/profile')]) {
     const res = await onGet({ request: req, env: env(kv) });
     assert.equal(res.status, 200, '访客也能读');
-    const j = await res.json();
+    const j = unwrap(await res.json());
     assert.deepEqual(Object.keys(j).sort(), ['avatar', 'ok', 'profile', 'updatedAt']);
     assert.deepEqual(Object.keys(j.profile).sort(), ['email', 'motto', 'name', 'nickname'], '只回字段表里的四项，存的别的键不回');
     assert.equal(j.profile.nickname, 'Styrigx');
@@ -145,11 +146,11 @@ test('PUT 不同源 → 403 origin；没有 v6 会话 401 session（只带旧进
   const kv = makeKv();
   let res = await onPut({ request: putReq({ name: 'A' }, { origin: 'https://evil.example' }), env: env(kv) });
   assert.equal(res.status, 403);
-  assert.equal((await res.json()).error, 'origin');
+  assert.equal(unwrap(await res.json()).error, 'common.origin_denied');
   for (const cookie of ['', OLD_COOKIES, V6_COOKIE_ALICE]) {
     res = await onPut({ request: putReq({ name: 'A' }, { cookie }), env: env(kv) });
     assert.equal(res.status, 401, cookie || '(无)');
-    assert.equal((await res.json()).error, 'session');
+    assert.equal(unwrap(await res.json()).error, 'common.unauthorized');
   }
   assert.equal(kv.m.size, 0);
 });
@@ -160,21 +161,21 @@ test('PUT 校验：不是 JSON / 不是对象 400 body；空对象、不认识�
   const kv = makeKv({ profile: JSON.stringify({ v: 1, name: 'Sloan Gray', updatedAt: 1 }) });
   const before = kv.m.get('profile');
   const cases = [
-    ['{oops', true, 400, 'body', null],
-    ['[1]', true, 400, 'body', null],
-    ['"x"', true, 400, 'body', null],
-    [{}, false, 400, 'params', { reason: 'empty' }],
-    [{ avatar: 'x' }, false, 400, 'params', { field: 'avatar', reason: 'field' }],
-    [{ name: 'OK', email: 'bad' }, false, 400, 'params', { field: 'email', reason: 'format' }],
-    [{ name: '' }, false, 400, 'params', { field: 'name', reason: 'empty' }],
-    [{ nickname: 'x'.repeat(33) }, false, 400, 'params', { field: 'nickname', reason: 'too-long' }],
-    [{ motto: 'line1\nline2' }, false, 400, 'params', { field: 'motto', reason: 'format' }],
-    [{ name: 42 }, false, 400, 'params', { field: 'name', reason: 'type' }],
+    ['{oops', true, 400, 'common.bad_json', null],
+    ['[1]', true, 400, 'common.bad_json', null],
+    ['"x"', true, 400, 'common.bad_json', null],
+    [{}, false, 400, 'common.bad_params', { reason: 'empty' }],
+    [{ avatar: 'x' }, false, 400, 'common.bad_params', { field: 'avatar', reason: 'field' }],
+    [{ name: 'OK', email: 'bad' }, false, 400, 'common.bad_params', { field: 'email', reason: 'format' }],
+    [{ name: '' }, false, 400, 'common.bad_params', { field: 'name', reason: 'empty' }],
+    [{ nickname: 'x'.repeat(33) }, false, 400, 'common.bad_params', { field: 'nickname', reason: 'too-long' }],
+    [{ motto: 'line1\nline2' }, false, 400, 'common.bad_params', { field: 'motto', reason: 'format' }],
+    [{ name: 42 }, false, 400, 'common.bad_params', { field: 'name', reason: 'type' }],
   ];
   for (const [body, raw, status, code, extra] of cases) {
     const res = await onPut({ request: putReq(body, { raw }), env: env(kv) });
     assert.equal(res.status, status, JSON.stringify(body));
-    const j = await res.json();
+    const j = unwrap(await res.json());
     assert.equal(j.error, code, JSON.stringify(body));
     if (extra) for (const k of Object.keys(extra)) assert.equal(j[k], extra[k], JSON.stringify(body) + ' ' + k);
   }
@@ -186,21 +187,21 @@ test('PUT 签名超过原 120 字（请求体 4 KB 以内）→ 200 原样存（
   const motto = '想理解世界，就把它拆开。'.repeat(20) + ' https://styrigx.com/' + 'a'.repeat(200);
   const res = await onPut({ request: putReq({ motto }), env: env(kv) });
   assert.equal(res.status, 200);
-  assert.equal((await res.json()).profile.motto, motto);
+  assert.equal(unwrap(await res.json()).profile.motto, motto);
   assert.equal(JSON.parse(kv.m.get('profile')).motto, motto);
 });
 
 test('PUT 请求体 > 4 KB → 413 too-large', async () => {
   const res = await onPut({ request: putReq(JSON.stringify({ motto: 'x'.repeat(5000) }), { raw: true }), env: env(makeKv()) });
   assert.equal(res.status, 413);
-  assert.equal((await res.json()).error, 'too-large');
+  assert.equal(unwrap(await res.json()).error, 'common.too_large');
 });
 
 test('PUT 合法 → 合并写回一个键 profile（只存改过的字段 + v + updatedAt），回同 GET 的形状；null 清掉回默认；全清掉删键', async () => {
   const kv = makeKv({ 'avatar:ver': 'v9' });
   let res = await onPut({ request: putReq({ name: '  Sloan Gray ', email: 'Hi@Example.com' }), env: env(kv) });
   assert.equal(res.status, 200);
-  let j = await res.json();
+  let j = unwrap(await res.json());
   assert.deepEqual(j.profile, { name: 'Sloan Gray', nickname: null, motto: null, email: 'Hi@Example.com' });
   assert.equal(j.avatar, 'v9');
   assert.ok(j.updatedAt > 0);
@@ -209,21 +210,21 @@ test('PUT 合法 → 合并写回一个键 profile（只存改过的字段 + v +
   assert.equal(s.v, 1);
   /* 第二次只改昵称：姓名、邮箱保留 */
   res = await onPut({ request: putReq({ nickname: 'Styrigx', motto: '' }), env: env(kv) });
-  j = await res.json();
+  j = unwrap(await res.json());
   assert.deepEqual(j.profile, { name: 'Sloan Gray', nickname: 'Styrigx', motto: '', email: 'Hi@Example.com' });
   /* GET 读到同样的值 */
-  j = await (await onGet({ request: getReq(), env: env(kv) })).json();
+  j = unwrap(await (await onGet({ request: getReq(), env: env(kv) })).json());
   assert.deepEqual(j.profile, { name: 'Sloan Gray', nickname: 'Styrigx', motto: '', email: 'Hi@Example.com' });
   /* null 清掉 */
   res = await onPut({ request: putReq({ email: null, motto: null }), env: env(kv) });
-  j = await res.json();
+  j = unwrap(await res.json());
   assert.deepEqual(j.profile, { name: 'Sloan Gray', nickname: 'Styrigx', motto: null, email: null });
   s = stored(kv);
   assert.equal('email' in s, false);
   /* 全清掉 → 删键 */
   res = await onPut({ request: putReq({ name: null, nickname: null }), env: env(kv) });
   assert.equal(res.status, 200);
-  assert.equal((await res.json()).updatedAt, 0);
+  assert.equal(unwrap(await res.json()).updatedAt, 0);
   assert.equal(kv.m.has('profile'), false);
 });
 
@@ -234,5 +235,5 @@ test('PUT：KV 没绑 → 500 server；写 KV 出错 → 500 server', async () =
   broken.put = async () => { throw new Error('kv down'); };
   res = await onPut({ request: putReq({ name: 'A' }), env: env(broken) });
   assert.equal(res.status, 500);
-  assert.equal((await res.json()).error, 'server');
+  assert.equal(unwrap(await res.json()).error, 'common.internal');
 });

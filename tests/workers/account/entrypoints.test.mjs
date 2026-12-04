@@ -11,6 +11,7 @@ import './_cf-workers.mjs';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeAccountD1 } from './_d1.mjs';
+import { unwrap } from '../../../space/web/assets/common/js/auth/post-json.js';
 
 const SRC = '../../../space/workers/account/src/';
 const { WorkerEntrypoint } = await import('cloudflare:workers');
@@ -66,26 +67,28 @@ test('index.js：默认导出就是 handler.js 的 default；AccountService / Ac
   assert.ok(new ep.AccountVerifier(CTX, {}) instanceof WorkerEntrypoint);
   assert.equal(typeof ep.AccountService.prototype.fetch, 'function');
   assert.equal(typeof ep.AccountVerifier.prototype.admit, 'function');
-  assert.equal(typeof ep.AccountVerifier.prototype.auditRoot, 'function');
+  assert.equal(typeof ep.AccountVerifier.prototype.createAudits, 'function');
   assert.equal(ep.AccountVerifier.prototype.authorize, undefined, 'v6 P4：旧账号会话的作用域结论删除');
   assert.equal(ep.AccountVerifier.prototype.fetch, undefined);
   assert.equal(ep.checkAuthorize, undefined);
 });
 
-test('路由表（v6 P4）：/api/account/devices、proxy + 四个账号数据接口 + /api/identity；/api/account 状态与 session / reauth / reset / keys、应用授权 grants 删除', () => {
-  assert.deepEqual([...index.API_ROUTES.keys()].sort(), ['/api/account/devices', '/api/account/proxy',
-    '/api/avatar', '/api/identity', '/api/prefs', '/api/profile']);
+test('路由表（API 契约 A2）：设备会话与代理订阅管理按资源路径拆开 + 四个账号数据接口 + /api/identity；/api/account/* 不再有', () => {
+  assert.deepEqual([...index.API_ROUTES.keys()].sort(), ['/api/avatar', '/api/devices', '/api/devices/:id/revoke', '/api/devices/revoke',
+    '/api/identity', '/api/prefs', '/api/profile',
+    '/proxy/api/fingerprints', '/proxy/api/keys', '/proxy/api/mappings', '/proxy/api/mappings/:word', '/proxy/api/sources', '/proxy/api/sources/:name',
+    '/proxy/api/sources/:name/nodes', '/proxy/api/sources/:name/refresh', '/proxy/api/sources/:name/upload', '/proxy/api/subscriptions', '/proxy/api/subscriptions/rotate']);
   assert.equal(ep.SERVICE_API_ROUTES, index.API_ROUTES);
 });
 
 /* ---------------- AccountService ---------------- */
 
-test('AccountService：没有 v6 身份 → /api/* 401 {ok:false}（最小门，PUBLIC_API 除外）；头像文件照旧公开', async () => {
+test('AccountService：没有 v6 身份 → /api/*、/proxy/api/* 401 common.unauthorized（最小门，PUBLIC_API 除外）；头像文件照旧公开', async () => {
   const env = makeEnv();
-  for (const [m, p] of [['GET', '/api/account'], ['POST', '/api/account/devices'], ['GET', '/api/prefs'], ['POST', '/api/wellbeing'], ['GET', '/api/wellbeing/x'], ['PUT', '/api/avatar']]) {
+  for (const [m, p] of [['GET', '/api/account'], ['GET', '/api/devices'], ['POST', '/api/devices/1/revoke'], ['GET', '/proxy/api/sources'], ['GET', '/api/prefs'], ['POST', '/api/wellbeing'], ['GET', '/api/wellbeing/x'], ['PUT', '/api/avatar']]) {
     const r = await service(env).fetch(req(p, { method: m, body: m === 'GET' ? undefined : '{}' }));
     assert.equal(r.status, 401, m + ' ' + p);
-    assert.deepEqual(await r.json(), { ok: false });
+    assert.deepEqual(await r.json(), { ok: false, error: { code: 'common.unauthorized' } });
   }
   const av = await service(env).fetch(req('/avatar/96.webp'));
   assert.equal(av.status, 200);
@@ -95,24 +98,26 @@ test('AccountService：没有 v6 身份 → /api/* 401 {ok:false}（最小门，
 test('AccountService（v6 P4）：旧进站身份头、旧账号会话 cookie 一律不算 → 401', async () => {
   const env = makeEnv();
   for (const headers of [OLD_HEADERS, { ...OLD_HEADERS, Cookie: 'sgx-account-session=password.0.1.2.dev.sig' }, { Cookie: 'sgx-space-session=password.0.9999999999999.sig' }]) {
-    for (const [m, p] of [['GET', '/api/prefs'], ['POST', '/api/account/devices'], ['POST', '/api/account/proxy']]) {
+    for (const [m, p] of [['GET', '/api/prefs'], ['GET', '/api/devices'], ['GET', '/proxy/api/sources']]) {
       const r = await service(env).fetch(req(p, { method: m, headers, body: m === 'GET' ? undefined : '{"action":"list"}' }));
       assert.equal(r.status, 401, m + ' ' + p + ' ' + JSON.stringify(headers));
     }
   }
 });
 
-test('AccountService：v6 会话 → GET /api/prefs 200（X-SGX-Runtime: account、no-store），POST /api/account/devices list 200', async () => {
+test('AccountService：v6 会话 → GET /api/prefs 200（X-SGX-Runtime: account、no-store），GET /api/devices 200（信封 data.devices）', async () => {
   const env = makeEnv();
   const ck = await v6Cookie(env);
   let r = await service(env).fetch(req('/api/prefs', { headers: { Cookie: ck } }));
   assert.equal(r.status, 200);
-  assert.equal((await r.json()).ok, true);
+  assert.equal(unwrap(await r.json()).ok, true);
   assert.equal(r.headers.get('X-SGX-Runtime'), 'account');
   assert.match(r.headers.get('Cache-Control'), /no-store/);
-  r = await service(env).fetch(req('/api/account/devices', { method: 'POST', headers: { Cookie: ck, 'Content-Type': 'application/json' }, body: '{"action":"list"}' }));
+  r = await service(env).fetch(req('/api/devices', { headers: { Cookie: ck } }));
   assert.equal(r.status, 200);
-  assert.equal((await r.json()).devices.length, 1);
+  const j = await r.json();
+  assert.equal(j.ok, true);
+  assert.equal(j.data.devices.length, 1);
 });
 
 test('AccountService：处理中抛错 → 500 internal（仍打 X-SGX-Runtime）', async () => {
@@ -121,7 +126,7 @@ test('AccountService：处理中抛错 → 500 internal（仍打 X-SGX-Runtime�
   Object.defineProperty(bad, 'url', { get() { throw new TypeError('x'); } });
   const r = await service(env).fetch(bad);
   assert.equal(r.status, 500);
-  assert.equal((await r.json()).error, 'internal');
+  assert.equal(unwrap(await r.json()).error, 'common.internal');
   assert.equal(r.headers.get('X-SGX-Runtime'), 'account');
 });
 
@@ -133,7 +138,7 @@ test('默认 fetch：任何路径一律 404，伪造的 x-styrigx-* 头 + cookie
   for (const [m, p] of [['GET', '/api/account'], ['POST', '/api/identity'], ['GET', '/api/wellbeing'], ['GET', '/api/prefs'], ['GET', '/avatar/32.webp']]) {
     const r = await index.default.fetch(req(p, { method: m, headers: { ...OLD_HEADERS, Cookie: ck }, body: m === 'POST' ? '{"action":"whoami"}' : undefined }), env, CTX);
     assert.equal(r.status, 404, m + ' ' + p);
-    assert.equal((await r.json()).error, 'not-found');
+    assert.equal(unwrap(await r.json()).error, 'common.not_found');
     assert.equal(r.headers.get('X-SGX-Runtime'), 'account');
   }
 });
@@ -173,11 +178,13 @@ test('个人资料（经 AccountService）：GET /api/profile 公开；PUT 要 v
   const env = makeEnv({ KV_PROFILE: kv });
   let r = await service(env).fetch(req('/api/profile'));
   assert.equal(r.status, 200);
-  assert.deepEqual(Object.keys(await r.json()).sort(), ['avatar', 'ok', 'profile', 'updatedAt'], '只回公开字段');
+  const pub = await r.json();
+  assert.equal(pub.ok, true);
+  assert.deepEqual(Object.keys(pub.data).sort(), ['avatar', 'profile', 'updatedAt'], '只回公开字段');
   r = await service(env).fetch(req('/api/profile', { method: 'PUT', headers: { ...OLD_HEADERS, 'Content-Type': 'application/json' }, body: JSON.stringify({ nickname: 'X' }) }));
   assert.equal(r.status, 401, '旧身份头不算');
   const ck = await v6Cookie(env);
   r = await service(env).fetch(req('/api/profile', { method: 'PUT', headers: { Cookie: ck, 'Content-Type': 'application/json' }, body: JSON.stringify({ nickname: 'Gray' }) }));
   assert.equal(r.status, 200, JSON.stringify(await r.clone().json()));
-  assert.equal((await r.json()).profile.nickname, 'Gray');
+  assert.equal(unwrap(await r.json()).profile.nickname, 'Gray');
 });

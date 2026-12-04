@@ -1,7 +1,7 @@
 /**
  * 割接（v6 cutover）：日刻接口 Worker 认 v6 会话（旧进站 / 账号结论随应用授权删除，定稿 v5.3 §十二）。
  * - 写（daymark-manage）：styrigx 放行，alice / 临时用户 403 forbidden，访客 401
- * - DELETE /daymark/api/collections = root（结构删除）：styrigx 403，root 200 并经 auditRoot 留痕 rm-bulk
+ * - DELETE /daymark/api/collections = root（结构删除）：styrigx 403，root 200 并经 createAudits 留痕 rm-bulk
  * - 公开读的私密句子与 canManage：action private（= daymark-use）、manage（= daymark-manage）（组权限 v1.1 §八）
  * 替身 ../_v6admit.mjs 用真的 ROUTE_ACCESS + permits。
  * 运行：node --test tests/workers/atlas/daymark-v6-cutover.test.mjs

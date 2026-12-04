@@ -109,7 +109,10 @@ function call(method, body) {
     headers: body ? { 'Content-Type': 'application/json' } : undefined,
     body: body ? JSON.stringify(body) : undefined,
   }).then(function (r) {
-    return r.json().catch(function () { return {}; }).then(function (j) { return { s: r.status, j: j }; });
+    /* A2 起回信封 { ok, data: { items, updatedAt } }：成功拆成 { ok: true, items, updatedAt }，失败原样（只看 ok 与状态码） */
+    return r.json().catch(function () { return {}; }).then(function (j) {
+      return { s: r.status, j: j && j.ok === true && j.data && typeof j.data === 'object' ? Object.assign({ ok: true }, j.data) : j };
+    });
   });
 }
 
@@ -148,7 +151,7 @@ function flush() {
   const changes = s.pending;
   s.pending = {};
   if (!Object.keys(changes).length || !syncEnabled()) return;
-  call('POST', { changes: changes }).then(function (res) {
+  call('PUT', { changes: changes }).then(function (res) {
     if (res.j && res.j.ok) {
       const now = Date.now();
       sset(LAST_KEY, String(now));

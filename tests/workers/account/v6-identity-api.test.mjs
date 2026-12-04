@@ -23,6 +23,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { makeAccountD1 } from './_d1.mjs';
 import { idSession, routeAccess as RA, admit as AD } from './_identity.mjs';
+import { unwrap } from '../../../space/web/assets/common/js/auth/post-json.js';
 
 const REPO = new URL('../../../', import.meta.url).pathname;
 const SRC = REPO + 'space/workers/account/src/';
@@ -85,7 +86,7 @@ async function call(env, method, path, o = {}) {
   else if (o.body !== undefined) { init.body = JSON.stringify(o.body); headers['Content-Type'] = 'application/json'; }
   const res = await serviceFetch(new Request(ORIGIN + path, init), env, { waitUntil() {} });
   let json = null;
-  try { json = JSON.parse(await res.clone().text()); } catch (e) {}
+  try { json = unwrap(JSON.parse(await res.clone().text())); } catch (e) {}
   return { res, status: res.status, json, cookies: res.headers.getSetCookie() };
 }
 const id = (env, body, cookie, ip) => call(env, 'POST', '/api/identity', { body, cookie, ip });
@@ -136,14 +137,14 @@ test('root 代码级禁止公开登录：访客 su root 403；issueSession 拒�
   const env = await setup();
   const r = await id(env, { action: 'su', user: 'root', password: PW.root }, undefined, freshIp());
   assert.equal(r.status, 403);
-  assert.equal(r.json.error, 'permission');
+  assert.equal(r.json.error, 'account.permission_denied');
   assert.equal(rows(env, 'SELECT * FROM account_sessions').length, 0);
   await assert.rejects(() => stack.issueSession(env, { uid: 0, epoch: 0 }), /root-login-forbidden/);
   const a = await id(env, { action: 'su', user: 'nobody', password: 'whatever-1' }, undefined, freshIp());
   const b = await id(env, { action: 'su', user: 'alice', password: 'wrong-pass-1' }, undefined, freshIp());
   assert.equal(a.status, 401);
   assert.deepEqual(a.json, b.json, '同一个错误');
-  assert.deepEqual(a.json, { ok: false, error: 'auth' });
+  assert.deepEqual(a.json, { ok: false, error: 'account.bad_credentials' });
   const t = await id(env, { action: 'su', user: 'temp', password: PW.temp }, undefined, freshIp());
   assert.equal(t.status, 200, '临时用户没到期可以登');
 });
@@ -155,7 +156,7 @@ test('限流：同一账号（按 uid 一个桶）渐进退避（不硬锁）；
   assert.equal((await id(env, { action: 'su', user: 'alice', password: 'bad-2aaaaa' }, undefined, freshIp())).status, 401);
   const c = await id(env, { action: 'su', user: 'alice', password: PW.alice }, undefined, freshIp());
   assert.equal(c.status, 429, '第二次失败后要等（1s → 5s → 30s → 5min）');
-  assert.equal(c.json.error, 'cooldown');
+  assert.equal(c.json.error, 'common.rate_limited');
   const aliceUid = rows(env, "SELECT uid FROM account_users WHERE name = 'alice'")[0].uid;
   const row = rows(env, "SELECT strikes FROM account_attempt_limit WHERE kind = 'v6-uid' AND bucket = ?", 'uid:' + aliceUid)[0];
   assert.equal(row.strikes, 1);
@@ -173,7 +174,7 @@ test('普通用户态不能 su 到另一个普通用户（exit-first）；失效
   const tok = await login(env, 'alice');
   const r = await id(env, { action: 'su', user: 'styrigx', password: PW.styrigx }, tok, freshIp());
   assert.equal(r.status, 409);
-  assert.equal(r.json.error, 'exit-first');
+  assert.equal(r.json.error, 'account.exit_first');
   const bad = await id(env, { action: 'whoami' }, 'A'.repeat(43));
   assert.equal(bad.json.user, null);
   assert.ok(bad.cookies.some((c) => c.startsWith('sgx-session=;')), '清掉坏 cookie');
@@ -197,7 +198,7 @@ test('su root：仅 wheel；压 root 层（≤ 1 小时）；who 路径 root via
   assert.equal(layer.uid, 0);
   assert.ok(layer.expires_at - layer.pushed_at <= 3600 * 1000);
   const again = await id(env, { action: 'su', user: 'root', password: PW.root }, tok, freshIp());
-  assert.equal(again.json.error, 'already-root');
+  assert.equal(again.json.error, 'account.already_root');
   const who = await id(env, { action: 'who' }, tok);
   assert.ok(who.json.sessions.some((s) => s.path === 'root via styrigx' && s.current), 'root 看全部、带路径');
   assert.ok(who.json.sessions.some((s) => s.path === 'alice'), 'root 看全部');
@@ -254,12 +255,12 @@ test('useradd：一次性密码只回一次、16 位以上、库里只存哈希�
   for (const g of ['wheel', 'sudoers', 'music-manage', 'curio-manage', 'daymark-manage']) {
     const r = await id(env, { action: 'useradd', name: 'guest1', expire: '2099-12-01', groups: [g] }, tok);
     assert.equal(r.status, 400, g);
-    assert.equal(r.json.error, 'temporary', g);
+    assert.equal(r.json.error, 'account.temporary_user', g);
   }
   assert.equal(rows(env, "SELECT * FROM account_users WHERE name = 'guest1'").length, 0, '整条命令不执行');
-  assert.equal((await id(env, { action: 'useradd', name: 'old', expire: '2020-01-01' }, tok)).json.error, 'expiry');
-  assert.equal((await id(env, { action: 'useradd', name: 'root' }, tok)).json.error, 'name');
-  assert.equal((await id(env, { action: 'useradd', name: 'alice' }, tok)).json.error, 'exists');
+  assert.equal((await id(env, { action: 'useradd', name: 'old', expire: '2020-01-01' }, tok)).json.error, 'account.bad_expiry');
+  assert.equal((await id(env, { action: 'useradd', name: 'root' }, tok)).json.error, 'account.bad_name');
+  assert.equal((await id(env, { action: 'useradd', name: 'alice' }, tok)).json.error, 'account.user_exists');
   const r = await id(env, { action: 'useradd', name: 'guest1', expire: '2099-12-01', groups: 'music-use,ai-use' }, tok);
   assert.equal(r.status, 200);
   assert.equal(r.json.user.uid, 1003);
@@ -277,11 +278,11 @@ test('useradd：一次性密码只回一次、16 位以上、库里只存哈希�
   /* 首登：不带 newPassword → 403 must-change、不签会话；带上 → 改密 + 签会话 */
   const g0 = await id(env, { action: 'su', user: 'guest1', password: otp }, undefined, freshIp());
   assert.equal(g0.status, 403);
-  assert.equal(g0.json.error, 'must-change');
+  assert.equal(g0.json.error, 'account.must_change_password');
   assert.equal(tokenOf(g0), '');
-  const weak = await id(env, { action: 'su', user: 'guest1', password: otp, newPassword: 'short' }, undefined, freshIp());
-  assert.equal(weak.json.error, 'weak');
-  const g1 = await id(env, { action: 'su', user: 'guest1', password: otp, newPassword: 'guest-new-pass' }, undefined, freshIp());
+  const weak = await id(env, { action: 'su', user: 'guest1', password: otp, new_password: 'short' }, undefined, freshIp());
+  assert.equal(weak.json.error, 'account.weak_password');
+  const g1 = await id(env, { action: 'su', user: 'guest1', password: otp, new_password: 'guest-new-pass' }, undefined, freshIp());
   assert.equal(g1.status, 200);
   assert.ok(tokenOf(g1));
   assert.equal(rows(env, 'SELECT must_change FROM account_user_password WHERE uid = 1003')[0].must_change, 0);
@@ -289,7 +290,7 @@ test('useradd：一次性密码只回一次、16 位以上、库里只存哈希�
   /* 一次性密码过期 */
   const r2 = await id(env, { action: 'useradd', name: 'late' }, tok);
   env.D1_ACCOUNT.raw.prepare('UPDATE account_user_password SET expires_at = ? WHERE uid = ?').run(Date.now() - 1, r2.json.user.uid);
-  assert.equal((await id(env, { action: 'su', user: 'late', password: r2.json.password, newPassword: 'late-new-pass' }, undefined, freshIp())).status, 401);
+  assert.equal((await id(env, { action: 'su', user: 'late', password: r2.json.password, new_password: 'late-new-pass' }, undefined, freshIp())).status, 401);
   const audits = rows(env, 'SELECT command FROM account_user_audit').map((x) => x.command);
   assert.ok(audits.includes('useradd guest1 -e 2099-12-01 -G music-use,ai-use'));
 });
@@ -302,17 +303,17 @@ test('usermod：临时用户 -aG wheel / sudoers / manage 组被拒；加组 epo
   for (const g of ['wheel', 'sudoers', 'music-manage', 'curio-manage', 'daymark-manage']) {
     const r = await id(env, { action: 'usermod', op: '-aG', groups: [g], name: 'temp' }, tok);
     assert.equal(r.status, 400, g);
-    assert.equal(r.json.error, 'temporary');
+    assert.equal(r.json.error, 'account.temporary_user');
   }
   assert.equal(rows(env, 'SELECT * FROM account_user_groups WHERE uid = 1002').length, 0);
   assert.equal((await id(env, { action: 'whoami' }, tt)).json.user.name, 'temp', '被拒不动 epoch');
   const ok = await id(env, { action: 'usermod', op: '-aG', groups: ['music-use'], name: 'temp' }, tok);
   assert.equal(ok.json.changed, true);
   assert.equal((await id(env, { action: 'whoami' }, tt)).json.user, null, '组变了 → 会话作废');
-  assert.equal((await id(env, { action: 'usermod', op: '-aG', groups: ['wheel'], name: 'root' }, tok)).json.error, 'protected');
+  assert.equal((await id(env, { action: 'usermod', op: '-aG', groups: ['wheel'], name: 'root' }, tok)).json.error, 'account.protected_user');
   const last = await id(env, { action: 'usermod', op: '-rG', groups: ['wheel'], name: 'styrigx' }, tok);
   assert.equal(last.status, 409);
-  assert.equal(last.json.error, 'last-member');
+  assert.equal(last.json.error, 'account.last_member');
   assert.equal(last.json.group, 'wheel');
   const forced = await id(env, { action: 'usermod', op: '-rG', groups: ['wheel'], name: 'styrigx', force: true }, tok);
   assert.equal(forced.json.warning, 'last-member');
@@ -328,9 +329,9 @@ test('组权限 v1.1 §九：usermod -rG 允许删掉不在 GROUPS 里的旧组�
   for (const g of ['listen', 'ai', 'status', 'curio-write', 'daymark-write']) {
     const r = await id(env, { action: 'usermod', op: '-aG', groups: [g], name: 'alice' }, tok);
     assert.equal(r.status, 400, '-aG ' + g);
-    assert.equal(r.json.error, 'group', '-aG 旧名 = 不认识的组');
+    assert.equal(r.json.error, 'account.bad_group', '-aG 旧名 = 不认识的组');
   }
-  assert.equal((await id(env, { action: 'usermod', op: '-rG', groups: ['Bad_Name'], name: 'styrigx' }, tok)).json.error, 'group', '-rG 也要像个组名');
+  assert.equal((await id(env, { action: 'usermod', op: '-rG', groups: ['Bad_Name'], name: 'styrigx' }, tok)).json.error, 'account.bad_group', '-rG 也要像个组名');
   const add = await id(env, { action: 'usermod', op: '-aG', groups: 'music-use,music-manage,curio-use,curio-manage,daymark-use,daymark-manage,status-use,ai-use', name: 'styrigx' }, tok);
   assert.equal(add.status, 200, '割接第 4 步');
   const st2 = await login(env, 'styrigx');
@@ -352,9 +353,9 @@ test('userdel：拒删 root、styrigx；删别人连同会话、身份栈、密�
   await suRoot(env, tok);
   const r0 = await id(env, { action: 'userdel', name: 'root' }, tok);
   assert.equal(r0.status, 403);
-  assert.deepEqual(r0.json, { ok: false, error: 'protected', target: 'root' });
+  assert.deepEqual(r0.json, { ok: false, error: 'account.protected_user', target: 'root' });
   const r1 = await id(env, { action: 'userdel', name: 'styrigx' }, tok);
-  assert.deepEqual(r1.json, { ok: false, error: 'protected', target: 'webmaster' });
+  assert.deepEqual(r1.json, { ok: false, error: 'account.protected_user', target: 'webmaster' });
   assert.equal((await id(env, { action: 'userdel', name: 'ghost' }, tok)).status, 404);
   const r = await id(env, { action: 'userdel', name: 'alice' }, tok);
   assert.equal(r.status, 200);
@@ -382,7 +383,7 @@ test('passwd <名>：root 发一次性密码，该用户会话全部作废；目
   assert.equal((await id(env, { action: 'whoami' }, at)).json.user, null);
   const rr = await id(env, { action: 'passwd-user', name: 'root' }, tok);
   assert.equal(rr.status, 403);
-  assert.equal(rr.json.error, 'root-creds');
+  assert.equal(rr.json.error, 'account.root_credentials');
 });
 
 /* ---------------- sudo ---------------- */
@@ -401,12 +402,12 @@ test('sudo：sudoers 每次输自己的凭据、借 root 执行一条、不压�
   for (const cmd of [{ action: 'passwd', password: 'new-root-pass' }, { action: 'passkey-add' }, { action: 'passkey-delete', n: 1 }]) {
     const x = await id(env, { action: 'sudo', password: PW.styrigx, command: cmd }, tok, freshIp());
     assert.equal(x.status, 403, cmd.action);
-    assert.equal(x.json.error, 'root-creds', 'sudo passwd root / passkey 一律拒');
+    assert.equal(x.json.error, 'account.root_credentials', 'sudo passwd root / passkey 一律拒');
   }
   const pr = await id(env, { action: 'sudo', password: PW.styrigx, command: { action: 'passwd-user', name: 'root' } }, tok, freshIp());
   assert.equal(pr.status, 403);
-  assert.equal(pr.json.error, 'root-creds', 'sudo passwd root（经 passwd <名>）同样拒');
-  assert.equal((await id(env, { action: 'sudo', password: PW.styrigx, command: { action: 'su' } }, tok, freshIp())).json.error, 'action');
+  assert.equal(pr.json.error, 'account.root_credentials', 'sudo passwd root（经 passwd <名>）同样拒');
+  assert.equal((await id(env, { action: 'sudo', password: PW.styrigx, command: { action: 'su' } }, tok, freshIp())).json.error, 'common.bad_params');
   const at = await login(env, 'alice');
   const na = await id(env, { action: 'sudo', password: PW.alice, command: { action: 'useradd', name: 'eve' } }, at, freshIp());
   assert.equal(na.status, 403);
@@ -428,7 +429,7 @@ test('passwd：改自己的要先输当前密码；自己改 → 当前会话续
   assert.equal(no.status, 401);
   const other = await id(env, { action: 'passwd', user: 'styrigx', current: PW.alice, password: 'alice-new-pass', as: 1001 }, t1, freshIp());
   assert.equal(other.status, 400, '传别人的名字被拒（改别人的是 root 的 passwd <名>）');
-  assert.equal(other.json.error, 'target');
+  assert.equal(other.json.error, 'account.bad_target');
   const ok = await id(env, { action: 'passwd', current: PW.alice, password: 'alice-new-pass', as: 1001 }, t1, freshIp());
   assert.equal(ok.status, 200);
   assert.equal((await id(env, { action: 'whoami' }, t1)).json.user.name, 'alice', '当前会话续命');
@@ -463,11 +464,11 @@ test('救援会话：白名单 whoami / passwd / passkey / groups / exit / lock 
     { action: 'passwd-user', name: 'alice' }, { action: 'who' }, { action: 'su', user: 'alice', password: PW.alice }, { action: 'sudo', password: 'x', command: { action: 'who' } }, { action: 'idle' }]) {
     const r = await id(env, body, rt, freshIp());
     assert.equal(r.status, 403, body.action);
-    assert.equal(r.json.error, 'permission', body.action);
+    assert.equal(r.json.error, 'account.permission_denied', body.action);
   }
   assert.equal(rows(env, "SELECT * FROM account_users WHERE name = 'x1'").length, 0);
   const req = new Request(ORIGIN + '/', { headers: { Cookie: 'sgx-session=' + rt } });
-  for (const [m, p] of [['GET', '/curio/api/export'], ['POST', '/api/account/proxy'], ['POST', '/curio/api/import'], ['DELETE', '/daymark/api/collections'],
+  for (const [m, p] of [['GET', '/curio/api/export'], ['GET', '/proxy/api/sources'], ['POST', '/curio/api/import'], ['DELETE', '/daymark/api/collections'],
     ['GET', '/api/audits'], ['POST', '/api/ai'], ['PUT', '/api/profile'], ['GET', '/api/find'], ['GET', '/api/profile']]) {
     const c = await AD.admitRoute(env, req, m, p);
     assert.equal(c.allowed, false, m + ' ' + p);
@@ -526,13 +527,13 @@ test('P4-3 prefs：一份配置归站长（uid 1000）；alice 只能读、写�
   raw.prepare("INSERT INTO settings_sync (uid, k, v, t, updated_at) VALUES (1001, 'sgx-p2', 'alice-p2', 1, 1)").run();
   const now = Date.now();
   const at = await login(env, 'alice');
-  const p = await call(env, 'POST', '/api/prefs?uid=1001', { cookie: at, headers: EVIL, body: { uid: 1001, changes: { 'sgx-old': { v: 'hacked', t: now } } } });
+  const p = await call(env, 'PUT', '/api/prefs?uid=1001', { cookie: at, headers: EVIL, body: { uid: 1001, changes: { 'sgx-old': { v: 'hacked', t: now } } } });
   assert.equal(p.status, 401, '纵深防御门拒（网关先 403）');
   const ga = await call(env, 'GET', '/api/prefs?uid=1001', { cookie: at, headers: EVIL });
   assert.deepEqual(ga.json.items, { 'sgx-old': { v: 'kept', t: 1 } }, 'alice 读的是站长那份，P2 时自己那份不再读');
   const st = await login(env, 'styrigx');
   await suRoot(env, st);
-  const w = await call(env, 'POST', '/api/prefs', { cookie: st, body: { changes: { 'sgx-root': { v: 'x', t: now } } } });
+  const w = await call(env, 'PUT', '/api/prefs', { cookie: st, body: { changes: { 'sgx-root': { v: 'x', t: now } } } });
   assert.equal(w.status, 200, JSON.stringify(w.json));
   assert.deepEqual(rows(env, 'SELECT uid, k FROM settings_sync ORDER BY uid, k'), [{ uid: 1000, k: 'sgx-old' }, { uid: 1000, k: 'sgx-root' }, { uid: 1001, k: 'sgx-p2' }], 'root 写进站长那份（uid 1000），不是 uid 0');
 });
@@ -568,27 +569,27 @@ test('P4-3 devices：list webmaster（站长直读、全站视图）；revoke / 
   const st = await login(env, 'styrigx');
   const a1 = await login(env, 'alice');
   const a2 = await login(env, 'alice');
-  const dv = (tok, body) => call(env, 'POST', '/api/account/devices', { cookie: tok, body, headers: EVIL });
-  assert.equal((await dv(a1, { action: 'list' })).status, 401, '普通用户看不到设备列表（纵深防御门拒；网关先 403）');
-  const l = await dv(st, { action: 'list' });
+  const list = (tok) => call(env, 'GET', '/api/devices', { cookie: tok, headers: EVIL });
+  const revoke = (tok, n) => call(env, 'POST', '/api/devices/' + n + '/revoke', { cookie: tok, headers: EVIL });
+  assert.equal((await list(a1)).status, 401, '普通用户看不到设备列表（纵深防御门拒；网关先 403）');
+  const l = await list(st);
   assert.equal(l.status, 200, JSON.stringify(l.json));
   assert.equal(l.json.devices.length, 3, '全站会话（各自 su、没带设备标记，每个会话各算一台）');
   assert.deepEqual(l.json.devices.map((d) => d.path), ['styrigx', 'alice', 'alice']);
   assert.deepEqual(Object.keys(l.json.devices[0]).sort(), ['current', 'expiresAt', 'n', 'path', 'since']);
   assert.ok(l.json.devices[0].current);
   assert.ok(l.json.devices.every((d) => !('_id' in d) && !('device' in d)), '会话 id / 设备标记不出接口');
-  const rv = await dv(st, { action: 'revoke', n: 2 });
-  assert.equal(rv.status, 403, '踢出是 root 档：站长直接调被拒');
-  assert.equal(rv.json.need, 'root');
-  const sd = await id(env, { action: 'sudo', password: PW.styrigx, command: { method: 'POST', path: '/api/account/devices', body: { action: 'revoke', n: 2 } } }, st);
+  const rv = await revoke(st, 2);
+  assert.equal(rv.status, 401, '踢出是 root 档：站长直接调被拒（API 契约 A2 起踢出单独一条路由、路由档 root，纵深门拒；网关先 403）');
+  const sd = await id(env, { action: 'sudo', password: PW.styrigx, command: { method: 'POST', path: '/api/devices/2/revoke' } }, st);
   assert.equal(sd.status, 200, JSON.stringify(sd.json));
   assert.equal((await id(env, { action: 'whoami' }, a1)).json.user, null, 'sudo device rm 2 踢掉了 alice 的第一个会话');
   assert.equal((await id(env, { action: 'whoami' }, a2)).json.user.name, 'alice');
-  assert.equal((await id(env, { action: 'sudo', password: PW.styrigx, command: { method: 'POST', path: '/api/account/devices', body: { action: 'revoke', n: 1 } } }, st)).json.error, 'current', '本会话（执行 sudo 的会话）踢不了');
+  assert.equal((await id(env, { action: 'sudo', password: PW.styrigx, command: { method: 'POST', path: '/api/devices/1/revoke' } }, st)).json.error, 'account.current_device', '本会话（执行 sudo 的会话）踢不了');
   assert.ok(rows(env, "SELECT command FROM account_user_audit WHERE command LIKE 'lock device%'").some((r) => r.command === 'lock device 2 via sudo'), '审计命令字沿用 main 的 lock device <n>；记真正执行的人 + via sudo（auditActor，同 profile）');
   const st2 = await login(env, 'styrigx');
   await suRoot(env, st);
-  assert.equal((await dv(st, { action: 'revoke-all' })).status, 200, 'su root 后直接踢');
+  assert.equal((await call(env, 'POST', '/api/devices/revoke', { cookie: st, headers: EVIL })).status, 200, 'su root 后直接踢');
   assert.equal((await id(env, { action: 'whoami' }, st2)).json.user, null, '自己（styrigx）的其他会话被踢');
   assert.equal((await id(env, { action: 'whoami' }, a2)).json.user.name, 'alice', 'rm --all 范围同 main：别人的会话不动（Gray 11-11 22:35）');
   assert.equal((await id(env, { action: 'whoami' }, st)).json.user.name, 'root', '本会话保留');
@@ -610,7 +611,7 @@ test('P4-3 2g 设备标记：su 发 sgx-device（HttpOnly / Secure / SameSite=La
   assert.equal(r2.headers.getSetCookie().find((c) => c.startsWith('sgx-device=')).split(';')[0], 'sgx-device=' + mark, '同一台设备沿用标记');
   await suWith('alice', 'sgx-device=bad.mark'); /* 不合法的标记 → 新发一台 */
   assert.deepEqual(rows(env, 'SELECT device IS NULL AS n FROM account_sessions ORDER BY created_at, rowid').map((r) => r.n), [1, 0, 0, 0], '老会话留空不回填');
-  const l = await call(env, 'POST', '/api/account/devices', { cookie: t1, body: { action: 'list' } });
+  const l = await call(env, 'GET', '/api/devices', { cookie: t1 });
   assert.equal(l.status, 200, JSON.stringify(l.json));
   assert.equal(l.json.devices.length, 3, '4 个会话 = 老会话 1 台 + 同一台设备合并成 1 台 + 新标记 1 台');
   const merged = l.json.devices.find((d) => d.path.indexOf(', ') !== -1);
@@ -627,11 +628,11 @@ test('P4-3 权限收紧：永久普通用户（alice）同样进不了 wheel / s
   for (const g of ['wheel', 'sudoers', 'music-manage', 'curio-manage', 'daymark-manage']) {
     const r = await id(env, { action: 'usermod', op: '-aG', groups: [g], name: 'alice' }, st);
     assert.equal(r.status, 400, g);
-    assert.equal(r.json.error, 'action', g + '：报找不到命令（同未知命令，Gray 11-11 22:36）');
+    assert.equal(r.json.error, 'common.bad_params', g + '：报找不到命令（同未知命令，Gray 11-11 22:36）');
   }
   assert.equal((await id(env, { action: 'usermod', op: '-aG', groups: ['ai-use', 'status-use', 'curio-use', 'daymark-use'], name: 'alice' }, st)).status, 200, 'use 组照常（root 可授给任何人，v1.1 §四）');
   const ua = await id(env, { action: 'useradd', name: 'bob', groups: ['curio-manage'] }, st);
-  assert.equal(ua.json.error, 'action', 'useradd -G manage 组同样拒（没有期限 → 找不到命令）');
+  assert.equal(ua.json.error, 'common.bad_params', 'useradd -G manage 组同样拒（没有期限 → 找不到命令）');
   const at = await login(env, 'alice');
   for (const a of ['passkey-list', 'passkey-add-challenge', 'passkey-delete']) {
     const r = await id(env, { action: a, n: 1 }, at);
@@ -642,24 +643,24 @@ test('P4-3 权限收紧：永久普通用户（alice）同样进不了 wheel / s
   assert.equal(pw.status, 200, '普通用户只能 passwd 改自己的密码');
 });
 
-test('P4-3 审计卡恢复写入（定稿 v5.5 §四、§十）：AccountVerifier.auditList 只给 root 读最近 7 天的 su / sudo（不含登录失败），字段 ts / ipPrefix / ok / uid / command', async () => {
+test('P4-3 审计卡恢复写入（定稿 v5.5 §四、§十）：AccountVerifier.listAudits 只给 root 读最近 7 天的 su / sudo（不含登录失败），字段 ts / ipPrefix / ok / uid / command', async () => {
   const env = await setup();
-  const { checkAuditList } = await import(SRC + 'rpc/account-verifier.js');
+  const { checkListAudits } = await import(SRC + 'rpc/account-verifier.js');
   const st = await login(env, 'styrigx');
   await id(env, { action: 'su', user: 'root', password: 'wrong-pass' }, st, freshIp());
   await id(env, { action: 'sudo', password: PW.styrigx, command: { action: 'who' } }, st);
   await suRoot(env, st);
   await id(env, { action: 'useradd', name: 'carol' }, st); /* 不是 su / sudo：不进审计卡 */
   env.D1_ACCOUNT.raw.prepare("INSERT INTO account_user_audit (id, ts, uid, command, ok, ip_prefix, expires_at) VALUES ('old', ?, 1000, 'su styrigx', 1, 'x', ?)").run(Date.now() - 8 * 86400000, Date.now() + 86400000);
-  const r = await checkAuditList(env, 'sgx-session=' + st);
+  const r = await checkListAudits(env, 'sgx-session=' + st);
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.deepEqual(r.items.map((x) => x.command), ['su root', 'sudo who', 'su styrigx'], '新的在前；只有 su / sudo（不读登录失败行，Gray 11-11 22:35）；8 天前的不给');
   assert.deepEqual(Object.keys(r.items[0]).sort(), ['command', 'ipPrefix', 'ok', 'ts', 'uid']);
   assert.equal(r.items[1].uid, 1000);
   const at = await login(env, 'alice');
-  assert.deepEqual(await checkAuditList(env, 'sgx-session=' + at), { ok: false, error: 'forbidden' });
-  assert.deepEqual(await checkAuditList(env, ''), { ok: false, error: 'session' });
-  assert.deepEqual(await checkAuditList(env, 'sgx-session=' + (await rescueToken(env))), { ok: false, error: 'forbidden' }, '救援会话不算');
+  assert.deepEqual(await checkListAudits(env, 'sgx-session=' + at), { ok: false, error: 'forbidden' });
+  assert.deepEqual(await checkListAudits(env, ''), { ok: false, error: 'session' });
+  assert.deepEqual(await checkListAudits(env, 'sgx-session=' + (await rescueToken(env))), { ok: false, error: 'forbidden' }, '救援会话不算');
 });
 
 test('groups / who：普通用户只看自己（groups <别人> 403）；root 看全部', async () => {
@@ -700,7 +701,7 @@ test('请求要同源；不认识的 action 400；访客调 user 档 401', async
   const env = await setup();
   const r = await serviceFetch(new Request(ORIGIN + '/api/identity', { method: 'POST', body: '{"action":"whoami"}' }), env, {});
   assert.equal(r.status, 403);
-  assert.equal((await id(env, { action: 'recovery-key' })).json.error, 'action');
+  assert.equal((await id(env, { action: 'recovery-key' })).json.error, 'common.bad_params');
   assert.equal((await id(env, { action: 'passwd', current: 'x', password: 'y' })).status, 401);
   assert.equal((await id(env, { action: 'whoami' })).json.user, null);
 });
@@ -736,7 +737,7 @@ test('su / su root / sudo 用通行密钥：challenge 不列钥匙（防枚举�
   assert.deepEqual(ch.json.allowCredentials, [], '不列钥匙');
   /* 拿 styrigx 的钥匙登 alice → 401 auth（同一个错误） */
   const wrong = await id(env, { action: 'su', user: 'alice', cid: ch.json.cid, credential: await fx.assertion(sk.kp, sk.credId, ch.json.challenge, 'h-sty') }, undefined, freshIp());
-  assert.deepEqual(wrong.json, { ok: false, error: 'auth' });
+  assert.deepEqual(wrong.json, { ok: false, error: 'account.bad_credentials' });
   const ch2 = await id(env, { action: 'su-challenge' });
   const noUv = await id(env, { action: 'su', user: 'styrigx', cid: ch2.json.cid, credential: await fx.assertion(sk.kp, sk.credId, ch2.json.challenge, 'h-sty', { uv: false }) }, undefined, freshIp());
   assert.equal(noUv.status, 401, 'UV 必须');
@@ -808,7 +809,7 @@ test('pepper：按 pepper_id 取 pepper；v6 P4 起只有 account（space 删除
   const noA = { ...env, SGX_ACCOUNT_PASSWORD_PEPPER: '' };
   const r = await id(noA, { action: 'su', user: 'styrigx', password: PW.styrigx }, undefined, freshIp());
   assert.equal(r.status, 503);
-  assert.equal(r.json.error, 'config');
+  assert.equal(r.json.error, 'common.unavailable');
   _resetSecretCache();
 });
 
@@ -908,25 +909,27 @@ test('P2c sudo <任意 root 档接口>：sudoers 非站长用户 sudo PUT /api/p
   assert.ok(sty);
 });
 
-test('P2c sudo 的目标：身份接口本身 400 action；v6 P4 删掉的旧接口（/api/account/keys、reset、session、reauth）不在路由表 → 400 action；别的 Worker 的接口 400 not-here；查不到档 400；GET 带 body 400；旧写法（command.action）照旧', async () => {
+test('P2c sudo 的目标：身份接口本身 400 common.bad_params；v6 P4 删掉的旧接口与 A2 拆掉的 /api/account/devices、proxy 不在路由表 → 400 common.bad_params；别的 Worker 的接口 400 account.sudo_unsupported；查不到档 400；GET 带 body 400；旧写法（command.action）照旧', async () => {
   const env = await setup();
   const tok = await login(env, 'styrigx');
   const sudo = (command) => id(env, { action: 'sudo', password: PW.styrigx, command }, tok, freshIp());
   for (const [command, status, error] of [
-    [{ method: 'POST', path: '/api/account/keys', body: { action: 'password-set' } }, 400, 'action'],
-    [{ method: 'POST', path: '/api/account/keys/', body: { action: 'passkey-add' } }, 400, 'action'],
-    [{ method: 'POST', path: '/api/account/reset', body: { action: 'password-set' } }, 400, 'action'],
-    [{ method: 'POST', path: '/api/identity', body: { action: 'passwd' } }, 400, 'action'],
-    [{ method: 'POST', path: '/api/account/session', body: { action: 'password' } }, 400, 'action'],
-    [{ method: 'POST', path: '/api/account/reauth' }, 400, 'action'],
-    [{ method: 'GET', path: '/curio/api/export' }, 400, 'not-here'],
-    [{ method: 'DELETE', path: '/daymark/api/collections' }, 400, 'not-here'],
-    [{ method: 'GET', path: '/api/audits' }, 400, 'not-here'],
-    [{ method: 'GET', path: '/api/nope' }, 400, 'action'],
-    [{ method: 'POST', path: '/api/account/proxy', body: { action: 'nope' } }, 400, 'action'],
-    [{ method: 'PATCH', path: '/api/profile' }, 400, 'action'],
-    [{ method: 'GET', path: '//evil.example/api/profile' }, 400, 'action'],
-    [{ method: 'GET', path: '/api/profile', body: { a: 1 } }, 400, 'body'],
+    [{ method: 'POST', path: '/api/account/keys', body: { action: 'password-set' } }, 400, 'common.bad_params'],
+    [{ method: 'POST', path: '/api/account/keys/', body: { action: 'passkey-add' } }, 400, 'common.bad_params'],
+    [{ method: 'POST', path: '/api/account/reset', body: { action: 'password-set' } }, 400, 'common.bad_params'],
+    [{ method: 'POST', path: '/api/identity', body: { action: 'passwd' } }, 400, 'common.bad_params'],
+    [{ method: 'POST', path: '/api/account/session', body: { action: 'password' } }, 400, 'common.bad_params'],
+    [{ method: 'POST', path: '/api/account/reauth' }, 400, 'common.bad_params'],
+    [{ method: 'GET', path: '/curio/api/export' }, 400, 'account.sudo_unsupported'],
+    [{ method: 'DELETE', path: '/daymark/api/collections' }, 400, 'account.sudo_unsupported'],
+    [{ method: 'GET', path: '/api/audits' }, 400, 'account.sudo_unsupported'],
+    [{ method: 'GET', path: '/api/nope' }, 400, 'common.bad_params'],
+    [{ method: 'POST', path: '/api/account/proxy', body: { action: 'status' } }, 400, 'common.bad_params'],
+    [{ method: 'POST', path: '/api/account/devices', body: { action: 'list' } }, 400, 'common.bad_params'],
+    [{ method: 'DELETE', path: '/proxy/api/sources' }, 400, 'common.bad_params'],
+    [{ method: 'PATCH', path: '/api/profile' }, 400, 'common.bad_params'],
+    [{ method: 'GET', path: '//evil.example/api/profile' }, 400, 'common.bad_params'],
+    [{ method: 'GET', path: '/api/profile', body: { a: 1 } }, 400, 'common.bad_params'],
   ]) {
     const r = await sudo(command);
     assert.equal(r.status, status, JSON.stringify(command) + ' ' + JSON.stringify(r.json));
@@ -935,12 +938,13 @@ test('P2c sudo 的目标：身份接口本身 400 action；v6 P4 删掉的旧接
   assert.equal(rows(env, "SELECT * FROM account_user_audit WHERE command LIKE 'sudo %'").length, 0, '目标不合法：不验凭据、不执行、不记 sudo');
   /* 旧写法照旧：身份命令 */
   assert.equal((await sudo({ action: 'useradd', name: 'zed' })).status, 200);
-  assert.equal((await sudo({ action: 'passwd', password: 'x-new-pass-123' })).json.error, 'root-creds');
-  /* 账号 Worker 内认 v6 的接口都能借：GET /api/profile、POST /api/account/devices list（借来的 root 只看 root 自己的会话，不越权） */
+  assert.equal((await sudo({ action: 'passwd', password: 'x-new-pass-123' })).json.error, 'account.root_credentials');
+  /* 账号 Worker 内认 v6 的接口都能借：GET /api/profile、GET /api/devices、带路径参数的 /proxy/api/sources/:name（借来的 root 只看 root 自己的会话，不越权） */
   const g = await sudo({ method: 'GET', path: '/api/profile' });
   assert.equal(g.status, 200);
-  const d = await sudo({ method: 'POST', path: '/api/account/devices', body: { action: 'list' } });
+  const d = await sudo({ method: 'GET', path: '/api/devices' });
   assert.equal(d.status, 200, JSON.stringify(d.json));
+  assert.ok(Array.isArray(d.json.devices));
 });
 
 test('凭据命令 fail closed：as 和服务端认定的身份对不上 / 没带 → 409 identity，不执行，回真实身份；root 层超时 lapsed=timeout，epoch 变了 lapsed=gone（Gray 2026-11-12：root 层失效后 passkey add 静默落到 styrigx）', async () => {
@@ -949,13 +953,13 @@ test('凭据命令 fail closed：as 和服务端认定的身份对不上 / 没�
   await suRoot(env, tok);
   assert.equal((await id(env, { action: 'passkey-list', as: 0 }, tok)).status, 200, '对得上照常');
   const miss = await id(env, { action: 'passkey-list' }, tok);
-  assert.deepEqual([miss.status, miss.json.error, miss.json.user.name, miss.json.lapsed], [409, 'identity', 'root', ''], '没带 as 也拒');
+  assert.deepEqual([miss.status, miss.json.error, miss.json.user.name, miss.json.lapsed], [409, 'account.identity_mismatch', 'root', ''], '没带 as 也拒');
   /* root 层超时：服务端按 styrigx 认，终端还以为是 root */
   env.D1_ACCOUNT.raw.prepare('UPDATE account_session_stack SET expires_at = 1').run();
   const before = rows(env, 'SELECT COUNT(*) AS n FROM account_user_passkey')[0].n;
   for (const body of [{ action: 'passkey-add-challenge' }, { action: 'passkey-add', cid: 'x', handle: 'h' }, { action: 'passkey-list' }, { action: 'passkey-delete', n: 1 }, { action: 'passwd', current: PW.root, password: 'root-new-pass-3' }]) {
     const r = await id(env, { ...body, as: 0 }, tok, freshIp());
-    assert.deepEqual([r.status, r.json.error, r.json.user.name, r.json.user.uid, r.json.lapsed], [409, 'identity', 'styrigx', 1000, 'timeout'], body.action);
+    assert.deepEqual([r.status, r.json.error, r.json.user.name, r.json.user.uid, r.json.lapsed], [409, 'account.identity_mismatch', 'styrigx', 1000, 'timeout'], body.action);
   }
   assert.equal(rows(env, 'SELECT COUNT(*) AS n FROM account_user_passkey')[0].n, before, '没执行');
   assert.equal((await id(env, { action: 'passkey-list', as: 1000 }, tok)).status, 200, '按真实身份带 as 照常');
@@ -972,9 +976,9 @@ test('P2c sudo 不能动 root 的凭据（栈顶必须是 root）：sudo 下 ide
   const tok = await login(env, 'styrigx');
   for (const command of [{ action: 'passwd', password: 'n-e-w-pass-1' }, { action: 'passkey-add' }]) {
     const r = await id(env, { action: 'sudo', password: PW.styrigx, command }, tok, freshIp());
-    assert.equal(r.json.error, 'root-creds', JSON.stringify(command));
+    assert.equal(r.json.error, 'account.root_credentials', JSON.stringify(command));
   }
-  assert.equal((await id(env, { action: 'sudo', password: PW.styrigx, command: { method: 'POST', path: '/api/account/keys', body: { action: 'password-set', password: 'n-e-w-pass-1' } } }, tok, freshIp())).json.error, 'action');
+  assert.equal((await id(env, { action: 'sudo', password: PW.styrigx, command: { method: 'POST', path: '/api/account/keys', body: { action: 'password-set', password: 'n-e-w-pass-1' } } }, tok, freshIp())).json.error, 'common.bad_params');
   await suRoot(env, tok);
   const p = await id(env, { action: 'passwd', current: PW.root, password: 'root-pass-02x', as: 0 }, tok, freshIp());
   assert.equal(p.status, 200, JSON.stringify(p.json));
@@ -989,7 +993,7 @@ test('R-34 root（su root 或 sudo）passwd styrigx → 403 protected（target w
   await suRoot(env, tok);
   const r = await id(env, { action: 'passwd-user', name: 'styrigx' }, tok);
   assert.equal(r.status, 403);
-  assert.deepEqual([r.json.error, r.json.target], ['protected', 'webmaster']);
+  assert.deepEqual([r.json.error, r.json.target], ['account.protected_user', 'webmaster']);
   assert.equal((await id(env, { action: 'whoami' }, other)).json.user.name, 'styrigx', '站长别的会话没被作废');
   assert.equal((await id(env, { action: 'passwd-user', name: 'alice' }, tok)).status, 200);
   await id(env, { action: 'exit' }, tok);

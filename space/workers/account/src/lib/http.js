@@ -1,13 +1,22 @@
 /**
- * @fileoverview API 公共小工具：JSON 响应、错误响应、客户端 IP、同源校验、no-store、限速分桶。
- * 账号 Worker 自己的一份（网关、分享 Worker 各自一份同名同义的 lib/http.js）。
+ * @fileoverview API 公共小工具：信封（ok / fail）、客户端 IP、同源校验、no-store、限速分桶。
+ * 账号 Worker 自己的一份（SGX-API-001 §4.4：各模块各留一份 lib/http.js，不抽共享库）。
+ *
+ * 信封（SGX-API-001 §4，A2 起本 Worker 的 JSON 响应一律走这里）：
+ *   成功 ok(data, { page, headers, status }) → { ok: true, data, page? }（page 只在 list 接口给）
+ *   失败 fail(code, detail, headers)         → { ok: false, error: { code, detail? } }，状态码按 src/errors.js 查，调用方不传
+ * 429 和 503 必带 Retry-After：detail.retry_after_ms 有就按它（向上取整到秒），否则 RETRY_AFTER_DEFAULT 秒；调用方自己给的头不动。
  */
+import { ERRORS } from '../errors.js';
 
 /** /api/* 默认的缓存头（middleware 兜底加的也是这个） */
 export const NO_STORE = 'private, no-store';
 
+/** 429 / 503 没给 retry_after_ms 时 Retry-After 的秒数 */
+export const RETRY_AFTER_DEFAULT = 60;
+
 /**
- * JSON 响应的唯一写法。Content-Type: application/json；没给 Cache-Control 就是 private, no-store。
+ * JSON 响应的底层写法（ok / fail 都经它）。Content-Type: application/json；没给 Cache-Control 就是 private, no-store。
  * headers 可以是普通对象或 Headers（带 Set-Cookie 时传 Headers，原样保留多条 Set-Cookie）。
  * @param {number} status
  * @param {any} body
@@ -22,15 +31,48 @@ export function json(status, body, headers) {
 }
 
 /**
- * 错误响应：{ ok:false, error:<code>, ...extra }。code 必须登记在 space/workers/janus/src/lib/http.js 的 ERROR_CODES（全仓一份，tests/workers/janus/error-codes.test.mjs 核对）。
- * 状态码按各接口原样（前端和测试依赖），这里不改写。
- * @param {number} status
- * @param {string} code
- * @param {Record<string, any>} [extra]
- * @param {HeadersInit} [headers]
+ * 成功信封：{ ok: true, data, page? }。
+ * @param {any} data 对象或数组
+ * @param {{ page?: { next_cursor: string|null }, headers?: HeadersInit, status?: number }} [opts]
+ * @returns {Response}
  */
-export function apiError(status, code, extra, headers) {
-  return json(status, Object.assign({ ok: false, error: code }, extra || {}), headers);
+export function ok(data, opts) {
+  const o = opts || {};
+  /** @type {{ ok: true, data: any, page?: any }} */
+  const body = { ok: true, data: data === undefined ? null : data };
+  if (o.page) body.page = o.page;
+  return json(o.status || 200, body, o.headers);
+}
+
+/**
+ * 失败信封：{ ok: false, error: { code, detail? } }。code 必须登记在 src/errors.js；没登记的按 common.internal 回并打一行日志（不让错码漏出去）。
+ * detail 只放机器可读的补充（need、field、retry_after_ms…），不放句子。
+ * @param {string} code
+ * @param {Record<string, any>} [detail]
+ * @param {HeadersInit} [headers]
+ * @returns {Response}
+ */
+export function fail(code, detail, headers) {
+  let c = code;
+  if (!Object.prototype.hasOwnProperty.call(ERRORS, c)) {
+    console.error('[sgx-http] unregistered error code: ' + String(code));
+    c = 'common.internal';
+  }
+  const status = ERRORS[c];
+  const h = headers instanceof Headers ? headers : new Headers(headers || undefined);
+  if ((status === 429 || status === 503) && !h.has('Retry-After')) {
+    const ms = detail && Number(detail.retry_after_ms);
+    h.set('Retry-After', String(ms > 0 ? Math.ceil(ms / 1000) : RETRY_AFTER_DEFAULT));
+  }
+  /** @type {{ code: string, detail?: Record<string, any> }} */
+  const error = { code: c };
+  if (detail && Object.keys(detail).length) error.detail = detail;
+  return json(status, { ok: false, error }, h);
+}
+
+/** 本 Worker 的接口路径：/api/… 与 /proxy/api/…（router.js、gate.js、rpc/account-service.js 都按它判） @param {string} pathname */
+export function isApiPath(pathname) {
+  return pathname.startsWith('/api/') || pathname.startsWith('/proxy/api/');
 }
 
 /**
@@ -61,7 +103,7 @@ export function isSameOrigin(request) {
 
 /** 不同源时统一返回的 403 */
 export function originDenied() {
-  return apiError(403, 'origin');
+  return fail('common.origin_denied');
 }
 
 /**

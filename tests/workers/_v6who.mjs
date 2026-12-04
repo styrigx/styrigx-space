@@ -11,8 +11,8 @@
  * - 'lock'      temp（有身份、没有组）
  * - 'garbage'   网关回了看不懂的东西（当没有身份）
  *
- * whoAuth(who, { throws, calls, audits }) → env.JANUS：admit(cookie, method, path, opts) / auditRoot(cookie, command, ip)；
- * calls 记每次 admit 的参数，audits 记 auditRoot。
+ * whoAuth(who, { throws, calls, audits }) → env.JANUS：admit(cookie, method, path, opts) / createAudits(cookie, command, ip)；
+ * calls 记每次 admit 的参数，audits 记 createAudits。
  */
 import { admitFor } from './_v6admit.mjs';
 
@@ -28,7 +28,7 @@ export function whoAuth(who, o = {}) {
       if (who === 'garbage') return { ok: true, junk: 1 };
       return admitFor(name ? 'sgx-session=' + name : '', method, path, opts);
     },
-    async auditRoot(cookie, command, ip) {
+    async createAudits(cookie, command, ip) {
       const ok = name === 'root';
       if (o.audits) o.audits.push({ command, ip, ok });
       return ok;

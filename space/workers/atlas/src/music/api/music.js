@@ -18,7 +18,7 @@
 // 无权限（app.js 守卫）：没有 v6 身份 401 unauthorized、档不够 403 forbidden；写非同源 403 origin。
 import { json, err, methodNotAllowed } from '../../curio/api/_lib.js';
 import { readBody } from '../../curio/api/_write.js';
-import { viaV6, v6Of, auditRootOp } from '../../curio/api/_auth.js';
+import { viaV6, v6Of, createAuditsOp } from '../../curio/api/_auth.js';
 import { visibility } from '../../common/visibility.js';
 import { musicOrigin, listMusic, parseMusicOp, applyMusicOp } from '../../curio/api/_music.js';
 
@@ -48,9 +48,9 @@ export async function onRequestPost(context) {
   for (const key of r.removed) {
     try { if (env.R2_MUSIC) await env.R2_MUSIC.delete(key); } catch (e) { console.error('[curio-music] r2 delete failed'); }
   }
-  if (o.op === 'album.del') await auditRootOp(context, 'rm-bulk curio album ' + o.id);
-  if (o.op === 'artist.merge') await auditRootOp(context, 'merge curio artist ' + o.id + ' ' + o.into);
-  if (o.op === 'artist.del') await auditRootOp(context, 'rm-bulk curio artist ' + o.id);
+  if (o.op === 'album.del') await createAuditsOp(context, 'rm-bulk curio album ' + o.id);
+  if (o.op === 'artist.merge') await createAuditsOp(context, 'merge curio artist ' + o.id + ' ' + o.into);
+  if (o.op === 'artist.del') await createAuditsOp(context, 'rm-bulk curio artist ' + o.id);
   const m = await listMusic(env.D1_MUSIC, true);
   const out = { ok: true, canManage: true, albums: m.albums, artists: m.artists };
   if (r.id) out.id = r.id;

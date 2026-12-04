@@ -320,7 +320,7 @@ test('规则 16：网关源码里出现任一账号鉴权标识都报错，信�
   for (const id of ACCOUNT_AUTH_IDS) {
     const errs = layers.checkFile(REPO, f, `const x = ${id};`);
     assert.equal(errs.length, 1, id + ' → ' + JSON.stringify(errs));
-    assert.equal(errs[0], `${GW}src/rpc/janus-verifier.js:1: 网关源码禁止出现账号鉴权标识 ${id}（规则 16：账号鉴权只在 space/workers/account/，网关只经 ACCOUNT_VERIFIER 的 RPC（admit / sudoAdmit / auditList / auditRoot）拿结论）`);
+    assert.equal(errs[0], `${GW}src/rpc/janus-verifier.js:1: 网关源码禁止出现账号鉴权标识 ${id}（规则 16：账号鉴权只在 space/workers/account/，网关只经 ACCOUNT_VERIFIER 的 RPC（admit / admitSudoTickets / listAudits / createAudits）拿结论）`);
   }
   const cookie = layers.checkFile(REPO, join(REPO, GW + 'src/api/lock-now.js'), "clear('sgx-account-reauth');");
   assert.match(cookie[0], /账号鉴权标识 sgx-account-reauth/);

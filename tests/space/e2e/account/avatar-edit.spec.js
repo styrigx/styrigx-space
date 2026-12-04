@@ -54,7 +54,7 @@ test('选择照片 → 裁剪 → 完成：上传四个尺寸，页面头像换�
   let put = null;
   await page.route('**/api/avatar', async (route) => {
     put = { method: route.request().method(), body: route.request().postDataBuffer() || Buffer.alloc(0) };
-    await route.fulfill({ json: { ok: true, ver: 'abc' } });
+    await route.fulfill({ json: { ok: true, data: { ver: 'abc' } } });
   });
   await signedIn(page);
   const photo = await makePhoto(page);
@@ -82,7 +82,7 @@ test('选择照片 → 裁剪 → 完成：上传四个尺寸，页面头像换�
 
 test('裁剪时点取消，不上传', async ({ page }) => {
   let called = false;
-  await page.route('**/api/avatar', async (route) => { called = true; await route.fulfill({ json: { ok: true, ver: 'x' } }); });
+  await page.route('**/api/avatar', async (route) => { called = true; await route.fulfill({ json: { ok: true, data: { ver: 'x' } } }); });
   await signedIn(page);
   const photo = await makePhoto(page);
   const chooser = await pickPhoto(page);
@@ -96,7 +96,7 @@ test('裁剪时点取消，不上传', async ({ page }) => {
 test('有自定义头像（ETag 不是 "d-32"）：[1] 选择照片… [2] 移除照片；2 → DELETE /api/avatar', async ({ page }) => {
   await page.route('**/avatar/32.webp', (r) => r.fulfill({ status: 200, contentType: 'image/webp', headers: { ETag: '"abc-32"' }, body: Buffer.from('RIFF') }));
   let method = '';
-  await page.route('**/api/avatar', async (route) => { method = route.request().method(); await route.fulfill({ json: { ok: true } }); });
+  await page.route('**/api/avatar', async (route) => { method = route.request().method(); await route.fulfill({ json: { ok: true, data: null } }); });
   await signedIn(page);
   await typeLine(page, 'profile avatar');
   await expect(picks(page)).toHaveText(['[1] 选择照片…', '[2] 移除照片']);

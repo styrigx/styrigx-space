@@ -53,18 +53,23 @@ test('非 sudo 的 device / sub 先清掉 sudo（这一条直接调）；访客�
 test('account/api.js setSudo：这一条命令里的账号接口改走 POST /api/identity sudo（证明 + command），清掉后照旧直接调', async () => {
   const sent = [];
   const old = globalThis.fetch;
-  globalThis.fetch = async (url, init) => { sent.push([url, JSON.parse(init.body)]); return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'Content-Type': 'application/json' } }); };
+  globalThis.fetch = async (url, init) => { sent.push([url, init.method, init.body === undefined ? undefined : JSON.parse(init.body)]); return new Response(JSON.stringify({ ok: true, data: null }), { status: 200, headers: { 'Content-Type': 'application/json' } }); };
   try {
     accountApi.setSudo(() => Promise.resolve({ password: 'pw' }));
     assert.equal(accountApi.sudoOn(), true);
     await accountApi.devices.revoke(3);
     await accountApi.proxy.rm('Foo');
+    await accountApi.proxy.toggle('机场 A', true);
     accountApi.setSudo(null);
     await accountApi.devices.list();
+    await accountApi.proxy.mv('A', 'B');
+    /* API 契约 A2：资源路径；sudo 时 command 带方法与路径（没有 body 的不带），路径参数按一段编码 */
     assert.deepEqual(sent, [
-      ['/api/identity', { action: 'sudo', password: 'pw', command: { method: 'POST', path: '/api/account/devices', body: { action: 'revoke', n: 3 } } }],
-      ['/api/identity', { action: 'sudo', password: 'pw', command: { method: 'POST', path: '/api/account/proxy', body: { action: 'rm', name: 'Foo' } } }],
-      ['/api/account/devices', { action: 'list' }],
+      ['/api/identity', 'POST', { action: 'sudo', password: 'pw', command: { method: 'POST', path: '/api/devices/3/revoke' } }],
+      ['/api/identity', 'POST', { action: 'sudo', password: 'pw', command: { method: 'DELETE', path: '/proxy/api/sources/Foo' } }],
+      ['/api/identity', 'POST', { action: 'sudo', password: 'pw', command: { method: 'PATCH', path: '/proxy/api/sources/' + encodeURIComponent('机场 A'), body: { enabled: true } } }],
+      ['/api/devices', 'GET', undefined],
+      ['/proxy/api/sources/A', 'PATCH', { name: 'B' }],
     ]);
   } finally {
     globalThis.fetch = old;

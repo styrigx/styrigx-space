@@ -44,7 +44,7 @@ test.describe('进站入口（v5 S5：没有锁屏界面，都进终端）', () 
     await freezeTime(page);
     let posted = 0;
     /* 只数 whoami 以外的请求（问身份不算；不替人回车 = 不发 su） */
-    await page.route('**/api/identity', (r) => { if ((r.request().postDataJSON() || {}).action !== 'whoami') posted++; return r.fulfill(json({ ok: true, user: null })); });
+    await page.route('**/api/identity', (r) => { if ((r.request().postDataJSON() || {}).action !== 'whoami') posted++; return r.fulfill(json({ ok: true, data: { user: null } })); });
     await gotoLockTerm(page);
     await expect(page.locator('#sgx-entry, #sgx-entry-cover')).toHaveCount(0);
     await expect(input(page)).toHaveValue('su ');

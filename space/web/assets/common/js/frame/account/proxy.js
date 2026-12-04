@@ -1,7 +1,7 @@
 /**
  * @fileoverview 代理订阅的 sub 指令（v3.1，Gray 2026-11-10 定；v1.13 加 map / fp / update，enable|disable 改回 on|off）：一条 `sub` + 子命令，在终端里原地做完——y/N、遮挡输入、选文件、复制。
  * 终端命令表里的 sub（term/cmds/sub/index.js）把原样的一行交给这里（C.cmdSub）。
- * 后端：POST /api/account/proxy（api.proxy）；鉴权在服务端（root 档；v6 P4 起没有旧会话的 reauth 票）。令牌由服务端封存，sub show 随时重印。
+ * 后端：/proxy/api/*（api.proxy，API 契约 A2 起的资源路径）；鉴权在服务端（root 档；v6 P4 起没有旧会话的 reauth 票）。令牌由服务端封存，sub show 随时重印。
  */
 import { SUB_ARGS, rememberSources } from '../term/cmds/sub/args.js';
 
@@ -82,6 +82,15 @@ function checkMap(a) {
 const okWord = function (w) { const v = String(w || '').trim().toLowerCase(); return !!v && v.length <= WORD_MAX && v !== 'rm' && v !== 'ls'; };
 
 /** @param {any} C */
+/** 登记过的码 → proxy.err.<原因> 文案键里的原因词（API 契约 A2：ProxyAdmin 的业务拒绝是 proxy.rejected + detail.reason） */
+const REASON_OF = Object.freeze({ 'common.busy': 'busy', 'common.unavailable': 'config', 'common.internal': 'internal', 'common.not_found': 'not-found', 'proxy.conflict': 'exists' });
+/** 失败的回答 → 原因词（proxy.err.<原因>） @param {any} j @returns {string} */
+export function reasonOf(j) {
+  const c = j && typeof j.error === 'string' ? j.error : '';
+  if (c === 'proxy.rejected') return typeof j.reason === 'string' ? j.reason : '';
+  return Object.prototype.hasOwnProperty.call(REASON_OF, c) ? REASON_OF[/** @type {keyof typeof REASON_OF} */ (c)] : c;
+}
+
 export function mountProxy(C) {
   const t = C.t;
   const tf = C.tf;
@@ -95,7 +104,7 @@ export function mountProxy(C) {
 
   /** 错误类别 → 文案（没有就交给通用的） @param {any} res */
   function errOut(res) {
-    const code = res && res.j && res.j.error;
+    const code = reasonOf(res && res.j);
     const k = 'proxy.err.' + code;
     if (code && t(k)) { C.err(t(k)); return; }
     C.apiErr(res);
@@ -113,7 +122,7 @@ export function mountProxy(C) {
       if (res.j && res.j.ok) { ok(res.j); C.toCmd(); return; }
       if (authErr(res)) { C.toCmd(); return; }
       if (failed && res.j && failed(res.j)) { C.toCmd(); return; }
-      if (res.j && res.j.kept) C.err(tf('proxy.kept', { e: t('proxy.err.' + res.j.error) || res.j.error }));
+      if (res.j && res.j.kept) C.err(tf('proxy.kept', { e: t('proxy.err.' + reasonOf(res.j)) || reasonOf(res.j) }));
       else errOut(res);
       C.toCmd();
     }, function () { C.netErr(); C.toCmd(); });
@@ -335,8 +344,8 @@ export function mountProxy(C) {
   /** sub map 的业务失败：源词已在另一边 / 没有这个源词 @param {string} w @returns {(j: any) => boolean} */
   const mapFailed = function (w) {
     return function (j) {
-      if (j.error === 'exists') { C.err(j.as === 'drop' ? tf('proxy.mapIsDrop', { w: w }) : tf('proxy.mapIsFlag', { w: w, f: j.flag || '', c: j.as || '' })); return true; }
-      if (j.error === 'not-found') { C.err(tf('proxy.wordNotFound', { w: w })); return true; }
+      if (j.error === 'proxy.conflict') { C.err(j.as === 'drop' ? tf('proxy.mapIsDrop', { w: w }) : tf('proxy.mapIsFlag', { w: w, f: j.flag || '', c: j.as || '' })); return true; }
+      if (j.error === 'common.not_found') { C.err(tf('proxy.wordNotFound', { w: w })); return true; }
       return false;
     };
   };

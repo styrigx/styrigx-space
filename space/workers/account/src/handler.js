@@ -7,7 +7,7 @@
  *
  * 每个响应打 X-SGX-Runtime: account（不含敏感信息）：网关转发时保留，部署后冒烟据此确认路径真的进了本 Worker。
  */
-import { apiError } from './lib/http.js';
+import { fail } from './lib/http.js';
 import { applyMainSiteHeaders } from './lib/security-headers.js';
 
 export const RUNTIME = 'account';
@@ -27,6 +27,6 @@ export function tagRuntime(res) {
 export default {
   /** @param {Request} _request */
   async fetch(_request) {
-    return tagRuntime(apiError(404, 'not-found'));
+    return tagRuntime(fail('common.not_found'));
   },
 };

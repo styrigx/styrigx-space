@@ -323,7 +323,7 @@ function askSudo(){ try { doc.dispatchEvent(new CustomEvent('sgx:sudo')); } catc
 var SUDO_GRANT_KEY = '__sgxSudoGrant', SUDO_HEADER = 'X-Sgx-Sudo';
 function whoIsRoot(){
   return fetch('/api/identity', { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: '{"action":"whoami"}' })
-    .then(function(r){ return r.json(); }).then(function(j){ return !!(j && j.user && j.user.root); }, function(){ return false; });
+    .then(function(r){ return r.json(); }).then(function(j){ return !!(j && j.ok && j.data && j.data.user && j.data.user.root); }, function(){ return false; }); /* A2 起是信封 data.user */
 }
 /** @returns {Promise<string>} 票（root 时空串） */
 function sudoTicket(line, grant){

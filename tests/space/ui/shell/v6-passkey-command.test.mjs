@@ -161,7 +161,7 @@ test('R-34 账号层 passkey rm：y 之后先验证（self.prove）再删，证�
   assert.deepEqual(a.sent, [['v6.passkeyList', 1000], ['v6.passkeyDelete', 1, 1000, { password: 'pw' }]]);
   assert.ok(a.log.some((l) => l[0] === 'note' && l[1] === 'keys.passkey.lastGone'), '删最后一把提示');
 
-  const b = fakeCtx((name) => (name === 'passkeyList' ? KEYS : { s: 401, j: { ok: false, error: 'auth' } }));
+  const b = fakeCtx((name) => (name === 'passkeyList' ? KEYS : { s: 401, j: { ok: false, error: 'account.bad_credentials' } }));
   mountAuthErr(b.C, null);
   mountKeys(b.C);
   const got = [];
@@ -169,13 +169,13 @@ test('R-34 账号层 passkey rm：y 之后先验证（self.prove）再删，证�
   await settle();
   b.pickY();
   await settle();
-  assert.deepEqual(got, [[401, 'auth', 'passkey']]);
+  assert.deepEqual(got, [[401, 'account.bad_credentials', 'passkey']]);
   assert.ok(!b.log.some((l) => l[0] === 'authErr'), '不当成「没登录」');
   assert.ok(!b.log.some((l) => l[0] === 'note' && l[1] === 'keys.passkey.lastGone'));
 });
 
 test('账号层 passkey：服务端 401 → 「没有登录 · 先 su <用户>」并让身份重问；不走旧 authErr', async () => {
-  const a = fakeCtx({ s: 401, j: { ok: false, error: 'unauthorized' } });
+  const a = fakeCtx({ s: 401, j: { ok: false, error: 'common.unauthorized' } });
   const refreshed = [];
   mountAuthErr(a.C, { refresh: () => refreshed.push(1) });
   mountKeys(a.C);
@@ -222,7 +222,7 @@ test('authErr：409 identity（提示符上的身份和服务端认定的对不�
     let cur = { uid: 0, name: 'root' };
     mountAuthErr(a.C, { v6: () => cur, setV6: (u) => { seen.push(u); cur = u; }, refresh: () => seen.push('refresh') });
     const styrigx = { uid: 1000, name: 'styrigx' };
-    assert.equal(a.C.authErr({ s: 409, j: { ok: false, error: 'identity', user: styrigx, lapsed } }), true);
+    assert.equal(a.C.authErr({ s: 409, j: { ok: false, error: 'account.identity_mismatch', user: styrigx, lapsed } }), true);
     assert.deepEqual(seen, [styrigx], '切到服务端回的身份，不再另问');
     assert.deepEqual(a.log, [['err', key + '|root|styrigx', 'su root']]);
   }

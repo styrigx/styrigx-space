@@ -25,7 +25,7 @@ var SUDO_GRANT_KEY = '__sgxSudoGrant';
  */
 function whoIsRoot(f){
   return f('/api/identity', { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: '{"action":"whoami"}' })
-    .then(function(r){ return r.json(); }).then(function(j){ return !!(j && j.user && j.user.root); }, function(){ return false; });
+    .then(function(r){ return r.json(); }).then(function(j){ return !!(j && j.ok && j.data && j.data.user && j.data.user.root); }, function(){ return false; }); /* A2 起是信封 data.user */
 }
 /**
  * 领一次性票：root → 空串；否则登记待办、预填终端 sudo 行，等终端交回票（没回车就一直等，下次点会顶掉这笔待办）

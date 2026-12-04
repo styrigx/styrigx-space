@@ -35,11 +35,11 @@ test('守卫：hasV6Marker 只认 sgx-id=1；v6SignedIn 按 whoami（有身份 t
   document.cookie = 'sgx-id=0';
   assert.equal(G.hasV6Marker(), false);
   const sent = [];
-  let reply = { ok: true, user: { name: 'styrigx' } };
+  let reply = { ok: true, data: { user: { name: 'styrigx' } } }; /* A2 起信封 */
   globalThis.fetch = (u, init) => { sent.push([u, init.method, init.body]); return Promise.resolve({ ok: true, json: () => Promise.resolve(reply) }); };
   assert.equal(await G.v6SignedIn(), true);
   assert.deepEqual(sent[0], ['/api/identity', 'POST', JSON.stringify({ action: 'whoami' })]);
-  reply = { ok: true, user: null };
+  reply = { ok: true, data: { user: null } };
   assert.equal(await G.v6SignedIn(), false);
   globalThis.fetch = () => Promise.reject(new Error('offline'));
   assert.equal(await G.v6SignedIn(), null, '网络错不当没有（不重载）');

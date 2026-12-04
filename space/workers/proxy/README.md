@@ -1,6 +1,6 @@
 # space/workers/proxy/：规则集反代与代理订阅 Worker styrigx-proxy
 
-> 范围：本 Worker 现在的职责、入口、路由、绑定、钥匙、数据与部署；代理订阅的终端命令在账号 Worker（`/api/account/proxy`），骨架见 `../README.md`。
+> 范围：本 Worker 现在的职责、入口、路由、绑定、钥匙、数据与部署；代理订阅的终端命令在账号 Worker（`/proxy/api/*`，账号 Worker 做门卫后调 `ProxyAdmin`），骨架见 `../README.md`。
 > 依据：`wrangler.toml`；`src/index.js`、`src/router.js`、`src/sources/index.js`、`src/sub/*.js`、`src/rpc/*.js`；deploy.yml 的 deploy-proxy-worker。
 > 对账：2026-12-01（#545）
 

@@ -60,14 +60,16 @@ test('writeClientContext：先剥再写；只写客户端上下文头（v6 P4 �
   assert.deepEqual(w(null), {});
 });
 
-test('转发表：六条（2026-11-07 加个人资料 /api/profile；v6 P2 加身份命令 /api/identity；v6 P4 删数字健康 /api/wellbeing）都转给 ACCOUNT；/api/* 只认路径本身或子路径（/api/prefsX 不转）；页面不转', () => {
-  assert.deepEqual(FORWARDING.map((r) => r.path), ['/api/account', '/api/prefs', '/api/avatar', '/api/profile', '/api/identity', '/avatar/']);
+test('转发表：七条（2026-11-07 加个人资料 /api/profile；v6 P2 加身份命令 /api/identity；v6 P4 删数字健康 /api/wellbeing；API 契约 A2 /api/account 换成 /api/devices 与 /proxy/api/）都转给 ACCOUNT；/api/* 只认路径本身或子路径（/api/prefsX 不转）；页面不转', () => {
+  assert.deepEqual(FORWARDING.map((r) => r.path), ['/api/devices', '/proxy/api/', '/api/prefs', '/api/avatar', '/api/profile', '/api/identity', '/avatar/']);
   for (const r of FORWARDING) assert.deepEqual(Object.keys(r).sort(), ['binding', 'path'], '转发表只管转给谁；要不要进站只看 gate.js 访问表');
   assert.equal(matchForwarding('/account/profile/'), null, '个人资料页面不转发');
   for (const r of FORWARDING) assert.equal(r.binding, 'ACCOUNT');
   assert.equal(matchForwarding('/api/prefs/x').path, '/api/prefs');
   assert.equal(matchForwarding('/avatar/96.webp').path, '/avatar/');
-  for (const p of ['/api/prefsX', '/api/accounts', '/account/', '/api/lock-entry', '/avatar']) assert.equal(matchForwarding(p), null, p);
+  for (const p of ['/api/prefsX', '/api/accounts', '/account/', '/api/lock-entry', '/avatar', '/api/account', '/api/account/devices', '/api/account/proxy', '/proxy/api', '/proxy/', '/api/devicesX']) assert.equal(matchForwarding(p), null, p);
+  assert.equal(matchForwarding('/api/devices/3/revoke').path, '/api/devices');
+  assert.equal(matchForwarding('/proxy/api/sources/jc').path, '/proxy/api/');
 });
 
 /* ---------- 经 worker.fetch 的转发 ---------- */
@@ -89,7 +91,7 @@ const FORGED = { 'X-Styrigx-Space-Level': 'password', 'X-Styrigx-Space-Session':
 
 test('伪造身份头、没有 v6 会话：/api/prefs、/api/account、PUT /api/profile、/api/wellbeing（v6 P4 删除）→ 网关 401，账号 Worker 一次都没被调；GET /api/profile 公开，转发时伪造的身份头剥掉', async () => {
   const acct = fakeAccount();
-  for (const [p, method] of [['/api/prefs', 'GET'], ['/api/account', 'GET'], ['/api/account/devices', 'POST'], ['/api/profile', 'PUT'], ['/api/wellbeing', 'POST'], ['/api/wellbeing', 'GET']]) {
+  for (const [p, method] of [['/api/prefs', 'GET'], ['/api/account', 'GET'], ['/api/account/devices', 'POST'], ['/api/devices', 'GET'], ['/proxy/api/sources', 'GET'], ['/proxy/api/nope', 'POST'], ['/api/profile', 'PUT'], ['/api/wellbeing', 'POST'], ['/api/wellbeing', 'GET']]) {
     const res = await worker.fetch(new Request('https://styrigx.com' + p, { method, headers: FORGED }), env({ ACCOUNT: acct }), CTX);
     assert.equal(res.status, 401, method + ' ' + p);
   }
@@ -103,10 +105,10 @@ test('伪造身份头、没有 v6 会话：/api/prefs、/api/account、PUT /api/
 test('v6 会话：转发原样带 URL / 方法 / 正文 / Cookie / Origin；外来身份头剥掉，不写进站身份头；客户端上下文取自 CF-Connecting-IP / cf', async () => {
   const acct = fakeAccount();
   const ck = 'sgx-session=styrigx';
-  const req = new Request('https://styrigx.com/api/account/devices?x=1', {
-    method: 'POST',
+  const req = new Request('https://styrigx.com/api/prefs?x=1', {
+    method: 'PUT',
     headers: { ...FORGED, 'X-Styrigx-Space-By': 'link', Cookie: ck, Origin: 'https://styrigx.com', 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.9' },
-    body: '{"action":"device-list"}',
+    body: '{"changes":{}}',
   });
   Object.defineProperty(req, 'cf', { value: { country: 'JP', city: 'Osaka' } });
   const res = await worker.fetch(req, env({ ACCOUNT: acct }), CTX);
@@ -114,9 +116,9 @@ test('v6 会话：转发原样带 URL / 方法 / 正文 / Cookie / Origin；外�
   assert.equal(res.headers.get('X-SGX-Runtime'), 'account', '账号写的运行时标记保留（部署冒烟认它）');
   assert.equal(acct.seen.length, 1);
   const f = acct.seen[0];
-  assert.equal(f.url, 'https://styrigx.com/api/account/devices?x=1');
-  assert.equal(f.method, 'POST');
-  assert.equal(f.body, '{"action":"device-list"}');
+  assert.equal(f.url, 'https://styrigx.com/api/prefs?x=1');
+  assert.equal(f.method, 'PUT');
+  assert.equal(f.body, '{"changes":{}}');
   assert.equal(f.headers.cookie, ck);
   assert.equal(f.headers.origin, 'https://styrigx.com', '同源在转发后仍成立');
   assert.deepEqual(Object.keys(f.headers).filter((k) => k.startsWith('x-styrigx-space-')), [], 'v6 P4：身份由账号 Worker 按 sgx-session 自己验，网关不写进站身份头');

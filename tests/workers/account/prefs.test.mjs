@@ -13,6 +13,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeKV, forbiddenKV } from '../_harness.mjs';
 import { makeAccountD1, splitD1 } from './_d1.mjs';
+import { unwrap } from '../../../space/web/assets/common/js/auth/post-json.js';
 
 const PREFS = '../../../space/workers/account/src/http/prefs.js';
 
@@ -40,12 +41,12 @@ function envFor(kv, overrides = {}) {
 
 async function prefsCall(kv, method, body, cookie, origin, envOverrides) {
   const mod = await import(PREFS);
-  const m = { onRequestGet: wrap(mod.onRequestGet), onRequestPost: wrap(mod.onRequestPost) };
+  const m = { onRequestGet: wrap(mod.onRequestGet), onRequestPut: wrap(mod.onRequestPut) };
   const headers = cookie ? { Cookie: cookie } : {};
   const env = envFor(kv, envOverrides);
   if (method === 'GET') return await m.onRequestGet({ request: new Request('https://styrigx.com/api/prefs', { headers }), env });
-  const req = new Request('https://styrigx.com/api/prefs', { method: 'POST', headers: { ...headers, 'Content-Type': 'application/json', Origin: origin || 'https://styrigx.com' }, body: JSON.stringify(body) });
-  return await m.onRequestPost({ request: req, env });
+  const req = new Request('https://styrigx.com/api/prefs', { method: 'PUT', headers: { ...headers, 'Content-Type': 'application/json', Origin: origin || 'https://styrigx.com' }, body: JSON.stringify(body) });
+  return await m.onRequestPut({ request: req, env });
 }
 const adminCo = async () => V6_COOKIE;
 
@@ -54,23 +55,23 @@ test('v6 会话 + 路由档 user：没有 v6 会话 401 session（只带旧进�
   for (const ck of ['', 'sgx-space-session=a.b.c', 'sgx-account-session=a.b.c', 'sgx-space-session=a.b.c; sgx-account-session=d.e.f', 'sgx-session=' + 'x'.repeat(43)]) {
     const r = await prefsCall(kv, 'GET', null, ck);
     assert.equal(r.status, 401, ck || '(无)');
-    assert.equal((await r.json()).error, 'session');
+    assert.equal(unwrap(await r.json()).error, 'common.unauthorized');
   }
   const ok = await prefsCall(kv, 'GET', null, V6_COOKIE);
   assert.equal(ok.status, 200);
-  assert.deepEqual((await ok.json()).items, {});
+  assert.deepEqual(unwrap(await ok.json()).items, {});
   assert.equal((await prefsCall(kv, 'GET', null, V6_COOKIE_ALICE)).status, 200, 'user 档：任一已登录身份');
   /* POST 同一道门 */
-  const pNo = await prefsCall(kv, 'POST', { changes: { 'sgx-theme': { v: 'dark', t: Date.now() - 1000 } } }, 'sgx-account-session=a.b.c');
+  const pNo = await prefsCall(kv, 'PUT', { changes: { 'sgx-theme': { v: 'dark', t: Date.now() - 1000 } } }, 'sgx-account-session=a.b.c');
   assert.equal(pNo.status, 401);
-  assert.equal((await pNo.json()).error, 'session');
+  assert.equal(unwrap(await pNo.json()).error, 'common.unauthorized');
 });
 
-test('POST 合并：逐项新的赢；旧的不覆盖；非 sgx- key / 未来时间 / 超长值丢掉', async () => {
+test('PUT 合并：逐项新的赢；旧的不覆盖；非 sgx- key / 未来时间 / 超长值丢掉', async () => {
   const kv = makeKV();
   const co = V6_COOKIE;
   const now = Date.now();
-  let r = await prefsCall(kv, 'POST', { changes: {
+  let r = await prefsCall(kv, 'PUT', { changes: {
     'sgx-theme-mode': { v: 'dark', t: now - 1000 },
     'sgx-palette': { v: 'mint', t: now - 1000 },
     'evil': { v: 'x', t: now },
@@ -79,20 +80,20 @@ test('POST 合并：逐项新的赢；旧的不覆盖；非 sgx- key / 未来时
     'sgx-num': { v: 5, t: now },
   } }, co);
   assert.equal(r.status, 200);
-  let j = await r.json();
+  let j = unwrap(await r.json());
   assert.deepEqual(Object.keys(j.items).sort(), ['sgx-palette', 'sgx-theme-mode']);
-  r = await prefsCall(kv, 'POST', { changes: { 'sgx-theme-mode': { v: 'light', t: now - 5000 }, 'sgx-palette': { v: null, t: now } } }, co);
-  j = await r.json();
+  r = await prefsCall(kv, 'PUT', { changes: { 'sgx-theme-mode': { v: 'light', t: now - 5000 }, 'sgx-palette': { v: null, t: now } } }, co);
+  j = unwrap(await r.json());
   assert.equal(j.items['sgx-theme-mode'].v, 'dark', '旧的不覆盖');
   assert.equal(j.items['sgx-palette'].v, null, '恢复默认也同步');
-  const g = await (await prefsCall(kv, 'GET', null, co)).json();
+  const g = unwrap(await (await prefsCall(kv, 'GET', null, co)).json());
   assert.deepEqual(g.items, j.items);
 });
 
-test('POST 跨源 → 拒绝', async () => {
+test('PUT 跨源 → 拒绝', async () => {
   const kv = makeKV();
   const co = V6_COOKIE;
-  const r = await prefsCall(kv, 'POST', { changes: {} }, co, 'https://evil.example');
+  const r = await prefsCall(kv, 'PUT', { changes: {} }, co, 'https://evil.example');
   assert.equal(r.status, 403);
 });
 
@@ -110,16 +111,16 @@ test('存在 D1 settings_sync：一项一行；updatedAt = 最后一次真正写
   const kv = makeKV();
   const co = await adminCo();
   const now = Date.now();
-  let j = await (await prefsCall(kv, 'POST', { changes: { 'sgx-theme-mode': { v: 'dark', t: now - 1000 }, 'sgx-palette': { v: null, t: now - 1000 } } }, co)).json();
+  let j = unwrap(await (await prefsCall(kv, 'PUT', { changes: { 'sgx-theme-mode': { v: 'dark', t: now - 1000 }, 'sgx-palette': { v: null, t: now - 1000 } } }, co)).json());
   const rows = accountD1For(kv).rows('settings_sync');
   assert.deepEqual(rows.map((r) => [r.k, r.v, r.t]), [['sgx-palette', null, now - 1000], ['sgx-theme-mode', 'dark', now - 1000]]);
   assert.ok(j.updatedAt >= now && j.updatedAt === rows[0].updated_at);
   const first = j.updatedAt;
   await new Promise((r) => setTimeout(r, 5));
-  j = await (await prefsCall(kv, 'POST', { changes: { 'sgx-theme-mode': { v: 'light', t: now - 2000 } } }, co)).json();
+  j = unwrap(await (await prefsCall(kv, 'PUT', { changes: { 'sgx-theme-mode': { v: 'light', t: now - 2000 } } }, co)).json());
   assert.equal(j.updatedAt, first, '旧值被拒 → 没写入 → updatedAt 不变');
   assert.equal(j.items['sgx-theme-mode'].v, 'dark');
-  const g = await (await prefsCall(kv, 'GET', null, co)).json();
+  const g = unwrap(await (await prefsCall(kv, 'GET', null, co)).json());
   assert.deepEqual(g, { ok: true, items: j.items, updatedAt: first });
 });
 
@@ -143,9 +144,9 @@ test('并发写：两台设备同时 POST，不论谁先落地，每一项都是
     const newer = { changes: { 'sgx-theme-mode': { v: 'dark', t: now - 100 }, 'sgx-a': { v: 'A', t: now - 100 } } };
     const stale = { changes: { 'sgx-theme-mode': { v: 'light', t: now - 5000 }, 'sgx-b': { v: 'B', t: now - 5000 } } };
     const bodies = order ? [stale, newer] : [newer, stale];
-    const rs = await Promise.all(bodies.map((b) => prefsCall(kv, 'POST', b, co)));
+    const rs = await Promise.all(bodies.map((b) => prefsCall(kv, 'PUT', b, co)));
     for (const r of rs) assert.equal(r.status, 200);
-    const g = await (await prefsCall(kv, 'GET', null, co)).json();
+    const g = unwrap(await (await prefsCall(kv, 'GET', null, co)).json());
     assert.deepEqual(g.items, {
       'sgx-a': { v: 'A', t: now - 100 },
       'sgx-b': { v: 'B', t: now - 5000 },
@@ -155,8 +156,8 @@ test('并发写：两台设备同时 POST，不论谁先落地，每一项都是
   /* 很多个请求同时写同一项：最后留下 t 最大的 */
   const kv = makeKV();
   const ts = [7, 3, 9, 1, 5, 8, 2].map((d) => now - d * 1000);
-  await Promise.all(ts.map((t) => prefsCall(kv, 'POST', { changes: { 'sgx-x': { v: String(t), t } } }, co)));
-  const g = await (await prefsCall(kv, 'GET', null, co)).json();
+  await Promise.all(ts.map((t) => prefsCall(kv, 'PUT', { changes: { 'sgx-x': { v: String(t), t } } }, co)));
+  const g = unwrap(await (await prefsCall(kv, 'GET', null, co)).json());
   assert.deepEqual(g.items['sgx-x'], { v: String(Math.max(...ts)), t: Math.max(...ts) });
 });
 
@@ -165,15 +166,15 @@ test('总项数上限 160：超过整单 413、什么都不写；已有的项照
   const co = await adminCo();
   const now = Date.now() - 10000;
   const batch = (from, n, t) => Object.fromEntries(Array.from({ length: n }, (_, i) => ['sgx-k' + (from + i), { v: 'x', t }]));
-  assert.equal((await prefsCall(kv, 'POST', { changes: batch(0, 80, now) }, co)).status, 200);
-  assert.equal((await prefsCall(kv, 'POST', { changes: batch(80, 80, now) }, co)).status, 200);
-  const r = await prefsCall(kv, 'POST', { changes: { ...batch(0, 1, now + 1), 'sgx-extra': { v: 'x', t: now } } }, co);
+  assert.equal((await prefsCall(kv, 'PUT', { changes: batch(0, 80, now) }, co)).status, 200);
+  assert.equal((await prefsCall(kv, 'PUT', { changes: batch(80, 80, now) }, co)).status, 200);
+  const r = await prefsCall(kv, 'PUT', { changes: { ...batch(0, 1, now + 1), 'sgx-extra': { v: 'x', t: now } } }, co);
   assert.equal(r.status, 413);
   assert.equal(accountD1For(kv).rows('settings_sync').length, 160);
   assert.equal(accountD1For(kv).rows('settings_sync').find((x) => x.k === 'sgx-k0').t, now, '整单拒，已有的那项也没改');
-  const ok = await prefsCall(kv, 'POST', { changes: batch(0, 1, now + 1) }, co);
+  const ok = await prefsCall(kv, 'PUT', { changes: batch(0, 1, now + 1) }, co);
   assert.equal(ok.status, 200);
-  assert.equal((await ok.json()).items['sgx-k0'].t, now + 1);
+  assert.equal(unwrap(await ok.json()).items['sgx-k0'].t, now + 1);
   /* SQL 条件兜底：绕过预检直接插第 161 项也插不进 */
   const { UPSERT_SQL, MAX_TOTAL } = await import(PREFS);
   const res = await accountD1For(kv).prepare(UPSERT_SQL).bind('sgx-race', 'x', now, now, MAX_TOTAL, 1000).run();
@@ -186,18 +187,18 @@ test('不碰 KV：KV_SETTINGS_SYNC / KV_PROFILE 换成一碰就抛错的替身�
   const touched = [];
   const over = { KV_SETTINGS_SYNC: forbiddenKV('KV_SETTINGS_SYNC', touched), KV_PROFILE: forbiddenKV('KV_PROFILE', touched) };
   const now = Date.now();
-  let r = await prefsCall(kv, 'POST', { changes: { 'sgx-theme-mode': { v: 'dark', t: now } } }, co, undefined, over);
+  let r = await prefsCall(kv, 'PUT', { changes: { 'sgx-theme-mode': { v: 'dark', t: now } } }, co, undefined, over);
   assert.equal(r.status, 200);
   r = await prefsCall(kv, 'GET', null, co, undefined, over);
   assert.equal(r.status, 200);
-  assert.equal((await r.json()).items['sgx-theme-mode'].v, 'dark');
+  assert.equal(unwrap(await r.json()).items['sgx-theme-mode'].v, 'dark');
   assert.deepEqual(touched, []);
-  /* 也没有 KV 回落：prefs.js 没有 D1_ACCOUNT 就 500 config，从不读 KV（缺绑定时 session 先验不过，这里直接测处理函数的取库） */
+  /* 也没有 KV 回落：prefs.js 没有 D1_ACCOUNT 就 500 common.internal，从不读 KV（缺绑定时 session 先验不过，这里直接测处理函数的取库） */
   const { onRequestGet } = await import(PREFS);
   const ok = { hasV6: true, v6: async () => ({ allowed: true, uid: 1000 }), dataUid: async () => 1000 };
   r = await onRequestGet({ request: new Request('https://styrigx.com/api/prefs'), env: { KV_SETTINGS_SYNC: forbiddenKV('KV_SETTINGS_SYNC', touched) }, auth: ok });
   assert.equal(r.status, 500);
-  assert.equal((await r.json()).error, 'config');
+  assert.equal(unwrap(await r.json()).error, 'common.internal');
   assert.deepEqual(touched, []);
 });
 
@@ -207,7 +208,7 @@ test('D1 出错 → 503，不回落', async () => {
   const broken = { prepare() { return { bind() { return this; }, async all() { throw new Error('D1_ERROR: network'); }, async run() { throw new Error('should not create'); } }; }, async batch() { throw new Error('D1_ERROR'); } };
   const r = await prefsCall(kv, 'GET', null, co, undefined, { D1_ACCOUNT: splitD1(accountD1For(kv), broken, /settings_sync/) });
   assert.equal(r.status, 503);
-  const p = await prefsCall(kv, 'POST', { changes: { 'sgx-a': { v: '1', t: Date.now() } } }, co, undefined, { D1_ACCOUNT: splitD1(accountD1For(kv), broken, /settings_sync/) });
+  const p = await prefsCall(kv, 'PUT', { changes: { 'sgx-a': { v: '1', t: Date.now() } } }, co, undefined, { D1_ACCOUNT: splitD1(accountD1For(kv), broken, /settings_sync/) });
   assert.equal(p.status, 503);
 });
 

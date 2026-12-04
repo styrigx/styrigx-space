@@ -3,7 +3,7 @@
  * v6 P4（定稿 v5.2 §十三 P4）起只有 v6 身份：openTerm 打开全站终端（顶栏 >_）；身份 = POST /api/identity whoami 替身（默认 root via styrigx），
  * v6 登录标记 cookie sgx-id=1 首帧就有（终端一挂就问 whoami）。旧的 /api/lock-session-check、GET /api/account、sgx-account-signed-in 都删了。
  *
- * 测试构建是静态服务器（没有网关）：/api/identity、/api/account/<入口> 等接口全用 page.route 替身；锁屏禁用（SGX_TEST_NO_LOCK）。
+ * 测试构建是静态服务器（没有网关）：/api/identity、/api/devices、/proxy/api/* 等接口全用 page.route 替身；锁屏禁用（SGX_TEST_NO_LOCK）。
  */
 const { expect } = require('@playwright/test');
 const { blockExternalRequests } = require('./helpers');
@@ -22,13 +22,89 @@ const V6_USER = (name = 'root') => {
 };
 
 /**
+ * 旧错误码 → API 契约 A2 登记的码（同 space/workers/account/src/errors.js；替身按旧码写，回给页面前换成新码）。
+ * 代理订阅管理（ProxyAdmin）没列的业务拒绝一律 proxy.rejected + detail.reason（同 space/workers/account/src/http/proxy.js）。
+ */
+const ACCOUNT_CODES = {
+  method: 'common.method_not_allowed', body: 'common.bad_json', params: 'common.bad_params', action: 'common.bad_params', origin: 'common.origin_denied',
+  session: 'common.unauthorized', unauthorized: 'common.unauthorized', forbidden: 'common.forbidden', challenge: 'account.challenge_expired',
+  auth: 'account.bad_credentials', verify: 'account.passkey_unverified', cooldown: 'common.rate_limited', name: 'account.bad_name',
+  current: 'account.current_device', 'not-found': 'common.not_found', target: 'account.bad_target', permission: 'account.permission_denied',
+  'exit-first': 'account.exit_first', 'already-root': 'account.already_root', identity: 'account.identity_mismatch', 'must-change': 'account.must_change_password',
+  weak: 'account.weak_password', 'root-creds': 'account.root_credentials', expiry: 'account.bad_expiry', temporary: 'account.temporary_user',
+  group: 'account.bad_group', protected: 'account.protected_user', 'last-member': 'account.last_member', server: 'common.internal', internal: 'common.internal',
+  upstream: 'common.upstream', config: 'common.unavailable', busy: 'common.busy', exists: 'account.user_exists',
+};
+const PROXY_CODES = { busy: 'common.busy', config: 'common.unavailable', internal: 'common.internal', 'not-found': 'common.not_found', exists: 'proxy.conflict' };
+
+/**
+ * 替身的旧形状回答 → 信封（SGX-API-001 §4）。已经是信封的原样回。
+ * @param {any} j @param {'account'|'proxy'} domain
+ */
+function envelope(j, domain) {
+  if (!j || typeof j !== 'object' || typeof j.ok !== 'boolean') return j;
+  if (j.ok === true) {
+    if (Object.prototype.hasOwnProperty.call(j, 'data')) return j;
+    const { ok, ...data } = j;
+    return { ok: true, data };
+  }
+  if (j.error && typeof j.error === 'object') return j;
+  const { ok, error, ...detail } = j;
+  let code = String(error || '');
+  if (!code.includes('.')) {
+    if (domain === 'proxy') {
+      if (PROXY_CODES[code]) code = PROXY_CODES[code];
+      else { detail.reason = code; code = 'proxy.rejected'; }
+    } else code = ACCOUNT_CODES[code] || 'common.bad_params';
+  }
+  const e = { code };
+  if (Object.keys(detail).length) e.detail = detail;
+  return { ok: false, error: e };
+}
+
+/**
+ * API 契约 A2 的资源路径 → 替身的键与旧形状的请求体（spec 里的 handlers / calls 照旧按 '<入口>/<action>' 写）。
+ * @param {string} method @param {string} path @param {any} body
+ * @returns {{key: string, body: any}|null}
+ */
+function legacyOf(method, path, body) {
+  const b = body || {};
+  const seg = (s) => { try { return decodeURIComponent(s); } catch (e) { return s; } };
+  let m;
+  if (method === 'GET' && path === '/api/devices') return { key: 'devices/list', body: {} };
+  if (method === 'POST' && path === '/api/devices/revoke') return { key: 'devices/revoke-all', body: {} };
+  if (method === 'POST' && (m = /^\/api\/devices\/([^/]+)\/revoke$/.exec(path))) return { key: 'devices/revoke', body: { n: Number(m[1]) } };
+  if (path === '/proxy/api/sources') return method === 'GET' ? { key: 'proxy/status', body: {} } : { key: 'proxy/add', body: { name: b.name, url: b.url } };
+  if ((m = /^\/proxy\/api\/sources\/([^/]+)$/.exec(path))) {
+    const name = seg(m[1]);
+    if (method === 'DELETE') return { key: 'proxy/rm', body: { name } };
+    if (b.name !== undefined) return { key: 'proxy/mv', body: { from: name, to: b.name } };
+    return { key: b.enabled ? 'proxy/on' : 'proxy/off', body: { name } };
+  }
+  if ((m = /^\/proxy\/api\/sources\/([^/]+)\/(upload|refresh|nodes)$/.exec(path))) {
+    const name = seg(m[1]);
+    if (m[2] === 'upload') return { key: 'proxy/upload', body: { name, text: b.text } };
+    if (m[2] === 'refresh') return { key: 'proxy/update', body: { name } };
+    return { key: 'proxy/map_ls', body: { name } };
+  }
+  if (path === '/proxy/api/mappings') return method === 'GET' ? { key: 'proxy/map', body: {} } : { key: 'proxy/map_set', body: b };
+  if ((m = /^\/proxy\/api\/mappings\/([^/]+)$/.exec(path))) return { key: 'proxy/map_rm', body: { word: seg(m[1]) } };
+  if (path === '/proxy/api/subscriptions') return { key: 'proxy/show', body: {} };
+  if (path === '/proxy/api/subscriptions/rotate') return { key: 'proxy/token', body: {} };
+  if (path === '/proxy/api/keys') return { key: 'proxy/key', body: { pubkey: b.pubkey } };
+  if (path === '/proxy/api/fingerprints') return { key: 'proxy/fp', body: method === 'GET' ? {} : { value: b.value } };
+  return null;
+}
+
+/**
  * v6 替身：POST /api/identity { action } → whoami 回 o.user（默认 root；null = 访客，不写登录标记），其他 action 按 handlers['identity/<action>']；
- * POST /api/account/<入口> { action } 按 handlers['<入口>/<action>'] 回（[状态码, JSON] 或 (body) => [状态码, JSON]）。
+ * 设备会话 /api/devices… 与代理订阅管理 /proxy/api/…（API 契约 A2 的资源路径）按 legacyOf 换成 handlers['<入口>/<action>'] 回
+ * （[状态码, JSON] 或 (body) => [状态码, JSON]；JSON 照旧形状写，回给页面前套成信封）。
  * 记下的请求体里 action 写成 '<入口>/<action>'（比如 'devices/revoke'、'identity/passkey-delete'；whoami 不记）。
  * 没写的：devices/list、identity/passkey-list 回空列表，其余 400。
  * @param {import('@playwright/test').Page} page
  * @param {{user?: any, handlers?: Record<string, any>}} [o]
- * @returns {Promise<Array<any>>} 记录的 POST 请求体
+ * @returns {Promise<Array<any>>} 记录的请求体
  */
 async function mockAccount(page, o = {}) {
   const calls = [];
@@ -42,20 +118,21 @@ async function mockAccount(page, o = {}) {
     calls.push(Object.assign({}, body, { action: key }));
     const h = (o.handlers || {})[key] || /** @type {any} */ (defaults)[key] || [400, { ok: false, error: 'action' }];
     const r = typeof h === 'function' ? h(body) : h;
-    await route.fulfill(json(r[1], r[0]));
+    await route.fulfill(json(envelope(r[1], key.startsWith('proxy/') ? 'proxy' : 'account'), r[0]));
   };
   await page.route(/\/api\/identity\/?(\?.*)?$/, async (route) => {
     let body = {};
     try { body = JSON.parse(route.request().postData() || '{}'); } catch (e) {}
-    if (body.action === 'whoami') { await route.fulfill(json({ ok: true, user: typeof user === 'function' ? user() : user })); return; }
+    if (body.action === 'whoami') { await route.fulfill(json({ ok: true, data: { user: typeof user === 'function' ? user() : user } })); return; }
     await answer(route, 'identity/' + body.action, body);
   });
-  await page.route(/\/api\/account\/[a-z]+\/?(\?.*)?$/, async (route) => {
+  await page.route(/\/(?:api\/devices|proxy\/api)(?:\/[^?]*)?(\?.*)?$/, async (route) => {
     const req = route.request();
-    const entry = (new URL(req.url()).pathname.match(/^\/api\/account\/([a-z]+)/) || [])[1] || '';
     let body = {};
     try { body = JSON.parse(req.postData() || '{}'); } catch (e) {}
-    await answer(route, entry + '/' + body.action, body);
+    const l = legacyOf(req.method(), new URL(req.url()).pathname.replace(/\/$/, ''), body);
+    if (!l) { await route.fulfill(json({ ok: false, error: { code: 'common.not_found' } }, 404)); return; }
+    await answer(route, l.key, l.body);
   });
   return calls;
 }

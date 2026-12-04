@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeAccountD1 } from './_d1.mjs';
 import { assertion, b64url, ORIGIN } from './_fixtures.mjs';
+import { unwrap } from '../../../space/web/assets/common/js/auth/post-json.js';
 
 const SRC = new URL('../../../space/workers/account/src/', import.meta.url).pathname;
 const { serviceFetch } = await import(SRC + 'rpc/account-service.js');
@@ -27,7 +28,7 @@ async function setup() {
 }
 async function id(env, body) {
   const res = await serviceFetch(new Request(ORIGIN + '/api/identity', { method: 'POST', headers: { Origin: ORIGIN, 'Content-Type': 'application/json', 'CF-Connecting-IP': '198.51.100.9' }, body: JSON.stringify(body) }), env, { waitUntil() {} });
-  return { status: res.status, json: await res.json() };
+  return { status: res.status, json: unwrap(await res.json()) };
 }
 
 test('signCount 回写失败：su（通行密钥）照常 200，console.error 记一行 [account-v6-passkey] signCount writeback failed', async () => {

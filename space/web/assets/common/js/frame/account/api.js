@@ -1,27 +1,22 @@
 /**
  * @fileoverview 账号终端调后端的唯一地方（2026-11-08 账号 UI 改版；NAMING-V2 P2 起按入口拆开）。
  *
- * 面板代码只用这里导出的对象（按入口分：v6keys / devices / proxy），不直接写接口地址、action 名、请求字段。
- * 后端：POST /api/account/<入口> { action }（入口 = devices / proxy，见 space/workers/account/src/http/account/）、
- * POST /api/identity passkey-*（自己的通行密钥）。v6 P4 起旧账号会话的入口（session / reauth / reset / keys、GET /api/account 状态）删除。
+ * 面板代码只用这里导出的对象（v6keys / devices / proxy），不直接写接口地址、方法、请求字段。
+ * 后端（API 契约 A2 起的资源路径，SGX-API-001 §3）：
+ * - 设备会话：GET /api/devices、POST /api/devices/<n>/revoke、POST /api/devices/revoke（space/workers/account/src/http/devices.js）
+ * - 代理订阅：/proxy/api/{sources,mappings,subscriptions,keys,fingerprints}（space/workers/account/src/http/proxy.js）
+ * - 自己的通行密钥：POST /api/identity passkey-*
  *
- * 每个调用都回 Promise<{ s: number, j: any }>（同 auth/post-json.js postJSON；网络失败 reject）。
+ * 每个调用都回 Promise<{ s: number, j: any }>（同 auth/post-json.js requestJSON，信封已拆；网络失败 reject）。
  */
-import { postJSON, errText as apiErrText } from '../../auth/post-json.js';
+import { requestJSON, postJSON, errText as apiErrText } from '../../auth/post-json.js';
 
-/** 账号接口：POST 到 /api/account/<入口> */
-const ACCOUNT_API = '/api/account';
+/** 设备会话接口 */
+const DEVICES_API = '/api/devices';
+/** 代理订阅管理接口（proxy 站的 /proxy/api/） */
+const PROXY_API = '/proxy/api';
 /** v6 身份接口（自己的通行密钥走这里；同 identity/api.js IDENTITY_API） */
 const IDENTITY_API = '/api/identity';
-
-/** 服务端错误码（面板按它分支） */
-export const ERR = Object.freeze({
-  /** 密码不对 */
-  wrong: ['wrong', 'auth'],
-  cooldown: 'cooldown',
-  config: 'config',
-  params: 'params',
-});
 
 /**
  * sudo 借 root（定稿 v5.5 §四「后台数据控制……一律 root 档，站长用 sudo 提权、不必 su root」；§七「站长预填 sudo …」）：
@@ -38,16 +33,19 @@ export function setSudo(via) { sudoVia = typeof via === 'function' ? via : null;
 export function sudoOn() { return !!sudoVia; }
 
 /**
- * @param {string} entry 入口（devices / proxy）
- * @param {string} action @param {object} [fields]
+ * 调一条账号接口；sudo 这一条命令时改走 POST /api/identity { action:'sudo', …证明, command:{ method, path, body } }。
+ * @param {string} method @param {string} path @param {object} [body] 没有 → 不带 body
  */
-function post(entry, action, fields) {
-  const body = Object.assign({ action: action }, fields || {});
-  if (!sudoVia) return postJSON(ACCOUNT_API + '/' + entry, body);
+function call(method, path, body) {
+  if (!sudoVia) return requestJSON(method, path, body);
   return sudoVia().then(function (/** @type {any} */ proof) {
-    return postJSON(IDENTITY_API, Object.assign({ action: 'sudo' }, proof || {}, { command: { method: 'POST', path: ACCOUNT_API + '/' + entry, body: body } }));
+    const command = body === undefined ? { method: method, path: path } : { method: method, path: path, body: body };
+    return postJSON(IDENTITY_API, Object.assign({ action: 'sudo' }, proof || {}, { command: command }));
   });
 }
+/** 路径参数（来源名、映射词）编码成一段 @param {string} v */
+const seg = (v) => encodeURIComponent(String(v));
+
 /**
  * v6 用户自己的通行密钥（定稿 §八「普通用户用 passwd、passkey 改自己的凭据；通行密钥自带 WebAuthn 验证」）。
  * 后端 POST /api/identity passkey-list | passkey-add-challenge | passkey-add | passkey-delete（user 档，按服务端会话的 uid，
@@ -74,50 +72,44 @@ export const v6keys = Object.freeze({
   passkeyDelete: function (n, as, proof) { return postJSON(IDENTITY_API, Object.assign({ action: 'passkey-delete', n: n, as: as }, proof ? { proof: proof } : {})); },
 });
 
-/** 设备会话（定稿 v5.5 §五：list webmaster 档、全站视图；revoke / revoke-all root 档，站长经 sudo） */
+/** 设备会话（定稿 v5.5 §五：列表 webmaster 档、全站视图；踢出 root 档，站长经 sudo） */
 export const devices = Object.freeze({
-  list: function () { return post('devices', 'list'); },
+  list: function () { return call('GET', DEVICES_API); },
   /** @param {number} n 服务端列表里的编号 */
-  revoke: function (n) { return post('devices', 'revoke', { n: n }); },
-  revokeAll: function () { return post('devices', 'revoke-all'); },
+  revoke: function (n) { return call('POST', DEVICES_API + '/' + seg(n) + '/revoke'); },
+  revokeAll: function () { return call('POST', DEVICES_API + '/revoke'); },
 });
 
-/** 代理订阅（sub v3.1）：POST /api/account/proxy { action }（root 档） */
+/** 代理订阅（sub v3.1；root 档） */
 export const proxy = Object.freeze({
-  status: function () { return post('proxy', 'status'); },
+  status: function () { return call('GET', PROXY_API + '/sources'); },
   /** @param {string} pubkey */
-  key: function (pubkey) { return post('proxy', 'key', { pubkey: pubkey }); },
-  show: function () { return post('proxy', 'show'); },
-  /** 换新令牌（action token） */
-  rotate: function () { return post('proxy', 'token'); },
+  key: function (pubkey) { return call('POST', PROXY_API + '/keys', { pubkey: pubkey }); },
+  show: function () { return call('GET', PROXY_API + '/subscriptions'); },
+  /** 换新令牌 */
+  rotate: function () { return call('POST', PROXY_API + '/subscriptions/rotate'); },
   /** @param {string} name @param {string} url */
-  add: function (name, url) { return post('proxy', 'add', { name: name, url: url }); },
+  add: function (name, url) { return call('POST', PROXY_API + '/sources', { name: name, url: url }); },
   /** @param {string} name @param {string} text */
-  upload: function (name, text) { return post('proxy', 'upload', { name: name, text: text }); },
+  upload: function (name, text) { return call('POST', PROXY_API + '/sources/' + seg(name) + '/upload', { text: text }); },
   /** @param {string} from @param {string} to */
-  mv: function (from, to) { return post('proxy', 'mv', { from: from, to: to }); },
+  mv: function (from, to) { return call('PATCH', PROXY_API + '/sources/' + seg(from), { name: to }); },
   /** @param {string} name @param {boolean} on */
-  toggle: function (name, on) { return post('proxy', on ? 'on' : 'off', { name: name }); },
+  toggle: function (name, on) { return call('PATCH', PROXY_API + '/sources/' + seg(name), { enabled: !!on }); },
   /** @param {string} name */
-  rm: function (name) { return post('proxy', 'rm', { name: name }); },
+  rm: function (name) { return call('DELETE', PROXY_API + '/sources/' + seg(name)); },
   /** 立即拉一个机场源 @param {string} name */
-  update: function (name) { return post('proxy', 'update', { name: name }); },
-  map: function () { return post('proxy', 'map'); },
+  update: function (name) { return call('POST', PROXY_API + '/sources/' + seg(name) + '/refresh'); },
+  map: function () { return call('GET', PROXY_API + '/mappings'); },
   /** 没 code = 丢弃词 @param {string} word @param {string} [code] */
-  mapSet: function (word, code) { return post('proxy', 'map_set', code ? { word: word, code: code } : { word: word }); },
+  mapSet: function (word, code) { return call('POST', PROXY_API + '/mappings', code ? { word: word, code: code } : { word: word }); },
   /** @param {string} word */
-  mapRm: function (word) { return post('proxy', 'map_rm', { word: word }); },
+  mapRm: function (word) { return call('DELETE', PROXY_API + '/mappings/' + seg(word)); },
   /** @param {string} name */
-  mapLs: function (name) { return post('proxy', 'map_ls', { name: name }); },
+  mapLs: function (name) { return call('GET', PROXY_API + '/sources/' + seg(name) + '/nodes'); },
   /** 没 value = 看当前 @param {string} [value] */
-  fp: function (value) { return post('proxy', 'fp', value ? { value: value } : {}); },
+  fp: function (value) { return value ? call('POST', PROXY_API + '/fingerprints', { value: value }) : call('GET', PROXY_API + '/fingerprints'); },
 });
 
 /** 错误码 → 文案（common.err*，同 auth/post-json.js） */
 export { apiErrText as errText };
-
-/** @param {any} res @param {string|string[]} code */
-export function isErr(res, code) {
-  const c = res && res.j && res.j.error;
-  return Array.isArray(code) ? code.indexOf(c) !== -1 : c === code;
-}

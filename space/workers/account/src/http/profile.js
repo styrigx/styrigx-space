@@ -22,7 +22,7 @@
  * access/route-access.js 判）。root 改名片写身份审计（profile，root 的特权内容操作都留痕）。
  * GET：公开（P2c 起，见上）。
  */
-import { isSameOrigin, originDenied, json, apiError, clientIp } from '../lib/http.js';
+import { isSameOrigin, originDenied, ok, fail, clientIp } from '../lib/http.js';
 import { KEY_VER, NO_STORE } from '../lib/avatar.js';
 import { PROFILE_FIELD_IDS, PROFILE_BODY_MAX, checkField, publicView, profileKv, readStored, writeStored } from '../lib/profile.js';
 import { scopeDenial } from '../gate.js';
@@ -44,7 +44,7 @@ async function avatarVer(kv) {
 
 /** @param {any} kv @param {Record<string,string>} stored @param {number} updatedAt */
 async function view(kv, stored, updatedAt) {
-  return { ok: true, profile: publicView(stored), avatar: await avatarVer(kv), updatedAt };
+  return { profile: publicView(stored), avatar: await avatarVer(kv), updatedAt };
 }
 
 /** @param {any} context */
@@ -52,7 +52,7 @@ export async function onRequestGet(context) {
   const { env } = context;
   const kv = profileKv(env);
   const { stored, updatedAt } = await readStored(kv);
-  return json(200, await view(kv, stored, updatedAt), NO_STORE);
+  return ok(await view(kv, stored, updatedAt), { headers: NO_STORE });
 }
 
 /** @param {any} context */
@@ -62,30 +62,30 @@ export async function onRequestPut(context) {
   const denied = await scopeDenial(context.auth, SCOPE, NO_STORE);
   if (denied) return denied;
   const kv = profileKv(env);
-  if (!kv) return apiError(500, 'server', undefined, NO_STORE);
+  if (!kv) return fail('common.internal', undefined, NO_STORE);
   let text = '';
   try {
     text = await request.text();
   } catch (e) {
-    return apiError(400, 'body', undefined, NO_STORE);
+    return fail('common.bad_json', undefined, NO_STORE);
   }
-  if (new TextEncoder().encode(text).byteLength > PROFILE_BODY_MAX) return apiError(413, 'too-large', undefined, NO_STORE);
+  if (new TextEncoder().encode(text).byteLength > PROFILE_BODY_MAX) return fail('common.too_large', undefined, NO_STORE);
   /** @type {any} */
   let body = null;
   try {
     body = JSON.parse(text);
   } catch (e) {
-    return apiError(400, 'body', undefined, NO_STORE);
+    return fail('common.bad_json', undefined, NO_STORE);
   }
-  if (!body || typeof body !== 'object' || Array.isArray(body)) return apiError(400, 'body', undefined, NO_STORE);
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return fail('common.bad_json', undefined, NO_STORE);
   const keys = Object.keys(body);
-  if (!keys.length) return apiError(400, 'params', { reason: 'empty' }, NO_STORE);
+  if (!keys.length) return fail('common.bad_params', { reason: 'empty' }, NO_STORE);
   /** @type {Record<string, string|null>} */
   const changes = {};
   for (const k of keys) {
-    if (PROFILE_FIELD_IDS.indexOf(k) === -1) return apiError(400, 'params', { field: k, reason: 'field' }, NO_STORE);
+    if (PROFILE_FIELD_IDS.indexOf(k) === -1) return fail('common.bad_params', { field: k, reason: 'field' }, NO_STORE);
     const c = checkField(k, body[k]);
-    if (!c.ok) return apiError(400, 'params', { field: k, reason: c.error }, NO_STORE);
+    if (!c.ok) return fail('common.bad_params', { field: k, reason: c.error }, NO_STORE);
     changes[k] = c.value;
   }
   try {
@@ -103,8 +103,8 @@ export async function onRequestPut(context) {
       const sudo = v.sudo === true && Number.isInteger(v.sudoBy);
       await writeUserAudit(env, { uid: sudo ? v.sudoBy : ROOT_UID, command: 'profile set ' + Object.keys(changes).join(',') + (sudo ? ' via sudo' : ''), ok: true, ip: clientIp(request) });
     }
-    return json(200, await view(kv, stored, Object.keys(stored).length ? now : 0), NO_STORE);
+    return ok(await view(kv, stored, Object.keys(stored).length ? now : 0), { headers: NO_STORE });
   } catch (e) {
-    return apiError(500, 'server', undefined, NO_STORE);
+    return fail('common.internal', undefined, NO_STORE);
   }
 }

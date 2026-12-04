@@ -14,7 +14,7 @@
  * 写的永远是站长那一份（lib/avatar.js avatarPrefix(1000) = 原来的 avatar:*，站点头像），不再按会话 uid 分；
  * root 直接写、站长直接写（路由档 webmaster），普通用户 403。P2 期间别的 uid 写下的 avatar:u<uid>:* 不再读写（留在 KV，删不删见 PR 未决）。
  */
-import { isSameOrigin, originDenied, json, apiError } from '../lib/http.js';
+import { isSameOrigin, originDenied, ok, fail } from '../lib/http.js';
 import { AVATAR_SIZES, AVATAR_MAX, keyOf, verKeyOf, sniffImage, NO_STORE, avatarKv } from '../lib/avatar.js';
 import { scopeDenial } from '../gate.js';
 import { STYRIGX_UID } from '../access/groups.js';
@@ -28,37 +28,37 @@ export async function onRequestPut(context) {
   if (!isSameOrigin(request)) return originDenied();
   const denied = await scopeDenial(context.auth, SCOPE, NO_STORE);
   if (denied) return denied;
-  if ((await context.auth.dataUid()) === null) return apiError(401, 'unauthorized', undefined, NO_STORE);
+  if ((await context.auth.dataUid()) === null) return fail('common.unauthorized', undefined, NO_STORE);
   const uid = STYRIGX_UID; /* 一份配置，归站长（定稿 v5.5 §七） */
   const kv = avatarKv(env);
-  if (!kv) return apiError(500, 'server', undefined, NO_STORE);
+  if (!kv) return fail('common.internal', undefined, NO_STORE);
   /** @type {FormData} */
   let form;
   try {
     form = await request.formData();
   } catch (e) {
-    return apiError(400, 'bad-form', undefined, NO_STORE);
+    return fail('common.bad_request', undefined, NO_STORE);
   }
   /** @type {{s:number, buf:ArrayBuffer, type:string}[]} */
   const imgs = [];
   for (const s of AVATAR_SIZES) {
     const f = form.get(String(s));
-    if (!f || typeof f === 'string') return apiError(400, 'missing', undefined, NO_STORE);
+    if (!f || typeof f === 'string') return fail('common.bad_params', undefined, NO_STORE);
     const buf = await f.arrayBuffer();
     if (buf.byteLength > AVATAR_MAX[/** @type {32|96|192|512} */ (s)]) {
-      return apiError(413, 'too-large', undefined, NO_STORE);
+      return fail('common.too_large', undefined, NO_STORE);
     }
     const type = sniffImage(new Uint8Array(buf));
-    if (!type) return apiError(415, 'bad-type', undefined, NO_STORE);
+    if (!type) return fail('common.unsupported_type', undefined, NO_STORE);
     imgs.push({ s, buf, type });
   }
   try {
     for (const it of imgs) await kv.put(keyOf(it.s, uid), it.buf, { metadata: { type: it.type } });
     const ver = Date.now().toString(36);
     await kv.put(verKeyOf(uid), ver);
-    return json(200, { ok: true, ver }, NO_STORE);
+    return ok({ ver }, { headers: NO_STORE });
   } catch (e) {
-    return apiError(500, 'server', undefined, NO_STORE);
+    return fail('common.internal', undefined, NO_STORE);
   }
 }
 
@@ -68,15 +68,15 @@ export async function onRequestDelete(context) {
   if (!isSameOrigin(request)) return originDenied();
   const denied = await scopeDenial(context.auth, SCOPE, NO_STORE);
   if (denied) return denied;
-  if ((await context.auth.dataUid()) === null) return apiError(401, 'unauthorized', undefined, NO_STORE);
+  if ((await context.auth.dataUid()) === null) return fail('common.unauthorized', undefined, NO_STORE);
   const uid = STYRIGX_UID; /* 一份配置，归站长（定稿 v5.5 §七） */
   const kv = avatarKv(env);
-  if (!kv) return apiError(500, 'server', undefined, NO_STORE);
+  if (!kv) return fail('common.internal', undefined, NO_STORE);
   try {
     await kv.delete(verKeyOf(uid));
     for (const s of AVATAR_SIZES) await kv.delete(keyOf(s, uid));
-    return json(200, { ok: true }, NO_STORE);
+    return ok(null, { headers: NO_STORE });
   } catch (e) {
-    return apiError(500, 'server', undefined, NO_STORE);
+    return fail('common.internal', undefined, NO_STORE);
   }
 }

@@ -11,7 +11,8 @@
  *
  * | 路径            | 绑定    | 进门之后（要不要 v6 会话只看 gate.js 的访问表 ROUTE_ACCESS）              |
  * |-----------------|---------|---------------------------------------------------------------------------|
- * | /api/account    | ACCOUNT | logout / reauth-clear 账号 Worker 自己放行；其余要账号会话                  |
+ * | /api/devices*   | ACCOUNT | 设备会话（A2 起资源路径：列表 webmaster、踢出 root，档在账号 Worker 的访问表）   |
+ * | /proxy/api/*    | ACCOUNT | 代理订阅管理（A2 起挂 /proxy/api/，root；账号 Worker 做门卫，转 styrigx-proxy） |
  * | /api/prefs*     | ACCOUNT | 账号会话 + prefs.sync 在账号 Worker 里查                                    |
  * | /api/avatar*    | ACCOUNT | PUT / DELETE 在账号 Worker 里查账号会话 + avatar.write                      |
  * | /api/profile*   | ACCOUNT | GET 公开（v6 P2c），PUT 在账号 Worker 里查账号会话 + profile.write / v6 站长 + root |
@@ -19,7 +20,7 @@
  * | /avatar/*       | ACCOUNT | 页面路径，公开                                                              |
  *
  * 匹配（只决定转给谁，不决定能不能进）：/api/* 条目 = 路径本身或其子路径（p 或 p + '/…'；
- * /api/prefsX 这类不转发，落到网关路由表 → 404）；/avatar/ = 前缀。
+ * /api/prefsX 这类不转发，落到网关路由表 → 404）；以 / 结尾的条目（/avatar/、/proxy/api/）= 前缀。
  * 转发时用浏览器的原请求构造（URL 仍是 styrigx.com、Origin / Cookie 原样，账号侧 isSameOrigin 成立），见 forward.js forwardToService。
  * 表里的路径只转发：没绑定 ACCOUNT → 503 common.unavailable，绑定出错 → 502 common.upstream（router.js forward），不落回网关路由表、不回源静态文件。
  * space/scripts/check/check-worker-routes.mjs 和单测都读这张表。
@@ -46,7 +47,8 @@ export const API_ROUTES = new Map([
 
 /** @type {ReadonlyArray<Readonly<ForwardRule>>} */
 export const FORWARDING = Object.freeze([
-  Object.freeze({ path: '/api/account', binding: 'ACCOUNT' }),
+  Object.freeze({ path: '/api/devices', binding: 'ACCOUNT' }),
+  Object.freeze({ path: '/proxy/api/', binding: 'ACCOUNT' }),
   Object.freeze({ path: '/api/prefs', binding: 'ACCOUNT' }),
   Object.freeze({ path: '/api/avatar', binding: 'ACCOUNT' }),
   Object.freeze({ path: '/api/profile', binding: 'ACCOUNT' }),
@@ -142,6 +144,7 @@ export async function route(request, env, ctx, data) {
   if (fwd) return fwd;
   const url = new URL(request.url);
   if (url.pathname.startsWith('/api/')) return dispatch(request, env, ctx, data);
+  if (url.pathname === '/proxy/api' || url.pathname.startsWith('/proxy/api/')) return fail('common.not_found');
   return fromOrigin(request, env);
 }
 

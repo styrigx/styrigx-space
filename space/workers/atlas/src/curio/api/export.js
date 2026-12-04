@@ -3,7 +3,7 @@
 // v6 路由档 root（含私密）；必须同站（_lib.js 的 isSameSite：直接点链接下载时浏览器只带 Sec-Fetch-Site）。
 // 没有 v6 身份 401 unauthorized；档不够 403 forbidden。私密的也导出。
 import { err, methodNotAllowed, isSameSite } from './_lib.js';
-import { requireAccount, auditRootOp } from './_auth.js';
+import { requireAccount, createAuditsOp } from './_auth.js';
 import { renderBookmarks } from './_netscape.js';
 import { LANGS, DEFAULT_LANG } from '../search-index.js';
 
@@ -35,7 +35,7 @@ export async function onRequestGet(context) {
   const now = Date.now();
   const day = new Date(now + 8 * 3600e3).toISOString().slice(0, 10).replace(/-/g, '');
   /* 割接：经 v6 放进来的 root 导出全部收藏（含私密）留痕 */
-  await auditRootOp(context, 'export curio bookmarks');
+  await createAuditsOp(context, 'export curio bookmarks');
   return new Response(renderBookmarks(out, lang, now), {
     headers: {
       'Content-Type': 'text/html; charset=utf-8',

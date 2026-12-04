@@ -6,7 +6,7 @@
  * 能做什么由 v6 会话 + 路由档决定（access/admit.js admitRoute → access/groups.js permits）。
  * 调用方：rpc/account-service.js serviceFetch。
  */
-import { json, apiError } from './lib/http.js';
+import { fail, isApiPath } from './lib/http.js';
 import { admitRoute } from './access/admit.js';
 import { SESSION_COOKIE } from './identity/session.js';
 import { readCookie } from './lib/cookies.js';
@@ -66,7 +66,7 @@ export async function scopeDenial(auth, _scope, headers) {
     const v = await auth.v6();
     if (v && v.allowed === true && Number.isInteger(v.uid)) return null;
   }
-  return apiError(401, 'session', undefined, headers);
+  return fail('common.unauthorized', undefined, headers);
 }
 
 /**
@@ -76,19 +76,19 @@ export async function scopeDenial(auth, _scope, headers) {
 export const PUBLIC_API = Object.freeze(['POST /api/identity', 'GET /api/profile']);
 
 /**
- * 纵深防御的最小门（门本身在网关 src/gate.js 访问表，结论相同）：/api/* 不在 PUBLIC_API 里、又没有一个 v6 身份够这条路由的档 → 401 {ok:false}；
+ * 纵深防御的最小门（门本身在网关 src/gate.js 访问表，结论相同）：/api/*、/proxy/api/* 不在 PUBLIC_API 里、又没有一个 v6 身份够这条路由的档 → 401 common.unauthorized；
  * 放行 → null。头像文件 /avatar/* 不要身份。
  * @param {Request} request @param {ReturnType<typeof headerAuth>} auth
  * @returns {Promise<Response|null>}
  */
 export async function identityDenial(request, auth) {
   const pathname = new URL(request.url).pathname;
-  if (!pathname.startsWith('/api/')) return null;
+  if (!isApiPath(pathname)) return null;
   const p = pathname.length > 1 && pathname.endsWith('/') ? pathname.slice(0, -1) : pathname;
   if (PUBLIC_API.includes(String(request.method || 'GET').toUpperCase() + ' ' + p)) return null;
   if (auth && auth.hasV6) {
     const v = await auth.v6();
     if (v && v.allowed === true && Number.isInteger(v.uid)) return null; /* 要真有一个 v6 身份：坏 cookie 不算 */
   }
-  return json(401, { ok: false });
+  return fail('common.unauthorized');
 }

@@ -10,7 +10,7 @@
 // 写操作成功返回 {ok:true, collection}（删除返回 {ok:true}）。
 // 错误：400 bad-json / bad-body / bad-name / bad-sort / bad-quote-ids / nothing / bad-id；401 unauthorized；403 origin / forbidden；404 not-found；409 limit；413 too-large
 import { json, err, methodNotAllowed } from './_lib.js';
-import { auditRootOp } from './_auth.js';
+import { createAuditsOp } from './_auth.js';
 import { visibility } from '../../common/visibility.js';
 import { readBody, guardWrite, idParam } from './_write.js';
 import { parseCollection, newId, LIMITS } from './_quotes.js';
@@ -107,7 +107,7 @@ export async function onRequestDelete(context) {
   if (!res.meta || !res.meta.changes) return err('not-found', 404);
   await env.D1_QUOTES.prepare('DELETE FROM collection_quotes WHERE collection_id = ?1').bind(id).run();
   /* 割接：经 v6 放进来的 root 删整个专题（结构删除）留痕 */
-  await auditRootOp(context, 'rm-bulk daymark collection ' + id);
+  await createAuditsOp(context, 'rm-bulk daymark collection ' + id);
   return json({ ok: true });
 }
 

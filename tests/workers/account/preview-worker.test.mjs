@@ -21,8 +21,8 @@ test('preview-worker：网关那一半没有任何账号钥匙 / 账号库，有
   assert.equal(typeof g.ACCOUNT.fetch, 'function');
   assert.equal(g.ACCOUNT_VERIFIER.session, undefined, '命名 v2：session() 删了');
   assert.equal(g.ACCOUNT_VERIFIER.authorize, undefined, 'v6 P4：authorize() 删了');
-  assert.equal(typeof g.ACCOUNT_VERIFIER.admit, 'function', '同正式 AccountVerifier：admit / auditRoot');
-  assert.equal(typeof g.ACCOUNT_VERIFIER.auditRoot, 'function');
+  assert.equal(typeof g.ACCOUNT_VERIFIER.admit, 'function', '同正式 AccountVerifier：admit / createAudits');
+  assert.equal(typeof g.ACCOUNT_VERIFIER.createAudits, 'function');
 });
 
 test('preview-worker：ACCOUNT_VERIFIER 桩的方法集与正式 AccountVerifier 一致（缺一个预览就测了个假的）', async () => {

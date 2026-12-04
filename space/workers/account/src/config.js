@@ -8,7 +8,7 @@
  *
  * 叶子模块：只 import lib/http.js。
  */
-import { apiError } from './lib/http.js';
+import { fail } from './lib/http.js';
 
 /* ---------- Secrets Store 里的名字（wrangler.toml secrets_store_secrets，binding = secret_name；secrets.js 换成字符串） ---------- */
 export const PASSWORD_PEPPER_SECRET = 'SGX_ACCOUNT_PASSWORD_PEPPER';
@@ -39,5 +39,6 @@ export function rpConfig(env) {
 
 /** SGX_RP_ID / SGX_ORIGIN 缺失时的统一响应（503 config） */
 export function rpConfigMissing() {
-  return apiError(503, 'config', { message: 'SGX_RP_ID / SGX_ORIGIN not configured' });
+  console.error('[config] SGX_RP_ID / SGX_ORIGIN not configured');
+  return fail('common.unavailable');
 }

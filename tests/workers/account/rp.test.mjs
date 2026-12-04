@@ -13,6 +13,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { makeAccountD1 } from './_d1.mjs';
 import { assertion, b64url, ORIGIN } from './_fixtures.mjs';
+import { unwrap } from '../../../space/web/assets/common/js/auth/post-json.js';
 
 const REPO = new URL('../../../', import.meta.url).pathname;
 const SRC = REPO + 'space/workers/account/src/';
@@ -49,7 +50,7 @@ async function id(env, body, token) {
   if (token) headers.Cookie = 'sgx-session=' + token;
   const res = await serviceFetch(new Request(ORIGIN + '/api/identity', { method: 'POST', headers, body: JSON.stringify(body) }), env, { waitUntil() {} });
   let json = null;
-  try { json = JSON.parse(await res.clone().text()); } catch (e) {}
+  try { json = unwrap(JSON.parse(await res.clone().text())); } catch (e) {}
   return { status: res.status, json, cookies: res.headers.getSetCookie() };
 }
 const tokenOf = (r) => { const c = r.cookies.find((x) => x.startsWith('sgx-session=')); return c ? c.split(';')[0].slice('sgx-session='.length) : ''; };
@@ -95,7 +96,7 @@ test('断言：rpIdHash 不对（别的 RP 签的）/ origin 不对 → 拒，�
   assert.equal(ch.rpId, 'example.com');
   const r = await id(env, { action: 'su', user: 'styrigx', cid: ch.cid, credential: await assertion(kp, credId, ch.challenge, 'h-sty') }); /* 断言按 styrigx.com 的 rpIdHash 签 */
   assert.equal(r.status, 401);
-  assert.equal(r.json.error, 'auth');
+  assert.equal(r.json.error, 'account.bad_credentials');
   assert.equal(tokenOf(r), '', '不签会话');
   const env2 = await setup({ SGX_ORIGIN: 'https://other.example' });
   const k2 = await seedPasskey(env2, 'h-sty');

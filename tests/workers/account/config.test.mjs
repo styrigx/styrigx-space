@@ -12,6 +12,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { makeAccountD1, ACCOUNT_TABLES, IDENTITY_TABLES } from './_d1.mjs';
+import { unwrap } from '../../../space/web/assets/common/js/auth/post-json.js';
 
 const REPO = new URL('../../../', import.meta.url).pathname;
 const SRC = REPO + 'space/workers/account/src/';
@@ -37,7 +38,7 @@ test('rpConfig / rpConfigMissing：两个都在才给；缺 → 503 config', asy
   assert.equal(config.rpConfig({ SGX_RP_ID: 'styrigx.com' }), null);
   const r = config.rpConfigMissing();
   assert.equal(r.status, 503);
-  assert.equal((await r.json()).error, 'config');
+  assert.equal(unwrap(await r.json()).error, 'common.unavailable');
 });
 
 test('账号 Worker 不自己建表（v6 P4 收尾：表只由 migrations/ 建，部署 job 先 d1 migrations apply 再部署）；0007 只给 account_device 加 uid、0008 只给 account_sessions 加 device', () => {

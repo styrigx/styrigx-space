@@ -76,8 +76,8 @@ export function mountIdentityLayer(o) {
   function fail(r, cmd, obj) {
     const j = (r && r.j) || {};
     const e = j.error || '';
-    if (e === 'unauthorized') dropSession();
-    if (e === 'identity') {
+    if (e === 'common.unauthorized') dropSession();
+    if (e === 'account.identity_mismatch') {
       /* 提示符上的身份和服务端认定的对不上（root 层失效）：不执行，切到服务端回的真实身份 */
       const was = (me() || {}).name || '';
       setUser(j.user || null);
@@ -85,23 +85,24 @@ export function mountIdentityLayer(o) {
       return;
     }
     const map = {
-      auth: t('authFail'), cooldown: t('cooldown'), 'exit-first': t('exitFirst', { u: (me() || {}).name || '' }), 'already-root': t('alreadyRoot'),
-      'root-creds': t('rootCreds'), temporary: t('temporary', { g: j.group || '' }), group: t('group', { g: j.group || '' }), expiry: t('expiry'),
-      name: t('name'), exists: t('exists'), 'not-found': t('notFound'), weak: t('weak'), unauthorized: t('notSignedIn'),
-      /* 同一个 403 protected，按命令分开说（R-34，Gray 02:36）：passwd styrigx →「站长凭据只能本人修改或走救援」；userdel 照旧 */
-      protected: /^(?:sudo\s+)?passwd\b/.test(String(cmd || '')) ? t('protectedPasswd') : t('protected'),
-      permission: j.need === 'wheel' ? t('notWheel') : t('permission', { c: cmd || '' }),
+      'account.bad_credentials': t('authFail'), 'common.rate_limited': t('cooldown'), 'account.exit_first': t('exitFirst', { u: (me() || {}).name || '' }),
+      'account.already_root': t('alreadyRoot'), 'account.root_credentials': t('rootCreds'), 'account.temporary_user': t('temporary', { g: j.group || '' }),
+      'account.bad_group': t('group', { g: j.group || '' }), 'account.bad_expiry': t('expiry'), 'account.bad_name': t('name'), 'account.user_exists': t('exists'),
+      'common.not_found': t('notFound'), 'account.weak_password': t('weak'), 'common.unauthorized': t('notSignedIn'),
+      /* 同一个 403 account.protected_user，按命令分开说（R-34，Gray 02:36）：passwd styrigx →「站长凭据只能本人修改或走救援」；userdel 照旧 */
+      'account.protected_user': /^(?:sudo\s+)?passwd\b/.test(String(cmd || '')) ? t('protectedPasswd') : t('protected'),
+      'account.permission_denied': j.need === 'wheel' ? t('notWheel') : t('permission', { c: cmd || '' }),
     };
-    if (e === 'action') {
-      /* 服务端 action：普通用户（uid ≥ 1001）进 wheel / sudoers / manage 组被拒（canJoinGroup）→ 报真实原因「<组> 只给站长」；
-         执行者有这条命令，不再伪装成找不到命令（原 Gray 11-11 22:36 的映射收窄，v1.1 §九）。别的 action（前端发了服务端不认识的命令）仍是找不到命令 */
+    if (e === 'common.bad_params' && j.field === 'action') {
+      /* 服务端不认的 action（detail.field = 'action'）：普通用户（uid ≥ 1001）进 wheel / sudoers / manage 组被拒（canJoinGroup）→ 报真实原因「<组> 只给站长」；
+         执行者有这条命令，不再伪装成找不到命令（原 Gray 11-11 22:36 的映射收窄，v1.1 §九）。别的（前端发了服务端不认识的命令）仍是找不到命令 */
       const g = guardedOf(obj);
       if (g) { C.err(t('webmasterOnly', { g: g })); return; }
       notFound(cmd || '');
       return;
     }
     C.err(/** @type {any} */ (map)[e] || t('unknown', { c: e || String(r && r.s) }));
-    if (e === 'permission' && j.need === 'root' && cmd) C.note(t('trySudo'), 'sudo ' + cmd);
+    if (e === 'account.permission_denied' && j.need === 'root' && cmd) C.note(t('trySudo'), 'sudo ' + cmd);
   }
   function net() { C.err(t('network')); C.toCmd(); }
   /** 命令里第一个只给站长的组（wheel、sudoers、<产品>-manage；同服务端 access/groups.js isGuardedGroup） @param {any} obj @returns {string} */
@@ -168,9 +169,9 @@ export function mountIdentityLayer(o) {
     proofOf(t('pwPrompt'), 'su-challenge', function (proof) {
       const send = function (/** @type {string} */ np) {
         C.setMode('busy');
-        api.post('su', Object.assign({ user: target }, proof, np ? { newPassword: np } : {})).then(function (r) {
+        api.post('su', Object.assign({ user: target }, proof, np ? { new_password: np } : {})).then(function (r) {
           if (r.j && r.j.ok) { setUser(r.j.user); C.ok(t('signedIn', { u: r.j.user.name })); C.toCmd(); return; }
-          if (r.j && r.j.error === 'must-change') { C.note(t('mustChange')); newPassword(send); return; }
+          if (r.j && r.j.error === 'account.must_change_password') { C.note(t('mustChange')); newPassword(send); return; }
           fail(r, 'su'); C.toCmd();
         }, net);
       };
@@ -282,7 +283,7 @@ export function mountIdentityLayer(o) {
     const call = proof ? api.post('sudo', Object.assign({ command: cmd }, proof)) : api.post(cmd.action, cmd);
     call.then(function (r) {
       if (r.j && r.j.ok) { adminOk(cmd.action, r.j, cmd); C.toCmd(); return; }
-      if (r.j && r.j.error === 'last-member') {
+      if (r.j && r.j.error === 'account.last_member') {
         C.warn(t('lastMember', { g: r.j.group || '' }));
         C.opts([['y', t('yes')], ['N', t('no'), true]]);
         C.pick({

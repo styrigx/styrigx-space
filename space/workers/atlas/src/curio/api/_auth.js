@@ -109,7 +109,7 @@ async function askV6(request, env, action) {
 
 /* ---------- D-3 a′：一次性 sudo 票（偏离稿 v3.12 第 9 节） ----------
  * root 档的接口（导出 / 导入 / 删专辑 / 删专题），sudoers 先在账号 Worker 验自己的凭据领票（POST /api/identity sudo-grant），
- * 再带 X-Sgx-Sudo: <票> 发这一次真请求；这里经网关 JanusVerifier.sudoAdmit 交账号 Worker 核销（绑会话 + 方法 + 路径 + action，只能用一次）。
+ * 再带 X-Sgx-Sudo: <票> 发这一次真请求；这里经网关 JanusVerifier.admitSudoTickets 交账号 Worker 核销（绑会话 + 方法 + 路径 + action，只能用一次）。
  * 本 Worker 不见凭据；票不进日志（出错只记错误名）。 */
 
 /** 票的请求头 */
@@ -156,9 +156,9 @@ async function askSudo(request, env) {
   const action = await sudoActionOf(request, method + ' ' + path);
   if (action === null) return fail('');
   const g = env && env.JANUS;
-  if (!g || typeof g.sudoAdmit !== 'function') return fail(action);
+  if (!g || typeof g.admitSudoTickets !== 'function') return fail(action);
   try {
-    const r = await g.sudoAdmit(cookie, ticket, method, path, action ? { action } : {});
+    const r = await g.admitSudoTickets(cookie, ticket, method, path, action ? { action } : {});
     const ok = !!(r && typeof r === 'object' && r.allowed === true && r.root === true && r.sudo === true && r.uid === 0 && r.action === action);
     if (!ok) return fail(action);
     return { v: Object.freeze({ allowed: true, signedIn: true, uid: 0, root: true, sudo: true }), action, denied: no };
@@ -174,19 +174,19 @@ export function viaV6(context) {
 }
 
 /**
- * root 的特权内容操作留痕（批量 / 结构删除 rm-bulk、导入 / 导出）：只对经 v6 放进来的 root 记，经网关 JanusVerifier.auditRoot
+ * root 的特权内容操作留痕（批量 / 结构删除 rm-bulk、导入 / 导出）：只对经 v6 放进来的 root 记，经网关 JanusVerifier.createAudits
  * 写进账号侧身份审计（会话在账号 Worker 重新判）。尽力而为，从不抛错。
  * @param {any} context @param {string} command
  */
-export async function auditRootOp(context, command) {
+export async function createAuditsOp(context, command) {
   if (!viaV6(context)) return false;
   const v = await v6Of(context);
   if (!v.root) return false;
   if (v.sudo === true) return false; /* D-3 a′：经票进来的，发票时账号 Worker 已记 sudo <方法> <路径> [action] */
   const g = context.env && context.env.JANUS;
-  if (!g || typeof g.auditRoot !== 'function') return false;
+  if (!g || typeof g.createAudits !== 'function') return false;
   try {
-    return (await g.auditRoot((context.request.headers.get('Cookie') || '').slice(0, 8192), command, context.request.headers.get('CF-Connecting-IP') || '')) === true;
+    return (await g.createAudits((context.request.headers.get('Cookie') || '').slice(0, 8192), command, context.request.headers.get('CF-Connecting-IP') || '')) === true;
   } catch (e) {
     return false;
   }

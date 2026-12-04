@@ -16,10 +16,10 @@ import { headerAuth, identityDenial } from '../gate.js';
 import { readCookie } from '../lib/cookies.js';
 import { SESSION_COOKIE } from '../identity/session.js';
 import { renewSession as renewV6Session } from '../identity/stack.js';
-import { withNoStore, apiError } from '../lib/http.js';
+import { withNoStore, fail, isApiPath } from '../lib/http.js';
 import { resolveSecrets } from '../secrets.js';
 
-/** AccountService 的接口路由表（= router.js API_ROUTES：/api/account[/*]、/api/avatar、/api/prefs、/api/profile、/api/identity） */
+/** AccountService 的接口路由表（= router.js API_ROUTES：/api/devices[/*]、/proxy/api/*、/api/avatar、/api/prefs、/api/profile、/api/identity） */
 export const SERVICE_API_ROUTES = API_ROUTES;
 
 /**
@@ -31,7 +31,7 @@ export const SERVICE_API_ROUTES = API_ROUTES;
 export async function serviceFetch(request, env, ctx) {
   let isApi = false;
   try {
-    isApi = new URL(request.url).pathname.startsWith('/api/');
+    isApi = isApiPath(new URL(request.url).pathname);
     const e = await resolveSecrets(env || {});
     const auth = headerAuth(request, e);
     const denied = await identityDenial(request, auth);
@@ -40,7 +40,7 @@ export async function serviceFetch(request, env, ctx) {
     return tagRuntime(isApi ? withNoStore(res) : res);
   } catch (err) {
     console.error('[sgx-account] service unhandled: ' + (err && /** @type {any} */ (err).name ? /** @type {any} */ (err).name : 'error'));
-    return tagRuntime(apiError(500, 'internal'));
+    return tagRuntime(fail('common.internal'));
   }
 }
 

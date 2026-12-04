@@ -665,13 +665,13 @@ export function mountTopbar(o) {
         const href = hrefOf(dir === '~' ? 'home' : dir, '/');
         return { kind: 'nav', href: href, go: function () { closeAll(function () { navigate(href); }); } };
       },
-      /** ls ~/proxy：来源列表（POST /api/account/proxy status；没登录 / 读不到 → null） @returns {Promise<any[]|null>} */
+      /** ls ~/proxy：来源列表（GET /proxy/api/sources，信封 data.sources；没登录 / 读不到 → null） @returns {Promise<any[]|null>} */
       proxyList: function () {
         const f = fetchFn();
         if (!f) return Promise.resolve(null);
-        return f('/api/account/proxy', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'status' }), credentials: 'same-origin' })
+        return f('/proxy/api/sources', { method: 'GET', credentials: 'same-origin' })
           .then(function (/** @type {Response} */ r) { return r.ok ? r.json() : null; })
-          .then(function (/** @type {any} */ j) { return j && j.ok ? j.sources || [] : null; }, function () { return null; });
+          .then(function (/** @type {any} */ j) { return j && j.ok && j.data ? j.data.sources || [] : null; }, function () { return null; });
       },
       /** theme [调色板 id]：没参数开外观面板；有参数切调色板（id 由终端命令校验） */
       theme: function (/** @type {string} */ id) {
