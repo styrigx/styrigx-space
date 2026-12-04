@@ -15,17 +15,17 @@ test('music-ui：常量同 curio.js / common/js/auth/sudo.js', () => {
 });
 
 test('music-ui whoIsRoot：whoami 回 root 才是；出错当不是', async () => {
-  assert.equal(await UI.whoIsRoot(fetchOf({ user: { root: true } })), true);
-  assert.equal(await UI.whoIsRoot(fetchOf({ user: {} })), false);
+  assert.equal(await UI.whoIsRoot(fetchOf({ ok: true, data: { user: { root: true } } })), true);
+  assert.equal(await UI.whoIsRoot(fetchOf({ ok: true, data: { user: {} } })), false);
   assert.equal(await UI.whoIsRoot(async () => { throw new Error('net'); }), false);
 });
 
 test('music-ui sudoTicketOf：root 直接空票；不是 root 登记待办、发 sgx:sudo 预填行，终端交回票', async () => {
   globalThis.CustomEvent ??= class CustomEvent { constructor(type, init) { this.type = type; this.detail = init && init.detail; } };
-  const g = { fetch: fetchOf({ user: { root: true } }) };
+  const g = { fetch: fetchOf({ ok: true, data: { user: { root: true } } }) };
   assert.equal(await UI.sudoTicketOf(g, { dispatchEvent() {} }, 'sudo x', {}), '');
   const sent = [];
-  const g2 = { fetch: fetchOf({ user: {} }) };
+  const g2 = { fetch: fetchOf({ ok: true, data: { user: {} } }) };
   const p = UI.sudoTicketOf(g2, { dispatchEvent: (e) => sent.push(e) }, 'sudo rm album', { method: 'POST', path: '/music/api/music', action: 'album.del' });
   await new Promise((r) => setTimeout(r, 0));
   const pend = g2[UI.SUDO_GRANT_KEY];
