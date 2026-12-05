@@ -11,9 +11,9 @@
  *                                          （子站样式表 @import 这两份：assets/blog/css/input.css、assets/curio/css/input.css、assets/daymark/css/input.css）
  *   space/web/data/common/frame/nav.json          快捷面板导航页的项（space/web/data/common/frame/nav-source.json）+ 用到的图标 SVG（space/web/layouts/partials/common/icon.html）
  *                                          + me.email：对外联系邮箱（space/web/data/common/profile.yaml 的 email；子站 AI 窗口「联系我」的默认值）
- *                                          + 字标 SVG wordmark（space/web/layouts/partials/common/frame/wordmark.html）；子站模板读 site.Data.common.frame.nav
+ *                                          + 字标 SVG wordmark（space/web/layouts/partials/common/frame/wordmark.html）；子站模板读 hugo.Data.common.frame.nav
  *   space/web/data/common/palette-list.json     预设 id / 名字 / 分组 / 种子 / 背景色 / 6 前景 + 每套亮暗的 Shell + Semantic token 值（含 bg-1..7、chart-1..6）
- *                                          + 默认值 + 子站自定义色缓存版本号；子站模板读 index site.Data.common "palette-list"
+ *                                          + 默认值 + 子站自定义色缓存版本号；子站模板读 index hugo.Data.common "palette-list"
  * 另外：space/web/assets/common/js/prefs/ui-cookie-read.js 的 @ui-cookie-presets 段（预设 id → 种子 + 引擎版本）由本脚本按 palette-roles.json 就地重写。
  * 子站直接用的那几个 partial / JS 仍按原来的约束核对（只用参数、不 import 等），违反就失败。
  *

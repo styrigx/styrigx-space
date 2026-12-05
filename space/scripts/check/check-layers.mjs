@@ -55,7 +55,7 @@
  *     tests/space/ui/build/check-layers.test.mjs 核对。只管这四条，依赖方向不在这里查）
  *
  * UI 骨架契约（space/web/README.md；space/scripts 的落点在 space/README.md）：
- * 23. Framework 不依赖 Product UI：Framework 的 JS / CSS / 模板不许 import、@import、partial、resources.Get、site.Data.<产品> 任何产品的东西
+ * 23. Framework 不依赖 Product UI：Framework 的 JS / CSS / 模板不许 import、@import、partial、resources.Get、hugo.Data.<产品> 任何产品的东西
  * 24. Product UI 之间不互相引用（判的是被引用对象属于哪个产品）
  * 25. 前端（space/web/assets/** 的 JS / CSS）不许引用 space/web/assets/ 以外的文件；相对引用必须解析到真实文件
  *     （规则 5 的扩展：规则 5 只管 assets/js/，迁移完 assets/js/ 后两条合一）
@@ -589,14 +589,14 @@ export function ownerOf(rel) {
 }
 
 /**
- * 模板里的引用：partial / partialCached / template、resources.Get / GetMatch / Match、site.Data.<键>、index site.Data "<键>"。
+ * 模板里的引用：partial / partialCached / template、resources.Get / GetMatch / Match、hugo.Data.<键>、index hugo.Data "<键>"。
  * 变量拼出来的路径查不到（只认字符串字面量）。
  * @param {string} src
  * @returns {{line:number, kind:'partial'|'resource'|'data', name:string, text:string}[]}
  */
 export function templateRefsOf(src) {
   const out = [];
-  const re = /\b(?:partial|partialCached|template)\s+"([^"]+)"|\bresources\.(?:Get|GetMatch|Match)\s+"([^"]+)"|(?:\bsite|\.Site|\bhugo)\.Data\.([A-Za-z_][\w-]*)|\bindex\s+(?:site|\$?\.Site)\.Data\s+"([^"]+)"/g;
+  const re = /\b(?:partial|partialCached|template)\s+"([^"]+)"|\bresources\.(?:Get|GetMatch|Match)\s+"([^"]+)"|(?:\bsite|\.Site|\bhugo)\.Data\.([A-Za-z_][\w-]*)|\bindex\s+(?:site|\$?\.Site|hugo)\.Data\s+"([^"]+)"/g;
   const lines = src.split('\n');
   for (let i = 0; i < lines.length; i++) {
     re.lastIndex = 0;

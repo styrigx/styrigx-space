@@ -9,7 +9,7 @@
 {{- $lang := .page.Language.Lang -}}
 
 {{- $mode := .mode | default "links" -}}
-{{- $nav := site.Data.common.frame.nav -}}
+{{- $nav := hugo.Data.common.frame.nav -}}
 {{- $title := .title | default .page.Title -}}
 {{- $center := "" -}}
 {{- $center = printf "<span class=\"sgx-tb-title\">%s</span>" ($title | htmlEscape) -}}
@@ -22,7 +22,7 @@
 {{- $langs := slice }}{{ range hugo.Sites }}{{ $langs = $langs | append (dict "code" .Language.Lang "name" .Language.Label "short" .Language.Params.pickerShort "w" (.Language.Params.pickerWeight | default .Language.Weight)) }}{{ end -}}
 {{- $langs = sort $langs "w" -}}
 {{- $pal := slice -}}
-{{- range (index site.Data.common "palette-list").presets -}}
+{{- range (index hugo.Data.common "palette-list").presets -}}
 {{- $s := "" -}}
 {{- $p := . -}}
 {{- $tk := $p.tokens -}}
@@ -46,8 +46,8 @@
   "mainOrigin" "https://styrigx.com"
   "acct" (partial "common/lang-path.html" (dict "path" $nav.me.href "lang" $lang))
   "avatar" $nav.me.avatar
-  "name" site.Data.common.profile.name
-  "nick" site.Data.common.profile.nickname
+  "name" hugo.Data.common.profile.name
+  "nick" hugo.Data.common.profile.nickname
   "email" $nav.me.email
   "langHref" $langHref
   "security" (printf "%s#sec" (partial "common/lang-path.html" (dict "path" "https://styrigx.com/" "lang" $lang)))

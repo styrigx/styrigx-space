@@ -10,7 +10,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 {{/* 调色板 v4：深浅和浏览器底色只由调色板决定。这里写默认 terra，首帧读端 SgxUI.apply 按 cookie 里的调色板改 */}}
-{{- range (index site.Data.common "palette-list").presets }}{{ if eq .id "terra" }}
+{{- range (index hugo.Data.common "palette-list").presets }}{{ if eq .id "terra" }}
 <meta name="color-scheme" content="{{ .mode }}">
 <meta name="theme-color" content="{{ .tokens.background }}">
 {{- end }}{{ end }}
@@ -57,7 +57,7 @@ __sgxLayoutWatch(__applyLayout);
    "site" 传 book：NAVIGATE 06 书库是当前项（计数 06/06），页脚当前窗口 6:book。
    JS：js/sgx/topbar-host.js（共享外壳 topbar.js + modal-sheet.js + ai.js + prefs-write.js）。外观和语言跟主站（sgx-ui cookie，见 ui-inherit-run.js）。 */}}
 {{ $pageName := .Title }}{{ if $isHome }}{{ $pageName = $tr.site.name }}{{ end }}
-{{ $frameNav := site.Data.common.frame.nav }}
+{{ $frameNav := hugo.Data.common.frame.nav }}
 {{ $center := printf "<span class=\"sgx-tb-title\">%s</span>" (htmlEscape $pageName) }}
 {{/* 语言磁贴：去另一种语言的同一页（有翻译用翻译，没有就去那种语言的书架首页） */}}
 {{ $langHref := "" }}
@@ -67,7 +67,7 @@ __sgxLayoutWatch(__applyLayout);
 {{/* 选项顺序 = languages.<语言>.params.pickerWeight（没写按 weight）：快捷面板「跟随系统 / 中文 / English」 */}}
 {{ $tbLangs := slice }}{{ range hugo.Sites }}{{ $tbLangs = $tbLangs | append (dict "code" .Language.Lang "name" .Language.Label "short" .Language.Params.pickerShort "w" (.Language.Params.pickerWeight | default .Language.Weight)) }}{{ end }}{{ $tbLangs = sort $tbLangs "w" }}
 {{ $pal := slice }}
-{{ range (index site.Data.common "palette-list").presets }}
+{{ range (index hugo.Data.common "palette-list").presets }}
 {{ $s := "" }}{{ $p := . }}
 {{ $tk := $p.tokens }}
 {{ range $n := seq 7 }}{{ $s = printf "%s--pt-b%d:%s;" $s $n (index $tk (printf "bg-%d" $n)) }}{{ end }}
@@ -87,8 +87,8 @@ __sgxLayoutWatch(__applyLayout);
   "mainOrigin" "https://styrigx.com"
   "acct" (partial "common/lang-path.html" (dict "path" $frameNav.me.href "lang" .Lang))
   "avatar" $frameNav.me.avatar
-  "name" site.Data.common.profile.name
-  "nick" site.Data.common.profile.nickname
+  "name" hugo.Data.common.profile.name
+  "nick" hugo.Data.common.profile.nickname
   "email" $frameNav.me.email
   "langHref" $langHref
   "security" (printf "%s#sec" (partial "common/lang-path.html" (dict "path" "https://styrigx.com/" "lang" .Lang)))
@@ -112,7 +112,7 @@ __sgxLayoutWatch(__applyLayout);
   "nav" .nav
   "site" "book"
   "mainOrigin" "https://styrigx.com"
-  "name" site.Data.common.profile.name
+  "name" hugo.Data.common.profile.name
   "year" now.Year
   "sha" (partial "common/build-sha.html" .p)
   "email" .nav.me.email

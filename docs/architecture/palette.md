@@ -185,7 +185,7 @@ palette-scheme.js
 
 ## 7. 子站
 
-子站与主站是同一个 Hugo 站：样式表 `@import` 主站的 `assets/common/css/tokens.css` / `frame.css`，模板读 `index site.Data.common "palette-list"`，MUST NOT 自己定义主题色。当前色板由 `sgx-ui` cookie 带到子站首帧，深浅随调色板（SGX-SPEC-003）；子站不加载自定义色引擎。子站按 `rulesVersion` 判断用法规则是否更新。
+子站与主站是同一个 Hugo 站：样式表 `@import` 主站的 `assets/common/css/tokens.css` / `frame.css`，模板读 `index hugo.Data.common "palette-list"`，MUST NOT 自己定义主题色。当前色板由 `sgx-ui` cookie 带到子站首帧，深浅随调色板（SGX-SPEC-003）；子站不加载自定义色引擎。子站按 `rulesVersion` 判断用法规则是否更新。
 
 ## 8. 改调色板
 

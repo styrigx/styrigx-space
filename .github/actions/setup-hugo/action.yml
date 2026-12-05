@@ -4,7 +4,7 @@ description: >-
   另把 HUGO_VERSION 写进 $GITHUB_ENV，后面的步骤（缓存 key、日志）可直接读；它覆盖调用方 workflow / job 级同名 env。
 outputs:
   version:
-    description: 装好的 Hugo 版本（如 0.170.0）
+    description: 装好的 Hugo 版本（如 0.171.1）
     value: ${{ steps.pick.outputs.version }}
 runs:
   using: composite
@@ -14,7 +14,7 @@ runs:
       shell: bash
       env:
         # 唯一的 Hugo 版本定义。升级时手动 [deps] PR 只改下面这一行。
-        HUGO_VERSION: '0.170.0'
+        HUGO_VERSION: '0.171.1'
       run: |
         echo "version=$HUGO_VERSION" >> "$GITHUB_OUTPUT"
         echo "HUGO_VERSION=$HUGO_VERSION" >> "$GITHUB_ENV"

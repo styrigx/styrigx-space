@@ -86,7 +86,7 @@ test('导航：九宫格导航面板（PR-4b；原快捷面板第 1 页）用主
   assert.deepEqual(nav.items.map((i) => trZh.nav[i.id].title), ['主页', '博客', '日刻', '音乐', '奇趣', '游戏', '书库']); /* 顶栏 v3 NAVIGATE 00–06（Gray 2026-11-21：加音乐、重排，编号从 00 起；奇趣重组 PR 2 追加 05 游戏；06 书库接在最后） */
   assert.deepEqual(nav.footer, []);
   assert.equal(nav.me.href, 'https://styrigx.com/account/');
-  assert.match(base, /\{\{ \$frameNav := site\.Data\.common\.frame\.nav \}\}/); /* 合站：直接读主站 data/common/frame/nav.json，没有副本 */
+  assert.match(base, /\{\{ \$frameNav := hugo\.Data\.common\.frame\.nav \}\}/); /* 合站：直接读主站 data/common/frame/nav.json，没有副本 */
   assert.match(base, /"nav" \$frameNav\n/);
   assert.match(base, /"mainOrigin" "https:\/\/styrigx\.com"/);
   /* 2026-11-12：logo 四站统一回主站首页（同主站 sgx-lang-path，英文 /、中文 /zh/），不再回本站首页 */
@@ -151,10 +151,10 @@ test('head 内联脚本不打包整份 palette-list.json（预设表 / 深套表
   const head = base.slice(0, base.indexOf('</head>'));
   assert.doesNotMatch(head, /palette-list\.json/);
   const uses = [...base.matchAll(/[^\n]*palette-list\.json[^\n]*/g)].map((m) => m[0]).filter((l) => !/^\{\{\/\*/.test(l));
-  /* 合站：色块直接读主站 data/common/palette-list.json（site.Data），模板里不再 resources.Get 副本 */
+  /* 合站：色块直接读主站 data/common/palette-list.json（hugo.Data），模板里不再 resources.Get 副本 */
   assert.deepEqual(uses, []);
   /* 调色板 v4：<head> 里的 color-scheme / theme-color 默认值取默认调色板 terra 的 mode / 底色（只读两项，不整份输出） */
-  assert.deepEqual([...base.matchAll(/[^\n]*index site\.Data\.common "palette-list"[^\n]*/g)].map((m) => m[0]), ['{{- range (index site.Data.common "palette-list").presets }}{{ if eq .id "terra" }}', '{{ range (index site.Data.common "palette-list").presets }}']);
+  assert.deepEqual([...base.matchAll(/[^\n]*index hugo\.Data\.common "palette-list"[^\n]*/g)].map((m) => m[0]), ['{{- range (index hugo.Data.common "palette-list").presets }}{{ if eq .id "terra" }}', '{{ range (index hugo.Data.common "palette-list").presets }}']);
   assert.doesNotMatch(base, /palette-list\.json[^\n]*jsonify/);
   assert.match(base, /<script>\{\{ \(resources\.Get "common\/js\/prefs\/ui-cookie-read\.js" \| minify\)\.Content \| safeJS \}\}<\/script>/);
   assert.match(base, /js\/sgx\/ui-inherit-run\.js" \| js\.Build \(dict "format" "iife" "minify" true "target" "es2018"\)\)/);

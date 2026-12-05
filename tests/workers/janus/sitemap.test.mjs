@@ -26,6 +26,6 @@ test('网关不再有公开页清单：gate.js 不导出 PUBLIC_PAGE_PATHS / isP
 
 test('sitemap.xml 模板只从 public-pages.yaml 取页', () => {
   const tpl = readFileSync(join(root, 'space/web/layouts', 'index.sitemappublic.xml'), 'utf8');
-  assert.match(tpl, /index \.Site\.Data "common" "public-pages"/, 'sitemap.xml 应从 data/common/public-pages.yaml 读取');
+  assert.match(tpl, /index hugo\.Data "common" "public-pages"/, 'sitemap.xml 应从 data/common/public-pages.yaml 读取');
   assert.doesNotMatch(tpl, /\.Data\.Pages/, 'sitemap.xml 不应直接遍历所有页面');
 });

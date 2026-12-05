@@ -7,7 +7,7 @@
 {{/* 切页时等 <main> 解析完再出第一帧，避免过渡里露出还没排好版的新页面（标准写法，Chromium 124+；不支持的浏览器忽略） */}}
 <link rel="expect" href="#sgx-main" blocking="render">
 {{/* 调色板 v4（2026-11-12）：没有深浅模式，深浅和浏览器底色只由调色板决定。这里写默认 terra（深套），首帧脚本按 sgx-palette 改成本套的（PAL 表） */}}
-{{- $palMeta := dict -}}{{- range (index site.Data.common "palette-list").presets -}}{{- $palMeta = merge $palMeta (dict .id (slice (cond (eq .mode "dark") 1 0) .tokens.background)) -}}{{- end }}
+{{- $palMeta := dict -}}{{- range (index hugo.Data.common "palette-list").presets -}}{{- $palMeta = merge $palMeta (dict .id (slice (cond (eq .mode "dark") 1 0) .tokens.background)) -}}{{- end }}
 <meta name="color-scheme" content="{{ if eq (index (index $palMeta "terra") 0) 1 }}dark{{ else }}light{{ end }}">
 <meta name="theme-color" content="{{ index (index $palMeta "terra") 1 }}">
 {{/* 标签页标题（Gray 2026-11-07 定，四站统一）：「页名 | 站名」，站名走字符串表 site.name（主站 Styrigx，品牌名不翻，只在英文表、各语言回退）；
@@ -163,13 +163,13 @@ __sgxLayoutWatch(__applyLayout);
 {{/* 页名胶囊只做一件事：显示当前页的名字（Gray 2026-11-07 定稿）。主页 = 「主页 / Home」，其他页 = 页名；不再有顶栏标签（topbar-tabs 删除）。
    手机布局不显示（共享外壳 CSS 按 data-sgx-layout），桌面布局按整条顶栏居中。 */}}
 {{ $center := printf "<span class=\"sgx-tb-title\">%s</span>" (htmlEscape $pageName) }}
-{{ $frameNav := index site.Data.common.frame "nav-source" }}
+{{ $frameNav := index hugo.Data.common.frame "nav-source" }}
 {{ $tbIcons := dict }}
 {{ range (slice "tb-palette" "tb-shield" "tb-term" "tb-grid" "tb-music" "tb-chat" "lock" "tb-undo" "share" "tb-send" "tb-newchat" "tb-history") }}{{ $tbIcons = merge $tbIcons (dict . (partial "common/icon.html" .)) }}{{ end }}
 {{ range $frameNav.items }}{{ $tbIcons = merge $tbIcons (dict .icon (partial "common/icon.html" .icon)) }}{{ end }}
 {{ range $frameNav.footer }}{{ $tbIcons = merge $tbIcons (dict .icon (partial "common/icon.html" .icon)) }}{{ end }}
 {{ $tbPal := slice }}
-{{ range (index site.Data.common "palette-source").palettes }}{{ $tbPal = $tbPal | append (dict "id" .id "style" (partial "common/frame/palette-tile-vars.html" (dict "id" .id "full" false))) }}{{ end }}
+{{ range (index hugo.Data.common "palette-source").palettes }}{{ $tbPal = $tbPal | append (dict "id" .id "style" (partial "common/frame/palette-tile-vars.html" (dict "id" .id "full" false))) }}{{ end }}
 {{/* 字符串表（语言包化）：当前页面语言叠在英文上；语言选择器选项来自 hugo.yaml languages（label = 语言自己的名字） */}}
 {{ $pageLang := partial "common/page-lang.html" . }}
 {{/* 选项顺序 = languages.<语言>.params.pickerWeight（没写按 weight）：快捷面板沿用「跟随系统 / 中文 / English」，和 features.yaml lang 选项同序；hugo.Sites 总是默认语言（英文）在前，不能直接用 */}}
@@ -194,9 +194,9 @@ __sgxLayoutWatch(__applyLayout);
   "music" (partial "common/lang-path.html" (dict "path" "/music/player/" "lang" $pageLang))
   "langHref" $otherLangHref
   "avatar" "/avatar/192.webp"
-  "name" site.Data.common.profile.name
-  "nick" site.Data.common.profile.nickname
-  "email" site.Data.common.profile.email
+  "name" hugo.Data.common.profile.name
+  "nick" hugo.Data.common.profile.nickname
+  "email" hugo.Data.common.profile.email
   "pal" $tbPal
 ) }}
 
@@ -231,10 +231,10 @@ __sgxLayoutWatch(__applyLayout);
   "langHref" $otherLangHref
   "nav" $frameNav
   "site" $navSite
-  "name" site.Data.common.profile.name
+  "name" hugo.Data.common.profile.name
   "year" now.Year
   "sha" (partial "common/build-sha.html" .)
-  "email" site.Data.common.profile.email
+  "email" hugo.Data.common.profile.email
   "rss" (partial "common/lang-path.html" (dict "path" "/blog/rss.xml" "lang" $pageLang))
 ) }}
 
@@ -249,7 +249,7 @@ __sgxLayoutWatch(__applyLayout);
 <script id="sgx-i18n-core" type="application/json">{{ $coreI18n | jsonify | safeJS }}</script>
 {{/* 2.4.0-G：功能开关定义（data/common/features.yaml），运行时 features.js 读取 */}}
 {{ $featDefs := slice }}
-{{ range site.Data.common.features.features }}
+{{ range hugo.Data.common.features.features }}
   {{ $d := dict "id" .id "key" .key "type" .type "default" .default }}
   {{ if .storage }}{{ $d = merge $d (dict "storage" .storage) }}{{ end }}
   {{ $featDefs = $featDefs | append $d }}
@@ -262,7 +262,7 @@ __sgxLayoutWatch(__applyLayout);
 {{ $entryName := .Scratch.Get "sgx-entry" | default "entry-core.js" }}
 {{/* 2.4.0-G：编译期功能开关 → esbuild define；build:false 的功能代码被摇掉 */}}
 {{ $featDefines := dict }}
-{{ range site.Data.common.features.features }}
+{{ range hugo.Data.common.features.features }}
   {{ $cname := printf "SGX_FEAT_%s" (upper (replace .id "-" "_")) }}
   {{ $featDefines = merge $featDefines (dict $cname (cond .build "true" "false")) }}
 {{ end }}
