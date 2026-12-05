@@ -469,7 +469,7 @@ test('救援会话：白名单 whoami / passwd / passkey / groups / exit / lock 
   assert.equal(rows(env, "SELECT * FROM account_users WHERE name = 'x1'").length, 0);
   const req = new Request(ORIGIN + '/', { headers: { Cookie: 'sgx-session=' + rt } });
   for (const [m, p] of [['GET', '/curio/api/export'], ['GET', '/proxy/api/sources'], ['POST', '/curio/api/import'], ['DELETE', '/daymark/api/collections'],
-    ['GET', '/api/audits'], ['POST', '/api/ai'], ['PUT', '/api/profile'], ['GET', '/api/find'], ['GET', '/api/profile']]) {
+    ['GET', '/api/audits'], ['POST', '/api/answers'], ['PUT', '/api/profile'], ['GET', '/api/find'], ['GET', '/api/profile']]) {
     const c = await AD.admitRoute(env, req, m, p);
     assert.equal(c.allowed, false, m + ' ' + p);
     assert.equal(c.rescue, true);

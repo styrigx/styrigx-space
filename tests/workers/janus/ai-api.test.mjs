@@ -1,5 +1,5 @@
 /**
- * /api/ai（网关，src/http/ai.js + limit/ai-limit.js；P4-1，方案 5.3 / 5.6）：
+ * POST /api/answers、GET /api/models（网关，src/http/answers.js、src/http/models.js + limit/ai-limit.js；P4-1，方案 5.3 / 5.6；A3 起由 /api/ai 拆名）：
  * 同源、v6 身份（ai 组；v6 P4 起旧进站会话 / 旧账号会话删除）、每 IP 第 7 次 429 cooldown、全站第 61 次 429 common.busy（跨请求共享计数、超闸不写行）、
  * D1 出错 429 busy（fail closed）、结论头只在 v6 身份够 AI 私密档（站长 / root）时写、转发只带 Content-Type 和结论头（不转 cookie）、
  * 浏览器伪造的 X-Styrigx-Account-* 被剥（整条 handler.js 链路）、SSE 原样流回、没绑定 503 / 抛错 502、wrangler.toml 绑定。
@@ -8,7 +8,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import * as aiApi from '../../../space/workers/janus/src/http/ai.js';
+import * as aiApi from '../../../space/workers/janus/src/http/answers.js';
+import * as modelsApi from '../../../space/workers/janus/src/http/models.js';
 import * as L from '../../../space/workers/janus/src/limit/ai-limit.js';
 import { API_ROUTES } from '../../../space/workers/janus/src/router.js';
 import '../account/_cf-workers.mjs';
@@ -63,7 +64,7 @@ function req({ cookie = PW_SESS, acc, origin = 'https://styrigx.com', ip = '203.
   if (acc || cookie) c.push('sgx-session=' + (acc || cookie));
   if (c.length) headers.Cookie = c.join('; ');
   if (origin) headers.Origin = origin;
-  return new Request('https://styrigx.com/api/ai', { method: 'POST', headers, body: typeof body === 'string' ? body : JSON.stringify(body) });
+  return new Request('https://styrigx.com/api/answers', { method: 'POST', headers, body: typeof body === 'string' ? body : JSON.stringify(body) });
 }
 const call = (r, e) => aiApi.onRequestPost({ request: r, env: e, data: {} });
 /* 网关自己的错误是信封 { ok:false, error:{ code } }（A1）；styrigx-ai 透传回来的还是旧形状 { error:'<码>' }（A3 改），两种都读 */
@@ -72,37 +73,40 @@ const rows = (e) => e.D1_JANUS.raw
   ? e.D1_JANUS.raw.prepare("SELECT realm, kind, bucket, count FROM attempt_limit WHERE realm = 'ai'").all()
   : null;
 
-test('路由：/api/ai 在 API_ROUTES，指向 http/ai.js；POST 问、GET 取模型列表（P4-2）', () => {
-  assert.equal(API_ROUTES.get('/api/ai'), aiApi);
-  assert.deepEqual(Object.keys(aiApi).filter((k) => k.startsWith('onRequest')).sort(), ['onRequestGet', 'onRequestPost']);
+test('路由（A3）：POST /api/answers → http/answers.js，GET /api/models → http/models.js；/api/ai 退役（不留兼容层）', () => {
+  assert.equal(API_ROUTES.get('/api/answers'), aiApi);
+  assert.equal(API_ROUTES.get('/api/models'), modelsApi);
+  assert.equal(API_ROUTES.has('/api/ai'), false);
+  assert.deepEqual(Object.keys(aiApi).filter((k) => k.startsWith('onRequest')).sort(), ['onRequestPost']);
+  assert.deepEqual(Object.keys(modelsApi).filter((k) => k.startsWith('onRequest')).sort(), ['onRequestGet']);
 });
 
-test('GET /api/ai（P4-2）：v6 身份（ai 组）才转 GET /models；站长写结论头、不转 cookie；不计 AI 限流；绑定缺失 503 / 抛错 502', async () => {
+test('GET /api/models（P4-2）：v6 身份（ai 组）才转 GET /models；站长写结论头、不转 cookie；不计 AI 限流；绑定缺失 503 / 抛错 502', async () => {
   const get = ({ cookie = PW_SESS, acc } = {}) => {
     const c = [];
     if (acc || cookie) c.push('sgx-session=' + (acc || cookie));
-    return new Request('https://styrigx.com/api/ai', { headers: c.length ? { Cookie: c.join('; '), 'CF-Connecting-IP': '203.0.113.7' } : {} });
+    return new Request('https://styrigx.com/api/models', { headers: c.length ? { Cookie: c.join('; '), 'CF-Connecting-IP': '203.0.113.7' } : {} });
   };
-  const models = (r) => new Response(JSON.stringify({ ok: true, default: 'm', models: [], canChoose: r.headers.get('X-Styrigx-Account-Session') === '1' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  const models = (r) => new Response(JSON.stringify({ ok: true, data: { default: 'm', models: [], can_choose: r.headers.get('X-Styrigx-Account-Session') === '1' } }), { status: 200, headers: { 'Content-Type': 'application/json' } });
   const lim = limiter(0);
   let log = [];
   let e = env({ AI_SERVICE: aiSvc(log, models), AI_LIMITER: lim });
-  let r = await aiApi.onRequestGet({ request: get({ cookie: null }), env: e, data: {} });
+  let r = await modelsApi.onRequestGet({ request: get({ cookie: null }), env: e, data: {} });
   assert.equal(r.status, 401);
   assert.equal(log.length, 0);
-  r = await aiApi.onRequestGet({ request: get(), env: e, data: {} });
+  r = await modelsApi.onRequestGet({ request: get(), env: e, data: {} });
   assert.equal(r.status, 200);
-  assert.equal((await r.json()).canChoose, false);
+  assert.equal((await r.json()).data.can_choose, false);
   assert.deepEqual([log[0].url, log[0].method], ['https://styrigx-ai/models', 'GET']);
   assert.equal(log[0].headers.cookie, undefined);
-  r = await aiApi.onRequestGet({ request: get({ acc: 'styrigx' }), env: e, data: {} });
-  assert.equal((await r.json()).canChoose, true);
+  r = await modelsApi.onRequestGet({ request: get({ acc: 'styrigx' }), env: e, data: {} });
+  assert.equal((await r.json()).data.can_choose, true);
   assert.match(r.headers.get('Cache-Control'), /no-store/);
   assert.equal(lim.calls.size, 0, '不计限流');
   assert.deepEqual(rows(e) || [], [], '不计全站总闸');
-  r = await aiApi.onRequestGet({ request: get(), env: env({ AI_SERVICE: undefined }), data: {} });
+  r = await modelsApi.onRequestGet({ request: get(), env: env({ AI_SERVICE: undefined }), data: {} });
   assert.equal(r.status, 503);
-  r = await aiApi.onRequestGet({ request: get(), env: env({ AI_SERVICE: { fetch() { throw new Error('x'); } } }), data: {} });
+  r = await modelsApi.onRequestGet({ request: get(), env: env({ AI_SERVICE: { fetch() { throw new Error('x'); } } }), data: {} });
   assert.equal(r.status, 502);
 });
 
@@ -209,7 +213,7 @@ test('第二档：全站第 61 次 429 common.busy（跨请求、跨 IP 共享�
   assert.deepEqual(left.results.map((x) => x.bucket), [String(m0 + 4)]);
 });
 
-test('第二档经 /api/ai：这一分钟已满 60 次 → 429 common.busy，不转发', async () => {
+test('第二档经 /api/answers：这一分钟已满 60 次 → 429 common.busy，不转发', async () => {
   const e = env();
   const now = Date.now();
   const minute = Math.floor(now / 60000);

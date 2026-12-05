@@ -3,8 +3,8 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-SPEC-004 |
-| 版本 | 1.2 |
-| 日期 | 2026-12-04 |
+| 版本 | 1.3 |
+| 日期 | 2026-12-05 |
 | 状态 | 现行 |
 
 
@@ -22,7 +22,7 @@
 5. 删除两级：**单条内容删除归 manage 组**；**批量 / 结构删除只属 root**。
 6. 需要再验证的操作一律 **root 档**：sudoers 经 `sudo` 每次输自己的凭据借 root 执行（atlas 的 root 档接口用一次性 sudo 票，`sudoTicket`）。
 9. **private / manage**（组权限 v1.1 §七、§八）：公开读接口里的私密行与 canManage 提示分两档。GET 的档是 public（谁都能读公开部分），「action 另定」里的 `private` 是能看私密行的那一档（= `<产品>-use`，v1.1 §七 方案 A），`manage` 是能管内容的那一档（= `<产品>-manage`，前端据此显示管理入口）；atlas 的公用 `visibility(context)`（`space/workers/atlas/src/common/visibility.js`）读完路由后分别按 action `private`、`manage` 问 admit，不自己比组。接口回给前端的字段是 `canManage`。
-10. **product / kind**（组权限 v1.1 §八）：产品组的组名不手写，行上写 `product`（和 `kind`），组名由它推出——`kind: 'read'` → 档 public、`private` = `<产品>-use`、`manage` = `<产品>-manage`；`kind: 'use'` → 档 `<产品>-use`；`kind: 'manage'` → 档 `<产品>-manage`。手写的档 / action 仍可覆盖，覆盖处写 `overrideWhy`（目前只有 `POST /api/ai` 的 `private` = webmaster）。单测断言推出的组都在 `GROUPS` 里。
+10. **product / kind**（组权限 v1.1 §八）：产品组的组名不手写，行上写 `product`（和 `kind`），组名由它推出——`kind: 'read'` → 档 public、`private` = `<产品>-use`、`manage` = `<产品>-manage`；`kind: 'use'` → 档 `<产品>-use`；`kind: 'manage'` → 档 `<产品>-manage`。手写的档 / action 仍可覆盖，覆盖处写 `overrideWhy`（目前只有 `POST /api/answers` 的 `private` = webmaster）。单测断言推出的组都在 `GROUPS` 里。
 
 ## 摘要
 
@@ -43,7 +43,7 @@
 | root | 21 |
 | **合计** | **92**（另有 11 个只经服务绑定 / RPC 的入口） |
 
-按 Worker：站点核心 6、账号 26、奇趣 6、音乐 7（奇趣、音乐、日刻、游戏都在 atlas）、日刻 13、游戏 5、书库 23、代理 6。有 action 另定档的接口 15 个（`POST /music/api/music`、identity；`private`：curio links / icon、music、daymark quotes / collections、games games / cover、book books / file / cover / shelf / shelf/cover 的 GET，这些 GET 另有 `manage`；`POST /api/ai` 的 `private`）。
+按 Worker：站点核心 6、账号 26、奇趣 6、音乐 7（奇趣、音乐、日刻、游戏都在 atlas）、日刻 13、游戏 5、书库 23、代理 6。有 action 另定档的接口 15 个（`POST /music/api/music`、identity；`private`：curio links / icon、music、daymark quotes / collections、games games / cover、book books / file / cover / shelf / shelf/cover 的 GET，这些 GET 另有 `manage`；`POST /api/answers` 的 `private`）。
 
 ### 已定（Gray 2026-11-11）
 
@@ -72,8 +72,8 @@ user 档的硬要求（ADR-0006）：所有 user 档 handler 的 uid 只取服�
 
 | 方法 | 路径 | 档 | action 另定 | 删除 | 去向 | 说明 | 已定 |
 |---|---|---|---|---|---|---|---|
-| POST | `/api/ai` | **ai-use** | `private` → webmaster |  | 保留 | AI 对话（转 styrigx-ai /ask）；私密召回与切模型只给 webmaster（2c） |  |
-| GET | `/api/ai` | **ai-use** |  |  | 保留 | AI 可选模型列表（转 styrigx-ai /models） |  |
+| POST | `/api/answers` | **ai-use** | `private` → webmaster |  | 保留 | AI 问答（answers create，A3 起；转 styrigx-ai /ask）；私密召回与切模型只给 webmaster（2c） |  |
+| GET | `/api/models` | **ai-use** |  |  | 保留 | AI 可选模型列表（A3 起；转 styrigx-ai /models） |  |
 | GET | `/api/find` | **public** |  |  | 保留 | 关键词搜索，只回公开页面元数据（IP 限流） |  |
 | GET | `/api/geo` | **public** |  |  | 保留 | 只回调用者自己的城市 / 时区 |  |
 | GET | `/api/status` | **status-use** |  |  | 保留 | 状态页 / 监测页（转 styrigx-status /summary） |  |
@@ -204,9 +204,9 @@ user 档的硬要求（ADR-0006）：所有 user 档 handler 的 uid 只取服�
 
 | Worker | 入口 | 调用方 | 说明 |
 |---|---|---|---|
-| ai | `POST /ask` | janus POST /api/ai（AI_SERVICE） | 回答本身；门在网关（ai-use 组） |
+| ai | `POST /ask` | janus POST /api/answers（AI_SERVICE） | 回答本身；门在网关（ai-use 组） |
 | ai | `GET /find` | janus GET /api/find | 关键词搜索（公开） |
-| ai | `GET /models` | janus GET /api/ai | 模型列表（ai-use 组） |
+| ai | `GET /models` | janus GET /api/models | 模型列表（ai-use 组） |
 | ai | `GET /healthz` | styrigx-status 监测 | 健康检查 |
 | status | `GET /summary` | janus GET /api/status（STATUS） | 监测数据（status-use 组） |
 | account | `AccountService.fetch` | janus FORWARDING（ACCOUNT） | 上表 /api/devices*、/proxy/api/*、/api/avatar*、/api/profile、/api/prefs、/api/identity、/avatar/* |

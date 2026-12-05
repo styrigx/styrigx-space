@@ -712,7 +712,7 @@ export function mountTopbar(o) {
           return { text: String(q.text), by: by ? '— ' + by : '' };
         });
       },
-      /** find <词>（v5 S4）：GET /api/find（公开，不走模型）。429 → { limited }；别的失败 → { degraded }（终端打一行固定文案） */
+      /** find <词>（v5 S4）：GET /api/find（公开，不走模型），A3 起回信封 { ok, data: { q, results, degraded? } }，这里交出 data。429 → { limited }；别的失败 → { degraded }（终端打一行固定文案） */
       find: function (/** @type {string} */ q) {
         const f = fetchFn();
         if (!f) return Promise.resolve({ degraded: true });
@@ -721,7 +721,7 @@ export function mountTopbar(o) {
           if (r && r.status === 429) return { limited: true };
           if (!r || !r.ok) return { degraded: true };
           return r.json();
-        }).then(function (/** @type {any} */ j) { return j && (j.ok || j.limited) ? j : { degraded: true }; }, function () { return { degraded: true }; });
+        }).then(function (/** @type {any} */ j) { return j && j.limited ? j : j && j.ok && j.data && typeof j.data === 'object' ? j.data : { degraded: true }; }, function () { return { degraded: true }; });
       },
       daymarkHref: function () { return hrefOf('daymark', '/daymark/'); },
       /* open ~/account：打开账号卡片（S9 起只展示，没有层） */

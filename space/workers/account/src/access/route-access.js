@@ -20,8 +20,8 @@
  *    actions.private 是能看私密行的那一档（= `<产品>-use`，v1.1 §七 方案 A），actions.manage 是能管内容的那一档（= `<产品>-manage`，
  *    前端据此显示管理入口）；atlas 的公用 visibility() 读完路由后分别按 action 'private'、'manage' 问 admit（同一张表、同一个 permits），
  *    不自己比组。
- *    2c：POST /api/ai 也挂 private（= webmaster：站长 styrigx + root，覆盖产品推导，见 overrideWhy）——AI 回答召回私密条目、能切模型
- *    （GET /api/ai 的 canChoose 问同一条）；跨奇趣 / 日刻 / 博客的私密内容，对应旧「账号会话」（= 站长本人），不按某一个产品组。
+ *    2c：POST /api/answers（A3 起；原 POST /api/ai）也挂 private（= webmaster：站长 styrigx + root，覆盖产品推导，见 overrideWhy）——AI 回答召回私密条目、能切模型
+ *    （GET /api/models 的 can_choose 问同一条）；跨奇趣 / 日刻 / 博客的私密内容，对应旧「账号会话」（= 站长本人），不按某一个产品组。
  *
  * 12. product / kind（组权限 v1.1 §八「路由表写 product，组名由它推出」）：产品组的组名不再手写——行上写 product（access/groups.js PRODUCTS）
  *    和 kind，R() 推出组名：
@@ -101,9 +101,9 @@ const R = (r) => {
 /** @type {ReadonlyArray<Readonly<RouteRule>>} */
 export const ROUTE_ACCESS = Object.freeze([
   /* ---------- 站点核心 styrigx-janus 自己的接口（space/workers/janus/src/router.js API_ROUTES） ---------- */
-  R({ method: 'POST', path: '/api/ai', product: 'ai', kind: 'use', worker: 'janus', why: 'AI 对话（转 styrigx-ai /ask；私密召回与切模型只给 webmaster，见 actions.private）', actions: { private: 'webmaster' },
+  R({ method: 'POST', path: '/api/answers', product: 'ai', kind: 'use', worker: 'janus', why: 'AI 问答（answers create，A3 起；转 styrigx-ai /ask；私密召回与切模型只给 webmaster，见 actions.private）', actions: { private: 'webmaster' },
     overrideWhy: '组权限 v1.1 §六：AI 的私密召回跨奇趣 / 日刻 / 博客，仍只给站长与 root（webmaster），不按 ai-use' }),
-  R({ method: 'GET', path: '/api/ai', product: 'ai', kind: 'use', worker: 'janus', why: 'AI 可选模型列表（转 styrigx-ai /models）' }),
+  R({ method: 'GET', path: '/api/models', product: 'ai', kind: 'use', worker: 'janus', why: 'AI 可选模型列表（A3 起；转 styrigx-ai /models）' }),
   R({ method: 'GET', path: '/api/find', level: 'public', worker: 'janus', why: '关键词搜索，只回公开页面元数据（IP 限流）' }),
   R({ method: 'GET', path: '/api/geo', level: 'public', worker: 'janus', why: '只回调用者自己的城市 / 时区' }),
   R({ method: 'GET', path: '/api/status', product: 'status', kind: 'use', worker: 'janus', why: '旷野状态卡 / 监测页（转 styrigx-status /summary）' }),
@@ -241,9 +241,9 @@ export const ROUTE_ACCESS = Object.freeze([
  * @type {ReadonlyArray<Readonly<{worker:string, entry:string, caller:string, why:string}>>}
  */
 export const SERVICE_ONLY = Object.freeze([
-  { worker: 'ai', entry: 'POST /ask', caller: 'janus POST /api/ai（AI_SERVICE）', why: '回答本身；门在网关（ai-use 组）' },
+  { worker: 'ai', entry: 'POST /ask', caller: 'janus POST /api/answers（AI_SERVICE）', why: '回答本身；门在网关（ai-use 组）' },
   { worker: 'ai', entry: 'GET /find', caller: 'janus GET /api/find', why: '关键词搜索（公开）' },
-  { worker: 'ai', entry: 'GET /models', caller: 'janus GET /api/ai', why: '模型列表（ai-use 组）' },
+  { worker: 'ai', entry: 'GET /models', caller: 'janus GET /api/models', why: '模型列表（ai-use 组）' },
   { worker: 'ai', entry: 'GET /healthz', caller: 'styrigx-status 监测', why: '健康检查' },
   { worker: 'status', entry: 'GET /summary', caller: 'janus GET /api/status（STATUS）', why: '监测数据（status-use 组）' },
   { worker: 'account', entry: 'AccountService.fetch', caller: 'janus FORWARDING（ACCOUNT）', why: '上表 /api/devices*、/proxy/api/*、/api/avatar*、/api/profile、/api/prefs、/api/identity、/avatar/*' },

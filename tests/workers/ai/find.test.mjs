@@ -58,8 +58,9 @@ test('结果：全命中、按分排序；只回 title / url / site / snippet（
   const r = await find('?q=' + encodeURIComponent('主题模式') + '&lang=zh', { AI: ai, KV_SEARCH_INDEX: full() });
   assert.equal(r.status, 200);
   assert.match(r.headers.get('Cache-Control') || '', /no-store/);
-  const j = await r.json();
-  assert.equal(j.ok, true);
+  const env = await r.json();
+  assert.equal(env.ok, true);
+  const j = env.data;
   assert.equal(j.q, '主题模式');
   assert.equal(j.degraded, undefined);
   assert.deepEqual(j.results, [
@@ -74,21 +75,21 @@ test('结果：全命中、按分排序；只回 title / url / site / snippet（
 test('私密条目一律不回：带账号结论头也一样', async () => {
   for (const headers of [{}, { 'X-Styrigx-Account-Session': '1' }]) {
     R._resetCache();
-    const j = await (await find('?q=' + encodeURIComponent('账号安全'), { KV_SEARCH_INDEX: full() }, headers)).json();
+    const j = (await (await find('?q=' + encodeURIComponent('账号安全'), { KV_SEARCH_INDEX: full() }, headers)).json()).data;
     assert.deepEqual(j.results, [], JSON.stringify(headers));
     assert.doesNotMatch(JSON.stringify(j), /保险箱|account\/secret/);
   }
 });
 
 test('语言：先按 lang 找；没有再放开语言；lang 不认识当没给', async () => {
-  let j = await (await find('?q=theme&lang=en', { KV_SEARCH_INDEX: full() })).json();
+  let j = (await (await find('?q=theme&lang=en', { KV_SEARCH_INDEX: full() })).json()).data;
   assert.deepEqual(j.results.map((x) => x.url), ['https://styrigx.com/theme/', 'https://styrigx.com/curio/']);
-  j = await (await find('?q=buds&lang=zh', { KV_SEARCH_INDEX: full() })).json();
+  j = (await (await find('?q=buds&lang=zh', { KV_SEARCH_INDEX: full() })).json()).data;
   assert.deepEqual(j.results.map((x) => x.title), ['Galaxy Buds'], 'zh 里没有 → 放开语言');
-  j = await (await find('?q=buds&lang=fr', { KV_SEARCH_INDEX: full() })).json();
+  j = (await (await find('?q=buds&lang=fr', { KV_SEARCH_INDEX: full() })).json()).data;
   assert.deepEqual(j.results.map((x) => x.title), ['Galaxy Buds']);
-  j = await (await find('?q=nothing-here', { KV_SEARCH_INDEX: full() })).json();
-  assert.deepEqual(j, { ok: true, q: 'nothing-here', results: [] });
+  j = (await (await find('?q=nothing-here', { KV_SEARCH_INDEX: full() })).json()).data;
+  assert.deepEqual(j, { q: 'nothing-here', results: [] });
 });
 
 test('缓存：60 秒内第二次搜索不再读 KV（同 recall.js loadIndexes）', async () => {
@@ -105,19 +106,19 @@ test('KV 读不了 / 没绑 / 一个站都没有 → 200 degraded（空结果）
     R._resetCache();
     const r = await find('?q=theme', env);
     assert.equal(r.status, 200);
-    assert.deepEqual(await r.json(), { ok: true, q: 'theme', results: [], degraded: true });
+    assert.deepEqual(await r.json(), { ok: true, data: { q: 'theme', results: [], degraded: true } });
   }
 });
 
-test('q 为空 400 bad_request；超过 FIND_Q_MAX 400 too-long', async () => {
+test('q 为空或超过 FIND_Q_MAX → 400 common.bad_params（detail.field = q）', async () => {
   for (const qs of ['', '?q=', '?q=%20%20']) {
     const r = await find(qs, { KV_SEARCH_INDEX: full() });
     assert.equal(r.status, 400, qs);
-    assert.equal((await r.json()).error, 'bad_request');
+    assert.deepEqual((await r.json()).error, { code: 'common.bad_params', detail: { field: 'q' } });
   }
   const r = await find('?q=' + 'a'.repeat(F.FIND_Q_MAX + 1), { KV_SEARCH_INDEX: full() });
   assert.equal(r.status, 400);
-  assert.equal((await r.json()).error, 'too-long');
+  assert.deepEqual((await r.json()).error, { code: 'common.bad_params', detail: { field: 'q' } });
   assert.equal((await find('?q=' + 'a'.repeat(F.FIND_Q_MAX), { KV_SEARCH_INDEX: full() })).status, 200);
 });
 
@@ -130,10 +131,9 @@ test('最多回 FIND_LIMIT 条', () => {
 test('mode=recall：问句能出结果（不带 mode 全命中是 0 条）；字段同样只有四个；不调模型', async () => {
   const ai = noAI();
   const q = encodeURIComponent('主题模式怎么切换');
-  let j = await (await find('?q=' + q + '&lang=zh', { AI: ai, KV_SEARCH_INDEX: full() })).json();
+  let j = (await (await find('?q=' + q + '&lang=zh', { AI: ai, KV_SEARCH_INDEX: full() })).json()).data;
   assert.deepEqual(j.results, [], '不带 mode：全命中，问句 0 条（行为不变）');
-  j = await (await find('?q=' + q + '&lang=zh&mode=recall', { AI: ai, KV_SEARCH_INDEX: full() })).json();
-  assert.equal(j.ok, true);
+  j = (await (await find('?q=' + q + '&lang=zh&mode=recall', { AI: ai, KV_SEARCH_INDEX: full() })).json()).data;
   assert.ok(j.results.length >= 1);
   assert.equal(j.results[0].url, 'https://styrigx.com/zh/theme/');
   for (const it of j.results) assert.deepEqual(Object.keys(it).sort(), ['site', 'snippet', 'title', 'url']);
@@ -144,7 +144,7 @@ test('mode=recall：问句能出结果（不带 mode 全命中是 0 条）；字
 test('mode=recall：私密条目一律不回（带账号结论头也一样）', async () => {
   for (const headers of [{}, { 'X-Styrigx-Account-Session': '1' }]) {
     R._resetCache();
-    const j = await (await find('?q=' + encodeURIComponent('主题账号安全在哪里') + '&mode=recall', { KV_SEARCH_INDEX: full() }, headers)).json();
+    const j = (await (await find('?q=' + encodeURIComponent('主题账号安全在哪里') + '&mode=recall', { KV_SEARCH_INDEX: full() }, headers)).json()).data;
     assert.doesNotMatch(JSON.stringify(j.results), /保险箱|account\/secret|主题账号安全/, JSON.stringify(headers));
     assert.ok(j.results.length >= 1, '公开的「主题」条目照样能中');
   }
@@ -153,9 +153,9 @@ test('mode=recall：私密条目一律不回（带账号结论头也一样）', 
 test('mode 不是 recall 当没给：行为和不带 mode 一样（全命中）', async () => {
   for (const m of ['', 'RECALL', 'search', 'x']) {
     R._resetCache();
-    const a = await (await find('?q=theme&lang=en&mode=' + m, { KV_SEARCH_INDEX: full() })).json();
+    const a = (await (await find('?q=theme&lang=en&mode=' + m, { KV_SEARCH_INDEX: full() })).json()).data;
     R._resetCache();
-    const b = await (await find('?q=theme&lang=en', { KV_SEARCH_INDEX: full() })).json();
+    const b = (await (await find('?q=theme&lang=en', { KV_SEARCH_INDEX: full() })).json()).data;
     assert.deepEqual(a, b, m);
   }
 });

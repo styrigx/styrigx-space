@@ -197,7 +197,7 @@ async function admit(request, next, env, data) {
   if (isApiPath(pathname)) {
     if (accessOf(request.method, pathname) !== ACCESS.PUBLIC) {
       const v6 = await newSessionConclusion(env, request);
-      /* 结论交给接口（admit/identity-admit.js v6ConclusionOf：/api/status、/api/ai 不再问一次） */
+      /* 结论交给接口（admit/identity-admit.js v6ConclusionOf：/api/status、/api/answers、/api/models 不再问一次） */
       if (data) data.v6 = v6;
       /* 有 v6 身份但档不够 → 403 forbidden（同子站接口 Worker），不是 401：前端把 401 当「没登录」（清身份、预填 su） */
       if (!v6.allowed) return v6.signedIn ? fail('common.forbidden') : fail('common.unauthorized');

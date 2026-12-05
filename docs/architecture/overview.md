@@ -66,7 +66,7 @@ styrigx-janus（路由 styrigx.com/*，space/workers/janus/src/handler.js）
        ├─ FORWARDING（/api/devices /proxy/api/ /api/prefs /api/avatar /api/profile /api/identity、/avatar/）
        │     → 服务绑定 ACCOUNT（AccountService）→ styrigx-account
        └─ API_ROUTES（router.js）
-             /api/ai → AI_SERVICE → styrigx-ai（SSE 原样流回）
+             /api/answers、/api/models → AI_SERVICE → styrigx-ai（SSE 原样流回）
              /api/find → AI_SERVICE → styrigx-ai GET /find
              /api/status → STATUS → styrigx-status GET /summary
              /api/geo、/api/audits → 本 Worker
@@ -147,7 +147,7 @@ proxy.styrigx.com → styrigx-proxy（自定义域名，不经站点核心）
 | 头 | 值 | 写给 |
 |---|---|---|
 | `X-Styrigx-Client-Address` / `-Country` / `-City` | CF-Connecting-IP、`request.cf` 的国家城市 | `styrigx-account`（`FORWARDING` 转发，`forward.js`） |
-| `X-Styrigx-Account-Session` | `1` | `styrigx-ai`：只在 v6 身份够 `POST /api/ai` 的 action `private`（webmaster）时写，决定私密召回与能不能切模型（`admit/conclusion.js`） |
+| `X-Styrigx-Account-Session` | `1` | `styrigx-ai`：只在 v6 身份够 `POST /api/answers` 的 action `private`（webmaster）时写，决定私密召回与能不能切模型（`admit/conclusion.js`） |
 
 账号 Worker 收到转发后自己从 `sgx-session` 判身份；`styrigx-status` 收到的请求不带身份头。
 

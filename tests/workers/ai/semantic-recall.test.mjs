@@ -411,7 +411,7 @@ test('Gemini 故障：地区不支持 → code region + 日志 reason=location�
       ev = await events(await ask({ q: '主题', lang: 'zh' }, gEnv()));
     });
   });
-  assert.deepEqual(ev, [{ event: 'error', data: { code: 'region' } }]);
+  assert.deepEqual(ev, [{ event: 'error', data: { code: 'ai.region' } }]);
   const log = lines.find((l) => l.includes('[ai] gemini upstream'));
   assert.ok(log, lines.join('\n'));
   assert.match(log, /"reason":"location"/);
@@ -437,10 +437,10 @@ test('Gemini 故障：地区不支持 → code region + 日志 reason=location�
 });
 
 test('describeUpstream / classifyUpstream / redact：分类与脱敏', () => {
-  assert.equal(G.classifyUpstream(400, 'User location is not supported for the API use.'), 'region');
-  assert.equal(G.classifyUpstream(429, ''), 'rate_limited');
-  assert.equal(G.classifyUpstream(404, ''), 'model_unavailable');
-  assert.equal(G.classifyUpstream(500, ''), 'upstream');
+  assert.equal(G.classifyUpstream(400, 'User location is not supported for the API use.'), 'ai.region');
+  assert.equal(G.classifyUpstream(429, ''), 'ai.rate_limited');
+  assert.equal(G.classifyUpstream(404, ''), 'ai.model_unavailable');
+  assert.equal(G.classifyUpstream(500, ''), 'common.upstream');
   assert.equal(G.describeUpstream(400, JSON.stringify({ error: { message: 'API key not valid. Please pass a valid API key.', status: 'INVALID_ARGUMENT' } })).reason, 'key');
   assert.equal(G.describeUpstream(429, '{"error":{"status":"RESOURCE_EXHAUSTED"}}').reason, 'quota');
   assert.equal(G.describeUpstream(503, 'oops').reason, 'server');
@@ -450,7 +450,7 @@ test('describeUpstream / classifyUpstream / redact：分类与脱敏', () => {
   assert.equal(G.redact('"x-goog-api-key": "abc"'), '"x-goog-api-key": "[key]"');
   assert.equal(G.redact('API key not valid'), 'API key not valid', '不误伤正常句子');
   assert.ok(G.redact('a'.repeat(1000)).length <= 300);
-  assert.deepEqual(G.geminiChunk({ error: { message: 'User location is not supported' } }), { text: '', error: 'region' });
+  assert.deepEqual(G.geminiChunk({ error: { message: 'User location is not supported' } }), { text: '', error: 'ai.region' });
   assert.equal(G.toolRejected(400, 'google_search tool not enabled'), true);
   assert.equal(G.toolRejected(400, 'User location is not supported'), false);
   assert.equal(G.geminiSources, undefined, '2026-11-23 起不收联网来源');

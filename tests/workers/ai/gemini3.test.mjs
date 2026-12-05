@@ -99,7 +99,7 @@ test('503 一直不好：重试 2 次后 error upstream（日志带 attempts=3�
     ev = await events(await ask({ q: '主题' }, gEnv()));
   }));
   assert.equal(n, 3);
-  assert.deepEqual(ev, [{ event: 'error', data: { code: 'upstream' } }]);
+  assert.deepEqual(ev, [{ event: 'error', data: { code: 'common.upstream' } }]);
   const log = lines.find((l) => l.includes('[ai] gemini upstream'));
   assert.match(log, /"attempts":3/);
   assert.match(log, /"reason":"server"/);
@@ -135,7 +135,7 @@ test('3.8 Flash 429、Lite 也 429（每天额度）→ error daily_limit；只�
     ev = await events(await ask({ q: '主题' }, gEnv()));
   }));
   assert.deepEqual(seen, ['gemini-3.8-flash', 'gemini-3.5-flash-lite']);
-  assert.deepEqual(ev, [{ event: 'error', data: { code: 'daily_limit' } }]);
+  assert.deepEqual(ev, [{ event: 'error', data: { code: 'ai.daily_limit' } }]);
   assert.match(lines.find((l) => l.includes('[ai] gemini upstream')), /"model":"gemini-3.5-flash-lite","picked":"gemini-3.8-flash"/);
 });
 
@@ -147,13 +147,13 @@ test('直接选 Lite：每天额度 429 → daily_limit 不重试；每分钟限
     ev = await events(await ask({ q: '主题' }, gEnv({}, LITE)));
   }));
   assert.equal(n, 1);
-  assert.equal(ev[0].data.code, 'daily_limit');
+  assert.equal(ev[0].data.code, 'ai.daily_limit');
   M._resetModelsCache(); R._resetCache(); n = 0;
   await withConsole(() => withFetch(async () => { n++; return new Response(QUOTA_MIN, { status: 429 }); }, async () => {
     ev = await events(await ask({ q: '主题' }, gEnv({}, LITE)));
   }));
   assert.equal(n, 3);
-  assert.equal(ev[0].data.code, 'rate_limited');
+  assert.equal(ev[0].data.code, 'ai.rate_limited');
   M._resetModelsCache(); R._resetCache(); n = 0;
   await withConsole(() => withFetch(async () => (++n === 1 ? new Response(QUOTA_MIN, { status: 429 }) : ok('好')), async () => {
     ev = await events(await ask({ q: '主题' }, gEnv({}, LITE)));
@@ -187,7 +187,7 @@ test('首字超时：每次尝试 firstByteMs 后放弃并重试；都超时 →
     ev = await events(await ask({ q: '主题' }, gEnv()));
   }));
   assert.equal(n, 3);
-  assert.deepEqual(ev, [{ event: 'error', data: { code: 'timeout' } }]);
+  assert.deepEqual(ev, [{ event: 'error', data: { code: 'ai.timeout' } }]);
   assert.ok(Date.now() - t0 < 2000);
   /* 第一次超时、第二次来字 → 正常回答 */
   M._resetModelsCache(); R._resetCache(); n = 0;
@@ -252,7 +252,7 @@ test('searchRejected：4xx 都算；429 / 404 / 401 / 地区 / 钥匙不算；5x
 });
 
 test('地区不支持 / 钥匙无效：不重试、不去工具，一次就回', async () => {
-  for (const [body, code] of [[err(400, 'User location is not supported for the API use.', 'FAILED_PRECONDITION'), 'region'], [err(400, 'API key not valid. Please pass a valid API key.', 'INVALID_ARGUMENT'), 'upstream']]) {
+  for (const [body, code] of [[err(400, 'User location is not supported for the API use.', 'FAILED_PRECONDITION'), 'ai.region'], [err(400, 'API key not valid. Please pass a valid API key.', 'INVALID_ARGUMENT'), 'common.upstream']]) {
     M._resetModelsCache(); R._resetCache();
     let n = 0;
     let ev;
@@ -269,7 +269,7 @@ test('空回答：只有思考 / 被截断 → [ai] gemini empty（finishReason 
     + sse({ candidates: [{ content: { parts: [{ text: '', thoughtSignature: 'abc' }] }, finishReason: 'MAX_TOKENS' }], usageMetadata: { promptTokenCount: 900, thoughtsTokenCount: 4096, totalTokenCount: 4996, extra: 'AQ.Ab8RN6SECRETSECRETSECRET' } }),
     { status: 200 },
   ), async () => { ev = await events(await ask({ q: '主题' }, gEnv())); }));
-  assert.deepEqual(ev, [{ event: 'error', data: { code: 'empty' } }]);
+  assert.deepEqual(ev, [{ event: 'error', data: { code: 'ai.empty' } }]);
   const log = lines.find((l) => l.includes('[ai] gemini empty'));
   assert.ok(log, lines.join('\n'));
   assert.match(log, /"finishReason":"MAX_TOKENS"/);
@@ -279,7 +279,7 @@ test('空回答：只有思考 / 被截断 → [ai] gemini empty（finishReason 
   /* 空流（200 但一个字节都没有）也一样 */
   M._resetModelsCache(); R._resetCache();
   await withConsole(() => withFetch(async () => new Response('', { status: 200 }), async () => { ev = await events(await ask({ q: '主题' }, gEnv())); }));
-  assert.deepEqual(ev, [{ event: 'error', data: { code: 'empty' } }]);
+  assert.deepEqual(ev, [{ event: 'error', data: { code: 'ai.empty' } }]);
 });
 
 test('404 模型不可用：不重试、不去工具 → model_unavailable（2026-11-09 线上就是这一条）', async () => {
@@ -289,7 +289,7 @@ test('404 模型不可用：不重试、不去工具 → model_unavailable（202
     ev = await events(await ask({ q: '主题' }, gEnv()));
   }));
   assert.equal(n, 1);
-  assert.equal(ev[0].data.code, 'model_unavailable');
+  assert.equal(ev[0].data.code, 'ai.model_unavailable');
   assert.match(lines.find((l) => l.includes('[ai] gemini upstream')), /"reason":"model"/);
 });
 

@@ -4,13 +4,13 @@
  *   GET  /find     → http/find.js（关键词搜索，不调模型、只回公开条目；网关 GET /api/find 转进来）
  *   GET  /models   → http/models.js（可选模型列表，账号页用）
  *   GET  /healthz  → http/healthz.js
- * 别的路径 404 not-found；方法不对 405 method。
+ * 别的路径 404 common.not_found；方法不对 405 common.method_not_allowed（信封，lib/http.js fail）。
  */
 import * as ask from './http/ask.js';
 import * as find from './http/find.js';
 import * as healthz from './http/healthz.js';
 import * as models from './http/models.js';
-import { apiError } from './lib/http.js';
+import { fail } from './lib/http.js';
 
 /** @type {ReadonlyMap<string, Record<string, Function>>} */
 export const ROUTES = new Map([
@@ -24,8 +24,8 @@ export const ROUTES = new Map([
 export function route(request, env) {
   const path = new URL(request.url).pathname;
   const r = ROUTES.get(path);
-  if (!r) return apiError(404, 'not-found');
+  if (!r) return fail('common.not_found');
   const h = r[request.method];
-  if (!h) return apiError(405, 'method');
+  if (!h) return fail('common.method_not_allowed');
   return h(request, env);
 }

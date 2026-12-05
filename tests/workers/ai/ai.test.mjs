@@ -266,7 +266,7 @@ test('/ask：上游出错 → event: error，不发 done', async () => {
   const res = await ask({ q: '主题' }, {}, { AI: fakeAI([], { throws: true }) });
   const ev = await events(res);
   assert.deepEqual(ev.map((e) => e.event), ['error']);
-  assert.deepEqual(ev[0].data, { code: 'upstream' });
+  assert.deepEqual(ev[0].data, { code: 'common.upstream' });
 });
 
 test('/ask：输入上限与坏请求', async () => {
@@ -274,24 +274,26 @@ test('/ask：输入上限与坏请求', async () => {
   assert.equal((await ask({ q: '字'.repeat(200) }, {}, { AI: fakeAI([sse({ response: 'x' })]) })).status, 200);
   let r = await ask({ q: '字'.repeat(201) }, {}, { AI: ai });
   assert.equal(r.status, 400);
-  assert.equal((await r.json()).error, 'too-long');
-  for (const b of ['{', '[]', JSON.stringify({ q: '' }), JSON.stringify({ q: '   ' }), JSON.stringify({ q: 3 })]) {
+  assert.deepEqual((await r.json()).error, { code: 'common.bad_params', detail: { field: 'q', max: 200 } });
+  for (const [b, code] of [['{', 'common.bad_json'], ['[]', 'common.bad_params'], [JSON.stringify({ q: '' }), 'common.bad_params'], [JSON.stringify({ q: '   ' }), 'common.bad_params'], [JSON.stringify({ q: 3 }), 'common.bad_params']]) {
     r = await ask(b, {}, { AI: ai });
     assert.equal(r.status, 400, b);
-    assert.equal((await r.json()).error, 'bad_request');
+    assert.equal((await r.json()).error.code, code, b);
   }
   r = await ask(JSON.stringify({ q: 'a', pad: 'x'.repeat(ASK.BODY_MAX) }), {}, { AI: ai });
   assert.equal(r.status, 413);
+  assert.equal((await r.json()).error.code, 'common.too_large');
   assert.equal(ai.calls.length, 0);
 });
 
-test('/ask：没绑 AI → 503 config；KV 读不了 → 503 index', async () => {
+test('/ask：没绑 AI → 503 ai.not_configured；KV 读不了 → 503 ai.index_unavailable（信封 + Retry-After）', async () => {
   let r = await ask({ q: '主题' }, {}, {});
   assert.equal(r.status, 503);
-  assert.equal((await r.json()).error, 'config');
+  assert.equal(r.headers.get('Retry-After'), '60');
+  assert.deepEqual(await r.json(), { ok: false, error: { code: 'ai.not_configured' } });
   r = await app.fetch(new Request('https://styrigx-ai/ask', { method: 'POST', body: JSON.stringify({ q: '主题' }) }), { AI: fakeAI([]) });
   assert.equal(r.status, 503);
-  assert.equal((await r.json()).error, 'index');
+  assert.equal((await r.json()).error.code, 'ai.index_unavailable');
 });
 
 test('/ask：浏览器断开（流被取消）→ 上游 Workers AI 的流一起取消', async () => {
@@ -357,9 +359,29 @@ test('/healthz：有 AI 且有索引 200；缺 AI / 一个索引都没有 503；
   assert.equal(ai.calls.length, 0);
   r = await app.fetch(new Request('https://styrigx-ai/healthz'), { KV_SEARCH_INDEX: KV });
   assert.equal(r.status, 503);
+  assert.deepEqual(await r.json(), { ok: false, error: { code: 'ai.not_configured' } }, 'A3：出错回信封');
   R._resetCache();
   r = await app.fetch(new Request('https://styrigx-ai/healthz'), { AI: ai, KV_SEARCH_INDEX: kvOf({}) });
   assert.equal(r.status, 503);
+  assert.equal((await r.json()).error.code, 'ai.index_unavailable');
+});
+
+test('信封（A3，SGX-API-001 §4）：404 / 405 / 500 都是失败信封，码登记在 errors.js；errors.js 的 common.* 与 janus 一致', async () => {
+  const { ERRORS } = await import(W + 'errors.js');
+  const { ERRORS: JANUS } = await import('../../../space/workers/janus/src/errors.js');
+  const common = (e) => Object.fromEntries(Object.entries(e).filter(([k]) => k.startsWith('common.')));
+  assert.deepEqual(common(ERRORS), common(JANUS));
+  for (const k of Object.keys(ERRORS)) assert.match(k, /^(common|ai)\.[a-z][a-z0-9_]*$/, k);
+  let r = await app.fetch(new Request('https://styrigx-ai/nope'), {});
+  assert.deepEqual([r.status, await r.json()], [404, { ok: false, error: { code: 'common.not_found' } }]);
+  r = await app.fetch(new Request('https://styrigx-ai/models', { method: 'DELETE' }), {});
+  assert.deepEqual([r.status, await r.json()], [405, { ok: false, error: { code: 'common.method_not_allowed' } }]);
+  const boom = { get() { throw new Error('boom'); } };
+  r = await app.fetch(new Request('https://styrigx-ai/models'), { KV_SEARCH_INDEX: boom });
+  if (r.status !== 200) assert.deepEqual([r.status, (await r.json()).error.code], [500, 'common.internal']);
+  const { errorOf } = await import(W + 'lib/http.js');
+  assert.deepEqual(errorOf('ai.timeout'), { code: 'ai.timeout' });
+  assert.deepEqual(errorOf('nope'), { code: 'common.internal' }, '没登记的码不漏出去');
 });
 
 test('路由：只有 POST /ask、GET /find（v5 S4）、GET /models、GET /healthz；没有 /search；方法不对 405', async () => {
@@ -436,7 +458,7 @@ test('模型登记：KV ai:models 优先，坏的退 vars，再退内置（Gemma
   assert.equal(M.parseModels({ models: [] }), null);
 });
 
-test('切模型：只有账号会话的 model 生效；进站一律默认；不在登记里 → 400 bad_model', async () => {
+test('切模型：只有账号会话的 model 生效；进站一律默认；不在登记里 → 400 ai.bad_model', async () => {
   const env = (ai) => ({ AI: ai, KV_SEARCH_INDEX: kvOf({ 'site:space': JSON.stringify(IX.space), 'ai:models': JSON.stringify(REG) }) });
   let ai = fakeAI([sse({ response: 'x' })]);
   let r = await ask({ q: '主题', model: '@cf/b/two' }, {}, env(ai));
@@ -453,7 +475,7 @@ test('切模型：只有账号会话的 model 生效；进站一律默认；不�
   for (const bad of ['@cf/evil', 3]) {
     r = await ask({ q: '主题', model: bad }, { 'X-Styrigx-Account-Session': '1' }, env(ai));
     assert.equal(r.status, 400);
-    assert.equal((await r.json()).error, 'bad_model');
+    assert.equal((await r.json()).error.code, 'ai.bad_model');
   }
   /* 进站带了坏 model：忽略，不报错 */
   r = await ask({ q: '主题', model: '@cf/evil' }, {}, env(fakeAI([sse({ response: 'x' })])));
@@ -462,16 +484,18 @@ test('切模型：只有账号会话的 model 生效；进站一律默认；不�
   assert.equal(ai.calls.length, 0);
 });
 
-test('/models：列表 + 默认 + canChoose 跟账号结论头；不调模型、不读钥匙', async () => {
+test('/models：信封 data 里列表 + 默认 + can_choose 跟账号结论头；不调模型、不读钥匙', async () => {
   const key = { get() { throw new Error('不该读钥匙'); } };
   const env = { KV_SEARCH_INDEX: kvOf({ 'ai:models': JSON.stringify(REG) }), SGX_CHAT_API_KEY: key, AI: fakeAI([]) };
   let r = await app.fetch(new Request('https://styrigx-ai/models'), env);
-  let b = await r.json();
+  let j = await r.json();
   assert.equal(r.status, 200);
-  assert.deepEqual([b.default, b.models.map((m) => m.id), b.canChoose], ['@cf/a/one', ['@cf/a/one', '@cf/b/two', 'gemini-x'], false]);
+  assert.equal(j.ok, true);
+  let b = j.data;
+  assert.deepEqual([b.default, b.models.map((m) => m.id), b.can_choose], ['@cf/a/one', ['@cf/a/one', '@cf/b/two', 'gemini-x'], false]);
   r = await app.fetch(new Request('https://styrigx-ai/models', { headers: { 'X-Styrigx-Account-Session': '1' } }), env);
-  b = await r.json();
-  assert.equal(b.canChoose, true);
+  b = (await r.json()).data;
+  assert.equal(b.can_choose, true);
   assert.equal(env.AI.calls.length, 0);
   assert.equal(JSON.stringify(b).includes('key'), false);
 });
@@ -509,18 +533,18 @@ test('外部模型（Gemini）：钥匙走头不进 URL；系统提示 + 上下�
   assert.equal(body.generationConfig.thinkingConfig, undefined, 'gemini-x 不是 3.x，不带 thinkingLevel');
 });
 
-test('外部模型：钥匙没绑 / 读不到 → 503 no_key（不调上游）；上游 404 → error model_unavailable，429 → daily_limit', async () => {
+test('外部模型：钥匙没绑 / 读不到 → 503 ai.no_key（不调上游）；上游 404 → error ai.model_unavailable，429 → ai.daily_limit', async () => {
   let calls = 0;
   await withFetch(async () => { calls++; return new Response('{}', { status: 200 }); }, async () => {
     let r = await ask({ q: '主题' }, {}, gEnv());
-    assert.deepEqual([r.status, (await r.json()).error], [503, 'no_key']);
+    assert.deepEqual([r.status, (await r.json()).error.code], [503, 'ai.no_key']);
     M._resetModelsCache();
     r = await ask({ q: '主题' }, {}, gEnv({ SGX_CHAT_API_KEY: { async get() { throw new Error('x'); } } }));
-    assert.deepEqual([r.status, (await r.json()).error], [503, 'no_key']);
+    assert.deepEqual([r.status, (await r.json()).error.code], [503, 'ai.no_key']);
   });
   assert.equal(calls, 0);
   /* 2026-11-09：429 不能再换模型（gemini-x 不是 3.x Flash）且不是明确的每分钟限额 → daily_limit */
-  for (const [status, code] of [[404, 'model_unavailable'], [429, 'daily_limit'], [500, 'upstream']]) {
+  for (const [status, code] of [[404, 'ai.model_unavailable'], [429, 'ai.daily_limit'], [500, 'common.upstream']]) {
     M._resetModelsCache();
     await withFetch(async () => new Response('{"error":{}}', { status }), async () => {
       const ev = await events(await ask({ q: '主题' }, {}, gEnv({ SGX_CHAT_API_KEY: 'k' })));
@@ -528,8 +552,8 @@ test('外部模型：钥匙没绑 / 读不到 → 503 no_key（不调上游）�
       assert.equal(ev[0].data.code, code);
     });
   }
-  assert.equal(G.classifyUpstream(400, 'model not found'), 'model_unavailable');
-  assert.deepEqual(G.geminiChunk({ error: { status: 'RESOURCE_EXHAUSTED' } }), { text: '', error: 'rate_limited' });
+  assert.equal(G.classifyUpstream(400, 'model not found'), 'ai.model_unavailable');
+  assert.deepEqual(G.geminiChunk({ error: { status: 'RESOURCE_EXHAUSTED' } }), { text: '', error: 'ai.rate_limited' });
 });
 
 /* 2026-11-05 run 42007357284：退路「Prepare keyless config」的 guard 按全文 grep，wrangler.toml 注释里的
@@ -569,7 +593,7 @@ test('/ask：Gemma 4 关思考；其他模型不带这个参数；默认额度 1
   assert.deepEqual(ASK.runExtras('@cf/openai/gpt-oss-20b'), {});
 });
 
-test('/ask：模型只吐思考段、没有正文 → error empty（不当成功 done）', async () => {
+test('/ask：模型只吐思考段、没有正文 → error ai.empty（不当成功 done）', async () => {
   R._resetCache();
   const ai = fakeAI([
     sse({ choices: [{ delta: { reasoning_content: '让我想想……'.repeat(50) } }] }),
@@ -578,6 +602,6 @@ test('/ask：模型只吐思考段、没有正文 → error empty（不当成功
   ]);
   const ev = await events(await ask({ q: '主题' }, {}, { AI: ai }));
   assert.deepEqual(ev.map((e) => e.event), ['error']);
-  assert.equal(ev[0].data.code, 'empty');
+  assert.equal(ev[0].data.code, 'ai.empty');
   assert.equal(ASK.chunkReasoning({ choices: [{ delta: { reasoning_content: 'abc' } }] }), 3);
 });

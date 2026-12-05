@@ -4,7 +4,7 @@
  * scheduled（2026-11 AI 语义召回）：每小时把各站 KV 索引切段、嵌入、写进 Vectorize（vector/vector-sync.js），出错只打日志。
  */
 import { route } from './router.js';
-import { apiError } from './lib/http.js';
+import { fail } from './lib/http.js';
 import { syncAll } from './vector/vector-sync.js';
 
 export default {
@@ -14,7 +14,7 @@ export default {
       return await route(request, env);
     } catch (e) {
       console.error('[ai] unhandled', e && /** @type {any} */ (e).name);
-      return apiError(500, 'internal');
+      return fail('common.internal');
     }
   },
 

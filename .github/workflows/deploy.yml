@@ -1309,7 +1309,7 @@ jobs:
 
   deploy-ai-worker:
     # 站内对话助手 styrigx-ai（space/workers/ai，P4-1）：先于网关部署（网关的服务绑定 AI_SERVICE 指向它，它不在就部署不了）。
-    # 没有公开地址（workers_dev=false、preview_urls=false、没有路由），只能从网关 /api/ai 进。运行时只读 KV styrigx-search（2026-12-02 命名稿二 0a 由旧名原地改名，ID 不变；索引 + 模型登记 ai:models）。
+    # 没有公开地址（workers_dev=false、preview_urls=false、没有路由），只能从网关 /api/answers、/api/models、/api/find 进。运行时只读 KV styrigx-search（2026-12-02 命名稿二 0a 由旧名原地改名，ID 不变；索引 + 模型登记 ai:models）。
     # P4-2：search-index 退役，部署后把主站索引 site:space、博客索引 site:blog 写进同一个 KV（原 deploy-search-worker 的两步搬来）。
     # P4-2：外部模型钥匙 SGX_CHAT_API_KEY 的 Secrets Store 绑定（复用原 styrigx-chat 那把）；绑定失败退一步部署不带钥匙的版本（同原 deploy-chat-worker）。
     # token：GitHub 环境 STYRIGX_AI_DEPLOY 里的同名密钥（Cloudflare 上 styrigx-ai-deploy，2026-11-05 由 styrigx-search-index-deploy 改名，

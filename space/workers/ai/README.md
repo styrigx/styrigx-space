@@ -29,11 +29,13 @@
 
 | 路径 | 谁调 | 结果 |
 |---|---|---|
-| `POST /ask` `{ q, lang, history, model? }` | 站点核心 `POST /api/ai`（验同源、进门、两档 AI 限流、写账号结论头后转来） | SSE 流式回答；`model` 只在有账号结论头时生效，不在登记里 400 `bad_model` |
-| `GET /find?q=&lang=` | 站点核心 `GET /api/find`（公开，按 IP 限流） | 关键词搜索结果，只回公开条目 |
-| `GET /models` | 站点核心 `GET /api/ai` | 200 `{ ok, default, models, canChoose }` |
-| `GET /healthz` | styrigx-status | 有 AI 绑定且至少一个站的索引读得到 200 `{ ok, sites, missing }`，否则 503；不调模型 |
-| 其他 | | 404 `not-found`；方法不对 405 `method` |
+| `POST /ask` `{ q, lang, history, model? }` | 站点核心 `POST /api/answers`（验同源、进门、两档 AI 限流、写账号结论头后转来） | SSE 流式回答（`delta`… → `done`；流开始以后出错发 `event: error`，data 是错误对象 `{ code, detail? }`）；`model` 只在有账号结论头时生效，不在登记里 400 `ai.bad_model` |
+| `GET /find?q=&lang=` | 站点核心 `GET /api/find`（公开，按 IP 限流） | `{ ok, data: { q, results, degraded? } }`，只回公开条目 |
+| `GET /models` | 站点核心 `GET /api/models` | 200 `{ ok, data: { default, models, can_choose } }` |
+| `GET /healthz` | styrigx-status | 有 AI 绑定且至少一个站的索引读得到 200 `{ ok, sites, missing }`（不套信封），否则 503 `ai.not_configured` / `ai.index_unavailable`（信封）；不调模型 |
+| 其他 | | 404 `common.not_found`；方法不对 405 `common.method_not_allowed` |
+
+响应外形（SGX-API-001 §4，API 契约 A3）：JSON 一律套信封，经 `src/lib/http.js` 的 `ok` / `fail` 写；错误码登记在 `src/errors.js`（`common.*` 加 `ai.*`；标「只在 SSE」的几条只出现在 `event: error` 里），`fail` 按它查状态码，429 / 503 带 `Retry-After`。
 
 单次封顶：`AI_MAX_TOKENS`（上限 2048）、上下文 `AI_CONTEXT_HITS` 条 × 600 字、历史最多 6 条且总长 2000 字。浏览器断开时上游的流一起取消。
 

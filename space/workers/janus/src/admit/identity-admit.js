@@ -88,7 +88,7 @@ export async function newSessionConclusion(env, request, action) {
 }
 
 /**
- * 网关自己的接口用（/api/status、/api/ai）：这个请求的 v6 结论（路由档）。关口（gate.js admit）问过就放在 context.data.v6，直接用；
+ * 网关自己的接口用（/api/status、/api/answers、/api/models）：这个请求的 v6 结论（路由档）。关口（gate.js admit）问过就放在 context.data.v6，直接用；
  * 没有（非生产关口不验、单测直接调接口）就自己问一次。
  * @param {{ request: Request, env: any, data?: any }} context
  */
@@ -115,10 +115,10 @@ export async function v6Gate(context) {
 /* ---------------- 2c：AI 回答的私密范围按 v6 身份 ---------------- */
 
 /**
- * AI 私密范围问的路由 + action（ROUTE_ACCESS POST /api/ai 的 actions.private）。GET /api/ai（模型列表的 canChoose）也问这一条：
+ * AI 私密范围问的路由 + action（ROUTE_ACCESS POST /api/answers 的 actions.private）。GET /api/models（模型列表的 can_choose）也问这一条：
  * styrigx-ai 用同一个结论头决定私密召回和能不能切模型，两边得一致。判断只在账号 Worker 的 ROUTE_ACCESS + permits()。
  */
-export const AI_PRIVATE = Object.freeze({ method: 'POST', path: '/api/ai', action: 'private' });
+export const AI_PRIVATE = Object.freeze({ method: 'POST', path: '/api/answers', action: 'private' });
 
 /**
  * 这个请求的 v6 身份能不能看 AI 的私密召回（AI_PRIVATE 放行，回答带回同一个 action）。没 sgx-session 不问；出错 / 看不懂 → false。

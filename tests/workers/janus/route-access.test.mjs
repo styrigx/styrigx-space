@@ -3,7 +3,7 @@
  * - 快照：访问表整张写在这里，改表必须改这条测试（评审里一眼看得见谁被放开了）
  * - 规则：页面 / 静态文件一律 public；/api/* 和 /<站>/api/* 只有表里逐条的「方法 + 路径」public，其余 entry（fail closed）
  * - 精确匹配：多一段 /x、换方法、编码 / 大小写绕法都不算 public
- * - 访客：/status/、/blog/、/curio/、/daymark/ 页面 200；/api/ai、/api/status、/api/audits、/api/account 401；屏幕时间合计公开
+ * - 访客：/status/、/blog/、/curio/、/daymark/ 页面 200；/api/answers、/api/models、/api/status、/api/audits、/api/account 401；屏幕时间合计公开
  * - v6 会话（站长 / root）放行；没身份 401、档不够 403（v6 P4 起进站会话、分享链接会话、lock-now、纪元全部删除，对应用例一并删除）
  * 听歌三层（歌单公开 / 听要进站 / 管理要账号）在奇趣接口（atlas）自己的访问表里，见 tests/workers/atlas/curio-music.test.mjs。
  * 运行：node --test tests/workers/janus/route-access.test.mjs
@@ -58,7 +58,7 @@ test('访问表快照：改了这张表，这里必须跟着改', () => {
   for (const r of ROUTE_ACCESS) assert.ok(typeof r.why === 'string' && r.why.length > 0, r.path + ' 要写为什么公开');
   /* 表里只有 public：entry 是默认值，不用写；三处上锁的接口一条都不在表里 */
   assert.ok(ROUTE_ACCESS.every((r) => r.access === ACCESS.PUBLIC));
-  for (const p of ['/api/ai', '/api/status', '/api/audits', '/api/account', '/api/prefs', '/api/avatar', '/api/share', '/api/lock-now', '/api/lock-reauth', '/api/lock-all-devices', '/api/lock-entry', '/api/lock-session-check', '/api/lock-password', '/api/lock-passkey', '/api/lock-credentials', '/api/lock-reset', '/api/space-auth']) {
+  for (const p of ['/api/answers', '/api/models', '/api/status', '/api/audits', '/api/account', '/api/prefs', '/api/avatar', '/api/share', '/api/lock-now', '/api/lock-reauth', '/api/lock-all-devices', '/api/lock-entry', '/api/lock-session-check', '/api/lock-password', '/api/lock-passkey', '/api/lock-credentials', '/api/lock-reset', '/api/space-auth']) {
     assert.ok(!ROUTE_ACCESS.some((r) => r.path === p), p + ' 不许出现在访问表里');
     for (const m of ['GET', 'POST', 'PUT', 'DELETE', 'HEAD', 'OPTIONS']) assert.equal(accessOf(m, p), ACCESS.ENTRY, m + ' ' + p);
   }
@@ -109,7 +109,7 @@ test('访客：/status/、/blog/、/curio/、/daymark/、/music/ 页面 200 HTML
 });
 
 test('访客：三处上锁的数据接口 401（AI 窗口、状态页 status 窗、进站凭证记录）；账号接口 401；数字健康 /api/wellbeing v6 P4 删除后同样 401', async () => {
-  for (const [p, m] of [['/api/ai', 'GET'], ['/api/ai', 'POST'], ['/api/status', 'GET'], ['/api/audits', 'GET'], ['/api/account', 'GET'], ['/api/account', 'POST'], ['/api/prefs', 'GET'], ['/api/profile', 'PUT'], ['/api/lock-now', 'POST'], ['/api/geo/x', 'GET'], ['/api/wellbeing', 'GET'], ['/api/wellbeing', 'POST']]) {
+  for (const [p, m] of [['/api/models', 'GET'], ['/api/answers', 'POST'], ['/api/status', 'GET'], ['/api/audits', 'GET'], ['/api/account', 'GET'], ['/api/account', 'POST'], ['/api/prefs', 'GET'], ['/api/profile', 'PUT'], ['/api/lock-now', 'POST'], ['/api/geo/x', 'GET'], ['/api/wellbeing', 'GET'], ['/api/wellbeing', 'POST']]) {
     const e = env();
     const r = await get(e, p, { method: m });
     assert.equal(r.status, 401, m + ' ' + p);
@@ -131,7 +131,7 @@ test('账号 Worker 的纵深防御表和网关访问表一致：转给 ACCOUNT 
 test('v6 会话（站长 / root）：上锁的接口放行（不再 401）；有身份但档不够 → 403 common.forbidden（不是 401）', async () => {
   for (const who of ['styrigx', 'root']) {
     const c = await cookieOf(who);
-    for (const p of ['/api/status', '/api/ai']) {
+    for (const p of ['/api/status', '/api/models']) {
       const r = await get(env(), p, { cookie: c });
       assert.notEqual(r.status, 401, who + ' ' + p);
     }
@@ -143,7 +143,7 @@ test('v6 会话（站长 / root）：上锁的接口放行（不再 401）；有
 
 test('坏 / 过期的 v6 令牌：和没会话一样 401，页面照常 200（标 locked）', async () => {
   const c = await cookieOf('nobody');
-  assert.equal((await get(env(), '/api/ai', { cookie: c })).status, 401);
+  assert.equal((await get(env(), '/api/models', { cookie: c })).status, 401);
   assert.equal((await get(env(), '/api/status', { cookie: c })).status, 401);
   const page = await get(env(), '/status/', { cookie: c });
   assert.equal(page.status, 200);

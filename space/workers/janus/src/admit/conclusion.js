@@ -33,7 +33,7 @@ export function stripAccountConclusion(headers) {
 }
 
 /**
- * 2c（v6 割接）：v6 身份够得上 AI 私密档（账号 Worker ROUTE_ACCESS POST /api/ai 的 action private，经 permits() 判）时写的结论头：
+ * 2c（v6 割接）：v6 身份够得上 AI 私密档（账号 Worker ROUTE_ACCESS POST /api/answers 的 action private，经 permits() 判）时写的结论头：
  * 先剥，再只写 X-Styrigx-Account-Session: 1。
  * @param {Headers} headers 要写的头（就地改）
  * @returns {Headers}

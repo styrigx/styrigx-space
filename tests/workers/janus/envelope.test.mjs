@@ -151,7 +151,7 @@ test('GET /api/status：网关自己的错误是信封（没绑 STATUS → 503 c
   await assertFail(g, 'common.unauthorized');
 });
 
-test('/api/ai：网关自己的错误是信封（跨源 POST → 403 common.origin_denied）', async () => {
-  const req = new Request('https://styrigx.com/api/ai', { method: 'POST', headers: { Origin: 'https://evil.example', 'Content-Type': 'application/json' }, body: '{}' });
-  await assertFail(await API_ROUTES.get('/api/ai').onRequestPost({ request: req, env: {} }), 'common.origin_denied');
+test('/api/answers：网关自己的错误是信封（跨源 POST → 403 common.origin_denied）', async () => {
+  const req = new Request('https://styrigx.com/api/answers', { method: 'POST', headers: { Origin: 'https://evil.example', 'Content-Type': 'application/json' }, body: '{}' });
+  await assertFail(await API_ROUTES.get('/api/answers').onRequestPost({ request: req, env: {} }), 'common.origin_denied');
 });

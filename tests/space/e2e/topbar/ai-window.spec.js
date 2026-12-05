@@ -45,7 +45,7 @@ test.describe('AI 窗口（ai-v1，按设计稿）', () => {
     await expect(page.locator('.sgx-tb-ai')).toBeFocused();
   });
 
-  /* ---- 分档·索引直出（2026-11-24 设计稿 v1.0）：GET /api/ai 401 / 403 → 索引档，发问走 GET /api/find?…&mode=recall ---- */
+  /* ---- 分档·索引直出（2026-11-24 设计稿 v1.0）：GET /api/models 401 / 403 → 索引档，发问走 GET /api/find?…&mode=recall ---- */
   const FIND = [
     { title: '太阳之子', url: 'https://styrigx.com/music/zh/', site: 'curio', snippet: '奇趣 · 音乐' },
     { title: '伟大的渺小', url: 'https://styrigx.com/music/zh/', site: 'curio', snippet: '奇趣 · 音乐' },
@@ -56,17 +56,17 @@ test.describe('AI 窗口（ai-v1，按设计稿）', () => {
     { title: '身份统一 v6', url: 'https://styrigx.com/blog/zh/post/v6/', site: 'blog', snippet: '博客' },
     { title: '第六条', url: 'https://styrigx.com/blog/zh/post/six/', site: 'blog', snippet: '博客' },
   ];
-  /** GET /api/ai 回 status；/api/find 回 findBody（函数：按 URL 给回答）；记下 POST /api/ai 和 /api/find 的请求 */
+  /** GET /api/models 回 status；/api/find 回 findBody（函数：按 URL 给回答）；记下 POST /api/answers 和 /api/find 的请求 */
   async function tiered(page, status, findBody) {
     const log = { posts: 0, finds: [] };
-    await page.route('**/api/ai', (r) => {
+    await page.route('**/api/{answers,models}', (r) => {
       if (r.request().method() !== 'GET') log.posts++;
       return r.fulfill({ status, contentType: 'application/json', body: JSON.stringify({ ok: false, error: status === 401 ? 'unauthorized' : 'forbidden' }) });
     });
     await page.route('**/api/find?**', (r) => {
       const u = new URL(r.request().url());
       log.finds.push(u);
-      return r.fulfill(findBody ? findBody(u) : json({ ok: true, q: u.searchParams.get('q'), results: FIND }));
+      return r.fulfill(findBody ? findBody(u) : json({ ok: true, data: { q: u.searchParams.get('q'), results: FIND } }));
     });
     return log;
   }
@@ -81,7 +81,7 @@ test.describe('AI 窗口（ai-v1，按设计稿）', () => {
   };
 
   for (const [status, who] of [[401, '访客'], [403, '已登录但没有 ai-use']]) {
-    test(`索引档 · ${who}：GET /api/ai ${status} → 胶囊是纯放大镜图标（不空、无文字）；发问走 /api/find?mode=recall、不问 AI；按地址去重后前 5 条、整条可点`, async ({ page }) => {
+    test(`索引档 · ${who}：GET /api/models ${status} → 胶囊是纯放大镜图标（不空、无文字）；发问走 /api/find?mode=recall、不问 AI；按地址去重后前 5 条、整条可点`, async ({ page }) => {
       await go(page, '/zh/status/');
       const log = await tiered(page, status);
       await openAi(page);
@@ -155,10 +155,10 @@ test.describe('AI 窗口（ai-v1，按设计稿）', () => {
     await go(page, '/zh/status/');
     await tiered(page, 401, (u) => {
       const q = u.searchParams.get('q');
-      if (q === '没有的东西') return json({ ok: true, q, results: [] });
-      if (q === '降级') return json({ ok: true, q, results: [], degraded: true });
+      if (q === '没有的东西') return json({ ok: true, data: { q, results: [] } });
+      if (q === '降级') return json({ ok: true, data: { q, results: [], degraded: true } });
       if (q === '太快') return { status: 429, contentType: 'application/json', body: '{"ok":false,"error":{"code":"common.rate_limited","detail":{"retry_after_ms":60000}}}' };
-      return json({ ok: true, q, results: FIND });
+      return json({ ok: true, data: { q, results: FIND } });
     });
     await openAi(page);
     const ai = page.locator('#sgx-ai');
@@ -182,19 +182,19 @@ test.describe('AI 窗口（ai-v1，按设计稿）', () => {
     await expect(ai.locator('.sgx-ai-hist-item').first().locator('[data-ai-hist-find]')).toHaveText('搜索');
   });
 
-  test('模型档会话中途 POST /api/ai 回 403 forbidden：这一问不显示一般错误，当场切索引档、用同一句重问 /api/find，胶囊换成放大镜', async ({ page }) => {
+  test('模型档会话中途 POST /api/answers 回 403 forbidden：这一问不显示一般错误，当场切索引档、用同一句重问 /api/find，胶囊换成放大镜', async ({ page }) => {
     await go(page, '/zh/status/');
     const finds = [];
     let posts = 0;
-    await page.route('**/api/ai', (r) => {
-      if (r.request().method() === 'GET') return r.fulfill(json({ ok: true, default: 'g4', canChoose: false, models: [{ id: 'g4', label: 'Gemma 4' }] }));
+    await page.route('**/api/{answers,models}', (r) => {
+      if (r.request().method() === 'GET') return r.fulfill(json({ ok: true, data: { default: 'g4', can_choose: false, models: [{ id: 'g4', label: 'Gemma 4' }] } }));
       posts++;
       return r.fulfill({ status: 403, contentType: 'application/json', body: '{"ok":false,"error":{"code":"common.forbidden"}}' });
     });
     await page.route('**/api/find?**', (r) => {
       const u = new URL(r.request().url());
       finds.push(u);
-      return r.fulfill(json({ ok: true, q: u.searchParams.get('q'), results: FIND }));
+      return r.fulfill(json({ ok: true, data: { q: u.searchParams.get('q'), results: FIND } }));
     });
     await openAi(page);
     const ai = page.locator('#sgx-ai');
@@ -219,7 +219,7 @@ test.describe('AI 窗口（ai-v1，按设计稿）', () => {
   test('头部头像：/avatar/96.webp（圆形、alt 空、没有 #/$ 角标）；加载失败回落 G', async ({ page }) => {
     const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
     await go(page, '/zh/status/', { route: (p) => p.route('**/avatar/96.webp', (r) => r.fulfill({ status: 200, contentType: 'image/png', body: PNG })) });
-    await page.route('**/api/ai', (r) => r.fulfill(json({ ok: true, default: 'g4', canChoose: false, models: [{ id: 'g4', label: 'Gemma 4' }] })));
+    await page.route('**/api/{answers,models}', (r) => r.fulfill(json({ ok: true, data: { default: 'g4', can_choose: false, models: [{ id: 'g4', label: 'Gemma 4' }] } })));
     await openAi(page);
     const badge = page.locator('#sgx-ai [data-ai-badge]');
     const img = badge.locator('img');
@@ -234,7 +234,7 @@ test.describe('AI 窗口（ai-v1，按设计稿）', () => {
 
   test('头部头像加载失败（404）：回落 G 徽标', async ({ page }) => {
     await go(page, '/zh/status/', { route: (p) => p.route('**/avatar/96.webp', (r) => r.fulfill({ status: 404, body: '' })) });
-    await page.route('**/api/ai', (r) => r.fulfill(json({ ok: true, default: 'g4', canChoose: false, models: [{ id: 'g4', label: 'Gemma 4' }] })));
+    await page.route('**/api/{answers,models}', (r) => r.fulfill(json({ ok: true, data: { default: 'g4', can_choose: false, models: [{ id: 'g4', label: 'Gemma 4' }] } })));
     await openAi(page);
     const badge = page.locator('#sgx-ai [data-ai-badge]');
     await expect(badge).toHaveAttribute('data-fallback', '');
@@ -246,8 +246,8 @@ test.describe('AI 窗口（ai-v1，按设计稿）', () => {
   test('R-28：AI 窗口索引档（访客）→ 胶囊说明里的 su → 终端 su 成功（sgx:session live ok）→ 收终端、回 AI 窗口并切回模型档；没登录就关终端不算', async ({ page }) => {
     let authed = false;
     await go(page, '/zh/status/');
-    await page.route('**/api/ai', (r) => authed
-      ? r.fulfill(json({ ok: true, default: 'g4', canChoose: false, models: [{ id: 'g4', label: 'Gemma 4' }] }))
+    await page.route('**/api/{answers,models}', (r) => authed
+      ? r.fulfill(json({ ok: true, data: { default: 'g4', can_choose: false, models: [{ id: 'g4', label: 'Gemma 4' }] } }))
       : r.fulfill({ status: 401, contentType: 'application/json', body: '{"ok":false,"error":"unauthorized"}' }));
     await page.locator('.sgx-tb-ai').click();
     const ai = page.locator('#sgx-ai');
@@ -289,8 +289,8 @@ test.describe('AI 窗口（ai-v1，按设计稿）', () => {
   test('模型胶囊：登了账号能在窗口里换（写 sgx-ai-model，发问带上）；站内链接只在正文里（不另列来源卡片，ADR-0004 C7）、建议问题点了就问', async ({ page }) => {
     let body = null;
     await go(page, '/zh/status/');
-    await page.route('**/api/ai', (r) => {
-      if (r.request().method() === 'GET') return r.fulfill(json({ ok: true, default: 'g4', canChoose: true, models: [{ id: 'g4', label: 'Gemma 4' }, { id: 'gf', label: 'Gemini Flash' }] }));
+    await page.route('**/api/{answers,models}', (r) => {
+      if (r.request().method() === 'GET') return r.fulfill(json({ ok: true, data: { default: 'g4', can_choose: true, models: [{ id: 'g4', label: 'Gemma 4' }, { id: 'gf', label: 'Gemini Flash' }] } }));
       body = r.request().postDataJSON();
       const sse = 'event: delta\ndata: ' + JSON.stringify({ text: '写过：[AI 代理协作开发规范白皮书](/blog/post/2026-10-11-agent-collaboration-whitepaper-v2/)' }) + '\n\nevent: done\ndata: {}\n\n';
       return r.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream' }, body: sse });

@@ -3,8 +3,8 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-API-002 |
-| 版本 | 1.1 |
-| 日期 | 2026-12-04 |
+| 版本 | 1.2 |
+| 日期 | 2026-12-05 |
 | 状态 | 现行（分批落地，进度见 SGX-API-001 第 11 节） |
 
 > 规则在 [`api-contract.md`](api-contract.md)（SGX-API-001），决定在 [ADR-0009](../decisions/ADR-0009-api-contract.md)。本页是**登记处**：域、动作、资源、CLI 保留命令族。
@@ -74,8 +74,8 @@ atlas 本身不是域，它是五个产品域的宿主。
 | `identity` | account | `POST /api/identity` | — | 已定（保留族入口，单数，见第 5 节） |
 | `profile`、`avatar`、`prefs` | account | `GET`、`PUT /api/profile`；`PUT`、`DELETE /api/avatar`，`GET /avatar/:file`；`GET`、`PUT /api/prefs`（A2 起写由 POST 改 PUT） | — | 已定（单例资源，单数；全站一份，归站长。Gray 2026-12-04 定） |
 | `audits`、`sudo-tickets` | account | RPC `AccountVerifier.listAudits`、`createAudits`、`admitSudoTickets`（A2 起；原 `auditList`、`auditRoot`、`sudoAdmit`）；票由 `POST /api/identity` 的 `sudo-grant` 发 | `audits`：新的在前（`ts` 降序） | 已定（Gray 2026-12-04 定） |
-| `models` | ai | `GET /api/ai` | — | 已定 |
-| `ai` | ai | `POST /api/ai`（对话） | — | 待定（A3） |
+| `models` | ai | `GET /api/models`（A3 起；原 `GET /api/ai`） | 登记顺序（KV `ai:models`） | 已定 |
+| `answers` | ai | `POST /api/answers`（问一句 = `answers create`，SSE 流式回答；A3 起，原 `POST /api/ai`）；终端命令仍叫 `ask` | — | 已定（Gray 2026-12-05 定；`/api/ai` 退役，不留例外） |
 | `audits` | janus | `GET /api/audits`（root 审计卡，转 `AccountVerifier.listAudits`）；RPC `JanusVerifier.createAudits`（原样转 account） | 新的在前（`ts` 降序） | 已定 |
 | `sudo-tickets` | janus | RPC `JanusVerifier.admitSudoTickets`（A2 起；原 `sudoAdmit`，原样转 `AccountVerifier.admitSudoTickets`） | — | 已定 |
 | `find`、`geo` | janus | `GET /api/find`、`GET /api/geo` | — | 已定（保留现名：`find` 与 CLI 命令 `find` 同词；Gray 2026-12-03 定） |

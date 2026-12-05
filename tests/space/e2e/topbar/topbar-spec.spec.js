@@ -336,7 +336,7 @@ test.describe('390×844 行为', () => {
     await page.addInitScript(() => { try { localStorage.setItem('sgx-lang', 'zh'); } catch (e) {} });
     await go(page, '/zh/');
     /* 拦外部请求之后再注册（后注册的路由先匹配） */
-    await page.route('**/api/ai', (r) => (r.request().method() === 'GET' ? r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, default: 'gemma-4', canChoose: false, models: [{ id: 'gemma-4', label: 'Gemma 4' }] }) }) : r.continue()));
+    await page.route('**/api/{answers,models}', (r) => (r.request().method() === 'GET' ? r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, data: { default: 'gemma-4', can_choose: false, models: [{ id: 'gemma-4', label: 'Gemma 4' }] } }) }) : r.continue()));
     await page.locator('.sgx-tb-ai').click();
     const dlg = page.locator('#sgx-ai');
     await expect(dlg).toBeVisible();

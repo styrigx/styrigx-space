@@ -7,14 +7,14 @@
  *   2. 按 IP 限流（limit/find-limit.js FIND_LIMITER）→ 429 common.rate_limited + Retry-After（detail.retry_after_ms）
  *   3. 经服务绑定 AI_SERVICE 调 styrigx-ai 的 GET /find（同一份 KV 索引读取代码 recall/recall.js loadIndexes，60 秒缓存；不调模型）。
  *      新建的内部请求只带 q、lang 和 mode（mode 只认 recall，别的值丢掉；AI 窗口索引档用，2026-11-24 分档设计稿 §四）：不转 cookie、不写账号结论头 → styrigx-ai 只回公开条目（它那边也固定不回私密条目）。
- * 回答只有公开页面元数据：{ ok, q, results: [{ title, url, site, snippet }] }；索引读不了时 styrigx-ai 回 degraded: true。
- * 网关这边调不到 styrigx-ai（没绑 / 抛错 / 回了非 2xx）同样降级：200 { ok: true, q, results: [], degraded: true }，不回 5xx（终端照常显示）。
- * 成功的回答（含降级）是 styrigx-ai 那份回答的形状，A3 随 ai 一起改成信封；网关自己的错误（400、429）A1 起套信封（lib/http.js fail）。
+ * 回答只有公开页面元数据，信封 { ok: true, data: { q, results: [{ title, url, site, snippet }] } }（A3 起，styrigx-ai 产出、原样转回）；索引读不了时 data.degraded: true。
+ * 网关这边调不到 styrigx-ai（没绑 / 抛错 / 回了非 2xx）同样降级：200 { ok: true, data: { q, results: [], degraded: true } }，不回 5xx（终端照常显示）。
+ * 网关自己的错误（400、429）A1 起套信封（lib/http.js fail）。
  * 为什么是新路径 /api/find 而不是复活 /api/search：/api/search 在 P4-2 退役，部署冒烟和单测都把它当作「已删」核对；
  * 新名字和终端命令 find 对上，也不会让人以为旧的全站搜索（带私密档）回来了。
  */
 import { findLimit } from '../limit/find-limit.js';
-import { fail, json, NO_STORE } from '../lib/http.js';
+import { fail, ok, NO_STORE } from '../lib/http.js';
 
 /** 服务绑定的地址：主机名只用来拼 URL，路径是 styrigx-ai 认的 */
 const AI_BASE = 'https://styrigx-ai';
@@ -23,7 +23,7 @@ export const FIND_Q_MAX = 100;
 
 /** @param {string} q */
 function degraded(q) {
-  return json(200, { ok: true, q, results: [], degraded: true });
+  return ok({ q, results: [], degraded: true });
 }
 
 /** @param {{request: Request, env: any}} context */

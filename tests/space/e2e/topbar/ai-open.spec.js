@@ -14,8 +14,8 @@ async function go(page, path) {
   await blockExternalRequests(page);
   await freezeTime(page);
   await page.addInitScript(() => { try { localStorage.setItem('sgx-lang', 'zh'); } catch (e) {} });
-  /* 模型列表（GET /api/ai）回 404：头部不显示模型胶囊，和这里要验的东西无关 */
-  await page.route('**/api/ai', (r) => r.fulfill({ status: 404, body: '' }));
+  /* 模型列表（GET /api/models）回 404：头部不显示模型胶囊，和这里要验的东西无关 */
+  await page.route('**/api/{answers,models}', (r) => r.fulfill({ status: 404, body: '' }));
   await page.goto(path, { waitUntil: 'domcontentloaded' });
   await expect(page.locator('.sgx-topbar')).toBeVisible({ timeout: 15000 });
   await page.waitForFunction(() => document.documentElement.hasAttribute('data-sgx-layout'));

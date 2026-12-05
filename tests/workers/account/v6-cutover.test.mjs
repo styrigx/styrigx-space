@@ -140,20 +140,20 @@ test('AccountVerifier.admit 带 action：按 action 的档、回答带回 action
   assert.equal(r.sessionId, undefined, '会话行 id 不出账号 Worker');
 });
 
-test('路由表：action private 挂在奇趣 / 日刻 / 音乐公开 GET 上（= <产品>-use，另有 manage = <产品>-manage，组权限 v1.1 §七、§八）和 POST /api/ai 上（2c：= webmaster）', () => {
+test('路由表：action private 挂在奇趣 / 日刻 / 音乐公开 GET 上（= <产品>-use，另有 manage = <产品>-manage，组权限 v1.1 §七、§八）和 POST /api/answers 上（2c：= webmaster）', () => {
   const withPrivate = RA.ROUTE_ACCESS.filter((r) => r.actions && Object.prototype.hasOwnProperty.call(r.actions, 'private'));
   assert.deepEqual(withPrivate.map((r) => r.method + ' ' + r.path).sort(), [
     'GET /book/api/books', 'GET /book/api/cover', 'GET /book/api/file', 'GET /book/api/shelf', 'GET /book/api/shelf/cover',
     'GET /curio/api/icon', 'GET /curio/api/links',
-    'GET /daymark/api/collections', 'GET /daymark/api/quotes', 'GET /games/api/cover', 'GET /games/api/games', 'GET /music/api/music', 'POST /api/ai',
+    'GET /daymark/api/collections', 'GET /daymark/api/quotes', 'GET /games/api/cover', 'GET /games/api/games', 'GET /music/api/music', 'POST /api/answers',
   ]);
   for (const r of withPrivate) {
-    if (r.path === '/api/ai') {
+    if (r.path === '/api/answers') {
       assert.deepEqual(Object.keys(r.actions), ['private'], r.path);
       /* AI 私密召回跨站（奇趣 / 日刻 / 博客），对应旧「账号会话」= 站长本人：webmaster；进接口本身是 ai-use */
       assert.equal(r.level, 'ai-use');
       assert.equal(r.actions.private, 'webmaster');
-      assert.equal(RA.rescueOf('POST', '/api/ai', { action: 'private' }), false, '救援不可用');
+      assert.equal(RA.rescueOf('POST', '/api/answers', { action: 'private' }), false, '救援不可用');
       continue;
     }
     assert.deepEqual(Object.keys(r.actions).sort(), ['manage', 'private'], r.path);
@@ -165,12 +165,12 @@ test('路由表：action private 挂在奇趣 / 日刻 / 音乐公开 GET 上（
   }
 });
 
-test('2c：POST /api/ai 的 action private 经 admit + permits 判——styrigx（站长）、root 放行；alice、临时用户、救援、访客拒；回答带回 action', async () => {
+test('2c：POST /api/answers 的 action private 经 admit + permits 判——styrigx（站长）、root 放行；alice、临时用户、救援、访客拒；回答带回 action', async () => {
   const env = await setup();
   const sty = 'sgx-session=' + (await login(env, 'styrigx'));
   const ali = 'sgx-session=' + (await login(env, 'alice'));
   const rt = 'sgx-session=' + (await rootToken(env));
-  const a = (ck) => checkAdmit(env, ck, 'POST', '/api/ai', { action: 'private' });
+  const a = (ck) => checkAdmit(env, ck, 'POST', '/api/answers', { action: 'private' });
   let r = await a(sty);
   assert.equal(r.allowed, true); assert.equal(r.action, 'private'); assert.equal(r.uid, 1000);
   r = await a(rt);
@@ -178,8 +178,8 @@ test('2c：POST /api/ai 的 action private 经 admit + permits 判——styrigx�
   r = await a(ali);
   assert.equal(r.allowed, false); assert.equal(r.reason, 'need-webmaster'); assert.equal(r.action, 'private');
   assert.equal((await a('')).allowed, false, '访客');
-  /* GET /api/ai 没列 action：不退回路由档 */
-  assert.equal((await checkAdmit(env, sty, 'GET', '/api/ai', { action: 'private' })).reason, 'action');
+  /* GET /api/models 没列 action：不退回路由档 */
+  assert.equal((await checkAdmit(env, sty, 'GET', '/api/models', { action: 'private' })).reason, 'action');
 });
 
 test('AccountVerifier.createAudits：真 root 层才写；救援 / styrigx / 访客不写；命令字只收 rm-bulk / import / export / share', async () => {

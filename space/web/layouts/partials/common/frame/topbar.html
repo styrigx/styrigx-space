@@ -131,7 +131,7 @@
       <span class="sgx-ai-badge" data-ai-badge aria-hidden="true" translate="no"><img class="sgx-ai-badge-img" src="{{ replace (.avatar | default "/avatar/192.webp") "/192.webp" "/96.webp" }}" alt="" width="30" height="30" decoding="async"><span class="sgx-ai-badge-g">G</span></span>
       <span class="sgx-ai-tt"><p class="sgx-ai-title" translate="no">Gray AI</p><small class="sgx-ai-sub">{{ $t.topbar.aiSub }}</small></span>
       {{- /* 模型（设计稿 ai-v1 的「Gemma 4 ▾」）：显示当前生效的模型；登了账号（canChoose）点开在头部下面展开单选，选中写 sgx-ai-model（同账号页 AI 模型一行）；
-         索引档（GET /api/ai 401 / 403，2026-11-24 分档设计稿 §三.9）：同一个矩形只显示放大镜图标 data-ai-model-find（.is-find，无文字，ai/panel.js setTier）；
+         索引档（GET /api/models 401 / 403，2026-11-24 分档设计稿 §三.9）：同一个矩形只显示放大镜图标 data-ai-model-find（.is-find，无文字，ai/panel.js setTier）；
          点了在模型列表同一位置弹一行说明 data-ai-finfo */}}
       <button type="button" class="sgx-ai-model" data-ai-model aria-expanded="false" aria-controls="sgx-ai-models" aria-label="{{ $t.topbar.model }}" hidden><span data-ai-model-find aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></span><span data-ai-model-name translate="no"></span><i aria-hidden="true">▾</i></button>
       <button type="button" class="sgx-ai-hbtn" data-ai-clear aria-label="{{ $t.topbar.newChat }}" title="{{ $t.topbar.newChat }}">{{ index $i "tb-newchat" | safeHTML }}</button>

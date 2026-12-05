@@ -1,6 +1,6 @@
 /**
  * @fileoverview POST /ask：站内召回 + 模型流式回答（方案 5.2；P4-2 起模型两类：自营 Workers AI / 外部 Gemini）。
- * 只经网关 /api/ai 的服务绑定 AI_SERVICE 进来。
+ * 只经网关 POST /api/answers（A3 起；原 POST /api/ai）的服务绑定 AI_SERVICE 进来。
  *
  * 请求：POST { q, lang?: 'zh'|'en', history?: [{ role:'user'|'assistant', text }], model?: '<id>' }，JSON，最多 BODY_MAX 字节。
  *   头 X-Styrigx-Account-Session: 1（网关写的账号结论头）→ 私密条目进召回，且 model 生效（只认登记里的 id，见 model/models.js）；
@@ -8,18 +8,20 @@
  * 回答：200 text/event-stream，事件顺序固定（2026-11-06 起不再发 event: hits：召回只作模型上下文，不给浏览器来源列表；2026-11-23 起也不再发 event: sources，链接只由模型在正文里给出）：
  *   event: delta    data: { text }                                         （0 到多次）
  *   event: done     data: {}
- *   出错时（已经开始流以后）：event: error data: { code: 'upstream' }，然后关流（不再发 done）。
+ *   出错时（已经开始流以后）：event: error，data 是错误对象 { code, detail? }（SGX-API-001 §4.3；码登记在 src/errors.js），然后关流（不再发 done）。
+ *   默认 common.upstream。
  *   响应头 X-Styrigx-AI-Scope: private | public（这次召回用了哪一档；前端只用来显示，方案 5.5）。
  *   召回为空也调模型：hits 空，上下文写明没有相关条目，由模型回应（打招呼照常答，站内问题说没找到）。
  *   2026-11-05 前召回为空直接回固定句不调模型，连「你好」都答不了，已去掉。
- *   外部模型出错时 code 也可能是 rate_limited / model_unavailable（Gemini 429 / 404 等）。
- *   模型正常结束但一个字正文都没有 → event: error { code: 'empty' }（日志 [ai] empty answer 带 finish_reason 和思考字数；
+ *   外部模型出错时 code 也可能是 ai.rate_limited / ai.model_unavailable / ai.region（Gemini 429 / 404 / 地区不支持等）。
+ *   模型正常结束但一个字正文都没有 → event: error { code: 'ai.empty' }（日志 [ai] empty answer 带 finish_reason 和思考字数；
  *   gemini 是 [ai] gemini empty，带 finishReason 和 usageMetadata 的计数）。
  *   gemini 首字前的重试见 model/gemini.js geminiOpen（5xx 退避 2 次、每次首字 20 秒、总共 60 秒；搜索被拒不带工具重试一次；
- *   3.x Flash 429 → 换 Flash-Lite 一次，Lite 也 429 → error { code: 'daily_limit' }，明确是每分钟限额才是 rate_limited）；
- *   首字一直不来 → error { code: 'timeout' }。
- * 错误（还没开始流）：405 method · 400 bad_request / too-long / bad_model · 413 too-large ·
- *   503 config（选中自营模型但没绑 AI）/ no_key（选中外部模型但钥匙没绑 / 读不到）/ index（索引读不了）。
+ *   3.x Flash 429 → 换 Flash-Lite 一次，Lite 也 429 → error { code: 'ai.daily_limit' }，明确是每分钟限额才是 ai.rate_limited）；
+ *   首字一直不来 → error { code: 'ai.timeout' }。
+ * 错误（还没开始流）一律回失败信封（lib/http.js fail）：405 common.method_not_allowed · 400 common.bad_request（读不了 body）/ common.bad_json /
+ *   common.bad_params（detail.field = 'q'；q 缺、空或超过 Q_MAX，超长带 detail.max）/ ai.bad_model · 413 common.too_large ·
+ *   503 ai.not_configured（选中自营模型但没绑 AI）/ ai.no_key（选中外部模型但钥匙没绑 / 读不到）/ ai.index_unavailable（索引读不了）。
  *
  * 召回（2026-11 AI 语义召回）：三路并行，合成给模型的上下文——
  *   固定查询（recall/fixed.js，问句认出「某专辑曲目」等 → 奇趣的服务绑定 CURIO，只读、参数化）放最前；
@@ -35,7 +37,7 @@ import { buildMessages, Q_MAX, AI_LANGS } from '../model/prompt.js';
 import { thinkFilter } from '../model/think.js';
 import { loadModels, pickModel } from '../model/models.js';
 import { readKey, hasKeyBinding, geminiOpen, geminiChunk, geminiMeta, geminiMaxTokens, redact, UPSTREAM_TIMEOUT_MS } from '../model/gemini.js';
-import { apiError, SSE_HEADERS, sseEvent, sseData } from '../lib/http.js';
+import { fail, errorOf, SSE_HEADERS, sseEvent, sseData } from '../lib/http.js';
 
 export const BODY_MAX = 16 * 1024;
 export const ACCOUNT_SESSION_HEADER = 'X-Styrigx-Account-Session';
@@ -133,14 +135,14 @@ export function chunkText(chunk) {
  */
 async function readAsk(request) {
   let buf;
-  try { buf = await request.arrayBuffer(); } catch (e) { return { ok: false, res: apiError(400, 'bad_request') }; }
-  if (buf.byteLength > BODY_MAX) return { ok: false, res: apiError(413, 'too-large') };
+  try { buf = await request.arrayBuffer(); } catch (e) { return { ok: false, res: fail('common.bad_request') }; }
+  if (buf.byteLength > BODY_MAX) return { ok: false, res: fail('common.too_large') };
   let body;
-  try { body = JSON.parse(new TextDecoder().decode(buf)); } catch (e) { return { ok: false, res: apiError(400, 'bad_request') }; }
-  if (!body || typeof body !== 'object' || typeof body.q !== 'string') return { ok: false, res: apiError(400, 'bad_request') };
+  try { body = JSON.parse(new TextDecoder().decode(buf)); } catch (e) { return { ok: false, res: fail('common.bad_json') }; }
+  if (!body || typeof body !== 'object' || typeof body.q !== 'string') return { ok: false, res: fail('common.bad_params', { field: 'q' }) };
   const q = body.q.trim();
-  if (!q) return { ok: false, res: apiError(400, 'bad_request') };
-  if ([...q].length > Q_MAX) return { ok: false, res: apiError(400, 'too-long') };
+  if (!q) return { ok: false, res: fail('common.bad_params', { field: 'q' }) };
+  if ([...q].length > Q_MAX) return { ok: false, res: fail('common.bad_params', { field: 'q', max: Q_MAX }) };
   return { ok: true, q, lang: AI_LANGS.includes(body.lang) ? body.lang : 'en' /* 没带语言（或不认识）按英文，全站默认语言；语言列表 = prompt.js AI_LANGS */, history: body.history, model: body.model };
 }
 
@@ -149,25 +151,25 @@ async function readAsk(request) {
  * @param {any} env
  */
 export async function onRequestPost(request, env) {
-  if (request.method !== 'POST') return apiError(405, 'method');
+  if (request.method !== 'POST') return fail('common.method_not_allowed');
   const a = await readAsk(request);
   if (!a.ok) return a.res;
   const cfg = aiConfig(env);
   const showPrivate = request.headers.get(ACCOUNT_SESSION_HEADER) === '1';
   const picked = pickModel(await loadModels(env), a.model, showPrivate);
-  if (!picked.ok) return apiError(400, 'bad_model');
+  if (!picked.ok) return fail('ai.bad_model');
   const model = picked.model;
   const ai = env && env.AI;
   let key = '';
   if (model.provider === 'gemini') {
-    if (!hasKeyBinding(env)) return apiError(503, 'no_key');
+    if (!hasKeyBinding(env)) return fail('ai.no_key');
     key = await readKey(env);
-    if (!key) return apiError(503, 'no_key');
+    if (!key) return fail('ai.no_key');
   } else if (!ai || typeof ai.run !== 'function') {
-    return apiError(503, 'config');
+    return fail('ai.not_configured');
   }
   const gathered = await gatherHits(env, a, showPrivate, cfg);
-  if (!gathered.ok) return apiError(503, 'index');
+  if (!gathered.ok) return fail('ai.index_unavailable');
   const hits = gathered.hits;
 
   /** @type {ReadableStreamDefaultReader<Uint8Array>|null} */
@@ -184,6 +186,8 @@ export async function onRequestPost(request, env) {
   const stream = new ReadableStream({
     async start(controller) {
       const send = (/** @type {string} */ ev, /** @type {any} */ data) => { if (!closed) controller.enqueue(sseEvent(ev, data)); };
+      /** 流开始以后的错：event: error，data = 错误对象 { code, detail? }（SGX-API-001 §4.3） */
+      const sendError = (/** @type {string} */ code) => send('error', errorOf(code));
       let sentText = false;
       let reasoningChars = 0;
       let finish = '';
@@ -208,7 +212,7 @@ export async function onRequestPost(request, env) {
               if (opened.aborted || closed) return;
               /* 脱敏日志（不含钥匙）：2026-10-28 起的故障靠这行定位（reason=location 即地区不支持） */
               console.error('[ai] gemini upstream', JSON.stringify({ model: gModel, picked: model.id, attempts: opened.attempts, ...opened.d }));
-              send('error', { code: opened.d.code });
+              sendError(opened.d.code);
               return;
             }
             upReader = opened.reader;
@@ -220,7 +224,7 @@ export async function onRequestPost(request, env) {
               const r = geminiChunk(chunk);
               if (r.error) {
                 console.error('[ai] gemini stream error', JSON.stringify({ model: gModel, code: r.error, detail: redact(JSON.stringify(chunk.error || chunk.promptFeedback || {}), 300) }));
-                send('error', { code: r.error });
+                sendError(r.error);
                 return;
               }
               const meta = geminiMeta(chunk);
@@ -234,7 +238,7 @@ export async function onRequestPost(request, env) {
             if (closed) return;
             const timedOut = Date.now() >= deadline - 50;
             console.error('[ai] gemini answer failed', JSON.stringify({ model: gModel, timedOut, sentText, name: e && /** @type {any} */ (e).name, message: redact(e && /** @type {any} */ (e).message, 200) }));
-            send('error', { code: timedOut ? 'timeout' : 'upstream' });
+            sendError(timedOut ? 'ai.timeout' : 'common.upstream');
             return;
           } finally {
             clearTimeout(timer);
@@ -262,13 +266,13 @@ export async function onRequestPost(request, env) {
           /* 模型正常结束但没有正文（额度被思考段用完 / 只输出了思考）：记日志，回 error 让前端提示，不当成功 */
           if (model.provider === 'gemini') console.error('[ai] gemini empty', redact(JSON.stringify({ model: gModel, picked: model.id, finishReason: gFinish, usage: gUsage, search: gSearch, hits: hits.length }), 600));
           else console.error('[ai] empty answer', JSON.stringify({ model: model.id, finish, reasoningChars, hits: hits.length }));
-          send('error', { code: 'empty' });
+          sendError('ai.empty');
           return;
         }
         send('done', {});
       } catch (e) {
         console.error('[ai] answer failed', e && /** @type {any} */ (e).name, e && String(/** @type {any} */ (e).message || '').slice(0, 300));
-        try { send('error', { code: 'upstream' }); } catch (e2) {}
+        try { sendError('common.upstream'); } catch (e2) {}
       } finally {
         try { controller.close(); } catch (e) {}
       }

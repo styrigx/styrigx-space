@@ -49,17 +49,19 @@ export async function previewAiService(req) {
   const enc = new TextEncoder();
   const ev = (/** @type {string} */ name, /** @type {any} */ data) => 'event: ' + name + '\ndata: ' + JSON.stringify(data) + '\n\n';
   if (url.pathname === '/healthz' && req.method === 'GET') return Response.json({ ok: true, sites: 1, missing: [], preview: true });
+  /* A3：JSON 一律信封（SGX-API-001 §4），错误对象 { code, detail? } */
+  const fail = (/** @type {string} */ code, /** @type {number} */ status, /** @type {any} */ detail) => Response.json({ ok: false, error: detail ? { code, detail } : { code } }, { status });
   /* v5 S4：关键词搜索的桩（固定一条公开结果；不读 KV） */
   if (url.pathname === '/find' && req.method === 'GET') {
     const q = String(url.searchParams.get('q') || '').trim();
-    return Response.json({ ok: true, q, results: q ? [{ title: 'Palette', url: 'https://styrigx.com/status/', site: 'space', snippet: 'preview' }] : [] });
+    return Response.json({ ok: true, data: { q, results: q ? [{ title: 'Palette', url: 'https://styrigx.com/status/', site: 'space', snippet: 'preview' }] : [] } });
   }
-  if (url.pathname !== '/ask') return Response.json({ ok: false, error: 'not-found' }, { status: 404 });
-  if (req.method !== 'POST') return Response.json({ ok: false, error: 'method' }, { status: 405 });
+  if (url.pathname !== '/ask') return fail('common.not_found', 404);
+  if (req.method !== 'POST') return fail('common.method_not_allowed', 405);
   let body;
-  try { body = await req.json(); } catch (e) { return Response.json({ ok: false, error: 'bad_request' }, { status: 400 }); }
-  if (!body || typeof body.q !== 'string' || !body.q.trim()) return Response.json({ ok: false, error: 'bad_request' }, { status: 400 });
-  if ([...body.q.trim()].length > 200) return Response.json({ ok: false, error: 'too-long' }, { status: 400 });
+  try { body = await req.json(); } catch (e) { return fail('common.bad_json', 400); }
+  if (!body || typeof body.q !== 'string' || !body.q.trim()) return fail('common.bad_params', 400, { field: 'q' });
+  if ([...body.q.trim()].length > 200) return fail('common.bad_params', 400, { field: 'q', max: 200 });
   const priv = req.headers.get('X-Styrigx-Account-Session') === '1';
   const text = PREVIEW_AI_ANSWER.map((t) => ev('delta', { text: t })).join('') + ev('done', {});
   return new Response(enc.encode(text), {
