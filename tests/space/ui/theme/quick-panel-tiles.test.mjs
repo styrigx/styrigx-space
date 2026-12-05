@@ -52,7 +52,7 @@ test('顶栏 v3 控件（四站同一套）：外观面板 = PALETTE（2026-11-1
 
 test('七色调色板（PR-G）：外观面板 22 行色板 / 设置页 22 个 .pal-tile、不分单色 / 撞色；都有「恢复默认」，初始 aria-disabled，点了 setPalette(DEFAULT_PALETTE = terra)', () => {
   assert.match(qpHtml, /\{\{- range \.pal \}\}<button type="button" class="sgx-th-pal" data-qp-palette="\{\{ \.id \}\}"/);
-  assert.match(base, /\{\{ range \(index site\.Data\.common "palette-source"\)\.palettes \}\}\{\{ \$tbPal = \$tbPal \| append/, '主站色块来自 data/common/palette-source.yaml（22 个）');
+  assert.match(base, /\{\{ range \(index hugo\.Data\.common "palette-source"\)\.palettes \}\}\{\{ \$tbPal = \$tbPal \| append/, '主站色块来自 data/common/palette-source.yaml（22 个）');
   assert.doesNotMatch(qpHtml, /swatch-clash|"group" "mono"|"group" "clash"/);
   /* 外观面板（2026-11 PR-A 照稿）：PALETTE 标题行右侧一行小字命令 reset，读屏念「恢复默认」 */
   assert.match(qpHtml, /<button type="button" class="sgx-th-reset" data-qp-reset aria-disabled="true" aria-label="\{\{ \$t\.topbar\.reset \}\}"/);

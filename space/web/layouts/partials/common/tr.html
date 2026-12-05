@@ -8,9 +8,9 @@
    加一种语言 = 放 data/common/i18n/<语言>.yaml（+ 主站 data/common/frame/i18n/<语言>.yaml）+ hugo.yaml languages 一项；模板不用改。
    不进表的：品牌名（Gray AI、Styrigx）、个人信息类（partials/common/tr-personal.html）、语言自己的名字（hugo.yaml languageName / label）。 */ -}}
 {{- $lang := . | default "en" -}}
-{{- $d := site.Data.common.i18n | default dict -}}
-{{- if reflect.IsMap . }}{{ $lang = .lang | default "en" }}{{ $d = index site.Data .ns "i18n" | default dict }}{{ end -}}
-{{- $s := site.Data.common.frame.i18n | default dict -}}
+{{- $d := hugo.Data.common.i18n | default dict -}}
+{{- if reflect.IsMap . }}{{ $lang = .lang | default "en" }}{{ $d = index hugo.Data .ns "i18n" | default dict }}{{ end -}}
+{{- $s := hugo.Data.common.frame.i18n | default dict -}}
 {{- $site := merge (index $d "en" | default dict) (index $d $lang | default dict) -}}
 {{- $frame := merge (index $s "en" | default dict) (index $s $lang | default dict) -}}
 {{- return merge $site (dict "frame" $frame) -}}

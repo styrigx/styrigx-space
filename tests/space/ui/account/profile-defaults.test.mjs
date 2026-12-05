@@ -29,7 +29,7 @@ test('null / 缺字段 → 默认值；改过的值盖住默认值', () => {
 test('四站都输出 #sgx-profile-default（同一个片段，读 data/common/profile.yaml）', () => {
   const part = rd('space/web/layouts/partials/common/profile-default.html');
   assert.match(part, /id="sgx-profile-default"/);
-  assert.match(part, /site\.Data\.common\.profile/);
+  assert.match(part, /hugo\.Data\.common\.profile/);
   for (const f of ['space/web/layouts/_default/baseof.html', 'space/web/layouts/curio/baseof.html', 'space/web/layouts/daymark/baseof.html', 'space/web/layouts/partials/blog/topnav.html']) {
     assert.match(rd(f), /partial "common\/profile-default\.html"/, f);
     assert.doesNotMatch(rd(f), /<script id="sgx-profile-default"/, f + '：不再各写一份');

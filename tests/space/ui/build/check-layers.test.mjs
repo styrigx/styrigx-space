@@ -544,9 +544,9 @@ test('check-layers 23/24：Framework 不依赖 Product UI、Product UI 之间不
     [W + 'assets/daymark/js/d.js']: 'export const d = 1;',
     [W + 'assets/blog/css/x.css']: "@import '../../curio/css/y.css';\n/* @import '../../daymark/css/z.css'; */",
     [W + 'assets/curio/css/y.css']: '',
-    [W + 'layouts/index.html']: '{{ partial "curio/x.html" . }}{{ $j := resources.Get "daymark/js/d.js" }}{{ site.Data.blog.i18n }}{{ partial "common/ok.html" . }}',
-    [W + 'layouts/partials/common/ok.html']: '{{ index site.Data "curio" }}',
-    [W + 'layouts/partials/curio/x.html']: '{{ partial "blog/p.html" . }}{{ partial "common/ok.html" . }}{{ site.Data.common.frame.nav }}{{ site.Data.curio.i18n }}',
+    [W + 'layouts/index.html']: '{{ partial "curio/x.html" . }}{{ $j := resources.Get "daymark/js/d.js" }}{{ hugo.Data.blog.i18n }}{{ partial "common/ok.html" . }}',
+    [W + 'layouts/partials/common/ok.html']: '{{ index hugo.Data "curio" }}',
+    [W + 'layouts/partials/curio/x.html']: '{{ partial "blog/p.html" . }}{{ partial "common/ok.html" . }}{{ hugo.Data.common.frame.nav }}{{ hugo.Data.curio.i18n }}',
   });
   try {
     const { errors } = layers.checkSpace(root, { files: [] });
@@ -556,8 +556,8 @@ test('check-layers 23/24：Framework 不依赖 Product UI、Product UI 之间不
       [/assets\/blog\/css\/x\.css: Product UI blog 不许引用 Product UI curio（规则 24）/],
       [/layouts\/index\.html:1: Framework 不许依赖 Product UI curio（规则 23）.*partial "curio\/x\.html"/],
       [/layouts\/index\.html:1: Framework 不许依赖 Product UI daymark（规则 23）.*resources\.Get/],
-      [/layouts\/index\.html:1: Framework 不许依赖 Product UI blog（规则 23）.*site\.Data\.blog/],
-      [/partials\/common\/ok\.html:1: Framework 不许依赖 Product UI curio（规则 23）.*index site\.Data "curio"/],
+      [/layouts\/index\.html:1: Framework 不许依赖 Product UI blog（规则 23）.*hugo\.Data\.blog/],
+      [/partials\/common\/ok\.html:1: Framework 不许依赖 Product UI curio（规则 23）.*index hugo\.Data "curio"/],
       [/partials\/curio\/x\.html:1: Product UI curio 不许引用 Product UI blog（规则 24）/],
     ];
     for (const [re] of want) assert.ok(errors.some((e) => re.test(e)), '缺：' + re + '\n' + errors.join('\n'));

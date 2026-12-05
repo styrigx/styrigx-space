@@ -1,8 +1,8 @@
 {{ define "main" }}
 {{ .Scratch.Set "sgx-entry" "entry-space.js" }}
 {{ $pageLang := partial "common/page-lang.html" . }}{{ $tr := partialCached "common/tr.html" $pageLang $pageLang }}
-{{ $profile := site.Data.common.profile }}
-{{ $ver := site.Data.common.version }}
+{{ $profile := hugo.Data.common.profile }}
+{{ $ver := hugo.Data.common.version }}
 
 {{/* 主页（2026-11 对齐计划 PR-B，设计稿 tb4.html 主页默认 / m=1；Gray 10:43 / 10:45：功能一个不少，形式照稿）：
    首屏 = 居中 hero（状态胶囊 · $ whoami · 名字 · $ 标语打字轮播 + 闪烁光标 · # 签名）+ neofetch about 卡（v5 S7；原嵌入终端，终端挪到顶栏 >_）。
@@ -38,7 +38,7 @@
     {{ if not $ver.sgx }}{{ errorf "data/common/version.yaml 缺少 sgx 字段" }}{{ end }}
     {{ $twVer := "4.x" }}
     {{/* data/common/tailwind.json 由 space/scripts/build/build-css.cjs 从根目录 package-lock.json 生成（不进仓库） */}}
-    {{ with site.Data.common.tailwind }}{{ with .version }}{{ $twVer = . }}{{ end }}{{ end }}
+    {{ with hugo.Data.common.tailwind }}{{ with .version }}{{ $twVer = . }}{{ end }}{{ end }}
     {{ $commit := getenv "GITHUB_SHA" }}{{ $commitShort := "local" }}
     {{ if gt (len $commit) 7 }}{{ $commitShort = slicestr $commit 0 7 }}{{ else if ne $commit "" }}{{ $commitShort = $commit }}{{ end }}
     <div id="about" class="sgx-term sgx-term--static trm-win home-about" role="group" aria-labelledby="home-ab-h">

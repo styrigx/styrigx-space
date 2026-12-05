@@ -21,7 +21,7 @@ test('页面接线：<html data-sgx-langs> 来自 hugo.yaml；baseof 先内联 l
   const iCss = base.indexOf('resources.Get "book/css/main.css"');
   assert.ok(iBoot > 0 && iBoot < iReader && iReader < iRun && iRun < iLayout && iLayout < iCss);
   /* 默认 terra 的 color-scheme / theme-color 来自调色板表（首帧读端再按 cookie 改） */
-  assert.match(base, /index site\.Data\.common "palette-list"\)\.presets \}\}\{\{ if eq \.id "terra" \}\}/);
+  assert.match(base, /index hugo\.Data\.common "palette-list"\)\.presets \}\}\{\{ if eq \.id "terra" \}\}/);
 });
 
 test('ui-inherit-run.js：只调 SgxUI.apply(<html>)；lang-boot 已决定要跳就不落外观；没有自己的外观开关 / 语言跳转', () => {

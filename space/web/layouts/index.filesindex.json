@@ -6,7 +6,7 @@
 {{/* ---------- 站点（data/common/sites.yaml；名字 / 副标题在字符串表 sites.<id>，按语言取，缺键回退英文） ---------- */}}
 {{ range $l := $langs }}
   {{ $tr := partialCached "common/tr.html" $l $l }}
-  {{ range $s := site.Data.common.sites }}
+  {{ range $s := hugo.Data.common.sites }}
     {{ $id := printf "site-%s" $s.id }}
     {{ if eq $l "en" }}{{ $id = printf "site-%s-en" $s.id }}{{ end }}
     {{ $st := index $tr.sites $s.id }}

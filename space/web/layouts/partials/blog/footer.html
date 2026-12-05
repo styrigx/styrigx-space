@@ -1,11 +1,11 @@
 {{- /* 博客接 tmux 页脚（2026-11 UI 重设计 PR-1）：四站同一个 partials/common/frame/footer.html，这里只准备博客的参数（当前窗口 = 1:blog）。参数：页面 */ -}}
 {{- $lang := .Language.Lang -}}
-{{- $nav := site.Data.common.frame.nav -}}
+{{- $nav := hugo.Data.common.frame.nav -}}
 {{- $langHref := "" -}}
 {{- range .Translations }}{{ if not $langHref }}{{ $langHref = .RelPermalink }}{{ end }}{{ end -}}
 {{- if not $langHref }}{{ range (site.GetPage "/blog").AllTranslations }}{{ if ne .Language.Lang $lang }}{{ $langHref = .RelPermalink }}{{ end }}{{ end }}{{ end -}}
 {{- $langs := slice }}{{ range hugo.Sites }}{{ $langs = $langs | append (dict "code" .Language.Lang "short" .Language.Params.pickerShort) }}{{ end -}}
-{{- $prof := site.Data.common.profile -}}
+{{- $prof := hugo.Data.common.profile -}}
 {{- partial "common/frame/footer.html" (dict
   "tr" (partialCached "common/tr.html" $lang $lang).frame
   "lang" $lang

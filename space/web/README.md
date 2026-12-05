@@ -78,7 +78,7 @@ space/web/                      唯一的 Hugo 站
 
 ### 依赖规矩
 
-1. **Framework 不依赖 Product UI**：`assets/common/`、`layouts/partials/common/`、`layouts/common/`、根模板、`data/common/` 不 import、不 `partial`、不 `resources.Get`、不读 `site.Data.<产品>` 任何产品的东西。Framework 调 Core 的接口（如首页读 `/daymark/api/today`）不算依赖产品。
+1. **Framework 不依赖 Product UI**：`assets/common/`、`layouts/partials/common/`、`layouts/common/`、根模板、`data/common/` 不 import、不 `partial`、不 `resources.Get`、不读 `hugo.Data.<产品>` 任何产品的东西。Framework 调 Core 的接口（如首页读 `/daymark/api/today`）不算依赖产品。
 2. **Product UI 之间不互相引用**：产品 X 的 JS / 模板不 import、不 `partial`、不 `resources.Get` 产品 Y 的东西。判的是被引用的对象属于哪个产品，不是目录名里有没有 `sgx/`。
 3. **Product UI 可以用 Framework**。
 4. 前端不得 import `space/web/assets/` 以外的文件（前后端隔离）。
@@ -115,5 +115,5 @@ space/web/                      唯一的 Hugo 站
 | 27 | 例外表：没写原因、或已经用不上的例外 |
 | 28 | common 的库依赖外壳 `frame/`（「依赖规矩」第 6 条） |
 
-- 23–25 扫 `assets/**` 的 JS（import、export from、动态 import()）和 CSS（@import），以及 `layouts/**` 模板里的 `partial` / `partialCached` / `template`、`resources.Get` / `GetMatch` / `Match`、`site.Data.<键>` / `index site.Data "<键>"`。只认字符串字面量，变量拼出来的路径查不到，靠评审。
+- 23–25 扫 `assets/**` 的 JS（import、export from、动态 import()）和 CSS（@import），以及 `layouts/**` 模板里的 `partial` / `partialCached` / `template`、`resources.Get` / `GetMatch` / `Match`、`hugo.Data.<键>` / `index hugo.Data "<键>"`。只认字符串字面量，变量拼出来的路径查不到，靠评审。
 - 26 查 `space/web/{assets,layouts,data}` 下每个 git 里的文件。白名单是 check-layers 里的 `ALLOWED_PLACES`，和本文件「骨架」「落点」一致，改骨架两边同一个 PR 改；`space/scripts` 的落点见 [`../README.md`](../README.md)「落点」。
