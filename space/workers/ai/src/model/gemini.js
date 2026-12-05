@@ -9,7 +9,7 @@
  * 2026-10-28 起 Gemini 答不了话：原来 errText 读了上游错误体却只用来分类，日志只有状态码，看不出原因。
  * 现在 describeUpstream 把错误体解析成 { code, reason, googleStatus, message }（message 脱敏：去掉形如 AIza… 的钥匙和 key= 参数，截 300 字），
  * 打一行 [ai] gemini upstream 日志。推测（未验证）根因是 Worker 在 Gemini 不支持的地区（如香港）执行，上游回
- * 400 FAILED_PRECONDITION「User location is not supported for the API use.」→ reason = 'location'，回浏览器 code 'region'。
+ * 400 FAILED_PRECONDITION「User location is not supported for the API use.」→ reason = 'location'，回浏览器 code 'ai.region'。
  * 对策见 wrangler.toml [placement]（固定到美国区）；部署后看这行日志验证。
  *
  * 2026-11-09 换 Gemini 3（fix/ai-gemini-3）：Workers Logs 2026-11-09 06:12 UTC 上游 404 NOT_FOUND「gemini-2.5-flash no longer available to new users」。
@@ -123,15 +123,15 @@ const LOCATION_RE = /user location is not supported|location is not supported|no
 /**
  * 上游非 2xx → 错误码（回浏览器的只有这个码；错误体不回给浏览器）。
  * @param {number} status @param {string} text
- * @returns {'rate_limited'|'model_unavailable'|'region'|'upstream'}
+ * @returns {'ai.rate_limited'|'ai.model_unavailable'|'ai.region'|'common.upstream'}
  */
 export function classifyUpstream(status, text) {
   const t = String(text || '');
-  if (status === 429) return 'rate_limited';
-  if (LOCATION_RE.test(t)) return 'region';
-  if (status === 404) return 'model_unavailable';
-  if ((status === 403 || status === 400) && /not[ _]found|not[ _]supported|permission|not[ _]available|unsupported/i.test(t)) return 'model_unavailable';
-  return 'upstream';
+  if (status === 429) return 'ai.rate_limited';
+  if (LOCATION_RE.test(t)) return 'ai.region';
+  if (status === 404) return 'ai.model_unavailable';
+  if ((status === 403 || status === 400) && /not[ _]found|not[ _]supported|permission|not[ _]available|unsupported/i.test(t)) return 'ai.model_unavailable';
+  return 'common.upstream';
 }
 
 /**
@@ -237,15 +237,15 @@ export function geminiBody(messages, maxTokens, opt) {
 /**
  * Gemini 一个流片段 → 文本（跳过 thought）；被拦 / 片段里带 error → code。
  * @param {any} chunk
- * @returns {{ text: string, error: ''|'rate_limited'|'model_unavailable'|'region'|'upstream' }}
+ * @returns {{ text: string, error: ''|'ai.rate_limited'|'ai.model_unavailable'|'ai.region'|'common.upstream' }}
  */
 export function geminiChunk(chunk) {
   if (chunk && chunk.error) {
     const e = chunk.error;
-    if (LOCATION_RE.test(String(e.message || ''))) return { text: '', error: 'region' };
-    return { text: '', error: e.code === 429 || e.status === 'RESOURCE_EXHAUSTED' ? 'rate_limited' : e.code === 404 || e.status === 'NOT_FOUND' ? 'model_unavailable' : 'upstream' };
+    if (LOCATION_RE.test(String(e.message || ''))) return { text: '', error: 'ai.region' };
+    return { text: '', error: e.code === 429 || e.status === 'RESOURCE_EXHAUSTED' ? 'ai.rate_limited' : e.code === 404 || e.status === 'NOT_FOUND' ? 'ai.model_unavailable' : 'common.upstream' };
   }
-  if (chunk && chunk.promptFeedback && chunk.promptFeedback.blockReason) return { text: '', error: 'upstream' };
+  if (chunk && chunk.promptFeedback && chunk.promptFeedback.blockReason) return { text: '', error: 'common.upstream' };
   const c = chunk && Array.isArray(chunk.candidates) ? chunk.candidates[0] : null;
   let text = '';
   if (c && c.content && Array.isArray(c.content.parts)) {
@@ -335,10 +335,10 @@ export async function geminiOpen(env, key, firstModel, messages, maxTokens, opt)
   /** @type {any} */
   let last = null;
   for (;;) {
-    if (outer && outer.aborted) return { ok: false, aborted: true, d: { status: 0, code: 'upstream', reason: 'aborted', googleStatus: '', message: '' }, attempts, model };
+    if (outer && outer.aborted) return { ok: false, aborted: true, d: { status: 0, code: 'common.upstream', reason: 'aborted', googleStatus: '', message: '' }, attempts, model };
     const remaining = deadline - Date.now();
     if (remaining < GEMINI_TIMING.minAttemptMs) {
-      return { ok: false, d: last || { status: 0, code: 'timeout', reason: 'timeout', googleStatus: '', message: '' }, attempts, model };
+      return { ok: false, d: last || { status: 0, code: 'ai.timeout', reason: 'timeout', googleStatus: '', message: '' }, attempts, model };
     }
     attempts++;
     const ac = new AbortController();
@@ -370,15 +370,15 @@ export async function geminiOpen(env, key, firstModel, messages, maxTokens, opt)
       status = res.status;
       text = res.ok ? '' : await errText(res);
       clearTimeout(timer);
-      if (res.ok) return { ok: false, d: { status, code: 'upstream', reason: 'no-body', googleStatus: '', message: '' }, attempts, model };
+      if (res.ok) return { ok: false, d: { status, code: 'common.upstream', reason: 'no-body', googleStatus: '', message: '' }, attempts, model };
     } catch (e) {
       clearTimeout(timer);
-      if (outer && outer.aborted) return { ok: false, aborted: true, d: { status: 0, code: 'upstream', reason: 'aborted', googleStatus: '', message: '' }, attempts, model };
+      if (outer && outer.aborted) return { ok: false, aborted: true, d: { status: 0, code: 'common.upstream', reason: 'aborted', googleStatus: '', message: '' }, attempts, model };
       status = 0;
       text = '';
       last = timedOut
-        ? { status: 0, code: 'timeout', reason: 'first-byte-timeout', googleStatus: '', message: '' }
-        : { status: 0, code: 'upstream', reason: 'network', googleStatus: '', message: redact(e && /** @type {any} */ (e).message) };
+        ? { status: 0, code: 'ai.timeout', reason: 'first-byte-timeout', googleStatus: '', message: '' }
+        : { status: 0, code: 'common.upstream', reason: 'network', googleStatus: '', message: redact(e && /** @type {any} */ (e).message) };
     } finally {
       if (outer && !opened) outer.removeEventListener('abort', onOuter);
     }
@@ -407,7 +407,7 @@ export async function geminiOpen(env, key, firstModel, messages, maxTokens, opt)
         await sleep(wait, outer);
         continue;
       }
-      return { ok: false, d: { ...last, code: perMinute ? 'rate_limited' : 'daily_limit' }, attempts, model };
+      return { ok: false, d: { ...last, code: perMinute ? 'ai.rate_limited' : 'ai.daily_limit' }, attempts, model };
     }
     const again = status ? retryableUpstream(status, text) : true; /* status 0：首字超时 / 网络错 */
     if (again && retries < GEMINI_TIMING.backoffMs.length) {

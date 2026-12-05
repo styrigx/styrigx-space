@@ -667,11 +667,11 @@ test.describe('外观面板 / NAVIGATE：设置即时生效（和设置同一个
 
 test.describe('AI 窗口（2026-11-04 P5-1，方案 5.5）', () => {
   const ai = (page) => page.locator('#sgx-ai');
-  /* 2026-11 PR-5（设计稿 ai-v1）：窗口打开时还会 GET /api/ai 读模型列表（头部模型胶囊）。下面各用例的 /api/ai 替身只管 POST 提问：
+  /* 2026-11 PR-5（设计稿 ai-v1）：窗口打开时还会 GET /api/models 读模型列表（头部模型胶囊）。下面各用例的 /api/{answers,models} 替身只管 POST 提问：
      GET 一律回 404（胶囊不显示），不进替身、不算进提问次数 */
   test.beforeEach(async ({ page }) => {
     const orig = page.route.bind(page);
-    page.route = (url, handler, opts) => orig(url, url === '**/api/ai' ? (r, req) => (r.request().method() === 'GET' ? r.fulfill({ status: 404, body: '' }) : handler(r, req)) : handler, opts);
+    page.route = (url, handler, opts) => orig(url, url === '**/api/{answers,models}' ? (r, req) => (r.request().method() === 'GET' ? r.fulfill({ status: 404, body: '' }) : handler(r, req)) : handler, opts);
   });
   async function openAi(page) {
     await page.locator('.sgx-tb-ai').click();
@@ -715,10 +715,10 @@ test.describe('AI 窗口（2026-11-04 P5-1，方案 5.5）', () => {
     expect(await page.evaluate(() => document.getElementById('sgx-ai').contains(document.activeElement))).toBe(true);
   });
 
-  test('tty4（终端统一 T6c；v5 S5 AI 窗口不动）：$ 开头 = 命令，走终端的命令表，不发 /api/ai、不进 AI 历史；↑ 翻命令历史（sgx-term-hist-4）；Tab 补全；clear 清掉命令输出', async ({ page }) => {
+  test('tty4（终端统一 T6c；v5 S5 AI 窗口不动）：$ 开头 = 命令，走终端的命令表，不发 /api/answers、不进 AI 历史；↑ 翻命令历史（sgx-term-hist-4）；Tab 补全；clear 清掉命令输出', async ({ page }) => {
     await go(page, '/status/');
     let posts = 0;
-    await page.route('**/api/ai', async (route) => { if (route.request().method() === 'POST') posts++; await route.fallback(); });
+    await page.route('**/api/{answers,models}', async (route) => { if (route.request().method() === 'POST') posts++; await route.fallback(); });
     await openAi(page);
     const inp = ai(page).locator('[data-ai-in]');
     await inp.fill('$ pwd');
@@ -744,10 +744,10 @@ test.describe('AI 窗口（2026-11-04 P5-1，方案 5.5）', () => {
     expect(h[1] || '').not.toContain('pwd');
   });
 
-  test('问一句：POST /api/ai（问题 + 语言 + 历史），流式回答（不显示来源卡片，旧服务端发了 hits 也不显示）；范围按响应头；历史只存本地 sgx-ai-history', async ({ page }) => {
+  test('问一句：POST /api/answers（问题 + 语言 + 历史），流式回答（不显示来源卡片，旧服务端发了 hits 也不显示）；范围按响应头；历史只存本地 sgx-ai-history', async ({ page }) => {
     await go(page, '/status/');
     let body = null;
-    await page.route('**/api/ai', async (route) => {
+    await page.route('**/api/{answers,models}', async (route) => {
       body = route.request().postDataJSON();
       await route.fulfill({ status: 200, headers: { 'Content-Type': 'text/event-stream; charset=utf-8', 'X-Styrigx-AI-Scope': 'private' },
         body: sse([{ site: 'blog', title: 'AI 代理协作开发规范白皮书', url: '/blog/post/2026-10-11-agent-collaboration-whitepaper-v2/' }, { title: '外站', url: 'https://evil.example/' }], ['Muse 是', '协作代理。']) });
@@ -795,7 +795,7 @@ test.describe('AI 窗口（2026-11-04 P5-1，方案 5.5）', () => {
 
   test('2026-11 AI 语义召回：回答按有限 Markdown 渲染（粗体 / 列表 / 链接，HTML 当文字）；站内链接同页、站外新标签 rel=noopener、虚下划线 + ↗；来了 event: sources 也不追加来源段（2026-11-23）', async ({ page }) => {
     await go(page, '/status/');
-    await page.route('**/api/ai', async (route) => {
+    await page.route('**/api/{answers,models}', async (route) => {
       const body = ['**锁屏**在设置里。<img src=x onerror="window.__xss=1">\n\n', '- [锁屏凭证](/security/lock/)\n', '- [外站文档](https://example.org/docs)\n', '- [坏](javascript:void0)']
         .map((t) => 'event: delta\ndata: ' + JSON.stringify({ text: t }) + '\n\n').join('')
         + 'event: sources\ndata: ' + JSON.stringify({ items: [{ title: 'example.org', url: 'https://example.org/a' }] }) + '\n\n'
@@ -855,10 +855,10 @@ test.describe('AI 窗口（2026-11-04 P5-1，方案 5.5）', () => {
     expect(JSON.stringify(h)).not.toContain('hits');
   });
 
-  for (const [status, err, want] of [[429, 'cooldown', '问得太快了，请一分钟后再试'], [429, 'busy', '现在问的人太多，请稍后再试'], [401, 'session', '登录后才能问：su'], [502, 'upstream', '没能拿到回答，请稍后再试']]) {
+  for (const [status, err, want] of [[429, 'common.rate_limited', '问得太快了，请一分钟后再试'], [429, 'common.busy', '现在问的人太多，请稍后再试'], [401, 'common.unauthorized', '登录后才能问：su'], [502, 'common.upstream', '没能拿到回答，请稍后再试']]) {
     test(`出错：${status} ${err} → 「${want}」，不进历史`, async ({ page }) => {
       await go(page, '/status/');
-      await page.route('**/api/ai', (r) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify({ ok: false, error: err }) }));
+      await page.route('**/api/{answers,models}', (r) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify({ ok: false, error: { code: err } }) }));
       await openAi(page);
       await ai(page).locator('[data-ai-in]').fill('你好');
       await ai(page).locator('[data-ai-in]').press('Enter');
@@ -878,7 +878,7 @@ test.describe('AI 窗口（2026-11-04 P5-1，方案 5.5）', () => {
     await page.addInitScript(() => { try { localStorage.setItem('sgx-ai-model', '@cf/openai/gpt-oss-20b'); } catch (e) {} });
     await go(page, '/status/');
     const bodies = [];
-    await page.route('**/api/ai', async (route) => {
+    await page.route('**/api/{answers,models}', async (route) => {
       const b = route.request().postDataJSON();
       bodies.push(b);
       await okSse(route, b.model || 'default');
@@ -898,10 +898,10 @@ test.describe('AI 窗口（2026-11-04 P5-1，方案 5.5）', () => {
     await page.addInitScript(() => { try { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('sgx-ai-model', '@cf/gone/model'); } } catch (e) {} });
     await go(page, '/status/');
     const bodies = [];
-    await page.route('**/api/ai', async (route) => {
+    await page.route('**/api/{answers,models}', async (route) => {
       const b = route.request().postDataJSON();
       bodies.push(b);
-      if (b.model) await route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ ok: false, error: 'bad_model' }) });
+      if (b.model) await route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ ok: false, error: { code: 'ai.bad_model' } }) });
       else await okSse(route, '@cf/google/gemma-4-26b-a4b-it');
     });
     await openAi(page);
@@ -930,9 +930,9 @@ test.describe('AI 窗口（2026-11-04 P5-1，方案 5.5）', () => {
     await page.addInitScript(() => { try { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('sgx-ai-model', '@cf/gone/model'); } } catch (e) {} });
     await go(page, '/status/');
     const bodies = [];
-    await page.route('**/api/ai', async (route) => {
+    await page.route('**/api/{answers,models}', async (route) => {
       bodies.push(route.request().postDataJSON());
-      await route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ ok: false, error: 'bad_model' }) });
+      await route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ ok: false, error: { code: 'ai.bad_model' } }) });
     });
     await openAi(page);
     await ai(page).locator('[data-ai-in]').fill('你好');
@@ -1007,7 +1007,7 @@ test.describe('AI 窗口（2026-11-04 P5-1，方案 5.5）', () => {
   test('P4-3 PR-3：触屏打开不自动聚焦（不弹键盘）；发送后收键盘', async ({ page }) => {
     await fakeCoarse(page);
     await go(page, '/status/');
-    await page.route('**/api/ai', (r) => r.fulfill({ status: 200, headers: { 'Content-Type': 'text/event-stream; charset=utf-8' }, body: sse([], ['好的。']) }));
+    await page.route('**/api/{answers,models}', (r) => r.fulfill({ status: 200, headers: { 'Content-Type': 'text/event-stream; charset=utf-8' }, body: sse([], ['好的。']) }));
     await openAi(page);
     expect((await geo(page)).focused).toBe(false);
     expect(await page.evaluate(() => document.getElementById('sgx-ai').contains(document.activeElement))).toBe(true);
@@ -1019,7 +1019,7 @@ test.describe('AI 窗口（2026-11-04 P5-1，方案 5.5）', () => {
 
   test('P4-3 PR-3：桌面（细指针）照旧——打开即聚焦，发送后焦点留在输入框', async ({ page }) => {
     await go(page, '/status/');
-    await page.route('**/api/ai', (r) => r.fulfill({ status: 200, headers: { 'Content-Type': 'text/event-stream; charset=utf-8' }, body: sse([], ['好的。']) }));
+    await page.route('**/api/{answers,models}', (r) => r.fulfill({ status: 200, headers: { 'Content-Type': 'text/event-stream; charset=utf-8' }, body: sse([], ['好的。']) }));
     await openAi(page);
     expect((await geo(page)).focused).toBe(true);
     await ai(page).locator('[data-ai-in]').fill('你好');
@@ -1032,7 +1032,7 @@ test.describe('AI 窗口（2026-11-04 P5-1，方案 5.5）', () => {
     await go(page, '/status/');
     let release;
     const gate = new Promise((r) => { release = r; });
-    await page.route('**/api/ai', async (r) => { await gate; await r.fulfill({ status: 200, headers: { 'Content-Type': 'text/event-stream; charset=utf-8' }, body: sse([], ['巴黎。']) }); });
+    await page.route('**/api/{answers,models}', async (r) => { await gate; await r.fulfill({ status: 200, headers: { 'Content-Type': 'text/event-stream; charset=utf-8' }, body: sse([], ['巴黎。']) }); });
     await openAi(page);
     await ai(page).locator('[data-ai-in]').fill('法国首都是哪');
     await ai(page).locator('.sgx-ai-send').click();
@@ -1053,7 +1053,7 @@ test.describe('AI 窗口（2026-11-04 P5-1，方案 5.5）', () => {
       await fakeKeyboard(page);
       await fakeCoarse(page);
       await go(page, '/status/');
-      await page.route('**/api/ai', (r) => r.fulfill({ status: 200, headers: { 'Content-Type': 'text/event-stream; charset=utf-8' }, body: sse([], ['我是 Gray 的 AI 助手。']) }));
+      await page.route('**/api/{answers,models}', (r) => r.fulfill({ status: 200, headers: { 'Content-Type': 'text/event-stream; charset=utf-8' }, body: sse([], ['我是 Gray 的 AI 助手。']) }));
       await openAi(page);
       await ai(page).locator('[data-ai-in]').tap();
       await page.evaluate(() => window.__kb(320));
@@ -1075,7 +1075,7 @@ test.describe('AI 窗口（2026-11-04 P5-1，方案 5.5）', () => {
 
   test('P4-3 后续 §3：新对话存进历史；历史是窗口内的列表（倒序、标题 + 时间），点一条载入，输入框里的字不丢', async ({ page }) => {
     await go(page, '/status/');
-    await page.route('**/api/ai', async (r) => {
+    await page.route('**/api/{answers,models}', async (r) => {
       const q = r.request().postDataJSON().q;
       await r.fulfill({ status: 200, headers: { 'Content-Type': 'text/event-stream; charset=utf-8' }, body: sse([], ['答：' + q]) });
     });
@@ -1124,7 +1124,7 @@ test.describe('AI 窗口（2026-11-04 P5-1，方案 5.5）', () => {
       } catch (e) {}
     });
     await go(page, '/status/');
-    await page.route('**/api/ai', (r) => r.fulfill({ status: 200, headers: { 'Content-Type': 'text/event-stream; charset=utf-8' }, body: sse([], ['好']) }));
+    await page.route('**/api/{answers,models}', (r) => r.fulfill({ status: 200, headers: { 'Content-Type': 'text/event-stream; charset=utf-8' }, body: sse([], ['好']) }));
     await openAi(page);
     await ai(page).locator('[data-ai-in]').fill('新的');
     await ai(page).locator('[data-ai-in]').press('Enter');
@@ -1143,7 +1143,7 @@ test.describe('AI 窗口（2026-11-04 P5-1，方案 5.5）', () => {
     await go(page, '/status/');
     let n = 0;
     const bodies = [];
-    await page.route('**/api/ai', async (r) => {
+    await page.route('**/api/{answers,models}', async (r) => {
       bodies.push(r.request().postDataJSON());
       n += 1;
       await r.fulfill({ status: 200, headers: { 'Content-Type': 'text/event-stream; charset=utf-8' }, body: sse([], ['第 ' + n + ' 次回答']) });
@@ -1195,7 +1195,7 @@ test.describe('AI 窗口（2026-11-04 P5-1，方案 5.5）', () => {
     await go(page, '/status/');
     let release;
     const hold = new Promise((r) => { release = r; });
-    await page.route('**/api/ai', async (r) => {
+    await page.route('**/api/{answers,models}', async (r) => {
       await hold;
       try { await r.fulfill({ status: 200, headers: { 'Content-Type': 'text/event-stream; charset=utf-8' }, body: sse([], ['迟到的回答。']) }); } catch (e) {}
     });

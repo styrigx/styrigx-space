@@ -3,10 +3,11 @@
  * 共享外壳组件：gen-common 原样复制成 space/web/shared/shell/ai.js；窗口的开合 / 互斥由 topbar.js（主站 topbar/panel.js）管，这里只管窗口里面。
  * 只许 import term/**（终端统一 T1，gen-common 核对）：外壳字符串表读取、按键提示行英文底用 term/core/strings.js。
  *
- * - 问：POST /api/ai（同源，credentials: same-origin）{ q, lang, history } → text/event-stream：event delta…（回答分段）→ done（2026-11-06 起不再有 event hits，不显示来源卡片：链接只出现在模型写的正文里）；
+ * - 问：POST /api/answers（A3 起；原 POST /api/ai。同源，credentials: same-origin）{ q, lang, history } → text/event-stream：event delta…（回答分段）→ done（2026-11-06 起不再有 event hits，不显示来源卡片：链接只出现在模型写的正文里）；
  *   出错时 event error。响应头 X-Styrigx-AI-Scope: private | public 只用来在底部小字说明「包含私密内容 / 仅公开内容」。
- *   网关的错误码（P4-1；A1 起是信封 error.code）：401 common.unauthorized（没进站）· 429 common.rate_limited / common.busy · 413 common.too_large ·
- *   502 common.upstream / 503 common.unavailable；styrigx-ai 自己的 400 too-long 等 A3 前还是旧形状。
+ *   错误一律是信封 error.code（SGX-API-001 §4；网关 A1、styrigx-ai A3 起）：401 common.unauthorized（没进站）· 429 common.rate_limited / common.busy ·
+ *   413 common.too_large · 400 common.bad_params（q 太长）/ ai.bad_model · 502 common.upstream / 503 common.unavailable、ai.*；
+ *   流开始以后的 event: error 的 data 是同一个错误对象 { code, detail? }（ai.rate_limited / ai.daily_limit / ai.timeout / ai.empty / common.upstream …）。
  * - 历史只存本地 localStorage sgx-ai-history（P4-3 后续 §3.3：{v:2, cur, chats:[{id, title, time, msgs:[{role, text, ts, rate?}]}]}，多份对话，每份最多 50 条，
  *   最多 20 份、超了删最旧的；title = 首问前 20 字；cur = 当前对话 id。读到 v1 {v:1, msgs} 包成一份对话写回 v2；旧记录里可能还带 hits，读出来不渲染）；
  *   四站同源所以同一台设备上是同一份（同源带来的，不是同步）；
@@ -18,7 +19,7 @@
  *   底部小字的「仅公开内容 / 包含私密内容」在 data-ai-scope 上。空态显示开场白（助手气泡样式，不存历史）。
  * - 每条助手回答下（§3.4）：复制 / 重试（重问前面那条提问，替换这条回答）/ 👍 / 👎（只存本地，记在该条消息的 rate 上，再点取消）。
  * - 模型（P4-2d）：账号页「AI 模型」一行把选择存在 localStorage sgx-ai-model（进云同步，换设备跟着走）；这里发问时有就带上 body.model，
- *   2026-11 PR-5（设计稿 ai-v1）起 AI 窗口头部也能切（模型胶囊 → 头部下方单选，同一个键）。服务端只在有账号会话时采纳（没登录带了也忽略，一律默认模型），不在登记里 → 400 bad_model：
+ *   2026-11 PR-5（设计稿 ai-v1）起 AI 窗口头部也能切（模型胶囊 → 头部下方单选，同一个键）。服务端只在有账号会话时采纳（没登录带了也忽略，一律默认模型），不在登记里 → 400 ai.bad_model：
  *   清掉本地选择、不带 model 自动重发一次（只重发一次；再错按普通错误显示）。清掉时派发 sgx-settings-changed，主站的云同步把删除推上去。
  *   响应头 X-Styrigx-AI-Model（这次用的模型 id）只用于排查，这里不显示。
  * - 键盘（P4-3 PR-3）：输入框聚焦时订阅键盘高度（调用方传入 opts.keyboard = 共享外壳 vk.js 的 onKeyboardHeight），写到 #sgx-ai 的 --sgx-kb：
@@ -31,17 +32,19 @@
  *   链接文字带虚下划线 + ↗（参照 ChatGPT 安卓）；站内链接同页打开（关窗口后跳转），站外新标签 + rel=noopener。
  *   长网址不当链接文字：同一条回答里有 [标题](同一地址) 就用那个标题，否则显示「域名/…」。
  *   2026-11-23 起不收 event: sources（不追加「来源」段）；链接只由模型在正文里给出。旧历史里已存的来源段照原样显示。
- * - 分档（2026-11-24 AI 窗口分档·索引直出设计稿 v1.0）：GET /api/ai 200 = 模型档（上面这些）；401（没进站）/ 403（进站了但没有 ai-use）= 索引档：
+ * - 分档（2026-11-24 AI 窗口分档·索引直出设计稿 v1.0）：GET /api/models（A3 起；原 GET /api/ai）200 = 模型档（上面这些）；401（没进站）/ 403（进站了但没有 ai-use）= 索引档：
  *   不调模型，发问走 GET /api/find?q=&lang=&mode=recall（公开、只回公开条目），取前 FIND_SHOW 条渲染成可点列表（标题 · 站点路径 · 摘要）；
  *   0 条一行固定文案 + 「登录后可问 AI」入口（askSudo；只在 0 条时出现，访客才有）；degraded / 429 各一行固定文案（同终端 find）。
- *   模型档会话中途 POST /api/ai 回 403 forbidden → 这一问不显示一般错误，当场切索引档、用同一句重问；之后都走索引档，直到 GET /api/ai 再回 200（sgx:session 切换时重取）。
+ *   模型档会话中途 POST /api/answers 回 403 common.forbidden → 这一问不显示一般错误，当场切索引档、用同一句重问；之后都走索引档，直到 GET /api/models 再回 200（sgx:session 切换时重取）。
  *   胶囊三态（§三.9）：模型档 = 模型名（能换时 ▾）；索引档 = 纯放大镜图标（无文字，Gray 2026-11-24 14:41），aria-label「站内搜索（不经 AI）」，
  *   点了在模型列表同一位置弹一行说明（401 带 su 按钮、403 不带）。索引档的回答存在消息的 find 上，历史列表里这份对话带「搜索」小标记；重开不重新请求。
  * - 头部头像（§三.10）：G 徽标换成站点头像 /avatar/96.webp（圆形、主题色环）；加载失败回落 G（data-ai-badge 上的 data-fallback）。
  */
 import { KH_EN, frameSection } from '../term/core/strings.js';
 
-export const AI_API = '/api/ai';
+export const AI_API = '/api/answers';
+/** 模型列表（A3 起；原 GET /api/ai）：200 = 模型档，401 / 403 = 索引档 */
+export const MODELS_API = '/api/models';
 /** 索引档的搜索接口（网关公开，FIND_LIMITER 按 IP 限流；mode=recall = 问句召回，2026-11-24 分档设计稿 §三.4 A） */
 export const FIND_API = '/api/find';
 /** 索引档显示几条（设计稿 §五.2） / 发给 /api/find 的 q 最多几个字（同网关 FIND_Q_MAX） */
@@ -166,7 +169,7 @@ export function hasFind(msgs) {
   return msgs.some(function (m) { return !!m.find; });
 }
 /**
- * GET /api/ai 的状态 → 档：200 = model；401 = guest（索引档 · 访客）；403 = noai（索引档 · 无权限）；别的 = ''（不切档）。
+ * GET /api/models 的状态 → 档：200 = model；401 = guest（索引档 · 访客）；403 = noai（索引档 · 无权限）；别的 = ''（不切档）。
  * @param {number} status @returns {'model'|'guest'|'noai'|''}
  */
 export function tierOf(status) {
@@ -257,26 +260,32 @@ export function clearModel(store) {
   try { (store || window.localStorage).removeItem(MODEL_KEY); } catch (e) {}
   try { window.dispatchEvent(new Event('sgx-settings-changed')); } catch (e) {}
 }
-/** 400 bad_model：选中的模型不在登记里（P4-2d） @param {number} status @param {any} j */
+/** 400 ai.bad_model：选中的模型不在登记里（P4-2d） @param {number} status @param {any} j */
 export function isBadModel(status, j) {
-  return status === 400 && !!j && j.error === 'bad_model';
+  return status === 400 && codeOf(j) === 'ai.bad_model';
 }
-/** 网关 / 服务端错误 → 文案键 @param {number} status @param {any} j
- *  流里的 event: error 只带 code（space/workers/ai ask.js：daily_limit / rate_limited / model_unavailable / upstream），
- *  不带 error；两个字段都认（#347 偏离 R-20：daily_limit 以前落到通用失败文案）。
- *  网关（janus）的错误 A1 起是信封 { ok:false, error:{ code:'common.*' } }（SGX-API-001 §4）：403 common.forbidden、429 common.busy / common.rate_limited；
- *  styrigx-ai 自己的错误 A3 前还是旧形状 { error:'<码>' }，三种都认。 */
+/**
+ * 错误码：失败信封的 error.code，或 SSE event: error 的 data.code（同一个错误对象，SGX-API-001 §4.3）。
+ * @param {any} j @returns {string}
+ */
+export function codeOf(j) {
+  if (!j || typeof j !== 'object') return '';
+  if (j.error && typeof j.error === 'object' && typeof j.error.code === 'string') return j.error.code;
+  return typeof j.code === 'string' ? j.code : '';
+}
+/** 网关 / 服务端错误 → 文案键 @param {number} status 流里的 event: error 传 0 @param {any} j 失败信封或 event: error 的 data
+ *  网关（A1）和 styrigx-ai（A3）都是信封 { ok:false, error:{ code } }；流里的 event: error 的 data 是 { code, detail? }（codeOf 两种都认）。
+ *  #347：ai.daily_limit 单独一条文案（以前落到通用失败）。 */
 export function errKey(status, j) {
-  const e = j && j.error && typeof j.error === 'object' && typeof j.error.code === 'string' ? j.error.code
-    : j && typeof j.error === 'string' ? j.error : j && typeof j.code === 'string' ? j.code : '';
+  const e = codeOf(j);
   if (status === 401) return 'unauthorized';
   /* 2b：有 v6 身份但不在 ai 组（网关 403 common.forbidden）：不是「没登录」，不上锁、不预填 su */
-  if (status === 403 && (e === 'common.forbidden' || e === 'forbidden')) return 'forbidden';
-  if (status === 429) return e === 'common.busy' || e === 'busy' ? 'busy' : 'cooldown';
-  if (status === 400 && e === 'too-long') return 'tooLong';
+  if (status === 403 && e === 'common.forbidden') return 'forbidden';
+  if (status === 429) return e === 'common.busy' ? 'busy' : 'cooldown';
+  if (status === 400 && e === 'common.bad_params') return 'tooLong';
   if (status === 413) return 'tooLong';
-  if (e === 'quota' || e === 'daily_limit') return 'quota';
-  if (e === 'rate_limited') return 'busy';
+  if (e === 'ai.daily_limit') return 'quota';
+  if (e === 'ai.rate_limited') return 'busy';
   return 'fail';
 }
 
@@ -915,7 +924,7 @@ export function mountAiChat(dlg, opts) {
     if (scope) scope.textContent = s === 'private' ? t.scopePrivate : t.scopePublic;
   }
 
-  /** 档（§三.1）：'' = 还没读到 GET /api/ai（按模型档发问）；model；guest = 索引档 · 访客（401）；noai = 索引档 · 无权限（403） @type {''|'model'|'guest'|'noai'} */
+  /** 档（§三.1）：'' = 还没读到 GET /api/models（按模型档发问）；model；guest = 索引档 · 访客（401）；noai = 索引档 · 无权限（403） @type {''|'model'|'guest'|'noai'} */
   let tier = '';
   const isFind = function () { return tier === 'guest' || tier === 'noai'; };
   /**
@@ -937,8 +946,10 @@ export function mountAiChat(dlg, opts) {
       if (e && /** @type {any} */ (e).name === 'AbortError') throw e;
       return 'findDown';
     }
-    if (!j || !j.ok || j.degraded || !Array.isArray(j.results)) return 'findDown';
-    const rs = cleanFind(j.results);
+    /* A3 起信封 { ok, data: { q, results, degraded? } } */
+    const d = j && j.ok ? j.data : null;
+    if (!d || d.degraded || !Array.isArray(d.results)) return 'findDown';
+    const rs = cleanFind(d.results);
     ans.find = { results: rs };
     ans.text = rs.length ? rs.map(function (it) { return it.title + ' ' + it.url; }).join('\n') : t.findNone;
     return '';
@@ -1213,10 +1224,10 @@ export function mountAiChat(dlg, opts) {
       showHist(!histOpen);
     });
   }
-  /* ---------- 模型（设计稿 ai-v1 头部「Gemma 4 ▾」）：GET /api/ai → { default, models, canChoose }（同账号页 AI 模型一行）；
-     显示当前生效的模型；canChoose（有账号会话）时点开在头部下面展开单选，选中写 sgx-ai-model 并派发 sgx-settings-changed（云同步跟着走）；
+  /* ---------- 模型（设计稿 ai-v1 头部「Gemma 4 ▾」）：GET /api/models → 信封 data { default, models, can_choose }（同账号页 AI 模型一行）；
+     显示当前生效的模型；can_choose（有账号会话）时点开在头部下面展开单选，选中写 sgx-ai-model 并派发 sgx-settings-changed（云同步跟着走）；
      不能选时只显示、点了不展开；读不到就不显示。
-     索引档（GET /api/ai 401 / 403，2026-11-24 分档设计稿 §三.9）：同一个小矩形里只放放大镜图标（.is-find，无文字），aria-label「站内搜索（不经 AI）」；
+     索引档（GET /api/models 401 / 403，2026-11-24 分档设计稿 §三.9）：同一个小矩形里只放放大镜图标（.is-find，无文字），aria-label「站内搜索（不经 AI）」；
      点了在模型列表同一位置（data-ai-finfo，同一套样式）弹一行说明：401「…su 登录后可问 AI」+ su 按钮（askSudo），403「…这个账号没有 AI 权限」不带 su。
      胶囊永远不空；单独一把锁不再用（v5 S3 的锁标退役）。 ---------- */
   const mBtn = /** @type {HTMLButtonElement|null} */ (dlg.querySelector('[data-ai-model]'));
@@ -1232,7 +1243,7 @@ export function mountAiChat(dlg, opts) {
     let mine = '';
     try { mine = store().getItem(MODEL_KEY) || ''; } catch (e) {}
     const ls = /** @type {any[]} */ (models.models);
-    return (models.canChoose && ls.find(function (m) { return m && m.id === mine; })) || ls.find(function (m) { return m && m.id === models.default; }) || ls[0] || null;
+    return (models.can_choose && ls.find(function (m) { return m && m.id === mine; })) || ls.find(function (m) { return m && m.id === models.default; }) || ls[0] || null;
   }
   /** @param {boolean} v */
   function showModels(v) {
@@ -1311,11 +1322,11 @@ export function mountAiChat(dlg, opts) {
     if (!mBtn || !mName || !c || isFind()) return;
     mName.textContent = String(c.label || c.id);
     mBtn.hidden = false;
-    if (models.canChoose) mBtn.removeAttribute('aria-disabled'); else mBtn.setAttribute('aria-disabled', 'true');
+    if (models.can_choose) mBtn.removeAttribute('aria-disabled'); else mBtn.setAttribute('aria-disabled', 'true');
   }
   function loadModels() {
     if (!mBtn) return;
-    Promise.resolve().then(function () { return doFetch('/api/ai', { method: 'GET', credentials: 'same-origin' }); })
+    Promise.resolve().then(function () { return doFetch(MODELS_API, { method: 'GET', credentials: 'same-origin' }); })
       .then(function (r) {
         /* 200 = 模型档；401 / 403 = 索引档（§三.1，403 以前落到空胶囊）；别的错误不切档 */
         const v = r ? tierOf(r.status) : '';
@@ -1323,12 +1334,13 @@ export function mountAiChat(dlg, opts) {
         return v === 'model' ? r.json() : null;
       })
       .then(function (j) {
-        if (!j || !Array.isArray(j.models) || !j.models.length) return;
-        models = j;
+        const d = j && j.ok ? j.data : null;
+        if (!d || !Array.isArray(d.models) || !d.models.length) return;
+        models = d;
         paintModel();
       }, function () {});
   }
-  /* 2c：v6 su / exit / lock 之后页面标记就地切（window 'sgx:session'，detail.live）：登录了重取 GET /api/ai 定档（有 ai-use = 模型档，没有 = 索引档 · 无权限）；
+  /* 2c：v6 su / exit / lock 之后页面标记就地切（window 'sgx:session'，detail.live）：登录了重取 GET /api/models 定档（有 ai-use = 模型档，没有 = 索引档 · 无权限）；
      回访客当场切索引档 · 访客。守卫首帧那次没有 live，不管 */
   const win = doc.defaultView || window;
   win.addEventListener('sgx:session', function (/** @type {any} */ e) {
@@ -1339,7 +1351,7 @@ export function mountAiChat(dlg, opts) {
   if (mBtn) {
     mBtn.addEventListener('click', function () {
       if (isFind()) { showInfo(fInfo ? fInfo.hidden : false); return; }
-      if (!models || !models.canChoose) return;
+      if (!models || !models.can_choose) return;
       showModels(mList ? mList.hidden : false);
     });
   }

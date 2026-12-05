@@ -28,15 +28,17 @@
  */
 import { fail } from './lib/http.js';
 import { forwardToService, clientContextOf } from './forward.js';
-import * as ai from './http/ai.js';
+import * as answers from './http/answers.js';
 import * as find from './http/find.js';
 import * as geo from './http/geo.js';
 import * as audits from './http/audits.js';
 import * as status from './http/status.js';
+import * as models from './http/models.js';
 
 /** @type {Map<string, Record<string, Function>>} */
 export const API_ROUTES = new Map([
-  ['/api/ai', ai],
+  ['/api/answers', answers],
+  ['/api/models', models],
   ['/api/find', find],
   ['/api/geo', geo],
   ['/api/audits', audits],

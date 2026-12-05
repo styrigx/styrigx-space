@@ -662,3 +662,14 @@ errors:
   proxy:
     conflict: "That name is already taken"
     rejected: "The proxy subscription service rejected this"
+  ai:
+    bad_model: "That model is no longer available, pick another"
+    not_configured: "AI isn’t set up right now"
+    no_key: "The external model isn’t available right now"
+    index_unavailable: "The site index can’t be read right now"
+    rate_limited: "Too many people are asking, try again shortly"
+    daily_limit: "Today’s quota is used up, come back tomorrow"
+    model_unavailable: "This model isn’t available right now"
+    region: "The external model doesn’t support this region"
+    timeout: "The model didn’t respond, please try again"
+    empty: "Couldn’t get an answer, please try again"

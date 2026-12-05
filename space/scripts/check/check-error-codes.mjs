@@ -3,7 +3,7 @@
  * @fileoverview 错误码对账（SGX-API-001 §4、ADR-0009）。A0 起只报告；A7 起加 --strict 进 CI 拦截。
  *
  *  1. 收码：space/workers/<模块>/src/ 下每个 .js 里返回的错误码——`error: <表达式>` 里的字符串字面量、
- *     `apiError(<状态>, '<码>')`、`err('<码>', <状态>)`（atlas）、`fail('<码>')`；能看出状态的（apiError、json(状态, {…})、json({…}, 状态)、{ status, body }）一起记下。
+ *     `apiError(<状态>, '<码>')`、`err('<码>', <状态>)`（atlas）、`fail('<码>')`、SSE 的 `sendError(<表达式>)` 和 `code: <表达式>` 里带命名空间的字面量（A3）；能看出状态的（apiError、json(状态, {…})、json({…}, 状态)、{ status, body }）一起记下。
  *     拼接出来的码（`error: 'bad-' + x`）记为「动态码」。
  *  2. 登记表：每个模块一份 space/workers/<模块>/src/errors.js，导出 `ERRORS = { '<ns>.<码>': <状态> }`。
  *  3. 报告（--strict 时任一条非空即 exit 1）：
@@ -77,6 +77,11 @@ export function extractCodes(src) {
   /* atlas curio / daymark 的 err('<码>', 状态 = 400) */
   for (const m of code.matchAll(/(?<![\w$.])err\(\s*'([^']+)'\s*(?:,\s*(\d{3}))?\s*\)/g)) if (LITERAL_RE.test(m[1])) out.push({ code: m[1], status: m[2] ? Number(m[2]) : 400 });
   for (const m of code.matchAll(/(?<![\w$.])fail\(\s*'([^']+)'/g)) if (LITERAL_RE.test(m[1])) out.push({ code: m[1], status: null });
+  /* SSE 流开始以后的错（SGX-API-001 §4.3）：`sendError(<表达式>)`，以及上游结局对象里的 `code: <表达式>`。
+     只收带命名空间的字面量（`ai.timeout`），免得把日志、分类字段里的普通词当成码 */
+  for (const m of code.matchAll(/(?<![\w$.])(?:sendError\(|code\s*:\s*)/g)) {
+    for (const c of lits(readExpr(code, m.index + m[0].length))) if (CODE_RE.test(c)) out.push({ code: c, status: null });
+  }
   return Object.assign(out, { dynamic });
 }
 

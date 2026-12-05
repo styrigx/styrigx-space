@@ -27,6 +27,15 @@ test('收码：error 字面量、三元、apiError、atlas err()、json 两种�
   assert.deepEqual(got, ['a-one:null', 'b-two:null', 'bad-id:400', 'bad-title:400', 'not-found:404', 'server:503', 'session:401', 'too-large:413']);
 });
 
+test('收码（A3）：SSE 的 sendError(…) 与结局对象的 code: …，只收带命名空间的字面量', () => {
+  const src = [
+    "sendError(timedOut ? 'ai.timeout' : 'common.upstream');",
+    "return { ok: false, d: { code: perMinute ? 'ai.rate_limited' : 'ai.daily_limit', reason: 'quota' } };",
+    "log({ code: 'plain', reason: 'server' });",
+  ].join('\n');
+  assert.deepEqual(extractCodes(src).map((u) => u.code).sort(), ['ai.daily_limit', 'ai.rate_limited', 'ai.timeout', 'common.upstream']);
+});
+
 test('拼接出来的码记为动态码', () => {
   const r = extractCodes("return { error: 'bad-' + col };");
   assert.equal(r.length, 0);

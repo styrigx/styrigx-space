@@ -242,11 +242,11 @@ test('组权限 v1.1 §八：带 product 的行组名由 product / kind 推出�
       assert.ok(G.GROUPS.includes(l), r.method + ' ' + r.path + ' ' + l);
     }
   }
-  /* 唯一的覆盖：POST /api/ai 的 private = webmaster（AI 私密召回跨产品，v1.1 §六） */
+  /* 唯一的覆盖：POST /api/answers 的 private = webmaster（AI 私密召回跨产品，v1.1 §六） */
   const over = RA.ROUTE_ACCESS.filter((r) => r.overrideWhy);
-  assert.deepEqual(over.map((r) => r.method + ' ' + r.path), ['POST /api/ai']);
-  assert.equal(RA.levelOf('POST', '/api/ai', { action: 'private' }), 'webmaster');
-  assert.equal(RA.levelOf('GET', '/api/ai'), 'ai-use');
+  assert.deepEqual(over.map((r) => r.method + ' ' + r.path), ['POST /api/answers']);
+  assert.equal(RA.levelOf('POST', '/api/answers', { action: 'private' }), 'webmaster');
+  assert.equal(RA.levelOf('GET', '/api/models'), 'ai-use');
   assert.equal(RA.levelOf('GET', '/api/status'), 'status-use');
   /* 音乐（搬家第 1 步换档；第 4 步起只在 /music/api/*） */
   assert.equal(RA.levelOf('GET', '/music/api/music'), 'public');

@@ -658,3 +658,14 @@ errors:
   proxy:
     conflict: "名字已被占用"
     rejected: "代理订阅服务拒绝了这个操作"
+  ai:
+    bad_model: "选的模型已下架，请换一个"
+    not_configured: "AI 暂时没有配置好"
+    no_key: "外部模型暂时用不了"
+    index_unavailable: "站内索引暂时读不到"
+    rate_limited: "现在问的人太多，请稍后再试"
+    daily_limit: "今天的额度用完了，明天再来"
+    model_unavailable: "这个模型暂时用不了"
+    region: "外部模型不支持当前地区"
+    timeout: "模型迟迟没有回应，请再试一次"
+    empty: "没能拿到回答，请再试一次"

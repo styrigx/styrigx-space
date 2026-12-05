@@ -1,5 +1,5 @@
 /**
- * @fileoverview /api/ai 的两档限流（P4-1，方案 5.6；定案第 3 条）。都在调 styrigx-ai 之前执行，先查第一档再查第二档，两档不共用计数。
+ * @fileoverview POST /api/answers 的两档限流（P4-1，方案 5.6；定案第 3 条）。都在调 styrigx-ai 之前执行，先查第一档再查第二档，两档不共用计数。
  *
  * 第一档：每 IP 每 60 秒 6 次。Workers Rate Limiting 绑定 AI_LIMITER（wrangler.toml [[ratelimits]]，namespace 2802；
  *   自己的 namespace，不和 FIND_LIMITER 共用，免得搜索与 AI 互相挤占配额）。

@@ -6,8 +6,8 @@
  *   成功 ok(data, { page, headers, status }) → { ok: true, data, page? }（page 只在 list 接口给）
  *   失败 fail(code, detail, headers)         → { ok: false, error: { code, detail? } }，状态码按 src/errors.js 查，调用方不传
  * 429 和 503 必带 Retry-After：detail.retry_after_ms 有就按它（向上取整到秒），否则 RETRY_AFTER_DEFAULT 秒；调用方自己给的头不动。
- * 转发 / 透传上游的响应（账号转发、/api/ai 的 SSE 与 GET 模型列表、/api/find 与 /api/status 的上游回答）原样回，
- * 随上游所在批次（A2 account、A3 ai、A6 status）套信封。
+ * 转发 / 透传上游的响应（账号转发、/api/answers 的 SSE、/api/models、/api/find 与 /api/status 的上游回答）原样回，
+ * 由上游自己套信封（A2 account、A3 ai 已套；A6 status）。
  */
 import { ERRORS } from '../errors.js';
 

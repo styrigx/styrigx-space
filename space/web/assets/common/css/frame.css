@@ -707,7 +707,7 @@ html[data-sgx-account-session="in"] .sgx-ai-msg[data-role="user"]::before { cont
 .sgx-ai-model[aria-disabled="true"] { cursor: default; }
 .sgx-ai-model[aria-disabled="true"] i { display: none; }
 .sgx-ai-model[aria-expanded="true"] { border-color: var(--sgx-primary); color: var(--sgx-primary); }
-/* 索引档（GET /api/ai 401 / 403，2026-11-24 分档设计稿 §三.9）：同一个小矩形里只放放大镜图标，无文字（ai/panel.js setTier；Gray 2026-11-24 14:41） */
+/* 索引档（GET /api/models 401 / 403，2026-11-24 分档设计稿 §三.9）：同一个小矩形里只放放大镜图标，无文字（ai/panel.js setTier；Gray 2026-11-24 14:41） */
 .sgx-ai-model [data-ai-model-find] { display: none; }
 .sgx-ai-model.is-find { cursor: pointer; }
 .sgx-ai-model.is-find [data-ai-model-find] { display: inline-flex; }

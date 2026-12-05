@@ -16,13 +16,14 @@
 
 | 接口（`API_ROUTES`） | 去向 |
 |---|---|
-| `/api/ai` | 验同源、过两档限流（`AI_LIMITER` 每 IP；D1 `attempt_limit` 全站总闸，`src/limit/ai-limit.js`），转 `AI_SERVICE` 的 `POST /ask`；GET 转 `GET /models` |
+| `/api/answers` | POST：验同源、过两档限流（`AI_LIMITER` 每 IP；D1 `attempt_limit` 全站总闸，`src/limit/ai-limit.js`），转 `AI_SERVICE` 的 `POST /ask`（`src/http/answers.js`） |
+| `/api/models` | GET：转 `AI_SERVICE` 的 `GET /models`，不计限流（`src/http/models.js`） |
 | `/api/find` | 过 `FIND_LIMITER`，转 `AI_SERVICE` 的 `GET /find` |
 | `/api/geo` | 本 Worker 直接回 |
 | `/api/audits` | root 档；账号侧 su / sudo 审计（`ACCOUNT_VERIFIER.listAudits`），新的在前最多 50 条 |
 | `/api/status` | 转 `STATUS` |
 
-响应外形（SGX-API-001 §4，API 契约 A1）：本 Worker 自己产出的 JSON 一律套信封——成功 `{ ok: true, data }`，失败 `{ ok: false, error: { code, detail? } }`，经 `src/lib/http.js` 的 `ok` / `fail` 写；错误码登记在 `src/errors.js`（现在只有 `common.*`，`fail` 按它查状态码，429 / 503 带 `Retry-After`）。关口的 401 / 403、路由表的 404 / 405、转发失败的 502 / 503 也是这样。转发和透传上游的响应原样回：账号路径（A2 起账号 Worker 也回信封）、`/api/ai` 的 SSE 与模型列表（A3）、`/api/find` 的结果（A3）、`/api/status` 的监测数据（A6）。
+响应外形（SGX-API-001 §4，API 契约 A1）：本 Worker 自己产出的 JSON 一律套信封——成功 `{ ok: true, data }`，失败 `{ ok: false, error: { code, detail? } }`，经 `src/lib/http.js` 的 `ok` / `fail` 写；错误码登记在 `src/errors.js`（现在只有 `common.*`，`fail` 按它查状态码，429 / 503 带 `Retry-After`）。关口的 401 / 403、路由表的 404 / 405、转发失败的 502 / 503 也是这样。转发和透传上游的响应原样回：账号路径（A2 起账号 Worker 也回信封）、`/api/answers` 的 SSE 与 `/api/models` 的模型列表（A3 起 styrigx-ai 回信封）、`/api/find` 的结果（A3 起信封）、`/api/status` 的监测数据（A6）。
 
 | 转发（`FORWARDING`，经 `ACCOUNT`） |
 |---|
@@ -45,8 +46,8 @@
 
 | 方法 | 路径 | 资源 | 档位 |
 |---|---|---|---|
-| POST | `/api/ai` | `ai` | `ai-use` |
-| GET | `/api/ai` | `ai` | `ai-use` |
+| POST | `/api/answers` | `answers` | `ai-use` |
+| GET | `/api/models` | `models` | `ai-use` |
 | GET | `/api/find` | `find` | `public` |
 | GET | `/api/geo` | `geo` | `public` |
 | GET | `/api/status` | `status` | `status-use` |

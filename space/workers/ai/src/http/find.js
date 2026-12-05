@@ -6,9 +6,9 @@
  *   打分用搜索框那套全命中（recall/rank.js search：每个词都要命中，标题 > 副标题 > 正文）。
  * 只回公开条目：private 条目一律不进（showPrivate 固定 false，请求头带什么都一样）。
  * 回答只带页面元数据：{ title, url, site, snippet }，snippet = 索引里的副标题（正文 text 不回）。
- *   200 { ok: true, q, results: [...] }
- *   200 { ok: true, q, results: [], degraded: true }：KV 读不了 / 一个站的索引都没有（降级，不 500）
- *   400 { ok: false, error: 'bad_request' }：q 为空；400 too-long：q 超过 Q_MAX 个字符
+ *   200 { ok: true, data: { q, results: [...] } }（信封，SGX-API-001 §4.1；A3 起）
+ *   200 { ok: true, data: { q, results: [], degraded: true } }：KV 读不了 / 一个站的索引都没有（降级，不 500）
+ *   400 common.bad_params（detail.field = 'q'）：q 为空或超过 FIND_Q_MAX 个字符（网关同一条规则先拦）
  * 语言：先只看 lang 的条目，一条都没有再放开语言（同 recall.js）。
  * mode=recall（2026-11-24 AI 窗口分档·索引直出设计稿 v1.0 §三.4 选 A）：给 AI 窗口索引档的问句用，
  *   打分走 recall/recall.js recall（去停用词、按命中多少打分、不要求全中），仍固定 showPrivate: false、最多 FIND_LIMIT 条。
@@ -16,7 +16,7 @@
  */
 import { loadIndexes, recall } from '../recall/recall.js';
 import { search } from '../recall/rank.js';
-import { json, apiError } from '../lib/http.js';
+import { ok, fail } from '../lib/http.js';
 
 /** q 最多多少个字符（同 /ask 的 Q_MAX 量级；rank.js 分词本身只看前 100 字） */
 export const FIND_Q_MAX = 100;
@@ -57,8 +57,7 @@ export function recallIn(indexes, q, lang) {
 export async function onRequestGet(request, env) {
   const url = new URL(request.url);
   const q = String(url.searchParams.get('q') || '').normalize('NFKC').trim();
-  if (!q) return apiError(400, 'bad_request');
-  if ([...q].length > FIND_Q_MAX) return apiError(400, 'too-long');
+  if (!q || [...q].length > FIND_Q_MAX) return fail('common.bad_params', { field: 'q' });
   const l = url.searchParams.get('lang');
   const lang = l === 'zh' || l === 'en' ? l : undefined;
   const byRecall = url.searchParams.get('mode') === 'recall';
@@ -67,8 +66,8 @@ export async function onRequestGet(request, env) {
     indexes = await loadIndexes(env);
   } catch (e) {
     console.error('[ai-find] index unavailable', e && /** @type {any} */ (e).message);
-    return json(200, { ok: true, q, results: [], degraded: true });
+    return ok({ q, results: [], degraded: true });
   }
-  if (!indexes.length) return json(200, { ok: true, q, results: [], degraded: true });
-  return json(200, { ok: true, q, results: byRecall ? recallIn(indexes, q, lang) : findIn(indexes, q, lang) });
+  if (!indexes.length) return ok({ q, results: [], degraded: true });
+  return ok({ q, results: byRecall ? recallIn(indexes, q, lang) : findIn(indexes, q, lang) });
 }

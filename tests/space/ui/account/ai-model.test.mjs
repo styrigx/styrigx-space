@@ -1,6 +1,6 @@
 /**
  * P4-2d 账号侧切换 AI 模型：纯函数部分（DOM 行为见 e2e（账号侧 AI 模型行 2026-11-08 已删）、quick-panel.spec.js「AI 窗口」）。
- * - ai/panel.js：loadModel / clearModel（清掉并派发 sgx-settings-changed）/ isBadModel（只认 400 + error bad_model）。
+ * - ai/panel.js：loadModel / clearModel（清掉并派发 sgx-settings-changed）/ isBadModel（只认 400 + error.code ai.bad_model，A3 起信封）。
  * - 2026-11-08（Gray 04:45）：账号页「AI 模型」一行与 apps/account-ai.js 删除、账号下拉也没有模型行；模型只在 AI 窗口右上角切换（同一个键 sgx-ai-model）。
  * 运行：node --test tests/space/ui/account/ai-model.test.mjs
  */
@@ -39,24 +39,27 @@ test('clearModel：删掉 sgx-ai-model，派发 sgx-settings-changed（主站云
   assert.deepEqual(events, ['sgx-settings-changed']);
 });
 
-test('isBadModel：只认 400 + error bad_model', () => {
-  assert.equal(AP.isBadModel(400, { ok: false, error: 'bad_model' }), true);
-  assert.equal(AP.isBadModel(400, { ok: false, error: 'too-long' }), false);
+test('isBadModel：只认 400 + error.code ai.bad_model（A3 信封）', () => {
+  assert.equal(AP.isBadModel(400, { ok: false, error: { code: 'ai.bad_model' } }), true);
+  assert.equal(AP.isBadModel(400, { ok: false, error: { code: 'common.bad_params', detail: { field: 'q' } } }), false);
+  assert.equal(AP.isBadModel(400, { ok: false, error: 'bad_model' }), false, '旧形状不认（不留兼容层）');
   assert.equal(AP.isBadModel(400, null), false);
-  assert.equal(AP.isBadModel(502, { error: 'bad_model' }), false);
+  assert.equal(AP.isBadModel(502, { ok: false, error: { code: 'ai.bad_model' } }), false);
   /* 未认识的码照旧显示「没能拿到回答」 */
-  assert.equal(AP.errKey(400, { error: 'bad_model' }), 'fail');
+  assert.equal(AP.errKey(400, { ok: false, error: { code: 'ai.bad_model' } }), 'fail');
+  assert.equal(AP.errKey(400, { ok: false, error: { code: 'common.bad_params', detail: { field: 'q', max: 200 } } }), 'tooLong');
 });
 
-const LIST = { ok: true, default: '@cf/google/gemma-4-26b-a4b-it', canChoose: true, models: [
+const LIST = { ok: true, data: { default: '@cf/google/gemma-4-26b-a4b-it', can_choose: true, models: [
   { id: '@cf/google/gemma-4-26b-a4b-it', label: 'Gemma 4', provider: 'workers-ai' },
   { id: '@cf/openai/gpt-oss-20b', label: 'GPT-OSS 20B', provider: 'workers-ai' },
   { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash', provider: 'gemini' },
-] };
+] } };
 
-test('AI 窗口头部模型胶囊（2026-11 PR-5 按设计稿 ai-v1）：GET /api/ai 读列表，选中写同一个键 sgx-ai-model 并派发 sgx-settings-changed；单选不用底部弹出窗口', () => {
+test('AI 窗口头部模型胶囊（2026-11 PR-5 按设计稿 ai-v1）：GET /api/models 读列表（A3 起），选中写同一个键 sgx-ai-model 并派发 sgx-settings-changed；单选不用底部弹出窗口', () => {
   const src = rd('space/web/assets/common/js/frame/ai/panel.js');
-  assert.match(src, /doFetch\('\/api\/ai', \{ method: 'GET'/);
+  assert.match(src, /export const MODELS_API = '\/api\/models';/);
+  assert.match(src, /doFetch\(MODELS_API, \{ method: 'GET'/);
   assert.match(src, /store\(\)\.setItem\(MODEL_KEY, String\(m\.id\)\)/);
   assert.match(src, /setAttribute\('role', 'radio'\)/);
   assert.doesNotMatch(src, /openSheet\s*\(/);
@@ -78,11 +81,11 @@ test('2026-11-08 Gray 04:45：账号页 / 账号下拉都没有 AI 模型行，a
   assert.match(tb, /data-ai-model aria-expanded="false" aria-controls="sgx-ai-models"/);
 });
 
-test('R-20：流里 event: error 的 code → 文案键（daily_limit → quota，rate_limited → busy，其余 → fail）', () => {
-  assert.equal(AP.errKey(0, { code: 'daily_limit' }), 'quota');
-  assert.equal(AP.errKey(0, { code: 'rate_limited' }), 'busy');
-  assert.equal(AP.errKey(0, { code: 'model_unavailable' }), 'fail');
-  assert.equal(AP.errKey(0, { code: 'upstream' }), 'fail');
-  assert.equal(AP.errKey(0, { error: 'quota' }), 'quota');
+test('R-20：流里 event: error 的 code → 文案键（ai.daily_limit → quota，ai.rate_limited → busy，其余 → fail；A3 起带命名空间）', () => {
+  assert.equal(AP.errKey(0, { code: 'ai.daily_limit' }), 'quota');
+  assert.equal(AP.errKey(0, { code: 'ai.rate_limited' }), 'busy');
+  assert.equal(AP.errKey(0, { code: 'ai.model_unavailable' }), 'fail');
+  assert.equal(AP.errKey(0, { code: 'common.upstream' }), 'fail');
+  assert.equal(AP.errKey(0, { code: 'daily_limit' }), 'fail', '旧码不认');
   assert.equal(AP.errKey(0, null), 'fail');
 });

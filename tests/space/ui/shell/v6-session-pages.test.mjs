@@ -61,7 +61,7 @@ test('v6 P4：终端 share 命令删了（定稿 §二 分享短链整套删除�
 test('403 forbidden 文案：AI 窗口有自己的一句，不再落到「会话过期」或「服务不可用」（v6 P4：分享磁贴不再生成短链、钥匙层删了）', async () => {
   assert.equal(existsSync(path.join(REPO, 'space/web/assets/common/js/shell/share-button.js')), false, 'v6 P4：分享磁贴拿掉（Gray 11-11 17:47）');
   const AI = await import('../../../../space/web/assets/common/js/frame/ai/panel.js');
-  assert.equal(AI.errKey(403, { error: 'forbidden' }), 'forbidden');
+  assert.equal(AI.errKey(403, { error: 'forbidden' }), 'fail', 'A3 起只认信封');
   /* A1：网关的错误是信封（SGX-API-001 §4） */
   assert.equal(AI.errKey(403, { ok: false, error: { code: 'common.forbidden' } }), 'forbidden');
   assert.equal(AI.errKey(429, { ok: false, error: { code: 'common.busy' } }), 'busy');

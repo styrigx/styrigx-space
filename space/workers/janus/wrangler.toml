@@ -63,8 +63,8 @@ entrypoint = "AccountVerifier"
 binding = "STATUS"
 service = "styrigx-status"
 
-# 站内对话助手 styrigx-ai：POST /api/ai 由 src/api/ai.js 验同源、进门、
-# 过两档 AI 限流、写账号结论头，再转给 styrigx-ai 的 POST /ask；GET /api/ai（可选模型列表）转给 GET /models，不计限流。
+# 站内对话助手 styrigx-ai：POST /api/answers 由 src/http/answers.js 验同源、进门、
+# 过两档 AI 限流、写账号结论头，再转给 styrigx-ai 的 POST /ask；GET /api/models（src/http/models.js，可选模型列表）转给 GET /models，不计限流。
 # styrigx-ai 没有公开地址（workers_dev / preview_urls 关、没有路由），唯一入口是这个绑定。
 # GET /api/find（关键词搜索，公开）由 src/api/find.js 过 FIND_LIMITER 后转给 styrigx-ai 的 GET /find（不调模型、不写账号结论头）。
 # 部署顺序：deploy.yml 里 deploy-ai-worker 先于本 Worker。
@@ -75,7 +75,7 @@ service = "styrigx-ai"
 # ---- 限流（Workers Rate Limiting）----
 # 计数在边缘，不占存储、不收费。namespace_id 是本账号内自定的整数，别的 Worker 不要复用；用过的号一律不复用。
 
-# /api/ai 第一档：每 IP 每 60 秒 6 次；超了 429 cooldown。代码见 limit/ai-limit.js（绑定缺失时放行）。
+# POST /api/answers 第一档：每 IP 每 60 秒 6 次；超了 429 common.rate_limited。代码见 limit/ai-limit.js（绑定缺失时放行）。
 # 第二档全站总闸每分钟 60 次不用 Rate Limiting（它按机房计数），走 D1_JANUS 的 attempt_limit（realm='ai'），见 limit/ai-limit.js。
 [[ratelimits]]
 name = "AI_LIMITER"

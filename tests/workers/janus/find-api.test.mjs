@@ -137,11 +137,11 @@ test('styrigx-ai 没绑 / 抛错 / 非 2xx → 200 degraded（空结果），不
   for (const e of cases) {
     const r = await viaGateway(get('?q=muse'), e);
     assert.equal(r.status, 200);
-    assert.deepEqual(await r.json(), { ok: true, q: 'muse', results: [], degraded: true });
+    assert.deepEqual(await r.json(), { ok: true, data: { q: 'muse', results: [], degraded: true } });
   }
   /* styrigx-ai 自己降级（KV 读不了）也原样回 */
-  const deg = env({ AI_SERVICE: aiSvc([], () => Response.json({ ok: true, q: 'muse', results: [], degraded: true })) });
-  assert.deepEqual(await (await viaGateway(get('?q=muse'), deg)).json(), { ok: true, q: 'muse', results: [], degraded: true });
+  const deg = env({ AI_SERVICE: aiSvc([], () => Response.json({ ok: true, data: { q: 'muse', results: [], degraded: true } })) });
+  assert.deepEqual(await (await viaGateway(get('?q=muse'), deg)).json(), { ok: true, data: { q: 'muse', results: [], degraded: true } });
 });
 
 test('q 为空 / 超过 FIND_Q_MAX → 400 common.bad_params；不进限流、不调 styrigx-ai', async () => {

@@ -35,7 +35,7 @@
 | 导航面板 | `#sgx-nav`，`topbar/panel.js` | 顶栏四格打开；站点导航 00 主页 · 01 博客 · 02 日刻 · 03 音乐 · 04 奇趣 · 05 游戏 · 06 书库、语言与布局两行 Auto 控件、STATUS 区（读 `/api/status`） |
 | 快捷面板 | `#sgx-qp`，`topbar/quick-panel.js` | 调色打开；深浅色、调色板 |
 | 终端 | `#sgx-term`，`term/terminal.js` + `term/` | 全站唯一终端：顶栏 `>_`、`Ctrl / ⌘ K`、盾牌、锁卡与登录提示打开；桌面居中大窗、手机整块卡片；命令表 `term/cmds/index.js`，身份层 `account/identity/layer.js`、账号层 `account/cmd/layer.js` 共用输入行 |
-| AI 窗 | `#sgx-ai`，`ai/panel.js` | 右下浮钮展开；手机是悬浮卡；`GET /api/ai` 200 是模型档，401（访客）/ 403（没有 `ai-use`）是索引档（只做关键词搜索 `/api/find`），访客的说明行带 `su` 按钮 |
+| AI 窗 | `#sgx-ai`，`ai/panel.js` | 右下浮钮展开；手机是悬浮卡；`GET /api/models` 200 是模型档，401（访客）/ 403（没有 `ai-use`）是索引档（只做关键词搜索 `/api/find`），访客的说明行带 `su` 按钮 |
 | 盾牌 | `.sgx-tb-shield` | 身份徽章（四档图形，`data-sgx-tier`）；不开窗口，点击打开终端按身份预填：访客 `su `、普通用户 `exit`、站长 `su root`、root `exit`（只预填，回车才生效） |
 | 账号卡片 | `#sgx-acct`，`account/window.js` | 头像打开，按身份三种：站长与 root（个人资料 · 设备 · 退出登录 `lock`）、普通用户（只有 `lock`）、访客（站长名片 + 登录 `su `）；只展示，点一行 = 终端预填命令 |
 | 会话守卫 | `auth/guard.js` | 页面标记为 valid 时绑自动回锁：回到前台问 `POST /api/identity` whoami，身份没了就重载 |
