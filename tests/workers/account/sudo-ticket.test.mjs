@@ -94,11 +94,11 @@ const rows = (env, sql, ...p) => env.D1_ACCOUNT.raw.prepare(sql).all(...p).map((
 
 const grant = (env, tok, command, pw) => id(env, { action: 'sudo-grant', password: pw === undefined ? PW.styrigx : pw, command }, tok, freshIp());
 const ck = (tok) => 'sgx-session=' + tok;
-const EXPORT = { method: 'GET', path: '/curio/api/export' };
+const EXPORT = { method: 'GET', path: '/curio/api/links/export' };
 
 test('路由表：只有 atlas 的四条 root 接口（音乐搬家第 4 步起只剩 /music/api/music）标了 sudoTicket；sudo-grant 是 sudoers 档、不在救援白名单', () => {
   const marked = RA.ROUTE_ACCESS.filter((r) => r.sudoTicket).map((r) => r.method + ' ' + r.path).sort();
-  assert.deepEqual(marked, ['DELETE /daymark/api/collections', 'GET /curio/api/export', 'POST /curio/api/import', 'POST /music/api/music']);
+  assert.deepEqual(marked, ['DELETE /daymark/api/collections', 'GET /curio/api/links/export', 'POST /curio/api/links/import', 'POST /music/api/music']);
   for (const r of RA.ROUTE_ACCESS.filter((x) => x.sudoTicket)) assert.equal(r.worker, 'atlas', r.path);
   assert.equal(RA.levelOf('POST', '/api/identity', { action: 'sudo-grant' }), 'sudoers');
   assert.equal(RA.rescueOf('POST', '/api/identity', { action: 'sudo-grant' }), false);
@@ -106,7 +106,7 @@ test('路由表：只有 atlas 的四条 root 接口（音乐搬家第 4 步起�
 
 test('ticketTarget：root 档才发；带 action 的按 action；账号自己的接口、写组档、查询串一律拒', () => {
   assert.equal(T.ticketTarget(EXPORT).ok, true);
-  assert.equal(T.ticketTarget({ method: 'post', path: '/curio/api/import/' }).ok, true, '方法大小写、结尾 / 规范化');
+  assert.equal(T.ticketTarget({ method: 'post', path: '/curio/api/links/import/' }).ok, true, '方法大小写、结尾 / 规范化');
   assert.equal(T.ticketTarget({ method: 'DELETE', path: '/daymark/api/collections' }).ok, true);
   assert.equal(T.ticketTarget({ method: 'POST', path: '/music/api/music', action: 'album.del' }).ok, true);
   assert.equal(T.ticketTarget({ method: 'POST', path: '/music/api/music' }).code, 'common.bad_params', '音乐路由本身是写组档');
@@ -116,8 +116,8 @@ test('ticketTarget：root 档才发；带 action 的按 action；账号自己的
   assert.equal(T.ticketTarget({ method: 'DELETE', path: '/proxy/api/sources/jc' }).code, 'account.sudo_unsupported', '账号自己的 root 接口（代理订阅管理）走 sudo，不发票');
   assert.equal(T.ticketTarget({ method: 'POST', path: '/curio/api/links' }).code, 'account.sudo_unsupported', '写组档不发票');
   assert.equal(T.ticketTarget({ method: 'POST', path: '/curio/api/items' }).code, 'account.sudo_unsupported', '奇趣重组 PR 3：旧路径删掉，不在表里');
-  assert.equal(T.ticketTarget({ method: 'GET', path: '/curio/api/export?lang=en' }).ok, false, '票不绑查询串');
-  assert.equal(T.ticketTarget({ method: 'PATCH', path: '/curio/api/export' }).ok, false);
+  assert.equal(T.ticketTarget({ method: 'GET', path: '/curio/api/links/export?lang=en' }).ok, false, '票不绑查询串');
+  assert.equal(T.ticketTarget({ method: 'PATCH', path: '/curio/api/links/export' }).ok, false);
 });
 
 test('sudo-grant：sudoers 验自己的凭据领票；库里只存哈希；审计记 sudo <方法> <路径> [action]，不含票', async () => {
@@ -135,7 +135,7 @@ test('sudo-grant：sudoers 验自己的凭据领票；库里只存哈希；审�
   const r2 = await grant(env, tok, { method: 'POST', path: '/music/api/music', action: 'album.del' });
   assert.equal(r2.status, 200);
   const audits = rows(env, 'SELECT command, ok, uid FROM account_user_audit').filter((a) => a.command.startsWith('sudo'));
-  assert.deepEqual(audits.map((a) => a.command), ['sudo GET /curio/api/export', 'sudo POST /music/api/music album.del']);
+  assert.deepEqual(audits.map((a) => a.command), ['sudo GET /curio/api/links/export', 'sudo POST /music/api/music album.del']);
   assert.ok(audits.every((a) => a.uid === 1000));
   const all = JSON.stringify(rows(env, 'SELECT * FROM account_user_audit'));
   assert.ok(!all.includes(r.json.ticket) && !all.includes(r2.json.ticket), '审计里没有票');
@@ -160,9 +160,9 @@ test('admitSudoTickets：对得上 → root（sudo，sudoBy = 本人），只能
   const env = await setup();
   const tok = await login(env, 'styrigx');
   const { ticket } = (await grant(env, tok, EXPORT)).json;
-  const a = await checkAdmitSudoTickets(env, ck(tok), ticket, 'GET', '/curio/api/export', {});
+  const a = await checkAdmitSudoTickets(env, ck(tok), ticket, 'GET', '/curio/api/links/export', {});
   assert.deepEqual({ allowed: a.allowed, uid: a.uid, root: a.root, sudo: a.sudo, sudoBy: a.sudoBy, action: a.action }, { allowed: true, uid: 0, root: true, sudo: true, sudoBy: 1000, action: '' });
-  const b = await checkAdmitSudoTickets(env, ck(tok), ticket, 'GET', '/curio/api/export', {});
+  const b = await checkAdmitSudoTickets(env, ck(tok), ticket, 'GET', '/curio/api/links/export', {});
   assert.equal(b.allowed, false, '第二次用 → 拒');
   assert.equal(b.reason, 'ticket');
   assert.equal(rows(env, 'SELECT * FROM account_sudo_tickets').length, 0);
@@ -172,18 +172,18 @@ test('admitSudoTickets：方法 / 路径 / action 对不上 → 拒且票作废�
   const env = await setup();
   const tok = await login(env, 'styrigx');
   const t1 = (await grant(env, tok, EXPORT)).json.ticket;
-  assert.equal((await checkAdmitSudoTickets(env, ck(tok), t1, 'POST', '/curio/api/import', {})).allowed, false, '换路径');
-  assert.equal((await checkAdmitSudoTickets(env, ck(tok), t1, 'GET', '/curio/api/export', {})).allowed, false, '对不上的票已作废，不给重试');
+  assert.equal((await checkAdmitSudoTickets(env, ck(tok), t1, 'POST', '/curio/api/links/import', {})).allowed, false, '换路径');
+  assert.equal((await checkAdmitSudoTickets(env, ck(tok), t1, 'GET', '/curio/api/links/export', {})).allowed, false, '对不上的票已作废，不给重试');
   const t2 = (await grant(env, tok, { method: 'POST', path: '/music/api/music', action: 'album.del' })).json.ticket;
   assert.equal((await checkAdmitSudoTickets(env, ck(tok), t2, 'POST', '/music/api/music', { action: 'track.del' })).allowed, false, '换 action');
   const t3 = (await grant(env, tok, EXPORT)).json.ticket;
   const other = await login(env, 'styrigx');
-  assert.equal((await checkAdmitSudoTickets(env, ck(other), t3, 'GET', '/curio/api/export', {})).allowed, false, '同一个人的另一个会话');
+  assert.equal((await checkAdmitSudoTickets(env, ck(other), t3, 'GET', '/curio/api/links/export', {})).allowed, false, '同一个人的另一个会话');
   const t4 = (await grant(env, tok, EXPORT)).json.ticket;
-  assert.equal((await checkAdmitSudoTickets(env, ck(tok), t4, 'GET', '/curio/api/export', {}, Date.now() + T.SUDO_TICKET_TTL_MS + 1)).allowed, false, '过期');
-  assert.equal((await checkAdmitSudoTickets(env, ck(tok), 'x'.repeat(43), 'GET', '/curio/api/export', {})).allowed, false, '编的票');
-  assert.equal((await checkAdmitSudoTickets(env, ck(tok), 'short', 'GET', '/curio/api/export', {})).allowed, false);
-  assert.equal((await checkAdmitSudoTickets(env, '', t4, 'GET', '/curio/api/export', {})).allowed, false, '没会话');
+  assert.equal((await checkAdmitSudoTickets(env, ck(tok), t4, 'GET', '/curio/api/links/export', {}, Date.now() + T.SUDO_TICKET_TTL_MS + 1)).allowed, false, '过期');
+  assert.equal((await checkAdmitSudoTickets(env, ck(tok), 'x'.repeat(43), 'GET', '/curio/api/links/export', {})).allowed, false, '编的票');
+  assert.equal((await checkAdmitSudoTickets(env, ck(tok), 'short', 'GET', '/curio/api/links/export', {})).allowed, false);
+  assert.equal((await checkAdmitSudoTickets(env, '', t4, 'GET', '/curio/api/links/export', {})).allowed, false, '没会话');
 });
 
 test('admitSudoTickets：会话栈顶已是 root（su root 后）→ 拒；发票时清掉过期行', async () => {
@@ -191,11 +191,11 @@ test('admitSudoTickets：会话栈顶已是 root（su root 后）→ 拒；发�
   const tok = await login(env, 'styrigx');
   const t = (await grant(env, tok, EXPORT)).json.ticket;
   await suRoot(env, tok);
-  const a = await checkAdmitSudoTickets(env, ck(tok), t, 'GET', '/curio/api/export', {});
+  const a = await checkAdmitSudoTickets(env, ck(tok), t, 'GET', '/curio/api/links/export', {});
   assert.equal(a.allowed, false);
   assert.equal(a.reason, 'need-sudoers');
   env.D1_ACCOUNT.raw.prepare('INSERT INTO account_sudo_tickets (id, uid, session_id, method, path, action, expires_at) VALUES (?, 1000, ?, ?, ?, ?, ?)')
-    .run('f'.repeat(64), 's', 'GET', '/curio/api/export', '', 1);
+    .run('f'.repeat(64), 's', 'GET', '/curio/api/links/export', '', 1);
   await id(env, { action: 'exit' }, tok, freshIp());
   await grant(env, tok, EXPORT);
   assert.equal(rows(env, 'SELECT * FROM account_sudo_tickets WHERE expires_at <= ?', Date.now()).length, 0, '过期行已清');
@@ -205,6 +205,6 @@ test('admitSudoTickets：并发两次核销同一张票只有一次成功', asyn
   const env = await setup();
   const tok = await login(env, 'styrigx');
   const t = (await grant(env, tok, EXPORT)).json.ticket;
-  const [a, b] = await Promise.all([checkAdmitSudoTickets(env, ck(tok), t, 'GET', '/curio/api/export', {}), checkAdmitSudoTickets(env, ck(tok), t, 'GET', '/curio/api/export', {})]);
+  const [a, b] = await Promise.all([checkAdmitSudoTickets(env, ck(tok), t, 'GET', '/curio/api/links/export', {}), checkAdmitSudoTickets(env, ck(tok), t, 'GET', '/curio/api/links/export', {})]);
   assert.equal([a.allowed, b.allowed].filter(Boolean).length, 1);
 });

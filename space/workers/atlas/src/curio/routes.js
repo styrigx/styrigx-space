@@ -1,56 +1,82 @@
 /**
- * @fileoverview 接口路由表：/api/<路径> → src/api/<路径>.js。
- * src/api/ 新增或删除接口文件时这里要同步，tests/workers/core.test.mjs 会检查两边一致。
- * 下划线开头的文件不是接口（_auth、_lib、_write、_store、_netscape、_preview、_items、_items-post、_photo、_image、_music）。
- * 游戏接口（/games/api/*，奇趣重组 PR 1）的表在 src/games/routes.js，handler 在 src/games/api/，复用这里的 _items.js、_items-post.js、_photo.js。
- * 奇趣重组 PR 3 删掉了 /api/items（设备 + 游戏）、/api/movies、/api/photo（设备照片 / 游戏封面 / 电影海报）：游戏全走 /games/api/*，
- * 设备、电影整块删了；旧地址落在 /curio/api/* 这条 CF 路由上，查不到表 = 表外路径（entry 档 → 账号 Worker 表里也没有这几行 → 一律 401，同第 4 步后的旧 /curio/api/music*）。
- * 音乐的 5 个接口文件（api/music*.js）也在 src/curio/api/ 下，但不挂在这里：挂在 src/music/routes.js（公开地址 /music/api/*；
- * music 搬家第 4 步删掉了旧路径 /curio/api/music*，不留别名）。tests/workers/atlas/curio.test.mjs 核对两张表合起来 = api/ 下的接口文件。
- * 同一文件里的 ROUTE_ACCESS 是本 Worker 唯一的访问表（谁能调哪个接口）。
+ * @fileoverview 奇趣的接口路由表（公开地址 styrigx.com/curio/api/*；路径按 API 契约 A4 curio，SGX-API-001 §3，Gray 2026-12-08 定）：
+ * /api/<路径> → src/curio/api/<路径>.js，由 src/curio/app.js 按前缀 /curio 选用本表。
+ * 路径参数写 `:名`，对应的文件 / 目录名写 `[名]`（/api/links/:id/icon → api/links/[id]/icon.js）；字面路径优先（/api/links/export 不当成 :id）。
+ * src/curio/api/ 新增或删除接口文件时这里要同步，tests/workers/atlas/curio.test.mjs 会检查两边一致。
+ * 下划线开头的文件不是接口（_auth、_lib、_rest、_write、_store、_netscape、_preview、_items、_items-post、_photo、_image、_music）；
+ * 其中 _items、_items-post、_photo 给游戏用（src/games/routes.js），_music 给音乐用（src/music/routes.js）。
+ * 同一文件里的 ROUTE_ACCESS 是奇趣接口在本 Worker 的访问表（谁能调哪个接口；组名在账号 Worker 路由表按 product 推：curio-use / curio-manage）。
+ * 权限不进路径（SGX-API-001 §3.3）：同一个资源只有一条路径，档位只看这张表和账号 Worker 的路由表。
  */
-import * as exportApi from './api/export.js';
-import * as icon from './api/icon.js';
-import * as importApi from './api/import.js';
+import { makeMatcher, trimSlash } from '../common/route-path.js';
+import * as me from './api/me.js';
+import * as categories from './api/categories.js';
+import * as category from './api/categories/[id].js';
+import * as categoriesReorder from './api/categories/reorder.js';
 import * as links from './api/links.js';
-import * as preview from './api/preview.js';
+import * as link from './api/links/[id].js';
+import * as linkIcon from './api/links/[id]/icon.js';
+import * as linksReorder from './api/links/reorder.js';
+import * as linksExport from './api/links/export.js';
+import * as linksImport from './api/links/import.js';
+import * as previews from './api/previews.js';
 
 /** @type {Map<string, Record<string, Function>>} */
 export const API_ROUTES = new Map([
-  ['/api/export', exportApi],
-  ['/api/icon', icon],
-  ['/api/import', importApi],
+  ['/api/me', me],
+  ['/api/categories', categories],
+  ['/api/categories/:id', category],
+  ['/api/categories/reorder', categoriesReorder],
   ['/api/links', links],
-  ['/api/preview', preview],
+  ['/api/links/:id', link],
+  ['/api/links/:id/icon', linkIcon],
+  ['/api/links/reorder', linksReorder],
+  ['/api/links/export', linksExport],
+  ['/api/links/import', linksImport],
+  ['/api/previews', previews],
 ]);
 
 /**
- * 访问档（v5 S3，一档一个守卫，见 api/_auth.js GUARDS；app.js handle 是唯一套用它们的地方）：
- * - public：谁都能调（publicRead：不拒绝；要私密行 / canManage 的 handler 调公用 visibility()，common/visibility.js）
- * - entry：按账号 Worker 路由表的档问 v6（requireEntry：没有身份 401 unauthorized，档不够 403 forbidden）；写接口在 handler 里另要同源
- * 精确匹配「方法 + 路由表路径」（结尾一个 / 当同一条）；表里没有的方法 / 路径一律 entry（fail closed）。
- * product（组权限 v1.1 §八）：这一行归哪个产品（同账号 Worker 路由表行上的 product）；公用 visibility(context) 从命中的这一行取，
- * 不另传。本表只有 product 'curio' 的行；音乐的行在 src/music/routes.js（product 'music'）。
+ * 访问档（一档一个守卫，见 app.js；/curio 前缀用回信封的守卫）：
+ * - public：谁都能调（不拒绝、不问网关）。列表的私密行按公用 canSeePrivate 问 action private（= curio-use）；图标看不到 = 404，同不存在；
+ *   GET /api/me 按 action private / manage 回 {use, manage}。
+ * - entry：按账号 Worker 路由表的档问 v6（没有身份 401 common.unauthorized，档不够 403 common.forbidden）：增删改、排序、抓预览 = curio-manage；
+ *   导出、导入 = root（非 root 带一次性 sudo 票）；写在 handler 里另要同源。
+ * 匹配「方法 + 路由表路径」（参数段逐段比对，字面路径优先；结尾一个 / 当同一条）；表里没有的方法 / 路径一律 entry（fail closed）。
+ * product 都是 'curio'（同账号 Worker 路由表 /curio/api/* 行上的 product）；公用 visibility 从命中的这一行取。
  * 改这张表 = 改谁能调接口：tests/workers/atlas/curio.test.mjs 对整张表做快照。
  * @type {ReadonlyArray<Readonly<{method: string, path: string, access: 'public'|'entry', product: 'curio'}>>}
  */
 export const ROUTE_ACCESS = Object.freeze([
+  { method: 'GET', path: '/api/me', access: 'public', product: 'curio' },
+  { method: 'GET', path: '/api/categories', access: 'public', product: 'curio' },
+  { method: 'POST', path: '/api/categories', access: 'entry', product: 'curio' },
+  { method: 'PATCH', path: '/api/categories/:id', access: 'entry', product: 'curio' },
+  { method: 'DELETE', path: '/api/categories/:id', access: 'entry', product: 'curio' },
+  { method: 'POST', path: '/api/categories/reorder', access: 'entry', product: 'curio' },
   { method: 'GET', path: '/api/links', access: 'public', product: 'curio' },
   { method: 'POST', path: '/api/links', access: 'entry', product: 'curio' },
-  { method: 'GET', path: '/api/icon', access: 'public', product: 'curio' },
-  { method: 'GET', path: '/api/preview', access: 'entry', product: 'curio' },
-  { method: 'GET', path: '/api/export', access: 'entry', product: 'curio' },
-  { method: 'POST', path: '/api/import', access: 'entry', product: 'curio' },
+  { method: 'PATCH', path: '/api/links/:id', access: 'entry', product: 'curio' },
+  { method: 'DELETE', path: '/api/links/:id', access: 'entry', product: 'curio' },
+  { method: 'GET', path: '/api/links/:id/icon', access: 'public', product: 'curio' },
+  { method: 'POST', path: '/api/links/reorder', access: 'entry', product: 'curio' },
+  { method: 'GET', path: '/api/links/export', access: 'entry', product: 'curio' },
+  { method: 'POST', path: '/api/links/import', access: 'entry', product: 'curio' },
+  { method: 'POST', path: '/api/previews', access: 'entry', product: 'curio' },
 ].map((r) => Object.freeze(r)));
 
 const ROUTE_KEYS = new Map(ROUTE_ACCESS.map((r) => [r.method + ' ' + r.path, r]));
+
+/** 实际路径 → 路由表路径与参数（{ pattern, params }，参数已解码）；不在表里 → null。path = 去掉 /curio 前缀后的路径。 */
+export const matchRoute = makeMatcher(API_ROUTES.keys());
 
 /**
  * 命中的表行（不在表里 → null）。path = 去掉 /curio 前缀后的路径。
  * @param {string} method @param {string} path
  */
 export function routeOf(method, path) {
-  const p = path.length > 1 && path.endsWith('/') ? path.slice(0, -1) : path;
+  const hit = matchRoute(path);
+  const p = hit ? hit.pattern : trimSlash(String(path || ''));
   return ROUTE_KEYS.get(String(method || 'GET').toUpperCase() + ' ' + p) || null;
 }
 

@@ -130,7 +130,7 @@
   </section>
 
   {{/* [04] 奇趣 · ls curio/（奇趣重组 PR 2 起奇趣 = 发现：原 finds / devices / games 三个目录卡删了）：最新几条收藏（名字 + 所在分类），
-     apps/index.js 运行时取 /curio/api/links（进门即可读，私密的服务端不给），按记录 id 从新到旧取前 4 条。
+     apps/index.js 运行时取 /curio/api/categories、/curio/api/links（跟着 cursor 拉完，私密的服务端不给），按记录 id 从新到旧取前 4 条。
      首帧 4 个「—」占位，取到就填上、多的占位删掉；取不到 / 没有收藏保持「—」，都链到奇趣首页。点一条 = 奇趣首页那个分类（#c/<分类 id>）。 */}}
   {{ $cuHome := partial "common/lang-path.html" (dict "path" "/curio/" "lang" $pageLang) }}
   <section class="home-sec" id="curio" data-term-dir="curio" data-term-label="{{ $h.curioLabel }}" aria-labelledby="home-cu-h">

@@ -683,3 +683,12 @@ errors:
     complete_failed: "Couldn’t join the parts, this upload was cancelled"
     upload_not_found: "This upload session doesn’t exist, please upload again"
     upload_expired: "This upload session has expired, please upload again"
+  curio:
+    category_not_empty: "This category still has finds; move or delete them first"
+    order_mismatch: "The order is out of date; refresh and try again"
+    limit_reached: "Limit reached"
+    duplicate_url: "This URL is already saved"
+    not_bookmarks: "This is not a browser bookmarks file"
+    import_empty: "No URLs in this file"
+    backup_failed: "Backup failed; nothing was imported"
+    preview_failed: "Could not read this page"

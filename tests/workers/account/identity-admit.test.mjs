@@ -40,10 +40,10 @@ test('styrigx：组档放行、root 档 need-root；su root 后 root 档放行�
     assert.equal(r.allowed, true, m + ' ' + p);
     assert.equal(r.uid, 1000);
   }
-  const no = await A.admitRoute(env, req, 'POST', '/curio/api/import', NOW);
+  const no = await A.admitRoute(env, req, 'POST', '/curio/api/links/import', NOW);
   assert.deepEqual([no.allowed, no.reason, no.root], [false, 'need-root', false]);
   pushRoot(env, s.id);
-  const yes = await A.admitRoute(env, req, 'POST', '/curio/api/import', NOW);
+  const yes = await A.admitRoute(env, req, 'POST', '/curio/api/links/import', NOW);
   assert.deepEqual([yes.allowed, yes.uid, yes.root, yes.via], [true, 0, true, 'styrigx']);
   assert.deepEqual(writes(env), [], '只读');
 });
@@ -58,7 +58,7 @@ test('临时用户：只有给的组；救援会话只走 rescue 路由', async 
   assert.deepEqual([ai.allowed, ai.reason], [false, 'need-ai-use']);
   const r = await seedSession(env, { uid: 0, rescue: true, expiresAt: NOW + 600000 });
   assert.equal((await A.admitRoute(env, reqWithToken(r.token), 'POST', '/api/identity', NOW, { action: 'whoami' })).allowed, true, '/api/identity whoami 在救援白名单');
-  assert.equal((await A.admitRoute(env, reqWithToken(r.token), 'POST', '/curio/api/import', NOW)).allowed, false, '救援不做日常 root 操作');
+  assert.equal((await A.admitRoute(env, reqWithToken(r.token), 'POST', '/curio/api/links/import', NOW)).allowed, false, '救援不做日常 root 操作');
   assert.equal((await A.admitRoute(env, reqWithToken(r.token), 'GET', '/api/status', NOW)).allowed, false);
 });
 

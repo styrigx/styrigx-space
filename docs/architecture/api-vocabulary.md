@@ -3,7 +3,7 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-API-002 |
-| 版本 | 1.3 |
+| 版本 | 1.4 |
 | 日期 | 2026-12-08 |
 | 状态 | 现行（分批落地，进度见 SGX-API-001 第 11 节） |
 
@@ -62,6 +62,7 @@ atlas 本身不是域，它是五个产品域的宿主。
 | `notify` | 发通知 |
 | `run` | 跑一次定时任务 |
 | `backfill` | 补齐已有条目缺的字段（书库：按 R2 里已有的封面补 `cover_key`） |
+| `reorder` | 按给的 `ids` 重排一组条目（奇趣：全部分类、一个分类里的收藏；Gray 2026-12-08 定） |
 
 ## 4. 资源
 
@@ -95,8 +96,11 @@ atlas 本身不是域，它是五个产品域的宿主。
 | `uploads`、`parts` | book | `POST /book/api/uploads`（开分片上传，回 `{id, key}`，`id` = uploadId）、`PUT /book/api/uploads/<id>/parts/<n>`、`POST /book/api/uploads/<id>/complete`、`POST /book/api/uploads/<id>/abort`（A4 book 起；原 `admin/upload/{init,part,complete,abort}`；键按 `<id>` 从上传会话查，客户端不传） | — | 已定 |
 | `progress` | book | `GET`、`PUT /book/api/books/<id>/progress`（`books/<id>` 的子资源；A4 book 起，原 `private/progress`） | — | 已定 |
 | `me`、`status` | book | `GET /book/api/me`（单例：这位访客在书库能做什么 `{use, manage}`；A4 book 起，代替 `private/me` 与 `admin/books` 探测）、`GET /book/api/status`（单例：`{storage_enabled}`） | — | 已定（Gray 2026-12-08 定） |
-| `links` | curio | `/curio/api/links` | — | 已定 |
-| `icon`、`preview` | curio | `/curio/api/icon`、`/curio/api/preview` | — | 待定（A4 curio） |
+| `categories` | curio | `GET`、`POST /curio/api/categories`（list：`?limit`、`?cursor`；私密分类只给 curio-use，访客也看不到没有可见收藏的分类）、`PATCH`、`DELETE /curio/api/categories/<id>`（只删空分类）、`POST /curio/api/categories/reorder`（`{ids}`，全部分类的新顺序）（A4 curio 起；原 `POST /curio/api/links` 的 `cat.*`） | `pos`、`id` 升序 | 已定（Gray 2026-12-08 定） |
+| `links` | curio | `GET`、`POST /curio/api/links`（list：`?limit`、`?cursor`；私密收藏只给 curio-use）、`PATCH`、`DELETE /curio/api/links/<id>`、`POST /curio/api/links/reorder`（`{category_id, ids}`，一个分类里的新顺序）、`GET /curio/api/links/export`（书签文件，不套信封）、`POST /curio/api/links/import`（书签原文，只回计数）（A4 curio 起；原 `link.*`、`export`、`import`；写接口只回这一条） | 分类 `id`、`pos`、`id` 升序 | 已定 |
+| `icon` | curio | `GET /curio/api/links/<id>/icon`（`links/<id>` 的单数子资源，一条一个；不套信封；A4 curio 起，原 `icon?id=`） | — | 已定（Gray 2026-12-08 定） |
+| `previews` | curio | `POST /curio/api/previews`（`{url}` → `{url, title, desc, icon}`；抓不到 502 `curio.preview_failed`，`detail.reason`；A4 curio 起，原 `GET preview?url=`） | — | 已定（Gray 2026-12-08 定） |
+| `me` | curio | `GET /curio/api/me`（单例：这位访客在奇趣能做什么 `{use, manage}`；A4 curio 起，代替 links 回答里的 `canManage`、`showPrivate`） | — | 已定（Gray 2026-12-08 定） |
 | `quotes` | daymark | `/daymark/api/quotes` | — | 已定 |
 | `collections` | daymark | `/daymark/api/collections` | — | 已定 |
 | `days` | daymark | `/daymark/api/days` | — | 已定 |

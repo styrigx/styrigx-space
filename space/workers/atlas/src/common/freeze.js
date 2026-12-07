@@ -6,7 +6,7 @@
  *   - 入口（app.js）对非 GET/HEAD 一律回 503 frozen，带 Retry-After；
  *   - 每小时任务（runHourly：HTTP 的 scheduled 与 HourlyJob.run 都走它）整轮跳过；
  *   - 会顺手写库或写桶的读接口改成只读：日刻「今日一句」（GET /daymark/api/today、DaymarkReader RPC）不回写 daily_pick，
- *     奇趣图标（GET /curio/api/icon）不往 R2 写缓存，也不记 miss。
+ *     奇趣图标（GET /curio/api/links/:id/icon）不往 R2 写缓存，也不记 miss。
  * 窗口结束后删掉这个 secret，就恢复原样。
  */
 

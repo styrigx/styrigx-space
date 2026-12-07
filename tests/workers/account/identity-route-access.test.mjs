@@ -74,7 +74,7 @@ test('奇趣、日刻：旧访问表（v5）里的每一条在 v6 表里都有',
   for (const r of music.ROUTE_ACCESS) assert.ok(RA.ruleOf(r.method, '/music' + r.path), 'music ' + r.method + ' ' + r.path);
   for (const r of games.ROUTE_ACCESS) assert.ok(RA.ruleOf(r.method, '/games' + r.path), 'games ' + r.method + ' ' + r.path);
   for (const r of book.ROUTE_ACCESS) assert.ok(RA.ruleOf(r.method, '/book' + r.path), 'book ' + r.method + ' ' + r.path);
-  assert.equal(RA.levelOf('POST', '/curio/api/import'), 'root', '原来要账号复验的导入 → sudo = root（旧结论的 REAUTH_ROUTES 随 conclusion() 删除）');
+  assert.equal(RA.levelOf('POST', '/curio/api/links/import'), 'root', '原来要账号复验的导入 → sudo = root（旧结论的 REAUTH_ROUTES 随 conclusion() 删除）');
 });
 
 test('代理主机：订阅两段、规则集、健康检查；ai / status 只经服务绑定，在 SERVICE_ONLY', () => {
@@ -152,7 +152,7 @@ test('档合法；删除两级；sudo 继任；root 不能从访客直接登录'
     if (r.del === 'item' && r.method === 'DELETE') assert.ok(rank(r.level) === 1, '单条删除归 manage 组：' + r.path);
     assert.ok(typeof r.why === 'string' && r.why.length > 0);
   }
-  assert.equal(RA.levelOf('POST', '/curio/api/import'), 'root');
+  assert.equal(RA.levelOf('POST', '/curio/api/links/import'), 'root');
   for (const p of ['/api/account/session', '/api/account/reauth', '/api/account/reset', '/api/account/keys', '/api/account/grants']) assert.equal(RA.ruleOf('POST', p), null, p + '（v6 P4 删）');
   assert.equal(RA.levelOf('POST', '/api/identity', { action: 'su' }), 'public', 'su root 的 wheel 要求在接口内（身份命令），不在路由档');
   assert.equal(RA.levelOf('DELETE', '/daymark/api/quotes'), 'daymark-manage');
@@ -162,12 +162,12 @@ test('档合法；删除两级；sudo 继任；root 不能从访客直接登录'
 test('摘要快照：各档路由数（改表必须改这里）', () => {
   const count = {};
   for (const r of RA.ROUTE_ACCESS) count[r.level] = (count[r.level] || 0) + 1;
-  assert.deepEqual(count, { public: 28, 'ai-use': 2, 'status-use': 1, root: 21, webmaster: 5, user: 1, 'curio-manage': 2, 'music-manage': 2, 'music-use': 3, 'daymark-manage': 6, 'games-manage': 3, 'book-use': 2, 'book-manage': 9 },
+  assert.deepEqual(count, { public: 30, 'ai-use': 2, 'status-use': 1, root: 21, webmaster: 5, user: 1, 'curio-manage': 9, 'music-manage': 2, 'music-use': 3, 'daymark-manage': 6, 'games-manage': 3, 'book-use': 2, 'book-manage': 9 },
     'P4-3（定稿 v5.5 §五）：avatar PUT / DELETE、prefs POST、devices 由 user 改 webmaster；组权限 v1.1 §六：音乐的 POST music / music-upload 从 curio-write 拆到 music-manage；music 搬家第 2 步加 /music/api/* 7 行、第 4 步删旧 /curio/api/music* 7 行（音乐：public 2、music-manage 2、music-use 3）；奇趣重组 PR 1 加 /games/api/* 5 行（public 2、games-manage 3）；PR 3 删 /curio/api/items、movies、photo 7 行（public 3、curio-manage 4）；书库加 /book/api/* 23 行（public 8、book-use 6、book-manage 9）；API 契约 A2 拆设备会话（webmaster 1 + root 2）与代理订阅管理（root 15），代替原来的两条（webmaster 1、root 1）；API 契约 A4 book 把书库 23 行收成 16 行（public 8 → 5、book-use 6 → 2、book-manage 9 → 9）');
-  assert.equal(RA.ROUTE_ACCESS.length, 85, 'v6 P4 删旧入口 20 条（78 → 58），应用授权 /api/account/grants 删除（58 → 57），数字健康 POST / GET /api/wellbeing 删除（57 → 55），music 搬家第 2 步加 /music/api/* 7 行（55 → 62），第 4 步删旧 /curio/api/music* 7 行（62 → 55），奇趣重组 PR 1 加 /games/api/* 5 行（55 → 60），PR 3 删 /curio/api/items、movies、photo 7 行（60 → 53），书库加 /book/api/* 23 行（53 → 76），API 契约 A2 拆 /api/account/devices（1 → 3）与 /api/account/proxy（1 → 15）（76 → 92），A4 book 书库 23 → 16 行（92 → 85）');
+  assert.equal(RA.ROUTE_ACCESS.length, 94, 'v6 P4 删旧入口 20 条（78 → 58），应用授权 /api/account/grants 删除（58 → 57），数字健康 POST / GET /api/wellbeing 删除（57 → 55），music 搬家第 2 步加 /music/api/* 7 行（55 → 62），第 4 步删旧 /curio/api/music* 7 行（62 → 55），奇趣重组 PR 1 加 /games/api/* 5 行（55 → 60），PR 3 删 /curio/api/items、movies、photo 7 行（60 → 53），书库加 /book/api/* 23 行（53 → 76），API 契约 A2 拆 /api/account/devices（1 → 3）与 /api/account/proxy（1 → 15）（76 → 92），A4 book 书库 23 → 16 行（92 → 85），A4 curio 奇趣 6 → 15 行（85 → 94）');
   assert.equal(RA.ROUTE_ACCESS.filter((r) => r.decided).length, 28, 'Gray 2026-11-11 定稿的 17 条，P4 删 lock-all-devices 后 16 条，数字健康两条删除后 14 条，奇趣重组 PR 3 删 GET /curio/api/items、movies 后 12 条；A2 拆设备会话（1 → 3）与代理订阅管理（1 → 15）后 28 条');
   assert.equal(RA.ROUTE_ACCESS.filter((r) => 'doubt' in r).length, 0, '不再有存疑');
-  assert.equal(RA.levelOf('GET', '/curio/api/export'), 'root', '导出含私密 → root（Gray 2026-11-11）');
+  assert.equal(RA.levelOf('GET', '/curio/api/links/export'), 'root', '导出含私密 → root（Gray 2026-11-11）');
   assert.equal(RA.levelOf('PUT', '/api/profile'), 'webmaster', '站长名片只有一份：站长 + root（P2 定稿 v4）');
   assert.equal(RA.levelOf('GET', '/api/profile'), 'public', '主页名片公开');
   /* P4-3（定稿 v5.5 §五「avatar、prefs 写入 webmaster」、§七「全站只有一份配置……普通用户只能看」） */

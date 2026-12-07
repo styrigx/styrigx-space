@@ -157,13 +157,22 @@ export const ROUTE_ACCESS = Object.freeze([
   R({ method: 'PUT', path: '/api/prefs', level: 'webmaster', worker: 'account', why: '写设置云同步（全站一份配置）', decided: '定稿 v5.5 §五：avatar、prefs 写入 webmaster（站长 + root）' }),
   /* v6 P4：数字健康 POST / GET /api/wellbeing 随数字健康整套删除（定稿 v5.5 §四、§五） */
 
-  /* ---------- 奇趣接口 styrigx-atlas（styrigx.com/curio/api/*，不经网关；space/workers/atlas/src/curio/routes.js；2026-11-14 由 curio-core 合并进 atlas） ---------- */
-  R({ method: 'GET', path: '/curio/api/links', product: 'curio', kind: 'read', worker: 'atlas', why: '收藏列表（私密行给 curio-use，管理提示给 curio-manage）', decided: 'Gray 2026-11-11 定 public；组权限 v1.1 §七：私密行给 curio-use' }),
-  R({ method: 'POST', path: '/curio/api/links', product: 'curio', kind: 'manage', worker: 'atlas', why: 'cat.* / link.*；link.del 单条；cat.del 只删空分类（非空 409），按单条算', del: 'item' }),
-  R({ method: 'GET', path: '/curio/api/icon', product: 'curio', kind: 'read', worker: 'atlas', why: '网站图标缓存（私密收藏的图标只给 curio-use，看不到 = 404）' }),
-  R({ method: 'GET', path: '/curio/api/preview', product: 'curio', kind: 'manage', worker: 'atlas', why: '添加收藏时抓标题 / 图标（算在管理里）' }),
-  R({ method: 'GET', path: '/curio/api/export', product: 'curio', level: 'root', worker: 'atlas', sudoTicket: true, why: '导出全部收藏（含私密）', decided: 'Gray 2026-11-11 定 root：导出全部收藏含私密' }),
-  R({ method: 'POST', path: '/curio/api/import', product: 'curio', level: 'root', worker: 'atlas', sudoTicket: true, why: '批量导入书签（v5 要账号复验 → v6 sudo 每次重验 = root）' }),
+  /* ---------- 奇趣接口 styrigx-atlas（styrigx.com/curio/api/*，不经网关；space/workers/atlas/src/curio/routes.js；路径按 API 契约 A4 curio，Gray 2026-12-08 定） ---------- */
+  R({ method: 'GET', path: '/curio/api/me', product: 'curio', kind: 'read', worker: 'atlas', why: '这位访客在奇趣能做什么：{use, manage}（按 action private / manage 问）' }),
+  R({ method: 'GET', path: '/curio/api/categories', product: 'curio', kind: 'read', worker: 'atlas', why: '分类列表（分页；私密分类给 curio-use）' }),
+  R({ method: 'POST', path: '/curio/api/categories', product: 'curio', kind: 'manage', worker: 'atlas', why: '建分类' }),
+  R({ method: 'PATCH', path: '/curio/api/categories/:id', product: 'curio', kind: 'manage', worker: 'atlas', why: '改分类名 / 可见性' }),
+  R({ method: 'DELETE', path: '/curio/api/categories/:id', product: 'curio', kind: 'manage', worker: 'atlas', why: '删分类：只删空分类（非空 409），按单条算', del: 'item' }),
+  R({ method: 'POST', path: '/curio/api/categories/reorder', product: 'curio', kind: 'manage', worker: 'atlas', why: '分类排序' }),
+  R({ method: 'GET', path: '/curio/api/links', product: 'curio', kind: 'read', worker: 'atlas', why: '收藏列表（分页；私密行给 curio-use）', decided: 'Gray 2026-11-11 定 public；组权限 v1.1 §七：私密行给 curio-use' }),
+  R({ method: 'POST', path: '/curio/api/links', product: 'curio', kind: 'manage', worker: 'atlas', why: '加一条收藏' }),
+  R({ method: 'PATCH', path: '/curio/api/links/:id', product: 'curio', kind: 'manage', worker: 'atlas', why: '改一条收藏（含换分类）' }),
+  R({ method: 'DELETE', path: '/curio/api/links/:id', product: 'curio', kind: 'manage', worker: 'atlas', why: '删一条收藏', del: 'item' }),
+  R({ method: 'GET', path: '/curio/api/links/:id/icon', product: 'curio', kind: 'read', worker: 'atlas', why: '网站图标缓存（私密收藏的图标只给 curio-use，看不到 = 404）' }),
+  R({ method: 'POST', path: '/curio/api/links/reorder', product: 'curio', kind: 'manage', worker: 'atlas', why: '一个分类里的收藏排序' }),
+  R({ method: 'GET', path: '/curio/api/links/export', product: 'curio', level: 'root', worker: 'atlas', sudoTicket: true, why: '导出全部收藏（含私密）', decided: 'Gray 2026-11-11 定 root：导出全部收藏含私密' }),
+  R({ method: 'POST', path: '/curio/api/links/import', product: 'curio', level: 'root', worker: 'atlas', sudoTicket: true, why: '批量导入书签（sudo 每次重验 = root）' }),
+  R({ method: 'POST', path: '/curio/api/previews', product: 'curio', kind: 'manage', worker: 'atlas', why: '添加收藏时抓标题 / 图标（算在管理里）' }),
   /* 音乐（组权限 v1.1 §六；music 搬家设计稿 v1.1）：styrigx.com/music/api/*，同一个 Worker（atlas）；product 'music'。
      搬家第 2 步加这 7 行，第 4 步删掉旧路径 /curio/api/music* 的 7 行（不留别名：旧路径不在表里 = 网关当不在表里拒） */
   R({ method: 'GET', path: '/music/api/music', product: 'music', kind: 'read', worker: 'atlas', why: '歌单（不含音频地址；canManage 提示给 music-manage）' }),

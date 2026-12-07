@@ -1,28 +1,27 @@
 /**
- * @fileoverview 奇趣接口（styrigx-atlas 的 /curio/api/*，由 src/app.js 分流进来；2026-11-14 前是独立的 styrigx-curio-core）。
+ * @fileoverview 奇趣、音乐、游戏的接口（styrigx-atlas 的 /curio/api/*、/music/api/*、/games/api/*，由 src/app.js 分流进来）。
  *
  * 数据接口都在这里，D1（D1_FINDS / D1_GAMES / D1_MUSIC，同一个库）和 R2（R2_PHOTOS：图标缓存、导入原文备份、游戏封面；
  * R2_MUSIC：私人音乐的音频和封面，同一个桶的 music/ 前缀）只绑在本 Worker 上；Pages 只放静态文件。
- * 本 Worker 不持任何钥匙：会话交给主站鉴权网关验（服务绑定 JANUS，见 src/api/_auth.js）。
+ * 本 Worker 不持任何钥匙：会话交给主站鉴权网关验（服务绑定 JANUS，见 api/_auth.js）。
  *
- * 请求顺序（下面的 /api/* 都是去掉 /curio 前缀后的路径，公开地址是 styrigx.com/curio/api/*；
- * 音乐是 styrigx.com/music/api/*（music 搬家第 2 步加；handler 同一份，在 api/music*.js，路由表在 ../music/routes.js；
- * 第 4 步删掉旧路径 /curio/api/music*，不留别名：旧路径在奇趣表里查不到 = 表外路径）；
- * 游戏是 styrigx.com/games/api/*（奇趣重组设计稿 v1.0 第三节 PR 1：路由表在 ../games/routes.js，handler 复用 api/_items.js、_items-post.js、_photo.js；
- * PR 3 删掉了旧 /curio/api/items、/curio/api/photo 和电影 /curio/api/movies，同 music 第 4 步：旧路径在奇趣表里查不到 = 表外路径）：
- *   1. 访问档（v5 S3）：routes.js ROUTE_ACCESS 按「方法 + 路径」给出 public / entry / music（不在表里 = entry），
- *      在这里套上那一档的守卫（api/_auth.js GUARDS：publicRead / requireEntry / requireMusic），entry / music 档在守卫里经网关 JanusVerifier.admit 问 v6 会话的档，
- *      public 档要私密行 / canManage 的 handler 调公用 visibility()（common/visibility.js，分别问 action private / manage）；每个请求每个 action 最多问一次。没有 v6 身份 → 401 unauthorized（不 302，fetch 不跟跳转），档不够 → 403 forbidden。
- *   2. 按路由表交给 src/api/<路径>.js；写要同源（handler 里查）；
- *      音乐：歌单 / 封面公开（不含音频地址），听要 music-use（播放令牌 + /api/music-stream），上传 / 管理要 music-manage（守卫名 music）
+ * 三个前缀各查各的表（下面的 /api/* 都是去掉前缀后的路径）：/curio → routes.js，/music → ../music/routes.js，/games → ../games/routes.js；
+ * 一个前缀查不到另一个前缀的行。请求顺序：
+ *   1. 访问档：那张表的 ROUTE_ACCESS 按「方法 + 路径」给出 public / entry / music（不在表里 = entry），在这里套上那一档的守卫，
+ *      entry / music 档在守卫里经网关 JanusVerifier.admit 问 v6 会话的档；public 档要私密行 / manage 的 handler 调公用 visibility / canSeePrivate
+ *      （common/visibility.js，分别问 action private / manage）；每个请求每个 action 最多问一次。没有 v6 身份 → 401（不 302，fetch 不跟跳转），档不够 → 403。
+ *   2. 按路由表交给 handler（奇趣表的路径参数 `:名` 逐段比对，解码后放进 context.params）；写要同源（handler 里查）。
  * 不在路由表里的路径 → 404；方法不支持 → 405。
+ * 奇趣（/curio）的响应一律信封（API 契约 A4 curio；atlas 公用 common/http.js），守卫与 404 / 405 / 500 也回信封；图标、导出文件不套信封。
+ * 音乐、游戏仍是各自的旧形状（A4 music、games 那两批改）。
  *
- * 全站搜索：改内容的写接口成功后 ctx.waitUntil 重建 KV site:curio；每小时兜底（status 的 Cron 经服务绑定调 rpc/hourly-job.js），见 src/search-index.js。
+ * 全站搜索：改内容的写接口成功后 ctx.waitUntil 重建 KV site:curio；每小时兜底（status 的 Cron 经服务绑定调 rpc/hourly-job.js），见 search-index.js。
  */
 import * as curioRoutes from './routes.js';
 import * as musicRoutes from '../music/routes.js';
 import * as gamesRoutes from '../games/routes.js';
-import { GUARDS, v6Of } from './api/_auth.js';
+import { GUARDS, v6Of, publicRead } from './api/_auth.js';
+import { fail } from '../common/http.js';
 import { rebuildSearchIndex, isContentMutation } from './search-index.js';
 import { sweepPhotos, isSweepHour } from './photo-sweep.js';
 import { runMusicJanitor } from '../music/janitor.js';
@@ -60,11 +59,36 @@ export function tableOf(base) {
   return curioRoutes;
 }
 
-/** 找处理模块：{ mod, params, functionPath } 或 null（base 缺省 = 奇趣） @param {string} pathname @param {string} [base] */
+/**
+ * 找处理模块：{ mod, params, functionPath }（functionPath = 路由表路径）或 null（base 缺省 = 奇趣）。
+ * 奇趣表有路径参数，按 matchRoute 逐段比对；音乐、游戏表是精确路径。
+ * @param {string} pathname @param {string} [base]
+ */
 export function resolve(pathname, base) {
+  const t = tableOf(base || BASE);
   const key = routeKey(pathname);
-  const mod = tableOf(base || BASE).API_ROUTES.get(key);
-  return mod ? { mod, params: {}, functionPath: key } : null;
+  const hit = typeof t.matchRoute === 'function' ? t.matchRoute(key) : (t.API_ROUTES.has(key) ? { pattern: key, params: {} } : null);
+  const mod = hit ? t.API_ROUTES.get(hit.pattern) : null;
+  return mod ? { mod, params: hit.params, functionPath: hit.pattern } : null;
+}
+
+/**
+ * 奇趣的 entry 守卫（回信封，同书库 book/app.js requireEntry）：放行 → null；没有身份 401 common.unauthorized；档不够 403 common.forbidden。
+ * @param {any} context @returns {Promise<Response|null>}
+ */
+export async function requireEntryEnvelope(context) {
+  const v = await v6Of(context);
+  if (v.allowed) { context.data.via = 'v6'; return null; }
+  return fail(v.signedIn ? 'common.forbidden' : 'common.unauthorized');
+}
+
+/** 奇趣（/curio）用的守卫：回信封 */
+export const CURIO_GUARDS = Object.freeze({ public: publicRead, entry: requireEntryEnvelope });
+
+/** 404 / 405 按前缀回：奇趣回信封，音乐、游戏回旧形状 @param {string} base @param {'not_found'|'method'} what */
+function miss(base, what) {
+  if (base === BASE) return fail(what === 'method' ? 'common.method_not_allowed' : 'common.not_found');
+  return what === 'method' ? json(405, { ok: false, error: 'method' }) : json(404, { ok: false, error: 'not-found' });
 }
 
 function makeContext(request, env, ctx, params, functionPath) {
@@ -76,7 +100,7 @@ function makeContext(request, env, ctx, params, functionPath) {
     functionPath,
     waitUntil: (p) => { if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(p); },
     passThroughOnException: () => {},
-    next: async () => json(404, { ok: false, error: 'not-found' }),
+    next: async () => miss(baseOf(new URL(request.url).pathname), 'not_found'),
   };
 }
 
@@ -124,21 +148,21 @@ export async function handle(request, env, ctx) {
   if (!path) return json(404, { ok: false, error: 'not-found' });
   const base = baseOf(url.pathname);
 
-  /* 三个前缀各查各的表：/music/api/* 只有音乐的行，/games/api/* 只有游戏的行，/curio/api/* 只有奇趣的行（第 4 步起旧 /curio/api/music* 在这里就是表外路径：
-     entry 档 → 账号 Worker 表里也没有 → 一律 401；奇趣重组 PR 3 删掉的 /curio/api/items、movies、photo 同样），谁都不能从另一个前缀绕进去 */
+  /* 三个前缀各查各的表，谁都不能从另一个前缀绕进去（表外路径 = entry 档 → 账号 Worker 表里也没有 → 一律 401） */
   const table = tableOf(base);
   const row = table.routeOf(request.method, path);
   const hit = resolve(path, base);
   const context = makeContext(request, env, ctx, hit ? hit.params : {}, hit ? hit.functionPath : path);
-  /* 组权限 v1.1 §八：公用 visibility(context) 从命中的路由行取 product，经本产品的 v6Of 问 private / manage 两档（common/visibility.js） */
+  /* 公用 visibility(context) 从命中的路由行取 product，经本产品的 v6Of 问 private / manage 两档（common/visibility.js） */
   context.data.route = row;
   context.data.ask = v6Of;
   /* 先过访问档（不在路由表里的路径也是 entry：没有身份 401，有身份才看 404，不让陌生人探路由表） */
-  const denied = await GUARDS[table.accessOf(request.method, path)](context);
+  const guards = base === BASE ? CURIO_GUARDS : GUARDS;
+  const denied = await guards[table.accessOf(request.method, path)](context);
   if (denied) return denied;
-  if (!hit) return json(404, { ok: false, error: 'not-found' });
+  if (!hit) return miss(base, 'not_found');
   const handler = pickHandler(hit.mod, request.method);
-  if (!handler) return json(405, { ok: false, error: 'method' });
+  if (!handler) return miss(base, 'method');
   const res = await handler(context);
   if (res && isContentMutation(hit.functionPath, request.method, res.status) && ctx && typeof ctx.waitUntil === 'function') {
     ctx.waitUntil(rebuildSearchIndex(env));
@@ -172,7 +196,8 @@ export default {
       return tag(await handle(request, env, ctx));
     } catch (e) {
       console.error('[curio] unhandled: ' + (e && e.name ? e.name : 'error'));
-      return tag(json(500, { ok: false, error: 'internal' }));
+      const base = baseOf(new URL(request.url).pathname);
+      return tag(base === BASE ? fail('common.internal') : json(500, { ok: false, error: 'internal' }));
     }
   },
 

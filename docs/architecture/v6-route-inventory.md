@@ -3,7 +3,7 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-SPEC-004 |
-| 版本 | 1.4 |
+| 版本 | 1.5 |
 | 日期 | 2026-12-08 |
 | 状态 | 现行 |
 
@@ -28,20 +28,20 @@
 
 | 档 | 路由数 |
 |---|---|
-| public | 28 |
+| public | 30 |
 | user | 1 |
 | ai-use | 2 |
 | status-use | 1 |
 | music-use | 3 |
 | music-manage | 2 |
-| curio-manage | 2 |
+| curio-manage | 9 |
 | daymark-manage | 6 |
 | games-manage | 3 |
 | book-use | 2 |
 | book-manage | 9 |
 | webmaster | 5 |
 | root | 21 |
-| **合计** | **85**（另有 11 个只经服务绑定 / RPC 的入口） |
+| **合计** | **94**（另有 11 个只经服务绑定 / RPC 的入口） |
 
 按 Worker：站点核心 6、账号 26、奇趣 6、音乐 7（奇趣、音乐、日刻、游戏都在 atlas）、日刻 13、游戏 5、书库 16、代理 6。有 action 另定档的接口 15 个（`POST /music/api/music`、identity；`private`：curio links / icon、music、daymark quotes / collections、games games / cover、book me / books / books/:id/file / books/:id/cover 的 GET，这些 GET 另有 `manage`；`POST /api/answers` 的 `private`）。
 
@@ -58,7 +58,7 @@
 | `PUT /api/profile` | **webmaster**（P2 定稿 v4；P1 为 root） | 站长（styrigx）+ root（root 由 permits 放行），其余一律拒；名片只有一份，属于站长 |
 | `GET` / `PUT /api/prefs`（A2 前写是 POST） | user；写 → **webmaster**（P4-3） | P2 加 uid；P4-3 按定稿 v5.5 §五 / §七改为一份配置、写入 webmaster，普通用户只能看 |
 | `GET /curio/api/links` | public | 私密行给 curio-use（组权限 v1.1 §七） |
-| `GET /curio/api/export` | **root** | 导出全部收藏含私密 |
+| `GET /curio/api/links/export` | **root** | 导出全部收藏含私密 |
 | `GET /daymark/api/quotes` | public | 私密句子给 daymark-use（组权限 v1.1 §七） |
 | `DELETE /daymark/api/collections` | root | 删整个专题 = 结构删除 |
 
@@ -114,12 +114,21 @@ user 档的硬要求（ADR-0006）：所有 user 档 handler 的 uid 只取服�
 
 | 方法 | 路径 | 档 | action 另定 | 删除 | 去向 | 说明 | 已定 |
 |---|---|---|---|---|---|---|---|
-| GET | `/curio/api/links` | **public** | `private` → curio-use、`manage` → curio-manage |  | 保留 | 收藏列表（私密行给 curio-use，管理提示给 curio-manage） | Gray 2026-11-11 定 public；组权限 v1.1 §七：私密行给 curio-use |
-| POST | `/curio/api/links` | **curio-manage** |  | 单条 → manage 组 | 保留 | cat.* / link.*；link.del 单条；cat.del 只删空分类（非空 409），按单条算 |  |
-| GET | `/curio/api/icon` | **public** | `private` → curio-use、`manage` → curio-manage |  | 保留 | 网站图标缓存（私密收藏的图标只给 curio-use，看不到 = 404） |  |
-| GET | `/curio/api/preview` | **curio-manage** |  |  | 保留 | 添加收藏时抓标题 / 图标（算在管理里） |  |
-| GET | `/curio/api/export` | **root** |  |  | 保留 | 导出全部收藏（含私密） | Gray 2026-11-11 定 root：导出全部收藏含私密 |
-| POST | `/curio/api/import` | **root** |  |  | 保留 | 批量导入书签（sudo 每次重验 = root） |  |
+| GET | `/curio/api/me` | **public** | `private` → curio-use、`manage` → curio-manage |  | 新增（A4 curio；代替 links 回答里的 canManage / showPrivate） | 这位访客在奇趣能做什么：{use, manage} |  |
+| GET | `/curio/api/categories` | **public** | `private` → curio-use、`manage` → curio-manage |  | 新增（A4 curio；从 links 回答的分类树拆出） | 分类列表（分页；私密分类给 curio-use） |  |
+| POST | `/curio/api/categories` | **curio-manage** |  |  | 新增（A4 curio；原 `POST /curio/api/links` op `cat.add`） | 建分类 |  |
+| PATCH | `/curio/api/categories/:id` | **curio-manage** |  |  | 新增（A4 curio；原 op `cat.edit`） | 改分类名 / 可见性 |  |
+| DELETE | `/curio/api/categories/:id` | **curio-manage** |  | 单条 → manage 组 | 新增（A4 curio；原 op `cat.del`） | 删分类：只删空分类（非空 409），按单条算 |  |
+| POST | `/curio/api/categories/reorder` | **curio-manage** |  |  | 新增（A4 curio；原 op `cat.order`） | 分类排序 |  |
+| GET | `/curio/api/links` | **public** | `private` → curio-use、`manage` → curio-manage |  | 保留（A4 curio 改为分页列表） | 收藏列表（分页；私密行给 curio-use） | Gray 2026-11-11 定 public；组权限 v1.1 §七：私密行给 curio-use |
+| POST | `/curio/api/links` | **curio-manage** |  |  | 保留（A4 curio；原 op `link.add`） | 加一条收藏 |  |
+| PATCH | `/curio/api/links/:id` | **curio-manage** |  |  | 新增（A4 curio；原 op `link.edit`） | 改一条收藏（含换分类） |  |
+| DELETE | `/curio/api/links/:id` | **curio-manage** |  | 单条 → manage 组 | 新增（A4 curio；原 op `link.del`） | 删一条收藏 |  |
+| GET | `/curio/api/links/:id/icon` | **public** | `private` → curio-use、`manage` → curio-manage |  | 保留（A4 curio 改路径；原 `icon?id=`） | 网站图标缓存（私密收藏的图标只给 curio-use，看不到 = 404） |  |
+| POST | `/curio/api/links/reorder` | **curio-manage** |  |  | 新增（A4 curio；原 op `link.order`） | 一个分类里的收藏排序 |  |
+| GET | `/curio/api/links/export` | **root** |  |  | 保留（A4 curio 改路径；原 `export`） | 导出全部收藏（含私密） | Gray 2026-11-11 定 root：导出全部收藏含私密 |
+| POST | `/curio/api/links/import` | **root** |  |  | 保留（A4 curio 改路径；原 `import`） | 批量导入书签（sudo 每次重验 = root） |  |
+| POST | `/curio/api/previews` | **curio-manage** |  |  | 保留（A4 curio 改路径与方法；原 `GET preview?url=`） | 添加收藏时抓标题 / 图标（算在管理里） |  |
 
 ### 音乐接口 styrigx-atlas（styrigx.com/music/api/*，不经网关；路由表 space/workers/atlas/src/music/routes.js，handler 在 src/music/api/music*.js）
 

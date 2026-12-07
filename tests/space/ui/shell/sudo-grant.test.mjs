@@ -44,7 +44,7 @@ test('takeSudoGrant：原样那一行才取走（前后空白不计），取走�
   assert.equal(w[SUDO_GRANT_KEY], undefined, '取走后删掉，只能用一次');
   assert.equal(takeSudoGrant(LINE, w, 2000), null, '第二次回车没有待办');
   const w2 = {};
-  pend(w2, { grant: { method: 'GET', path: '/curio/api/export' } });
+  pend(w2, { grant: { method: 'GET', path: '/curio/api/links/export' } });
   assert.equal(takeSudoGrant(LINE, w2, 2000).grant.action, undefined, '没有 action 就不带');
 });
 

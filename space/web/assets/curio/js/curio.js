@@ -4,17 +4,19 @@
  *   奇趣重组后奇趣只剩这一页（PR 2 游戏搬成子站 /games/、音乐早已是 /music/，PR 3 删了设备 / 电影子页和它们的条目页 ?id=），
  *   本文件不再给别的子页用；window.SgxCurioUI 只留确认框 / 提示条 / 弹层 / 进站这些（没有 #cu-list 时后面「发现」的部件不启动）。
  *   grep / 排序 / 分页在 curio-list.js（只动画好的卡片）；filterCats 的搜索词留给以后。
- * - 封面卡（设计稿 .cc）：封面位放站点图标（/api/icon?id=，R2 缓存；取不到显示首字母方块）、「finds · 域名」、名字、#分类；私密的带小锁（只有账号已登录看得到私密的）。
+ * - 封面卡（设计稿 .cc）：封面位放站点图标（/api/links/<id>/icon，R2 缓存；取不到显示首字母方块）、「finds · 域名」、名字、#分类；私密的带小锁（只有账号已登录看得到私密的）。
  *   点卡片在新标签页打开网址。
- * - 能编辑（接口回 canManage：curio-manage）：页头命令链「收藏 / 管理分类 / 导入书签 / 导出书签」；长按卡片（或键盘 E 键）编辑。
+ * - 能编辑（GET /api/me 回 manage：curio-manage）：页头命令链「收藏 / 管理分类 / 导入书签 / 导出书签」；长按卡片（或键盘 E 键）编辑。
  *   编辑弹层：网址（「自动填写」抓标题、简介、图标）、名字、英文名和英文简介、简介、分类（可就地新建）、自定义图标、仅自己可见、上移 / 下移、删除。
- * - 不能编辑（canManage=false）：命令链里只有一条（#cu-signin，signinHint）：
+ * - 不能编辑（manage=false）：命令链里只有一条（#cu-signin，signinHint）：
  *   没登录 →「su · su 登录后可编辑」，点了打开顶栏终端、预填 su （2c，v6 割接；data-sec-open）；
  *   已以 v6 用户登录但不在 curio-manage → 无权限句「当前用户没有这个权限。」（「未获账号授权 → 应用授权」那一层随应用授权删除，v6 P4）。
  * - 中英文：名字、简介各两份，当前语言那份为空时显示另一份。
  *
- * 数据：GET /api/links；写：POST /api/links {op}、POST /api/import（原文）；GET /api/preview；导出是 /api/export 的下载链接。
- * 读接口公开（v5 S3）；写请求回 401 = 没进站 → 发 sgx:sudo（顶栏终端预填 su ）。纯函数导出给 tests/curio/curio.test.mjs。
+ * 数据（API 契约 A4 curio，信封 {ok, data, page?} / {ok:false, error:{code, detail?}}）：GET /api/me、/api/categories、/api/links（跟着 cursor 拉完，拼成分类树）；
+ * 写：POST /api/categories、PATCH / DELETE /api/categories/<id>、POST /api/categories/reorder，links 同样四个，POST /api/links/import（原文）；
+ * POST /api/previews {url}；导出是 /api/links/export 的下载链接。写成功后整页重拉一次列表。id 都是字符串。
+ * 读接口公开；写请求回 401 = 没进站 → 发 sgx:sudo（顶栏终端预填 su ）。纯函数导出给 tests/curio/curio.test.mjs。
  */
 (function(){
 "use strict";
@@ -58,15 +60,15 @@ function initial(name, url){
   return ch.toUpperCase();
 }
 
-/** hash → 选中的分类 id（0 = 全部） */
+/** hash → 选中的分类 id（字符串；'' = 全部） */
 function parseHash(hash){
   var m = /^#c\/(\d+)$/.exec(String(hash || ''));
-  return m ? Number(m[1]) : 0;
+  return m ? m[1] : '';
 }
 function catHash(id){ return id ? '#c/' + id : ''; }
 
 /**
- * 筛选：cat 为 0 是全部；q 按空白切成多个词，每个词都要出现在名字（两种语言）、简介（两种语言）或网址里。
+ * 筛选：cat 为 '' 是全部；q 按空白切成多个词，每个词都要出现在名字（两种语言）、简介（两种语言）或网址里。
  * 返回新的分类数组（不改原数组）。有搜索词时只留有命中的分类；没有搜索词时空分类也保留（账号已登录要能看到、往里加；没登录拿到的本来就没有空分类）。
  */
 function filterCats(cats, q, cat){
@@ -117,9 +119,20 @@ function isLockedReply(status){
   return status === 401;
 }
 
-/** 导入结果的一句话（文案在字符串表 js.curio.imp*） @param {{added:number, cats_added:number, skipped:number}} r @param {(k:string, v?:object)=>string} tr */
+/** 导入结果的一句话（文案在字符串表 js.curio.imp*） @param {{added:number, categories_added:number, skipped:number}} r @param {(k:string, v?:object)=>string} tr */
 function importSummary(r, tr){
-  return tr('impAdded', { n: r.added }) + (r.cats_added ? tr('impCats', { n: r.cats_added }) : '') + (r.skipped ? tr('impSkipped', { n: r.skipped }) : '') + tr('impEnd');
+  return tr('impAdded', { n: r.added }) + (r.categories_added ? tr('impCats', { n: r.categories_added }) : '') + (r.skipped ? tr('impSkipped', { n: r.skipped }) : '') + tr('impEnd');
+}
+
+/**
+ * 分类、收藏两张列表拼成分类树：[{id, name, private, links:[...]}]（分类按列表顺序，收藏挂到 category_id 对得上的分类下，顺序照列表）。
+ * @param {Array<{id:string}>} categories @param {Array<{category_id:string}>} links
+ */
+function buildTree(categories, links){
+  var byId = {};
+  var out = (categories || []).map(function(c){ var n = { id: c.id, name: c.name, private: c.private, links: [] }; byId[c.id] = n; return n; });
+  (links || []).forEach(function(l){ var c = byId[l.category_id]; if (c) c.links.push(l); });
+  return out;
 }
 
 
@@ -153,7 +166,7 @@ function makeTr(dict, lang){
   };
 }
 
-var pure = { readDict: readDict, makeTr: makeTr, pick: pick, hostOf: hostOf, initial: initial, parseHash: parseHash, catHash: catHash, filterCats: filterCats, countLinks: countLinks, moveId: moveId, normalizeUrl: normalizeUrl, importSummary: importSummary, contentLangs: contentLangs, contentPair: contentPair, isLockedReply: isLockedReply };
+var pure = { readDict: readDict, makeTr: makeTr, pick: pick, hostOf: hostOf, initial: initial, parseHash: parseHash, catHash: catHash, filterCats: filterCats, countLinks: countLinks, moveId: moveId, normalizeUrl: normalizeUrl, importSummary: importSummary, buildTree: buildTree, contentLangs: contentLangs, contentPair: contentPair, isLockedReply: isLockedReply };
 if (typeof module !== 'undefined' && module.exports) { module.exports = pure; return; }
 G.SgxCurio = pure;
 
@@ -168,13 +181,13 @@ T.count = function(n){ return tr('count', { n: n }); };
 
 var $ = function(s){ return doc.querySelector(s); };
 var cats = [];
-var canManage = false;    /* 接口回的 canManage：curio-manage */
-var showPrivate = false; /* 接口回的 showPrivate：curio-use（看得到私密的；manage 包含 use） */
+var canManage = false;    /* GET /api/me 的 manage：curio-manage */
+var showPrivate = false; /* GET /api/me 的 use：curio-use（看得到私密的；manage 包含 use） */
 var loaded = false;
-var cat = 0;
+var cat = '';
 var query = '';
 var editing = null; /* 正在编辑的收藏（null = 新建） */
-var editCat = 0;
+var editCat = '';
 var toastTimer = null;
 
 function esc(s){
@@ -203,26 +216,52 @@ function sudoTicket(line, grant){
 /** 票 → 请求头 @param {string} t @param {Object} [h] */
 function sudoHeaders(t, h){ h = h || {}; if (t) h[SUDO_HEADER] = t; return h; }
 
+var API = '/curio/api';
+/** 失败信封 → Error（code = error.code） @param {any} j @param {number} status */
+function apiError(j, status){
+  var e = j && j.error && typeof j.error === 'object' ? j.error : {};
+  return Object.assign(new Error(e.code || ('HTTP ' + status)), { code: e.code || '', detail: e.detail || null });
+}
+/** GET 一个接口 → 信封 */
 function getJSON(url){
   return fetch(url, { credentials: 'same-origin', cache: 'no-store' }).then(function(r){
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    return r.json();
-  });
-}
-function send(url, body, type, extra){
-  return fetch(url, {
-    method: 'POST', credentials: 'same-origin',
-    headers: sudoHeaders(extra || '', { 'Content-Type': type || 'application/json' }),
-    body: type ? body : JSON.stringify(body),
-  }).then(function(r){
     return r.json().catch(function(){ return {}; }).then(function(j){
-      if (isLockedReply(r.status)) { askSudo(); throw Object.assign(new Error('locked'), { sgxLocked: true }); }
-      if (!r.ok || !j.ok) throw Object.assign(new Error(j.error || ('HTTP ' + r.status)), { code: j.error });
+      if (!r.ok || !j.ok) throw apiError(j, r.status);
       return j;
     });
   });
 }
-function op(body){ return send('/curio/api/links', body).then(function(j){ cats = j.cats || []; render(); return j; }); }
+/** list 接口跟着 cursor 拉完 → 全部 data @param {string} path */
+function getAll(path){
+  var out = [];
+  function next(cursor){
+    return getJSON(API + path + '?limit=200' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : '')).then(function(j){
+      out = out.concat(j.data || []);
+      return j.page && j.page.next_cursor ? next(j.page.next_cursor) : out;
+    });
+  }
+  return next('');
+}
+/** 重拉分类、收藏，拼成树再画 */
+function reload(){
+  return Promise.all([getAll('/categories'), getAll('/links')]).then(function(r){ cats = buildTree(r[0], r[1]); render(); });
+}
+/** 写请求 → 信封的 data；401 = 没进站（发 sgx:sudo） */
+function send(method, path, body, type, extra){
+  return fetch(API + path, {
+    method: method, credentials: 'same-origin',
+    headers: sudoHeaders(extra || '', body === undefined ? {} : { 'Content-Type': type || 'application/json' }),
+    body: body === undefined ? undefined : type ? body : JSON.stringify(body),
+  }).then(function(r){
+    return r.json().catch(function(){ return {}; }).then(function(j){
+      if (isLockedReply(r.status)) { askSudo(); throw Object.assign(new Error('locked'), { sgxLocked: true }); }
+      if (!r.ok || !j.ok) throw apiError(j, r.status);
+      return j.data;
+    });
+  });
+}
+/** 写一次再重拉列表 → 写接口回的 data */
+function write(method, path, body){ return send(method, path, body).then(function(d){ return reload().then(function(){ return d; }); }); }
 function toast(msg){
   var el = $('#bk-toast');
   el.textContent = msg;
@@ -232,9 +271,12 @@ function toast(msg){
 }
 function errText(e){
   var c = e && e.code;
-  return c === 'duplicate' ? T.dup : c === 'not-empty' ? T.notEmpty : c === 'bad-url' ? T.needUrl : c === 'bad-name' ? T.needName
-    : c === 'not-bookmarks' ? T.notBookmarks : c === 'empty' ? T.emptyFile : c === 'too-large' ? T.tooLarge : c === 'limit' ? T.limit : c === 'backup' ? T.backup
-    : c === 'forbidden' ? (T.noPermission || T.failed) : T.failed; /* 2b：v6 身份档不够（403 forbidden） */
+  var field = e && e.detail && e.detail.field;
+  return c === 'curio.duplicate_url' ? T.dup : c === 'curio.category_not_empty' ? T.notEmpty
+    : c === 'common.bad_params' && field === 'url' ? T.needUrl : c === 'common.bad_params' && field === 'name' ? T.needName
+    : c === 'curio.not_bookmarks' ? T.notBookmarks : c === 'curio.import_empty' ? T.emptyFile : c === 'common.too_large' ? T.tooLarge
+    : c === 'curio.limit_reached' ? T.limit : c === 'curio.backup_failed' ? T.backup
+    : c === 'common.forbidden' ? (T.noPermission || T.failed) : T.failed; /* v6 身份档不够（403 common.forbidden） */
 }
 
 /**
@@ -322,7 +364,7 @@ function cardHTML(l, c, i){
   return '<a class="sgx-cc cu-cc" href="' + esc(l.url) + '" target="_blank" rel="noopener noreferrer" data-id="' + l.id + '" title="' + esc((desc ? desc + ' · ' : '') + l.url) + '"'
     + ' data-q="' + esc(q) + '" data-ord="' + i + '" data-s-recent="' + l.id + '" data-s-order="' + i + '" data-s-name="' + esc(name) + '">'
     + '<span class="sgx-cc-im"><span class="cu-ic"><span class="cu-ic-letter" aria-hidden="true">' + esc(initial(name, l.url)) + '</span>'
-    + '<img src="/curio/api/icon?id=' + l.id + '" alt="" width="48" height="48" loading="lazy" decoding="async" onerror="this.remove()"></span></span>'
+    + '<img src="/curio/api/links/' + esc(l.id) + '/icon" alt="" width="48" height="48" loading="lazy" decoding="async" onerror="this.remove()"></span></span>'
     + '<span class="sgx-cc-ci"><span class="sgx-cc-m" translate="no">finds · ' + esc(hostOf(l.url)) + '</span>'
     + '<span class="sgx-cc-t"><span class="cu-name">' + esc(name) + '</span>'
     + (locked ? '<span class="cu-lock" role="img" aria-label="' + esc(T.priv) + '" title="' + esc(T.priv) + '">' + LOCK + '</span>' : '') + '</span>'
@@ -330,7 +372,7 @@ function cardHTML(l, c, i){
     + '</a>';
 }
 function renderChips(){
-  var html = '<button type="button" role="tab" class="sgx-chip" aria-selected="' + (cat === 0) + '" data-cat="0">' + esc(T.all) + ' <i>' + countLinks(cats) + '</i></button>';
+  var html = '<button type="button" role="tab" class="sgx-chip" aria-selected="' + (cat === '') + '" data-cat="">' + esc(T.all) + ' <i>' + countLinks(cats) + '</i></button>';
   cats.forEach(function(c){
     if (!showPrivate && !c.links.length) return;
     html += '<button type="button" role="tab" class="sgx-chip" aria-selected="' + (cat === c.id) + '" data-cat="' + c.id + '">'
@@ -355,7 +397,7 @@ function render(){
 $('#cu-chips').addEventListener('click', function(e){
   var b = e.target.closest('[data-cat]');
   if (!b) return;
-  cat = Number(b.dataset.cat) || 0;
+  cat = b.dataset.cat || '';
   try { G.history.replaceState(null, '', G.location.pathname + G.location.search + catHash(cat)); } catch (err) {}
   render();
 });
@@ -376,7 +418,7 @@ function renderCatPicker(){
 $('#f-cats').addEventListener('click', function(e){
   var b = e.target.closest('[data-cat]');
   if (!b) return;
-  editCat = Number(b.dataset.cat);
+  editCat = b.dataset.cat || '';
   renderCatPicker();
 });
 function openEdit(link, inCat){
@@ -395,7 +437,7 @@ function openEdit(link, inCat){
   $('#f-icon-wrap').classList.toggle('hidden', !(link && link.icon));
   $('#f-icon-toggle').classList.toggle('hidden', !!(link && link.icon));
   $('#f-private').checked = !!(link && link.private);
-  editCat = inCat || cat || (cats[0] && cats[0].id) || 0;
+  editCat = inCat || cat || (cats[0] && cats[0].id) || '';
   $('#f-cat-name').value = '';
   renderCatPicker();
   $('#f-move').classList.toggle('hidden', !link);
@@ -413,19 +455,16 @@ $('#f-fill').addEventListener('click', function(){
   var btn = $('#f-fill');
   btn.disabled = true; btn.dataset.label = btn.dataset.label || btn.textContent; btn.textContent = T.filling;
   setErr('');
-  fetch('/curio/api/preview?url=' + encodeURIComponent(url), { credentials: 'same-origin', redirect: 'manual' }).then(function(r){ return r.json(); }).then(function(j){
-    if (!j.ok) { setErr(T.fillFail); return; }
-    if (!$('#f-name').value && j.title) $('#f-name').value = j.title;
-    if (!$('#f-desc').value && j.desc) $('#f-desc').value = j.desc;
-    if (j.url && j.url !== url) $('#f-url').value = j.url;
-  }).catch(function(){ setErr(T.fillFail); }).then(function(){ btn.disabled = false; btn.textContent = btn.dataset.label; });
+  send('POST', '/previews', { url: url }).then(function(d){
+    if (!$('#f-name').value && d.title) $('#f-name').value = d.title;
+    if (!$('#f-desc').value && d.desc) $('#f-desc').value = d.desc;
+    if (d.url && d.url !== url) $('#f-url').value = d.url;
+  }).catch(function(e){ if (!e.sgxLocked) setErr(T.fillFail); }).then(function(){ btn.disabled = false; btn.textContent = btn.dataset.label; });
 });
 $('#f-cat-add').addEventListener('click', function(){
   var name = $('#f-cat-name').value.trim();
   if (!name) return;
-  var before = cats.map(function(c){ return c.id; });
-  op({ op: 'cat.add', name: contentPair(lang, name, '') }).then(function(){
-    var nc = cats.filter(function(c){ return before.indexOf(c.id) < 0; })[0];
+  write('POST', '/categories', { name: contentPair(lang, name, '') }).then(function(nc){
     if (nc) editCat = nc.id;
     $('#f-cat-name').value = '';
     renderCatPicker();
@@ -439,17 +478,16 @@ $('#edit-save').addEventListener('click', function(){
   if (!editCat) { setErr(T.needCat); return; }
   var name = contentPair(lang, a, b);
   var desc = contentPair(lang, $('#f-desc').value.trim(), $('#f-desc2').value.trim());
-  var body = { url: url, name: name, desc: desc, icon: $('#f-icon').value.trim() ? normalizeUrl($('#f-icon').value) : '', private: $('#f-private').checked };
-  if (editing) { body.op = 'link.edit'; body.id = editing.id; body.cat = editCat; } else { body.op = 'link.add'; body.cat = editCat; }
+  var body = { category_id: editCat, url: url, name: name, desc: desc, icon: $('#f-icon').value.trim() ? normalizeUrl($('#f-icon').value) : '', private: $('#f-private').checked };
   var btn = $('#edit-save');
   btn.disabled = true;
-  op(body).then(function(){ closeOverlay('edit-wrap'); toast(T.saved); }).catch(function(e){ if (!e.sgxLocked) setErr(errText(e)); }).then(function(){ btn.disabled = false; });
+  (editing ? write('PATCH', '/links/' + encodeURIComponent(editing.id), body) : write('POST', '/links', body)).then(function(){ closeOverlay('edit-wrap'); toast(T.saved); }).catch(function(e){ if (!e.sgxLocked) setErr(errText(e)); }).then(function(){ btn.disabled = false; });
 });
 $('#edit-del').addEventListener('click', function(){
   if (!editing) return;
   var id = editing.id;
   ask(T.delLink, T.del, function(){
-    op({ op: 'link.del', id: id }).then(function(){ closeOverlay('edit-wrap'); toast(T.deleted); }).catch(function(e){ if (!e.sgxLocked) toast(errText(e)); });
+    write('DELETE', '/links/' + encodeURIComponent(id)).then(function(){ closeOverlay('edit-wrap'); toast(T.deleted); }).catch(function(e){ if (!e.sgxLocked) toast(errText(e)); });
   });
 });
 function moveLink(dir){
@@ -458,7 +496,7 @@ function moveLink(dir){
   if (!hit) return;
   var ids = moveId(hit.cat.links.map(function(l){ return l.id; }), editing.id, dir);
   if (!ids) return;
-  op({ op: 'link.order', cat: hit.cat.id, ids: ids }).catch(function(e){ if (!e.sgxLocked) toast(errText(e)); });
+  write('POST', '/links/reorder', { category_id: hit.cat.id, ids: ids }).catch(function(e){ if (!e.sgxLocked) toast(errText(e)); });
 }
 $('#f-up').addEventListener('click', function(){ moveLink(-1); });
 $('#f-down').addEventListener('click', function(){ moveLink(1); });
@@ -467,13 +505,13 @@ $('#cu-fab').addEventListener('click', function(){ openEdit(null); });
 /* 能编辑：长按卡片编辑；键盘：卡片上按 E 编辑 */
 onLongPress($('#cu-list'), '.cu-cc', function(el){
   if (!canManage) return;
-  var hit = findLink(Number(el.dataset.id));
+  var hit = findLink(el.dataset.id);
   if (hit) { try { navigator.vibrate && navigator.vibrate(12); } catch (e) {} openEdit(hit.link, hit.cat.id); }
 });
 $('#cu-list').addEventListener('keydown', function(e){
   if (!canManage || (e.key !== 'e' && e.key !== 'E')) return;
   var el = e.target.closest && e.target.closest('.cu-cc');
-  var hit = el && findLink(Number(el.dataset.id));
+  var hit = el && findLink(el.dataset.id);
   if (hit) { e.preventDefault(); openEdit(hit.link, hit.cat.id); }
 });
 
@@ -494,33 +532,34 @@ function renderCatsSheet(){
       + '</div>';
   }).join('');
 }
-function catOp(body){ return op(body).then(renderCatsSheet).catch(function(e){ if (!e.sgxLocked) toast(errText(e)); }); }
+function catOp(method, path, body){ return write(method, path, body).then(renderCatsSheet).catch(function(e){ if (!e.sgxLocked) toast(errText(e)); }); }
 $('#cats-list').addEventListener('click', function(e){
   var b = e.target.closest('[data-act]');
   if (!b) return;
-  var id = Number(b.closest('[data-id]').dataset.id);
+  var id = b.closest('[data-id]').dataset.id;
   var c = cats.filter(function(x){ return x.id === id; })[0];
   if (!c) return;
   var act = b.dataset.act;
-  if (act === 'priv') catOp({ op: 'cat.edit', id: id, private: !c.private });
-  else if (act === 'up' || act === 'down') { var ids = moveId(cats.map(function(x){ return x.id; }), id, act === 'up' ? -1 : 1); if (ids) catOp({ op: 'cat.order', ids: ids }); }
-  else if (act === 'del') ask(T.delCat, T.del, function(){ catOp({ op: 'cat.del', id: id }); });
+  var one = '/categories/' + encodeURIComponent(id);
+  if (act === 'priv') catOp('PATCH', one, { private: !c.private });
+  else if (act === 'up' || act === 'down') { var ids = moveId(cats.map(function(x){ return x.id; }), id, act === 'up' ? -1 : 1); if (ids) catOp('POST', '/categories/reorder', { ids: ids }); }
+  else if (act === 'del') ask(T.delCat, T.del, function(){ catOp('DELETE', one); });
 });
 $('#cats-list').addEventListener('change', function(e){
   var input = e.target;
   if (input.tagName !== 'INPUT') return;
-  var id = Number(input.closest('[data-id]').dataset.id);
+  var id = input.closest('[data-id]').dataset.id;
   var c = cats.filter(function(x){ return x.id === id; })[0];
   var v = input.value.trim();
   if (!c || !v || v === pick(c.name, lang)) { if (c) input.value = pick(c.name, lang); return; }
   var name = Object.assign({}, c.name);
   name[contentLangs(lang)[0]] = v;
-  catOp({ op: 'cat.edit', id: id, name: name });
+  catOp('PATCH', '/categories/' + encodeURIComponent(id), { name: name });
 });
 $('#cats-add').addEventListener('click', function(){
   var v = $('#cats-new').value.trim();
   if (!v) return;
-  catOp({ op: 'cat.add', name: contentPair(lang, v, '') }).then(function(){ $('#cats-new').value = ''; });
+  catOp('POST', '/categories', { name: contentPair(lang, v, '') }).then(function(){ $('#cats-new').value = ''; });
 });
 
 var impFile = null;
@@ -553,13 +592,13 @@ function runImport(){
   btn.disabled = true;
   impMsg(T.importing);
   return impFile.text().then(function(text){
-    return sudoTicket('sudo curio import', { method: 'POST', path: '/curio/api/import' }).then(function(t){
-      return send('/curio/api/import' + ($('#imp-private').checked ? '' : '?private=0'), text, 'text/html', t);
+    return sudoTicket('sudo curio import', { method: 'POST', path: API + '/links/import' }).then(function(t){
+      return send('POST', '/links/import' + ($('#imp-private').checked ? '' : '?private=0'), text, 'text/html', t);
     });
-  }).then(function(j){
-    cats = j.cats || [];
-    render();
-    impMsg(importSummary(j, tr));
+  }).then(function(d){
+    return reload().then(function(){ return d; });
+  }).then(function(d){
+    impMsg(importSummary(d, tr));
     impFile = null;
   }).catch(function(e){
     if (e.sgxLocked) return;
@@ -573,10 +612,10 @@ $('#imp-go').addEventListener('click', function(){ runImport(); });
 $('#menu-export').addEventListener('click', function(e){
   e.preventDefault();
   var href = this.getAttribute('href');
-  sudoTicket('sudo curio export', { method: 'GET', path: '/curio/api/export' }).then(function(t){
+  sudoTicket('sudo curio export', { method: 'GET', path: API + '/links/export' }).then(function(t){
     return fetch(href, { credentials: 'same-origin', cache: 'no-store', headers: sudoHeaders(t) });
   }).then(function(r){
-    if (!r.ok) return r.json().catch(function(){ return {}; }).then(function(j){ throw Object.assign(new Error(j.error || ('HTTP ' + r.status)), { code: j.error }); });
+    if (!r.ok) return r.json().catch(function(){ return {}; }).then(function(j){ throw apiError(j, r.status); });
     var m = /filename="([^"]+)"/.exec(r.headers.get('Content-Disposition') || '');
     return r.blob().then(function(b){
       var u = URL.createObjectURL(b), a = doc.createElement('a');
@@ -589,10 +628,11 @@ $('#menu-export').addEventListener('click', function(e){
 /* ---------- 启动 ---------- */
 function boot(){
   cat = parseHash(G.location.hash);
-  getJSON('/curio/api/links').then(function(j){
-    canManage = !!j.canManage;
-    showPrivate = !!j.showPrivate;
-    cats = j.cats || [];
+  Promise.all([getJSON(API + '/me'), getAll('/categories'), getAll('/links')]).then(function(r){
+    var me = r[0].data || {};
+    canManage = !!me.manage;
+    showPrivate = !!me.use;
+    cats = buildTree(r[1], r[2]);
     loaded = true;
     doc.documentElement.classList.toggle('cu-can-write', canManage);
     ['#cu-fab', '#menu-cats', '#menu-import', '#menu-export'].forEach(function(id){ $(id).classList.toggle('hidden', !canManage); });

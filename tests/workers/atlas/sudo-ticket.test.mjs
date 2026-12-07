@@ -41,24 +41,24 @@ function ctx(method, p, env, o = {}) {
 
 test('导出：票对得上 → root（sudo），整个请求只核销一次；不问会话本身的档', async () => {
   const S = space(true);
-  const c = ctx('GET', '/curio/api/export', { JANUS: S });
-  assert.equal((await CA.requireAccount(c)).response, null);
+  const c = ctx('GET', '/curio/api/links/export', { JANUS: S });
+  assert.equal((await CA.requireScope(c)).response, null);
   const v = await CA.v6Of(c);
   assert.equal(v.root, true);
   assert.equal(v.sudo, true);
   assert.equal((await CA.v6Of(c, 'private')).allowed, true);
-  assert.deepEqual(S.calls, [['admitSudoTickets', TICKET, 'GET', '/curio/api/export', '']]);
+  assert.deepEqual(S.calls, [['admitSudoTickets', TICKET, 'GET', '/curio/api/links/export', '']]);
   assert.equal(await CA.createAuditsOp(c, 'export curio bookmarks'), false, '发票时已审计，不再走 createAudits');
 });
 
 test('票对不上 → 403（有会话）/ 401（没会话）；不退回会话本身的档', async () => {
   const S = space(false);
-  const c = ctx('POST', '/curio/api/import', { JANUS: S });
+  const c = ctx('POST', '/curio/api/links/import', { JANUS: S });
   assert.equal((await CA.requireScope(c)).response.status, 403);
   assert.ok(!S.calls.some((x) => x[0] === 'admit'), '带票的请求不问 admit');
-  const n = ctx('POST', '/curio/api/import', { JANUS: space(true) }, { cookie: '' });
+  const n = ctx('POST', '/curio/api/links/import', { JANUS: space(true) }, { cookie: '' });
   assert.equal((await CA.requireScope(n)).response.status, 401);
-  const bad = ctx('POST', '/curio/api/import', { JANUS: space(true) }, { ticket: 'short' });
+  const bad = ctx('POST', '/curio/api/links/import', { JANUS: space(true) }, { ticket: 'short' });
   assert.equal((await CA.requireScope(bad)).response.status, 403, '票格式不对不转发');
 });
 
@@ -95,8 +95,8 @@ test('出错时不把票打进日志（atlas）', async () => {
   const orig = console.error;
   console.error = (...a) => logs.push(a.join(' '));
   try {
-    const c = ctx('GET', '/curio/api/export', { JANUS: space(true, { throws: true }) });
-    assert.equal((await CA.requireAccount(c)).response.status, 403);
+    const c = ctx('GET', '/curio/api/links/export', { JANUS: space(true, { throws: true }) });
+    assert.equal((await CA.requireScope(c)).response.status, 403);
   } finally { console.error = orig; }
   assert.ok(logs.length > 0);
   assert.ok(logs.every((l) => !l.includes(TICKET)));
@@ -111,12 +111,12 @@ test('janus：JanusVerifier.admitSudoTickets 原样转账号 Worker，只认 roo
   assert.deepEqual({ a: r.allowed, root: r.root, sudo: r.sudo, by: r.sudoBy }, { a: true, root: true, sudo: true, by: 1000 });
   assert.deepEqual(seen[0].slice(1), [TICKET, 'POST', '/music/api/music', { action: 'album.del' }]);
   assert.equal((await sv(acct(Object.assign({}, good, { action: '' }))).admitSudoTickets(COOKIE, TICKET, 'POST', '/music/api/music', { action: 'album.del' })).allowed, false, 'action 对不上');
-  assert.equal((await sv(acct(Object.assign({}, good, { uid: 1000 }))).admitSudoTickets(COOKIE, TICKET, 'GET', '/curio/api/export')).allowed, false, '不是 uid 0');
-  assert.equal((await sv(acct(good)).admitSudoTickets('', TICKET, 'GET', '/curio/api/export')).allowed, false, '没会话不转');
-  assert.equal(await IA.askAdmitSudoTickets({ ACCOUNT_VERIFIER: acct(good) }, COOKIE, 'bad', 'GET', '/curio/api/export'), null, '票格式不对不转');
+  assert.equal((await sv(acct(Object.assign({}, good, { uid: 1000 }))).admitSudoTickets(COOKIE, TICKET, 'GET', '/curio/api/links/export')).allowed, false, '不是 uid 0');
+  assert.equal((await sv(acct(good)).admitSudoTickets('', TICKET, 'GET', '/curio/api/links/export')).allowed, false, '没会话不转');
+  assert.equal(await IA.askAdmitSudoTickets({ ACCOUNT_VERIFIER: acct(good) }, COOKIE, 'bad', 'GET', '/curio/api/links/export'), null, '票格式不对不转');
   const logs = [];
   const orig = console.error;
   console.error = (...a) => logs.push(a.join(' '));
-  try { assert.equal((await sv(acct(good, true)).admitSudoTickets(COOKIE, TICKET, 'GET', '/curio/api/export')).allowed, false); } finally { console.error = orig; }
+  try { assert.equal((await sv(acct(good, true)).admitSudoTickets(COOKIE, TICKET, 'GET', '/curio/api/links/export')).allowed, false); } finally { console.error = orig; }
   assert.ok(logs.every((l) => !l.includes(TICKET)));
 });

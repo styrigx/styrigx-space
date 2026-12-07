@@ -2,7 +2,7 @@
  * @fileoverview 主页（/，中文 /zh/）六节和首屏里要运行时取数的部分（2026-11 对齐 PR-B，设计稿 tb4.html；2026-11-21 重排 博客 / 日刻 / 音乐 / 奇趣；奇趣重组 PR 2 加 [05] 游戏；[06] 书库接在最后）：
  * - [02] 日刻 今日一句（apps/daymark-today.js，/daymark/api/today 公开只读）
  * - [03] 音乐 最新 4 张专辑（/music/api/music，只有元数据；封面 /music/api/music-cover 公开）
- * - [04] 奇趣 最新 4 条收藏（/curio/api/links，进门即可读，私密的服务端不给；奇趣重组 PR 2 起奇趣 = 发现，原 finds / devices / games 三个目录卡删了）
+ * - [04] 奇趣 最新 4 条收藏（/curio/api/categories、/curio/api/links 跟着 cursor 拉完，信封；私密的服务端不给）
  * - [05] 游戏 最新 4 个游戏（/games/api/games，同上；封面 /games/api/cover?id= 公开）
  * - [06] 书库 最新 4 本书（/book/api/books?limit=4，信封、新的在前，私密的服务端不给；封面 /book/api/books/<id>/cover 公开）
  * - 首屏状态胶囊：接外壳 topbar/panel.js mountStatus 发的 sgx:status-cells（同一份 /api/status，不另取）
@@ -20,36 +20,42 @@ const tx = i18nTable('space');
 /** 主页 [04] 奇趣放几条收藏 */
 export const CURIO_LATEST_N = 4;
 /**
- * 最新几条收藏（纯函数，单测看它）：/curio/api/links 的结果 → 所有分类里的收藏按记录 id 从新到旧的前 n 条，每条带名字和所在分类名。
+ * 最新几条收藏（纯函数，单测看它）：分类、收藏两张列表（GET /curio/api/categories、/curio/api/links 的全部 data）→ 收藏按记录 id 从新到旧的前 n 条，
+ * 每条带名字和所在分类名；对不上分类的收藏不要。
  * 名字 / 分类名取页面语言，缺了回退另一种（收藏名再缺就用网址的域名）。链接 = 奇趣首页这个分类（#c/<分类 id>，奇趣首页认这个 hash；本站没有单条收藏的深链）。
- * @param {any} links GET /curio/api/links 的回答（{ok, cats:[{id, name:{zh,en}, links:[{id, name:{zh,en}, url}]}]}）或 null
+ * @param {any} categories [{id, name:{zh,en}}] 或 null
+ * @param {any} links [{id, category_id, name:{zh,en}, url}] 或 null
  * @param {string} curioHref 当前语言的奇趣首页地址（/curio/、/curio/zh/）
  * @param {string} lang 页面语言（zh / en）
  * @param {number} [n]
- * @returns {Array<{id:number, name:string, cat:string, href:string}>|null} 拿不到（不是 ok / 没列表）给 null
+ * @returns {Array<{id:string, name:string, cat:string, href:string}>|null} 拿不到（任一张不是数组）给 null
  */
-export function curioLatest(links, curioHref, lang, n) {
-  if (!links || !links.ok || !Array.isArray(links.cats)) return null;
+export function curioLatest(categories, links, curioHref, lang, n) {
+  if (!Array.isArray(categories) || !Array.isArray(links)) return null;
   const nm = function (/** @type {any} */ o) {
     return o && typeof o === 'object' ? String((lang === 'en' ? o.en || o.zh : o.zh || o.en) || '') : String(o || '');
   };
   const host = function (/** @type {string} */ url) { try { return new URL(url).host; } catch (e) { return ''; } };
   const base = String(curioHref || '/curio/');
+  /** @type {Record<string, any>} */
+  const byId = {};
+  categories.forEach(function (/** @type {any} */ c) { if (c && c.id != null) byId[String(c.id)] = c; });
   /** @type {Array<{l:any, c:any}>} */
   const all = [];
-  links.cats.forEach(function (/** @type {any} */ c) {
-    (c && Array.isArray(c.links) ? c.links : []).forEach(function (/** @type {any} */ l) { if (l && Number(l.id) > 0) all.push({ l: l, c: c }); });
+  links.forEach(function (/** @type {any} */ l) {
+    const c = l && byId[String(l.category_id)];
+    if (c && Number(l.id) > 0) all.push({ l: l, c: c });
   });
   return all
     .sort(function (a, b) { return Number(b.l.id) - Number(a.l.id); })
     .slice(0, n || CURIO_LATEST_N)
     .map(function (x) {
-      const cid = Number(x.c.id) || 0;
+      const cid = /^\d+$/.test(String(x.c.id)) ? String(x.c.id) : '';
       return {
-        id: Number(x.l.id),
+        id: String(x.l.id),
         name: nm(x.l.name) || host(String(x.l.url || '')),
         cat: nm(x.c.name),
-        href: cid > 0 ? base + '#c/' + cid : base,
+        href: cid ? base + '#c/' + cid : base,
       };
     });
 }
@@ -173,6 +179,24 @@ function getJSON(url) {
 }
 
 /**
+ * 信封的 list 接口跟着 cursor 拉完 → 全部 data；任一页拿不到 → null。
+ * @param {string} url @returns {Promise<any[]|null>}
+ */
+function getAllData(url) {
+  /** @type {any[]} */
+  let out = [];
+  /** @param {string} cursor @returns {Promise<any[]|null>} */
+  const next = function (cursor) {
+    return getJSON(url + '?limit=200' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : '')).then(function (j) {
+      if (!j || !j.ok || !Array.isArray(j.data)) return null;
+      out = out.concat(j.data);
+      return j.page && j.page.next_cursor ? next(j.page.next_cursor) : out;
+    });
+  };
+  return next('');
+}
+
+/**
  * 挂主页（每块主页 DOM 只调一次）。不在主页（没有 #home-hero）返回 null。
  * @param {{direct?: boolean}} [o] direct：直接打开 / 刷新的那页（回到顶部）
  * @returns {{activate: () => void, deactivate: () => void}|null}
@@ -264,8 +288,8 @@ export function mountHome(o) {
   const cu = /** @type {HTMLElement|null} */ (document.querySelector('[data-home-curio]'));
   const noApi = typeof SGX_TEST_NO_WB !== 'undefined' && SGX_TEST_NO_WB && !(/** @type {any} */ (window).__sgxCurioApi);
   if (cu && !noApi && typeof fetch === 'function') {
-    getJSON('/curio/api/links').then(function (j) {
-      const list = curioLatest(j, cu.getAttribute('data-curio-href') || '/curio/', lang);
+    Promise.all([getAllData('/curio/api/categories'), getAllData('/curio/api/links')]).then(function (r) {
+      const list = curioLatest(r[0], r[1], cu.getAttribute('data-curio-href') || '/curio/', lang);
       if (!list || !list.length) return;
       Array.from(cu.querySelectorAll('[data-cu-slot]')).forEach(function (el, i) {
         const a = /** @type {HTMLAnchorElement} */ (el);

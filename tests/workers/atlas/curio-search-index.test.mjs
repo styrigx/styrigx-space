@@ -159,21 +159,28 @@ test('改收藏成功后 waitUntil 重建并 put site:curio；读接口、失败
   assert.equal(r.res.status, 200);
   assert.equal(env.KV_SEARCH_INDEX.puts, 0);
 
-  r = await call(env, '/curio/api/links', { method: 'POST', body: { op: 'cat.add', name: { zh: '新分类' } } });
+  r = await call(env, '/curio/api/categories', { method: 'POST', body: { name: { zh: '新分类' } } });
   assert.equal(r.res.status, 200);
   assert.equal(env.KV_SEARCH_INDEX.puts, 1);
-  r = await call(env, '/curio/api/links', { method: 'POST', body: { op: 'link.add', cat: 1, url: 'https://new.example/', name: { zh: '新收藏' } } });
+  r = await call(env, '/curio/api/links', { method: 'POST', body: { category_id: '1', url: 'https://new.example/', name: { zh: '新收藏' } } });
   assert.equal(r.res.status, 200);
   assert.equal(env.KV_SEARCH_INDEX.puts, 2);
   const ix = JSON.parse(env.KV_SEARCH_INDEX.m.get('site:curio'));
   assert.equal(ix.site, 'curio');
   assert.deepEqual(ix.items.map((it) => it.title), ['新收藏', '新收藏']);
 
-  r = await call(env, '/curio/api/links', { method: 'POST', body: { op: 'link.del', id: 999 } });
+  r = await call(env, '/curio/api/links/999', { method: 'DELETE' });
   assert.equal(r.res.status, 404);
-  r = await call(env, '/curio/api/links', { who: 'lock', method: 'POST', body: { op: 'cat.add', name: { zh: 'x' } } });
-  assert.equal(r.res.status, 403); /* 档不够：403 forbidden，不重建 */
+  r = await call(env, '/curio/api/categories', { who: 'lock', method: 'POST', body: { name: { zh: 'x' } } });
+  assert.equal(r.res.status, 403); /* 档不够：403 common.forbidden，不重建 */
   assert.equal(env.KV_SEARCH_INDEX.puts, 2);
+  /* 改、排序、删分类（路由表路径带参数）也重建 */
+  r = await call(env, '/curio/api/links/1', { method: 'PATCH', body: { name: { zh: '改过' } } });
+  assert.equal(r.res.status, 200);
+  r = await call(env, '/curio/api/links/reorder', { method: 'POST', body: { category_id: '1', ids: ['1'] } });
+  assert.equal(r.res.status, 200);
+  assert.equal(env.KV_SEARCH_INDEX.puts, 4);
+  assert.deepEqual(JSON.parse(env.KV_SEARCH_INDEX.m.get('site:curio')).items.map((it) => it.title), ['改过', '改过']);
 });
 
 test('改游戏（/games/api/games）成功后也重建；封面接口、删掉的旧接口不重建', async () => {
@@ -188,10 +195,12 @@ test('改游戏（/games/api/games）成功后也重建；封面接口、删掉�
   assert.equal(ix.items[0].subtitle, '游戏 · PC · 在玩');
   assert.equal(SI.isContentMutation('/api/cover', 'POST', 200), false);
   assert.equal(SI.isContentMutation('/api/cover', 'DELETE', 200), false);
-  assert.equal(SI.isContentMutation('/api/import', 'POST', 200), true);
+  assert.equal(SI.isContentMutation('/api/links/import', 'POST', 200), true);
+  assert.equal(SI.isContentMutation('/api/links/:id/icon', 'GET', 200), false);
+  assert.equal(SI.isContentMutation('/api/previews', 'POST', 200), false);
   assert.equal(SI.isContentMutation('/api/games', 'GET', 200), false);
   assert.equal(SI.isContentMutation('/api/games', 'POST', 409), false);
-  for (const gone of ['/api/items', '/api/movies', '/api/photo']) assert.equal(SI.isContentMutation(gone, 'POST', 200), false, gone);
+  for (const gone of ['/api/items', '/api/movies', '/api/photo', '/api/import']) assert.equal(SI.isContentMutation(gone, 'POST', 200), false, gone);
 });
 
 test('Cron scheduled：重建并 put', async () => {
@@ -216,7 +225,7 @@ test('出错不抛：KV 写失败、D1 出错、绑定缺失只打日志；写�
   assert.deepEqual(q.out, { ok: false, error: 'db-binding-missing' });
 
   const env = { D1_FINDS: makeD1(), KV_SEARCH_INDEX: makeKV({ fail: true }), R2_PHOTOS: makeR2() };
-  q = await quiet(() => call(env, '/curio/api/links', { method: 'POST', body: { op: 'cat.add', name: { zh: 'a' } } }));
+  q = await quiet(() => call(env, '/curio/api/categories', { method: 'POST', body: { name: { zh: 'a' } } }));
   assert.equal(q.out.res.status, 200);
   assert.equal(q.out.pending, 1);
   q = await quiet(() => worker.scheduled({}, { D1_FINDS: makeD1(), KV_SEARCH_INDEX: makeKV({ fail: true }) }, { waitUntil() {} }));

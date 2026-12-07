@@ -1,40 +1,34 @@
-// space/workers/core/src/api/links.js
-// GET  /api/links   公开（v5 S3）：有 curio-use（或 curio-manage）拿全部（含私密），否则只拿公开的（私密分类 / 私密收藏 / 空分类都不给）。
-//                   返回 {ok:true, canManage, showPrivate, cats:[{id, name:{zh,en}, private, links:[{id, url, name, desc, icon, private}]}]}
-// POST /api/links   curio-manage + 同源：body {op, ...}（操作见 _store.js 的 parseOp）。
-//                   成功 → {ok:true, canManage:true, showPrivate:true, cats:[...]}（直接带回最新的全部收藏，前端整页重画）
-//                   400 参数不对；401 unauthorized；403 origin / forbidden；404 不存在；409 not-empty / mismatch / limit / duplicate
-import { json, err, methodNotAllowed } from './_lib.js';
-import { visibility } from '../../common/visibility.js';
-import { readBody, guardWrite } from './_write.js';
-import { listAll, parseOp, applyOp } from './_store.js';
-
-const STATUS = { 'not-found': 404, 'not-empty': 409, mismatch: 409, limit: 409, duplicate: 409 };
-
-function db(env) {
-  return env && env.D1_FINDS ? env.D1_FINDS : null;
-}
+// space/workers/atlas/src/curio/api/links.js
+// GET  /api/links?limit=&cursor=   public：收藏列表（按分类 id、pos、id 升序）→ data [{id, category_id, url, name, desc, icon, private, created_at, updated_at}]，
+//      page {next_cursor}。看不到私密的（没有 curio-use）：私密收藏、私密分类里的收藏都不给。limit 默认 50、上限 200。
+// POST /api/links   curio-manage + 同源：body {category_id, url, name, desc?, icon?, private?} → data 新收藏；
+//      分类不存在 404 common.not_found（detail.field）；网址已收藏 409 curio.duplicate_url（detail.id）；超出 5000 条 409 curio.limit_reached。
+import { ok, fail, methodNotAllowed } from '../../common/http.js';
+import { canSeePrivate } from '../../common/visibility.js';
+import { encodeCursor } from '../../common/page.js';
+import { dbMissing, originDenied, readJson, pageParams, failOf } from './_rest.js';
+import { listLinks, parseLink, createLink, linkOut } from './_store.js';
 
 export async function onRequestGet(context) {
-  const { env } = context;
-  const vis = await visibility(context);
-  const d = db(env);
-  if (!d) return err('server', 503);
-  return json({ ok: true, ...vis, cats: await listAll(d, vis.showPrivate) });
+  const { env, request } = context;
+  const missing = dbMissing(env);
+  if (missing) return missing;
+  const p = pageParams(request, ['number', 'number', 'number']);
+  if (p.response) return p.response;
+  const r = await listLinks(env.D1_FINDS, await canSeePrivate(context), p.limit, p.after);
+  return ok(r.items, { page: { next_cursor: r.next ? encodeCursor(r.next) : null } });
 }
 
 export async function onRequestPost(context) {
-  const denied = await guardWrite(context);
+  const { env, request } = context;
+  const denied = originDenied(request) || dbMissing(env);
   if (denied) return denied;
-  const d = db(context.env);
-  if (!d) return err('server', 503);
-  const { body, response } = await readBody(context.request);
+  const { body, response } = await readJson(request);
   if (response) return response;
-  const o = parseOp(body);
-  if ('error' in o) return err(o.error, 400);
-  const e = await applyOp(d, o);
-  if (e) return err(e, STATUS[e] || 400);
-  return json({ ok: true, canManage: true, showPrivate: true, cats: await listAll(d, true) });
+  const v = parseLink(body, false);
+  if (v.error) return fail(v.error, v.detail);
+  const r = await createLink(env.D1_FINDS, v.value);
+  return failOf(r) || ok(linkOut(r.row));
 }
 
 export function onRequest() {

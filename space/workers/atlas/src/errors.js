@@ -3,7 +3,7 @@
  * atlas 是五个产品域（book、curio、daymark、games、music）的宿主，一张表登记全部；业务码挂在各自的产品域下（`book.*`…），
  * 请求层公共的挂 `common.*`。src/common/http.js 的 fail() 按它查状态码，调用方不传状态码。
  * common.* 与其他模块的登记表逐条一致（space/scripts/check/check-error-codes.mjs 核对），这一组不许单独改。
- * API 契约 A4 按产品分批：A4 book 起登记 common.* 与 book.*；curio / daymark / music / games 在各自那一批补进来。
+ * API 契约 A4 按产品分批：book、curio 已登记；daymark / music / games 在各自那一批补进来。
  * 新码先登记再用，GUI 文案表（space/web/data/common/frame/i18n/<语言>.yaml 的 errors 节）同 PR 补中英两份。
  * 叶子模块：不 import 任何东西。
  */
@@ -37,4 +37,14 @@ export const ERRORS = Object.freeze({
   'book.complete_failed': 400,      // R2 合并分片失败（分片清单对不上；上传已中止）
   'book.upload_not_found': 404,     // 上传会话不存在（不是本站开的、已完成 / 已取消）
   'book.upload_expired': 410,       // 上传会话超过 2 小时
+
+  /* curio（奇趣，A4 curio） */
+  'curio.category_not_empty': 409,  // 分类里还有收藏，不能删
+  'curio.order_mismatch': 409,      // reorder 的 ids 和现有的对不上（多了、少了、不在这个分类）
+  'curio.limit_reached': 409,       // 超出上限（分类 200、收藏 5000；导入超出时一条都不写）
+  'curio.duplicate_url': 409,       // 这个网址已经收藏过（detail.id）
+  'curio.not_bookmarks': 400,       // 导入的不是浏览器书签文件
+  'curio.import_empty': 400,        // 书签文件里一条网址都没有
+  'curio.backup_failed': 503,       // 导入原文存不进 R2（整个不导入）
+  'curio.preview_failed': 502,      // 抓不到网页信息（detail.reason：blocked、timeout、fetch、too_many_redirects、http_<状态>）
 });

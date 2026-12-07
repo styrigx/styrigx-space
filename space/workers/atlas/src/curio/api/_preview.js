@@ -1,5 +1,5 @@
 /**
- * @fileoverview 网址预览：抓网页，取标题、简介、图标网址。接口在 src/api/preview.js；图标缓存（src/api/icon.js）也用这里的地址检查。
+ * @fileoverview 网址预览：抓网页，取标题、简介、图标网址。接口在 previews.js；图标缓存（links/[id]/icon.js）也用这里的地址检查。
  *
  * 安全：
  * - 只抓 http/https 公网地址：拒绝 IP 直连的内网/本机段、localhost、*.local/*.internal、styrigx.com 自己（防绕回网关）。
@@ -138,7 +138,7 @@ async function readCapped(res, max) {
  * 抓网页取预览。
  * @param {string} href  已经 cleanUrl 过的网址
  * @param {typeof fetch} [fetchImpl]
- * @returns {Promise<{ok:true, url:string, title:string, desc:string, icon:string} | {ok:false, error:string}>}
+ * @returns {Promise<{ok:true, url:string, title:string, desc:string, icon:string} | {ok:false, reason:string}>}
  */
 export async function fetchPreview(href, fetchImpl = fetch) {
   let url = href;
@@ -146,7 +146,7 @@ export async function fetchPreview(href, fetchImpl = fetch) {
   const timer = setTimeout(() => ctl.abort(), PREVIEW_TIMEOUT_MS);
   try {
     for (let hop = 0; hop <= MAX_HOPS; hop++) {
-      if (!previewAllowed(url)) return { ok: false, error: 'blocked' };
+      if (!previewAllowed(url)) return { ok: false, reason: 'blocked' };
       const res = await fetchImpl(url, {
         redirect: 'manual',
         signal: ctl.signal,
@@ -157,7 +157,7 @@ export async function fetchPreview(href, fetchImpl = fetch) {
         try { await res.body?.cancel(); } catch (e) { /* 无所谓 */ }
         continue;
       }
-      if (!res.ok) return { ok: false, error: 'http-' + res.status };
+      if (!res.ok) return { ok: false, reason: 'http_' + res.status };
       const type = (res.headers.get('Content-Type') || '').toLowerCase();
       if (type && !type.includes('html')) {
         try { await res.body?.cancel(); } catch (e) { /* 无所谓 */ }
@@ -166,9 +166,9 @@ export async function fetchPreview(href, fetchImpl = fetch) {
       const html = await readCapped(res, PREVIEW_MAX_BYTES);
       return { ok: true, url, ...parseHtmlMeta(html, url) };
     }
-    return { ok: false, error: 'too-many-redirects' };
+    return { ok: false, reason: 'too_many_redirects' };
   } catch (e) {
-    return { ok: false, error: ctl.signal.aborted ? 'timeout' : 'fetch' };
+    return { ok: false, reason: ctl.signal.aborted ? 'timeout' : 'fetch' };
   } finally {
     clearTimeout(timer);
   }
