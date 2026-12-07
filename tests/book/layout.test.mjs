@@ -43,9 +43,13 @@ test('shelf.js：模板给齐 data-bo-* 钩子（分组 / 计数 / 布局 / 状�
   assert.equal((html.match(/data-bo-close/g) || []).length, 2, '详情 × 和确认框「取消」');
   const js = rd(JS + 'shelf.js');
   assert.match(js, /\.showModal\(\)/, '弹层用原生 <dialog>');
-  assert.match(js, /admin\/books\/backfill-covers/);
-  assert.match(js, /'admin\/book\?id='/);
-  assert.match(js, /'admin\/cover\?key='/);
+  /* API 契约 A4 book：权限不进路径；改 / 删一本 = PATCH / DELETE books/<id>，封面 = POST covers（键由服务端回）→ PATCH cover_key */
+  assert.match(js, /api\('covers\/backfill', \{ method: 'POST' \}\)/);
+  assert.match(js, /api\('books\/' \+ encodeURIComponent\(b\.id\), \{\s*method: 'PATCH'/);
+  assert.match(js, /api\('books\/' \+ encodeURIComponent\(b\.id\), \{ method: 'DELETE' \}\)/);
+  assert.match(js, /api\('covers', \{ method: 'POST'/);
+  assert.match(js, /updateBook\(b, \{ cover_key: e\.data\.key \}\)/);
+  assert.doesNotMatch(js, /admin\/|private\//, '没有旧的权限段路径');
   assert.doesNotMatch(js, /\b(?:alert|confirm|prompt)\(/, '没有原生弹窗（删除走 #bo-confirm）');
 });
 
@@ -63,8 +67,10 @@ test('阅读器：没有页脚（read.html 的 footer 块里有一个动作，�
   assert.match(meta, /isEvalSupported: false/, 'pdf.js 不用 eval（CSP 不放 unsafe-eval）');
   const reader = rd(JS + 'reader.js');
   assert.match(reader, /isEvalSupported: false/);
-  assert.match(reader, /api\('private\/progress', \{ method: 'PUT'/);
-  assert.match(reader, /JSON\.stringify\(\{ id: bookId, location: pending\.location, percent: pending\.percent \}\)/, 'PUT 体 {id, location, percent}');
+  assert.match(reader, /const progressPath = \(\) => 'books\/' \+ encodeURIComponent\(bookId\) \+ '\/progress'/);
+  assert.match(reader, /api\(progressPath\(\), \{ method: 'PUT'/);
+  assert.match(reader, /JSON\.stringify\(\{ location: pending\.location, percent: pending\.percent \}\)/, 'PUT 体 {location, percent}（书 id 在路径里）');
+  assert.doesNotMatch(reader, /admin\/|private\//, '没有旧的权限段路径');
   assert.match(reader, /keepalive: true/);
   assert.doesNotMatch(reader, /data-btheme|sepia|setTheme/, '没有阅读器自己的主题');
   assert.match(reader, /attributeFilter: \['class', 'data-palette'\]/, '调色板换了正文跟着换');

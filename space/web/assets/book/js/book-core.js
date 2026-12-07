@@ -2,10 +2,12 @@
  * @fileoverview 书库三页（书架 shelf.js、阅读器 reader.js、上传 admin.js）共用：接口地址、能力探测、取书目、封面、格式化。
  * 没有 DOM 副作用（除了 installCoverFallback 挂一个全局 error 监听），Node 单测直接 import（tests/book/book-core.test.mjs）。
  *
- * 接口（styrigx-atlas 的 /book/api/*，space/workers/atlas/src/book/routes.js）：
- * - 公开：books（访客只有公开书）、cover?key=、file?id=、status
- * - book-use：private/me、private/books（含进度 percent / progress_updated_at）、private/cover?key=、private/file?id=、private/progress
- * - book-manage：admin/*（上传、改信息、删、补封面）；页面用 GET admin/books 是否 200 判断能不能管理
+ * 接口（styrigx-atlas 的 /book/api/*，space/workers/atlas/src/book/routes.js；API 契约 A4 book，SGX-API-001）：
+ * - JSON 一律信封：成功 {ok:true, data[, page:{next_cursor}]}，失败 {ok:false, error:{code[, detail]}}；书文件、封面不套信封
+ * - 公开：me（{use, manage}）、books（分页；能看私密的拿到全部 + 进度）、books/<id>/file、books/<id>/cover、status
+ * - book-use：books/<id>/progress
+ * - book-manage：books/count、PATCH / DELETE books/<id>、POST covers、covers/backfill、uploads*
+ * 权限不在路径里：同一个地址，服务端按身份给不同的内容。
  */
 import { esc } from '../../common/js/core/util.js';
 
@@ -17,6 +19,9 @@ export const API = '/book/api';
 /** 已读判定：percent ≥ 99（EPUB 末页 fraction 很少正好 100；PDF 末页是 100） */
 export const READ_DONE = 99;
 
+/** 书目一页取多少（接口上限 200） */
+export const PAGE_LIMIT = 200;
+
 /**
  * fetch 包一层：同源带 cookie。
  * @param {string} path 以 /book/api 开头的地址，或 API 下的相对路径（'books' → /book/api/books）
@@ -27,66 +32,84 @@ export function api(path, opts) {
   return fetch(url, Object.assign({ credentials: 'same-origin' }, opts || {}));
 }
 
-/** GET 一个接口，200 → JSON，别的 → null（不抛） @param {string} path */
-async function getJson(path) {
+/**
+ * 读一个信封：成功 → { data, page }；失败 → { code }（error.code；不是信封时 'HTTP <状态>'）。不抛。
+ * @param {Response} r
+ * @returns {Promise<{ok: true, data: any, page: any} | {ok: false, code: string, detail: any}>}
+ */
+export async function envelope(r) {
+  let j = null;
+  try { j = await r.clone().json(); } catch (e) { j = null; }
+  if (r.ok && j && j.ok === true) return { ok: true, data: j.data, page: j.page || null };
+  const code = j && j.ok === false && j.error && typeof j.error.code === 'string' ? j.error.code : 'HTTP ' + r.status;
+  return { ok: false, code, detail: (j && j.error && j.error.detail) || null };
+}
+
+/** GET 一个接口，成功 → data，别的 → null（不抛） @param {string} path */
+async function getData(path) {
   try {
-    const r = await api(path);
-    return r.ok ? await r.json() : null;
+    const e = await envelope(await api(path));
+    return e.ok ? e.data : null;
   } catch (e) {
     return null;
   }
 }
 
 /**
- * 这位访客在书库能做什么：use = 能看私密书、记进度（private/me 200）；manage = 能上传和管理（admin/books 200）。
- * 两个请求并行；没有身份的访客两个都是 401。manage 不一定带 use（组各管各的），两样分开看。
+ * 这位访客在书库能做什么（GET me，公开，服务端按 book-use / book-manage 两档回）：use = 能看私密书、记进度；manage = 能上传和管理。
+ * 取不到按两样都没有算。manage 不一定带 use（组各管各的），两样分开看。
  * @returns {Promise<{use: boolean, manage: boolean}>}
  */
 export async function probe() {
-  const [me, adm] = await Promise.all([
-    api('private/me').then((r) => r.ok, () => false),
-    api('admin/books').then((r) => r.ok, () => false),
-  ]);
-  return { use: !!me, manage: !!adm };
+  const d = await getData('me');
+  return { use: !!(d && d.use === true), manage: !!(d && d.manage === true) };
 }
 
 /**
- * 书目：能读私密的拿 private/books（全部书 + 进度）；只有 book-manage 的拿 admin/books（全部书，没有进度）；否则拿公开的 books。
- * loadBooks 失败抛错（页面显示「出了点问题」）。
- * @param {boolean} use @param {boolean} [manage]
- * @returns {string}
+ * 全部书目：GET books 按 next_cursor 一页页取完（服务端按身份过滤：访客只有公开书；能看私密的拿到全部 + 进度）。
+ * 失败抛错（页面显示「出了点问题」）。
+ * @returns {Promise<any[]>}
  */
-export function booksPath(use, manage) {
-  return use ? 'private/books' : manage ? 'admin/books' : 'books';
+export async function loadBooks() {
+  const out = [];
+  let cursor = null;
+  for (let n = 0; n < 1000; n++) {
+    const r = await api('books?limit=' + PAGE_LIMIT + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''));
+    const e = await envelope(r);
+    if (!e.ok) throw new Error(e.code);
+    if (Array.isArray(e.data)) out.push(...e.data);
+    cursor = e.page && e.page.next_cursor ? e.page.next_cursor : null;
+    if (!cursor) break;
+  }
+  return out;
 }
 
-/** @param {boolean} use @param {boolean} [manage] @returns {Promise<any[]>} */
-export async function loadBooks(use, manage) {
-  const r = await api(booksPath(use, manage));
-  if (!r.ok) throw new Error('HTTP ' + r.status);
-  const j = await r.json();
-  return (j && Array.isArray(j.books)) ? j.books : [];
-}
-
-/** 存储状态（R2 有没有接上）；取不到按开着算（真没开时上传 init 会回 503） */
+/** 存储状态（R2 有没有接上）；取不到按开着算（真没开时上传会回 503 book.storage_unavailable） */
 export async function storageEnabled() {
-  const j = await getJson('status');
-  return !j || j.storage_enabled !== false;
+  const d = await getData('status');
+  return !d || d.storage_enabled !== false;
+}
+
+/** 时间（ISO 字符串或毫秒数）→ 毫秒；没有 / 读不出 0 @param {any} v */
+export function msOf(v) {
+  if (v == null || v === '') return 0;
+  const n = typeof v === 'number' ? v : Date.parse(String(v));
+  return Number.isFinite(n) ? n : 0;
 }
 
 /**
- * 封面地址：有 book-use 走 private/cover（不看可见性），访客走 cover（只给公开书）。没封面 ''。
- * @param {any} b @param {boolean} use
+ * 封面地址：books/<id>/cover（私密书服务端只给能看私密的）。没封面 ''。
+ * @param {any} b
  */
-export function coverUrl(b, use) {
-  if (!b || !b.cover_key) return '';
-  /* 换封面后键不变（book/covers/<id>.webp），带上 updated_at 让浏览器取新图 */
-  return API + (use ? '/private/cover?key=' : '/cover?key=') + encodeURIComponent(b.cover_key) + (b.updated_at ? '&v=' + encodeURIComponent(String(b.updated_at)) : '');
+export function coverUrl(b) {
+  if (!b || !b.cover_key || b.id == null) return '';
+  /* 带上 updated_at 让浏览器在换封面后取新图 */
+  return API + '/books/' + encodeURIComponent(String(b.id)) + '/cover' + (b.updated_at ? '?v=' + encodeURIComponent(String(b.updated_at)) : '');
 }
 
-/** 书文件地址（阅读器用；同 coverUrl 的分档） @param {string} id @param {boolean} use */
-export function fileUrl(id, use) {
-  return API + (use ? '/private/file?id=' : '/file?id=') + encodeURIComponent(id);
+/** 书文件地址（阅读器用） @param {string} id */
+export function fileUrl(id) {
+  return API + '/books/' + encodeURIComponent(String(id)) + '/file';
 }
 
 /** 进度百分比 0–100；没读过 null @param {any} b */
@@ -113,7 +136,7 @@ export function fmtSize(b) {
   return (b / 1073741824).toFixed(2) + ' GB';
 }
 
-/** 毫秒时间戳 → 本地日期（按页面语言）；没有 '' @param {any} v @param {string} lang */
+/** 时间（ISO 字符串或毫秒数）→ 本地日期（按页面语言）；没有 '' @param {any} v @param {string} lang */
 export function fmtDate(v, lang) {
   if (!v) return '';
   const d = new Date(typeof v === 'number' ? v : String(v));
@@ -197,9 +220,9 @@ export function coverImgHTML(url, title, author, size) {
     + ' data-bo-cover-t="' + esc(title) + '" data-bo-cover-a="' + esc(author || '') + '" data-bo-cover-s="' + esc(size || 'md') + '">';
 }
 
-/** 一本书的封面块（.bo-cover 2:3，里面是真封面或排版封面） @param {any} b @param {boolean} use @param {'md'|'sm'} [size] @param {string} [extra] 角标等 */
-export function coverBoxHTML(b, use, size, extra) {
-  const url = coverUrl(b, use);
+/** 一本书的封面块（.bo-cover 2:3，里面是真封面或排版封面） @param {any} b @param {'md'|'sm'} [size] @param {string} [extra] 角标等 */
+export function coverBoxHTML(b, size, extra) {
+  const url = coverUrl(b);
   return '<span class="bo-cover">' + (url ? coverImgHTML(url, b.title, b.author, size) : genCoverHTML(b.title, b.author, size)) + (extra || '') + '</span>';
 }
 

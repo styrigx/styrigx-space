@@ -9,7 +9,7 @@
  * - words    grep 词（按空白切、转小写），每个词都要出现在书名或作者里
  * - sort     added（添加时间，新的在前）| title | author | recent（最近阅读，没读过的排后面、按添加时间）
  */
-import { readState } from './book-core.js';
+import { readState, msOf } from './book-core.js';
 
 /** 访客的「最近添加」条至少要有几本公开书才出 */
 export const ADDED_STRIP_MIN = 8;
@@ -58,14 +58,14 @@ export function visibleBooks(books, st, lang) {
       return st.words.every((w) => hay.includes(w));
     });
   }
-  const added = (a, b) => Number(b.created_at || 0) - Number(a.created_at || 0);
+  const added = (a, b) => msOf(b.created_at) - msOf(a.created_at);
   const by = (k) => (a, b) => String(a[k] || '').localeCompare(String(b[k] || ''), lang || 'en') || added(a, b);
   if (st.sort === 'title') list.sort(by('title'));
   else if (st.sort === 'author') list.sort(by('author'));
   else if (st.sort === 'recent') {
     list.sort((a, b) => {
-      const ta = a.progress_updated_at == null ? -1 : Number(a.progress_updated_at);
-      const tb = b.progress_updated_at == null ? -1 : Number(b.progress_updated_at);
+      const ta = a.progress_updated_at == null ? -1 : msOf(a.progress_updated_at);
+      const tb = b.progress_updated_at == null ? -1 : msOf(b.progress_updated_at);
       return tb - ta || added(a, b);
     });
   } else list.sort(added);
@@ -82,11 +82,11 @@ export function stripOf(books, use, active) {
   if (active) return null;
   if (use) {
     const list = books.filter((b) => b.progress_updated_at != null && b.percent != null)
-      .sort((a, b) => Number(b.progress_updated_at || 0) - Number(a.progress_updated_at || 0)).slice(0, STRIP_MAX);
+      .sort((a, b) => msOf(b.progress_updated_at) - msOf(a.progress_updated_at)).slice(0, STRIP_MAX);
     return list.length ? { kind: 'recent', books: list } : null;
   }
   if (books.length < ADDED_STRIP_MIN) return null;
-  return { kind: 'added', books: books.slice().sort((a, b) => Number(b.created_at || 0) - Number(a.created_at || 0)).slice(0, STRIP_MAX) };
+  return { kind: 'added', books: books.slice().sort((a, b) => msOf(b.created_at) - msOf(a.created_at)).slice(0, STRIP_MAX) };
 }
 
 /** 随机挑一本（空列表 null） @param {any[]} list @param {() => number} [rnd] */

@@ -95,10 +95,13 @@ function notFound() {
 /**
  * 附件「看不到就 404」：这一条是私密的、而这个请求看不到私密 → 404 响应；否则 null（接着往下走）。
  * 只在私密时才问 v6（公开条目不多问一次）。
- * @param {any} context @param {boolean} isPrivate
+ * respond：产品自己的 404（已套信封的产品传它，API 契约 A4 起，如书库的 common.not_found），要和「不存在」那条回答一模一样；
+ * 不传用本文件的旧形状（尚未套信封的产品）。
+ * @param {any} context @param {boolean} isPrivate @param {() => Response} [respond]
  * @returns {Promise<Response|null>}
  */
-export async function privateNotFound(context, isPrivate) {
+export async function privateNotFound(context, isPrivate, respond) {
   if (!isPrivate) return null;
-  return (await canSeePrivate(context)) ? null : notFound();
+  if (await canSeePrivate(context)) return null;
+  return typeof respond === 'function' ? respond() : notFound();
 }

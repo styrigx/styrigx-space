@@ -82,18 +82,24 @@ test('isFrozen：只认非空字符串；没设、空串、空白、非字符串
   assert.equal(F.isFrozen({ ATLAS_WRITE_FREEZE: 'on' }), true);
 });
 
-test('冻结：五个产品前缀的非 GET/HEAD 一律 503 frozen + Retry-After，不进产品、不碰任何绑定', async () => {
+test('冻结：五个产品前缀的非 GET/HEAD 一律 503 + Retry-After（书库 common.unavailable 信封，其余旧形状 frozen），不进产品、不碰任何绑定', async () => {
   const env = untouchable('1');
   const paths = ['/curio/api/links', '/curio/api/import', '/daymark/api/quotes', '/daymark/api/today', '/music/api/music-play',
-    '/music/api/music-upload', '/games/api/games', '/book/api/admin/upload/init', '/book/api/private/progress'];
+    '/music/api/music-upload', '/games/api/games', '/book/api/uploads', '/book/api/books/x/progress'];
   for (const p of paths) {
     for (const method of ['POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']) {
       const r = await worker.fetch(req(p, { method, headers: { Origin: ORIGIN } }), env, CTX);
       assert.equal(r.status, 503, method + ' ' + p);
       assert.equal(r.headers.get('Retry-After'), String(F.FREEZE_RETRY_AFTER));
-      assert.equal(r.headers.get('Cache-Control'), 'no-store');
       assert.equal(r.headers.get('X-Atlas-Runtime'), 'worker');
-      assert.deepEqual(await r.json(), { ok: false, error: 'frozen', retryAfter: F.FREEZE_RETRY_AFTER });
+      if (p.startsWith('/book/')) {
+        /* API 契约 A4 book：书库已套信封 → common.unavailable，detail.reason 'write_freeze' */
+        assert.equal(r.headers.get('Cache-Control'), 'private, no-store');
+        assert.deepEqual(await r.json(), { ok: false, error: { code: 'common.unavailable', detail: { reason: 'write_freeze', retry_after_ms: F.FREEZE_RETRY_AFTER * 1000 } } });
+      } else {
+        assert.equal(r.headers.get('Cache-Control'), 'no-store');
+        assert.deepEqual(await r.json(), { ok: false, error: 'frozen', retryAfter: F.FREEZE_RETRY_AFTER });
+      }
     }
   }
   /* 不是 Atlas 的路径照旧 404，不因冻结变 503 */

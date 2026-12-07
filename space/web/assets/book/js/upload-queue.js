@@ -1,12 +1,12 @@
 /**
  * @fileoverview 上传队列（上传页 /book/admin/）：选文件 / 拖放 → 本地校验和解析（book-meta.js）→ 每本一张卡填信息 → 分片上传（upload-core.js）。
  * 一张卡的状态：parsing → ready → uploading → done / exists / cancelled / error；
- * error 里只要还留着续传状态（断网把重试用完），按钮是「续传」，从断开的那片接着传；否则是「重试」，从 init 重新开始。
- * 上传完的卡可以改书名、换封面（PUT /book/api/admin/book、POST admin/cover），2.5 秒后从队列里收起。
+ * error 里只要还留着续传状态（断网把重试用完），按钮是「续传」，从断开的那片接着传；否则是「重试」，从开上传重新开始。
+ * 上传完的卡可以改书名、换封面（PATCH /book/api/books/<id>、POST /book/api/covers），2.5 秒后从队列里收起。
  *
  * e2e 用的调节口：页面脚本运行前设 window.__sgxBookUpload = { chunk, retryBase }（小分片、不等退避），生产不设。
  */
-import { esc, api, fmtSize, genCoverHTML, coverImgHTML } from './book-core.js';
+import { esc, api, envelope, fmtSize, genCoverHTML, coverImgHTML } from './book-core.js';
 import { MAX_BYTES, checkMagic, sha256hex, parseEpub, parsePdf, toWebp600 } from './book-meta.js';
 import { uploadBook, cancelUpload, canResume, partCount, CHUNK, RETRY_BASE, UploadError } from './upload-core.js';
 
@@ -261,8 +261,8 @@ export function mountUploadQueue(root, tx) {
     const title = inp ? inp.value.trim() : item.title;
     if (!title || !item.book) { item.editing = false; render(); return; }
     try {
-      const r = await api('admin/book?id=' + encodeURIComponent(item.book.id), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title }) });
-      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const got = await envelope(await api('books/' + encodeURIComponent(item.book.id), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title }) }));
+      if (!got.ok) throw new Error(got.code);
       item.title = title;
       item.editing = false;
       item.metaErr = '';
@@ -279,12 +279,10 @@ export function mountUploadQueue(root, tx) {
     render();
     try {
       const webp = await toWebp600(file);
-      const key = 'book/covers/' + item.book.id + '.webp';
-      const r = await api('admin/cover?key=' + encodeURIComponent(key), { method: 'POST', headers: { 'Content-Type': 'image/webp' }, body: webp });
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      const saved = (await r.json()).key || key;
-      const r2 = await api('admin/book?id=' + encodeURIComponent(item.book.id), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ coverKey: saved }) });
-      if (!r2.ok) throw new Error('HTTP ' + r2.status);
+      const up = await envelope(await api('covers', { method: 'POST', headers: { 'Content-Type': 'image/webp' }, body: webp }));
+      if (!up.ok || !up.data || !up.data.key) throw new Error(up.ok ? 'no-key' : up.code);
+      const got = await envelope(await api('books/' + encodeURIComponent(item.book.id), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cover_key: up.data.key }) }));
+      if (!got.ok) throw new Error(got.code);
       if (item.coverURL) { try { URL.revokeObjectURL(item.coverURL); } catch (e) { /* 忽略 */ } }
       item.coverBlob = webp;
       item.coverURL = URL.createObjectURL(webp);

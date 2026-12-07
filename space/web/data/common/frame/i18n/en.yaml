@@ -673,3 +673,13 @@ errors:
     region: "The external model doesn’t support this region"
     timeout: "The model didn’t respond, please try again"
     empty: "Couldn’t get an answer, please try again"
+  book:
+    exists: "This book is already in the library"
+    range_not_satisfiable: "The requested range is beyond the end of the file"
+    storage_unavailable: "Library storage isn’t open yet"
+    storage_error: "Storage error, this upload was cancelled"
+    bad_file_magic: "The file content doesn’t match its format"
+    empty_part: "That part was empty, please send it again"
+    complete_failed: "Couldn’t join the parts, this upload was cancelled"
+    upload_not_found: "This upload session doesn’t exist, please upload again"
+    upload_expired: "This upload session has expired, please upload again"

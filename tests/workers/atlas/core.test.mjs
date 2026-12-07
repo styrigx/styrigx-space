@@ -123,7 +123,7 @@ test('分流：前缀定产品；奇趣、日刻读在同一个库上照常工�
   assert.equal(b.status, 200, '书库：/book/api/books 交给 book/app.js，和别的产品同一个库');
   assert.equal(b.headers.get('X-Book-Runtime'), 'worker');
   assert.equal(b.headers.get('X-Atlas-Runtime'), 'worker');
-  assert.deepEqual(await b.json(), { books: [] }, '上线时书架为空');
+  assert.deepEqual(await b.json(), { ok: true, data: [], page: { next_cursor: null } }, '上线时书架为空（API 契约 A4 book：信封 + 分页）');
 });
 
 test('分流：不是两个产品的路径 404，带 Atlas 运行标记和安全头，不问网关', async () => {
@@ -142,7 +142,7 @@ test('分流：不是两个产品的路径 404，带 Atlas 运行标记和安全
 
 test('分流：守卫照旧——写接口访客 401（奇趣、日刻都一样）', async () => {
   const { env } = atlasEnv();
-  for (const p of ['/curio/api/links', '/daymark/api/quotes', '/book/api/admin/upload/init']) {
+  for (const p of ['/curio/api/links', '/daymark/api/quotes', '/book/api/uploads']) {
     const r = await worker.fetch(req(p, { method: 'POST', headers: { Origin: 'https://styrigx.com', 'Content-Type': 'application/json' }, body: '{}' }), env, CTX);
     assert.equal(r.status, 401, p);
   }

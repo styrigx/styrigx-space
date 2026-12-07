@@ -8,6 +8,8 @@
 
 内容层的接口：奇趣（收藏）、音乐、游戏、日刻（句子）、书库五个产品的 `/<产品>/api/*`。门问站点核心（服务绑定 `JANUS` → `JanusVerifier`），权限按各产品 `routes.js` 的访问表（product 推组名 `<产品>-use` / `<产品>-manage`）；公开读的私密过滤只经 `src/common/visibility.js`。所有响应带 `X-Atlas-Runtime: worker`。
 
+接口契约（SGX-API-001）按产品分批落地，进度见它的第 11 节：书库已是信封、`book.*` 错误码、游标分页、ISO 时间；奇趣、日刻、音乐、游戏照代码现状运行。
+
 | 目录 | 产品 |
 |---|---|
 | `src/curio/` | 奇趣：`app.js`（也分发音乐、游戏）、`routes.js`、`api/`、`search-index.js`、`photo-sweep.js`、`reader.js` |
@@ -15,7 +17,8 @@
 | `src/games/` | 游戏：`routes.js`、`api/`（复用 `src/curio/api/_items.js`、`_items-post.js`、`_photo.js`） |
 | `src/daymark/` | 日刻：`index.js`、`routes.js`、`api/`、`search-index.js` |
 | `src/book/` | 书库：`app.js`、`routes.js`、`api/` |
-| `src/common/` | `visibility.js`、`freeze.js` |
+| `src/common/` | `visibility.js`、`freeze.js`；API 契约的公用件 `http.js`（信封 `ok` / `fail`）、`page.js`（`limit` / `cursor`）、`time.js`（ISO 输出）、`route-path.js`（`:名` 路径参数匹配） |
+| `src/errors.js` | 错误码登记表（`common.*` 与各产品域的码；SGX-API-001 §4.8） |
 
 每小时任务（`HourlyJob.run`）：先奇趣后日刻重建 KV 搜索索引（内容没变不写）；UTC 19 点那一轮另扫无人引用的游戏照片（`src/curio/photo-sweep.js`）并跑音乐空记录清理。
 
@@ -34,7 +37,7 @@
 `src/common/freeze.js`，命名设计稿 0c 把 D1 与 R2 从 `styrigx-atlas` 搬到 `styrigx-atlas` 时用：窗口里旧库和旧桶不能再有写入。
 
 - **开关** `ATLAS_WRITE_FREEZE`（Worker secret，`wrangler secret put`，`wrangler.toml` 不写）：值不为空 = 冻结；没设或为空 = 不冻结，行为与没有这个开关时一样。
-- **冻结时**：Atlas 接口除 GET / HEAD 外一律 `503 {ok:false, error:'frozen'}`，带 `Retry-After: 900`，不进产品；每小时任务（`HourlyJob.run`、`scheduled`）整轮跳过、照报成功；两个会顺手写的读接口改成只读：今日一句（`GET /daymark/api/today`、`DaymarkReader`）不回写 `daily_pick`，图标（`GET /curio/api/icon`）照抓照回、不写 R2 缓存也不记 miss。
+- **冻结时**：Atlas 接口除 GET / HEAD 外一律 503，带 `Retry-After: 900`，不进产品（书库回信封 `common.unavailable`，`detail.reason` 为 `write_freeze`；其余产品 `{ok:false, error:'frozen'}`）；每小时任务（`HourlyJob.run`、`scheduled`）整轮跳过、照报成功；两个会顺手写的读接口改成只读：今日一句（`GET /daymark/api/today`、`DaymarkReader`）不回写 `daily_pick`，图标（`GET /curio/api/icon`）照抓照回、不写 R2 缓存也不记 miss。
 - 窗口结束删掉 secret 即恢复。单测 `tests/workers/atlas/write-freeze.test.mjs`。
 
 ## 入口
@@ -57,6 +60,27 @@
 | `styrigx.com/book/api/*` | 书库接口 |
 
 `space/scripts/check/check-worker-routes.mjs` 核对这 5 条；页面本身归站点核心的 `styrigx.com/*`。
+
+书库接口（`src/book/routes.js`）。档位取自账号 Worker 访问表 `ROUTE_ACCESS` 里 `/book/api/*` 的行，资源词登记在 `docs/architecture/api-vocabulary.md`。
+
+| 方法 | 路径 | 资源 | 档位 |
+|---|---|---|---|
+| GET | `/book/api/status` | `status` | `public` |
+| GET | `/book/api/me` | `me` | `public` |
+| GET | `/book/api/books` | `books` | `public` |
+| GET | `/book/api/books/count` | `books` | `book-manage` |
+| PATCH | `/book/api/books/:id` | `books` | `book-manage` |
+| DELETE | `/book/api/books/:id` | `books` | `book-manage` |
+| GET | `/book/api/books/:id/file` | `books` | `public` |
+| GET | `/book/api/books/:id/cover` | `books` | `public` |
+| GET | `/book/api/books/:id/progress` | `books` | `book-use` |
+| PUT | `/book/api/books/:id/progress` | `books` | `book-use` |
+| POST | `/book/api/covers` | `covers` | `book-manage` |
+| POST | `/book/api/covers/backfill` | `covers` | `book-manage` |
+| POST | `/book/api/uploads` | `uploads` | `book-manage` |
+| PUT | `/book/api/uploads/:id/parts/:n` | `uploads` | `book-manage` |
+| POST | `/book/api/uploads/:id/complete` | `uploads` | `book-manage` |
+| POST | `/book/api/uploads/:id/abort` | `uploads` | `book-manage` |
 
 ## 绑定
 

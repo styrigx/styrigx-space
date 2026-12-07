@@ -73,8 +73,8 @@ export const CORE_WORKERS = [
       '/music/api/music', '/music/api/music-upload?album=1&kind=track', '/music/api/music-play', '/music/api/music-stream?t=x&id=1', '/music/api/music-cover?album=1',
       /* 游戏接口（奇趣重组设计稿 v1.0 第三节 PR 1） */
       '/games/api/games', '/games/api/cover?id=1',
-      /* 书库接口（设计稿 space-tasks「2026-11-28 书库并入 space 设计稿-v1.0」） */
-      '/book/api/status', '/book/api/books', '/book/api/file?id=x', '/book/api/shelf/cover?id=x', '/book/api/admin/upload/part?uploadId=x&key=y&partNumber=1'] },
+      /* 书库接口（设计稿 space-tasks「2026-11-28 书库并入 space 设计稿-v1.0」；路径按 API 契约 A4 book） */
+      '/book/api/status', '/book/api/me', '/book/api/books?limit=50', '/book/api/books/x/file', '/book/api/books/x/cover', '/book/api/uploads/x/parts/1'] },
 ];
 
 /** space/web/public 里的 a/b/index.html → /a/b/；其他 .html 原样 */

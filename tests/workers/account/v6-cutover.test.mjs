@@ -143,7 +143,7 @@ test('AccountVerifier.admit 带 action：按 action 的档、回答带回 action
 test('路由表：action private 挂在奇趣 / 日刻 / 音乐公开 GET 上（= <产品>-use，另有 manage = <产品>-manage，组权限 v1.1 §七、§八）和 POST /api/answers 上（2c：= webmaster）', () => {
   const withPrivate = RA.ROUTE_ACCESS.filter((r) => r.actions && Object.prototype.hasOwnProperty.call(r.actions, 'private'));
   assert.deepEqual(withPrivate.map((r) => r.method + ' ' + r.path).sort(), [
-    'GET /book/api/books', 'GET /book/api/cover', 'GET /book/api/file', 'GET /book/api/shelf', 'GET /book/api/shelf/cover',
+    'GET /book/api/books', 'GET /book/api/books/:id/cover', 'GET /book/api/books/:id/file', 'GET /book/api/me',
     'GET /curio/api/icon', 'GET /curio/api/links',
     'GET /daymark/api/collections', 'GET /daymark/api/quotes', 'GET /games/api/cover', 'GET /games/api/games', 'GET /music/api/music', 'POST /api/answers',
   ]);

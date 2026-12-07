@@ -1,16 +1,17 @@
 /**
- * @fileoverview 分片上传（接口 /book/api/admin/upload/init → part → complete，取消 abort；book-manage + 同源）。
+ * @fileoverview 分片上传（接口 POST /book/api/uploads → PUT uploads/<id>/parts/<n> → POST uploads/<id>/complete，取消 POST uploads/<id>/abort；
+ * book-manage + 同源；API 契约 A4 book：信封 + 错误码）。
  * 只有流程，没有 DOM：上传页 upload-queue.js 调它；单测（tests/book/upload-core.test.mjs）拿真的接口代码（atlas 书库 + 内存 D1 / R2）
  * 当 fetch 跑全流程，断网、续传、会话失效都在那里测。
  *
- * 一本书一次上传（item 上记着续传要的状态：uploadId、key、已传完的 parts）：
- * 1. 没有可续传的状态就 init（带 SHA-256；409 = 书库里已有，结果 exists）。
+ * 一本书一次上传（item 上记着续传要的状态：uploadId（= 接口回的 id）、key、已传完的 parts）：
+ * 1. 没有可续传的状态就开上传（带 SHA-256；409 book.exists = 书库里已有，结果 exists）。
  * 2. 按 chunk 切片，从 parts.length 那片接着传。每片单独重试：
- *    - 网络错误最多 5 次、能重试的服务端错误（part-body-empty、未知 5xx）最多 3 次，退避 retryBase × 2^(第几次 − 1)；
- *    - 不能重试的（文件头不对、存储出错、4xx）直接失败；会话没了（403 upload-session-invalid / expired，或 404 / 410）→ 清掉状态、从 init 自动重来一次。
- * 3. 有封面先传封面（book/covers/<id>.webp，id 取自 init 给的键），再 complete（书名等元数据 + 分片清单）。
+ *    - 网络错误最多 5 次、能重试的服务端错误（book.empty_part、未知 5xx）最多 3 次，退避 retryBase × 2^(第几次 − 1)；
+ *    - 不能重试的（文件头不对、存储出错、4xx）直接失败；会话没了（404 book.upload_not_found、410 book.upload_expired）→ 清掉状态、从头自动重来一次。
+ * 3. 有封面先传封面（POST covers，键由服务端生成），再 complete（书名等元数据 + 分片清单 + cover_key）。
  * 失败时：只要那一片的每次失败都是网络错误（networkOnly），就保留 uploadId / key / parts，用户点「续传」从断开的那片接着传
- * （上传会话 2 小时内有效，过期了接口回 upload-session-expired，走上面的自动重来）；别的失败清掉状态，下次从 init 重新开始。
+ * （上传会话 2 小时内有效，过期了接口回 book.upload_expired，走上面的自动重来）；别的失败清掉状态，下次从头开始。
  */
 
 /** 每片 10 MB（R2 分片除最后一片外至少 5 MB） */
@@ -33,55 +34,71 @@ export class UploadError extends Error {
   }
 }
 
+/** 会话没了（从头重来）的码 */
+const SESSION_GONE = ['book.upload_not_found', 'book.upload_expired'];
+/** 接口已经中止了这次上传的分片错误：重试只会再错一次 */
+const PART_FINAL = ['book.storage_error', 'book.storage_unavailable', 'common.internal'];
+
 /** 接口回的错误 → 文案键 @param {number} status @param {string} code */
 function keyOf(status, code) {
-  if (status === 401 || code === 'forbidden' || code === 'unauthorized' || code === 'origin') return 'errNoManage';
-  if (code === 'upload-session-invalid' || code === 'upload-session-expired' || status === 404 || status === 410) return 'errSession';
-  if (code === 'invalid-file-magic') return 'errBadMagic';
-  if (code === 'part-body-empty') return 'errEmptyPart';
-  if (code === 'storage' || code === 'part-r2-error') return 'errStorage';
-  if (code === 'part-failed') return 'errPart';
+  if (status === 401 || code === 'common.forbidden' || code === 'common.unauthorized' || code === 'common.origin_denied') return 'errNoManage';
+  if (SESSION_GONE.includes(code) || status === 404 || status === 410) return 'errSession';
+  if (code === 'book.bad_file_magic') return 'errBadMagic';
+  if (code === 'book.empty_part') return 'errEmptyPart';
+  if (code === 'book.storage_unavailable' || code === 'book.storage_error') return 'errStorage';
   return '';
 }
 
 /**
- * 读一个失败响应的错误码。
+ * 读一个失败响应的错误码（信封 error.code）。
  * @param {Response} res @returns {Promise<string>}
  */
 async function codeOf(res) {
   try {
     const j = await res.clone().json();
-    if (j && typeof j.error === 'string') return j.error;
+    if (j && j.error && typeof j.error.code === 'string') return j.error.code;
   } catch (e) { /* 不是 JSON */ }
   return '';
 }
 
+/** 成功响应的 data（信封） @param {Response} res */
+async function dataOf(res) {
+  const j = await res.json();
+  return j && j.ok === true ? j.data : null;
+}
+
 /**
- * 分片失败怎么办：retryable（同一片再试）、sessionGone（会话没了，从 init 重来）。
+ * 分片失败怎么办：retryable（同一片再试）、sessionGone（会话没了，从头重来）。
  * @param {Response} res
  */
 export async function describePartError(res) {
   const code = await codeOf(res);
-  const sessionGone = code === 'upload-session-invalid' || code === 'upload-session-expired' || res.status === 404 || res.status === 410;
-  /* part-body-empty：会话还在，可以重传这一片；别的 4xx、接口已经中止了上传的（文件头、存储、part-failed）重试只会再错一次 */
-  const retryable = !sessionGone && (code === 'part-body-empty' || (res.status >= 500 && !['part-r2-error', 'part-failed', 'storage'].includes(code)));
-  return { code: code || 'HTTP ' + res.status, key: keyOf(res.status, code), retryable, sessionGone };
+  const sessionGone = SESSION_GONE.includes(code) || res.status === 404 || res.status === 410;
+  /* book.empty_part：会话还在，可以重传这一片；别的 4xx、接口已经中止了上传的（文件头、存储、意外）重试只会再错一次 */
+  const retryable = !sessionGone && (code === 'book.empty_part' || (res.status >= 500 && !PART_FINAL.includes(code)));
+  const key = keyOf(res.status, code) || (code === 'common.internal' ? 'errPart' : '');
+  return { code: code || 'HTTP ' + res.status, key, retryable, sessionGone };
 }
 
-/** 失败响应 → UploadError（init / cover / complete 用） @param {Response} res */
+/** 失败响应 → UploadError（开上传 / 封面 / complete 用） @param {Response} res */
 async function fail(res) {
   const code = await codeOf(res);
   return new UploadError(keyOf(res.status, code), code || 'HTTP ' + res.status);
 }
 
+/** 409 book.exists 的 detail（{id[, title]}） @param {Response} res */
+async function existing(res) {
+  try {
+    const j = await res.json();
+    return (j && j.error && j.error.detail) || null;
+  } catch (e) {
+    return null;
+  }
+}
+
 /** 标签输入（逗号 / 中文逗号分隔）→ 数组 @param {string} s */
 export function splitTags(s) {
   return String(s || '').split(/[,，]/).map((x) => x.trim()).filter(Boolean);
-}
-
-/** 书文件键 book/files/<id>.<ext> 里的 id @param {string} key */
-export function idOfKey(key) {
-  return String(key).slice('book/files/'.length, String(key).lastIndexOf('.'));
 }
 
 /**
@@ -96,7 +113,7 @@ export function idOfKey(key) {
 
 /**
  * 传一本书（可续传）。item 要有 file、format（epub / pdf）、sha256、title、author、lang、tags（字符串）、visibility、inShelf、coverBlob、pages。
- * 成功 → { status: 'done', id }；书库里已有 → { status: 'exists', book }。失败抛 UploadError（被 signal 中止时抛的是 AbortError）。
+ * 成功 → { status: 'done', id }；书库里已有 → { status: 'exists', book }（book = 409 的 detail：{id[, title]}）。失败抛 UploadError（被 signal 中止时抛的是 AbortError）。
  * @param {any} item @param {UploadDeps} deps
  */
 export async function uploadBook(item, deps) {
@@ -148,17 +165,15 @@ async function attempt(item, deps) {
   const json = (body) => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal });
 
   if (!canResume(item)) {
-    const r = await api('admin/upload/init', json({ filename: item.file.name, size: item.file.size, sha256: item.sha256, format: item.format }));
-    if (r.status === 409) {
-      const j = await r.json().catch(() => ({}));
-      return { status: 'exists', book: (j && j.book) || null };
-    }
+    const r = await api('uploads', json({ filename: item.file.name, size: item.file.size, sha256: item.sha256, format: item.format }));
+    if (r.status === 409) return { status: 'exists', book: await existing(r) };
     if (!r.ok) throw await fail(r);
-    const init = await r.json();
-    item.uploadId = init.uploadId;
+    const init = await dataOf(r);
+    item.uploadId = init.id;
     item.key = init.key;
     item.parts = [];
   }
+  const at = 'uploads/' + encodeURIComponent(item.uploadId);
 
   const total = item.file.size;
   const n = partCount(item, chunk);
@@ -166,20 +181,20 @@ async function attempt(item, deps) {
   let lastT = Date.now(), lastB = 0, sent = 0;
   for (let i = parts.length; i < n; i++) {
     const blob = item.file.slice(i * chunk, Math.min(total, (i + 1) * chunk));
-    const q = 'admin/upload/part?uploadId=' + encodeURIComponent(item.uploadId) + '&key=' + encodeURIComponent(item.key) + '&partNumber=' + (i + 1);
+    const q = at + '/parts/' + (i + 1);
     let tries = 0, first = null, allNet = true, etag = null, ok = false;
     while (!ok) {
       tries++;
       let res = null, net = false, why = null;
       try {
-        res = await api(q, { method: 'POST', body: blob, signal });
+        res = await api(q, { method: 'PUT', body: blob, signal });
       } catch (e) {
         if (signal && signal.aborted) throw e;
         net = true;
         why = { key: 'errNetwork', code: (e && e.message) || 'network', retryable: true, sessionGone: false };
       }
       if (res) {
-        if (res.ok) { etag = (await res.json()).etag; ok = true; break; }
+        if (res.ok) { etag = (await dataOf(res)).etag; ok = true; break; }
         allNet = false;
         why = await describePartError(res);
         if (why.sessionGone) throw new UploadError('errSession', why.code, { sessionGone: true });
@@ -190,7 +205,7 @@ async function attempt(item, deps) {
       }
       await sleep(base * Math.pow(2, tries - 1));
     }
-    parts.push({ partNumber: i + 1, etag });
+    parts.push({ part_number: i + 1, etag });
     sent += blob.size;
     const now = Date.now(), dt = (now - lastT) / 1000;
     if (dt >= 1) { item.speed = (sent - lastB) / dt; lastT = now; lastB = sent; }
@@ -200,10 +215,9 @@ async function attempt(item, deps) {
 
   let coverKey = null;
   if (item.coverBlob) {
-    const r = await api('admin/cover?key=' + encodeURIComponent('book/covers/' + idOfKey(item.key) + '.webp'),
-      { method: 'POST', headers: { 'Content-Type': 'image/webp' }, body: item.coverBlob, signal });
+    const r = await api('covers', { method: 'POST', headers: { 'Content-Type': 'image/webp' }, body: item.coverBlob, signal });
     if (!r.ok) throw await fail(r);
-    coverKey = (await r.json()).key || null;
+    coverKey = ((await dataOf(r)) || {}).key || null;
   }
   item.progress = 0.95;
   tick();
@@ -212,15 +226,14 @@ async function attempt(item, deps) {
     title: item.title, author: item.author, lang: item.lang, pages: item.pages || 0,
     tags: splitTags(item.tags), visibility: item.visibility === 'public' ? 'public' : 'private', in_shelf: item.inShelf ? 1 : 0,
   };
-  const r = await api('admin/upload/complete', json({ uploadId: item.uploadId, key: item.key, parts, sha256: item.sha256, meta, coverKey }));
+  const r = await api(at + '/complete', json({ parts, sha256: item.sha256, meta, cover_key: coverKey }));
   if (r.status === 409) {
     /* 并发里别人先传了同一本：接口已中止这次上传 */
     reset(item);
-    const j = await r.json().catch(() => ({}));
-    return { status: 'exists', book: (j && j.book) || null };
+    return { status: 'exists', book: await existing(r) };
   }
   if (!r.ok) throw await fail(r);
-  const done = await r.json();
+  const done = await dataOf(r);
   item.coverKey = coverKey;
   item.progress = 1;
   reset(item);
@@ -234,9 +247,9 @@ async function attempt(item, deps) {
  */
 export async function cancelUpload(item, api, ctl) {
   if (ctl) { try { ctl.abort(); } catch (e) { /* 已经停了 */ } }
-  if (item.uploadId && item.key) {
+  if (item.uploadId) {
     try {
-      await api('admin/upload/abort', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uploadId: item.uploadId, key: item.key }) });
+      await api('uploads/' + encodeURIComponent(item.uploadId) + '/abort', { method: 'POST' });
     } catch (e) { /* 忽略 */ }
   }
   reset(item);

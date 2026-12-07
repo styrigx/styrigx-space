@@ -4,11 +4,11 @@
  * - 访客：只有公开书；没有「在读」tab、阅读状态 chips、最近阅读排序；公开书 ≥ 8 本时出「最近添加」条。
  * - book-use：全部书 + 进度（角标、在读 tab、状态 chips、最近阅读条、默认按最近阅读排序）。
  * - book-manage：多出「上传书籍」「补封面」两条命令；详情里能改公开、放进书单、换封面（上传图片 / 从书里重新提取）、改书名作者、删除（二次确认）。
- *   只有 book-manage 没有 book-use 时书目取 admin/books（全部书，没有进度）。
+ *   书目只取 GET /book/api/books（服务端按身份给：能看私密的拿到全部 + 进度）；能力取 GET /book/api/me。
  */
 import { i18nTable } from '../../common/js/i18n/i18n.js';
 import {
-  api, esc, probe, loadBooks, coverBoxHTML, fileUrl, pctOf, readState, READ_DONE, fmtSize, fmtDate, installCoverFallback,
+  api, envelope, esc, probe, loadBooks, coverBoxHTML, fileUrl, pctOf, readState, READ_DONE, fmtSize, fmtDate, installCoverFallback,
 } from './book-core.js';
 import { setVendorBase, toWebp600, extractCover } from './book-meta.js';
 import { grepWords, groupCounts, filtersActive, visibleBooks, stripOf, pickRandom, readHref } from './shelf-core.js';
@@ -71,12 +71,12 @@ function itemHTML(b) {
   const sub = can.use ? statusLabel(b) : fmtDate(b.created_at, lang);
   if (st.layout === 'list') {
     return '<button type="button" class="bo-row" data-bo-book="' + esc(b.id) + '">'
-      + '<span class="bo-row-cv">' + coverBoxHTML(b, can.use, 'sm', badgeHTML(b)) + '</span>'
+      + '<span class="bo-row-cv">' + coverBoxHTML(b, 'sm', badgeHTML(b)) + '</span>'
       + '<span class="bo-row-i"><span class="bo-it-t">' + esc(b.title) + '</span>'
       + '<span class="bo-it-m">' + esc(meta) + '</span><span class="bo-it-m">' + esc(sub) + '</span></span></button>';
   }
   return '<button type="button" class="bo-card" data-bo-book="' + esc(b.id) + '">'
-    + coverBoxHTML(b, can.use, 'md', badgeHTML(b))
+    + coverBoxHTML(b, 'md', badgeHTML(b))
     + '<span class="bo-it-t">' + esc(b.title) + '</span><span class="bo-it-m">' + esc(meta) + '</span></button>';
 }
 
@@ -103,7 +103,7 @@ function renderStrip() {
   const h = $('bo-strip-h');
   h.textContent = h.getAttribute(s.kind === 'recent' ? 'data-recent' : 'data-added') || '';
   $('bo-strip-list').innerHTML = s.books.map((b) => '<button type="button" class="bo-strip-it" data-bo-book="' + esc(b.id) + '">'
-    + coverBoxHTML(b, can.use, 'sm', badgeHTML(b)) + '<span class="bo-it-t">' + esc(b.title) + '</span>'
+    + coverBoxHTML(b, 'sm', badgeHTML(b)) + '<span class="bo-it-t">' + esc(b.title) + '</span>'
     + (s.kind === 'recent' ? '<span class="bo-it-m">' + esc(statusLabel(b)) + '</span>' : '') + '</button>').join('');
   box.hidden = false;
 }
@@ -168,7 +168,7 @@ function renderDetail() {
   if (!b) return;
   const body = $('bo-detail-body');
   const acts = $('bo-detail-acts');
-  const cover = '<div class="bo-detail-cv">' + coverBoxHTML(b, can.use, 'md', badgeHTML(b)) + '</div>';
+  const cover = '<div class="bo-detail-cv">' + coverBoxHTML(b, 'md', badgeHTML(b)) + '</div>';
   if (editing) {
     body.innerHTML = '<div class="bo-detail">' + cover + '<div class="bo-detail-i">'
       + '<label class="bo-field"><span>' + esc(tx('title')) + '</span><input class="bo-in" id="bo-edit-title" value="' + esc(b.title) + '" autocomplete="off"></label>'
@@ -210,26 +210,23 @@ function openDetail(id) {
   if (!d.open) d.showModal();
 }
 
-/** PUT admin/book；成功后改本地这本书并重画 @param {any} b @param {Record<string, any>} patch */
+/** PATCH books/<id>；成功后用回来的书目换掉本地这本（保留进度字段）并重画 @param {any} b @param {Record<string, any>} patch */
 async function updateBook(b, patch) {
-  const r = await api('admin/book?id=' + encodeURIComponent(b.id), {
-    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch),
+  const r = await api('books/' + encodeURIComponent(b.id), {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch),
   });
-  if (!r.ok) throw new Error('HTTP ' + r.status);
-  if ('coverKey' in patch) b.cover_key = patch.coverKey;
-  for (const k of ['title', 'author', 'visibility', 'in_shelf']) if (k in patch) b[k] = patch[k];
-  b.updated_at = Date.now();
+  const e = await envelope(r);
+  if (!e.ok) throw new Error(e.code);
+  Object.assign(b, e.data || {});
   renderAll();
   if (cur === b) renderDetail();
 }
 
-/** 换封面：POST admin/cover（键 book/covers/<id>.webp）→ PUT coverKey @param {any} b @param {Blob} webp */
+/** 换封面：POST covers（键由服务端生成）→ PATCH cover_key @param {any} b @param {Blob} webp */
 async function saveCover(b, webp) {
-  const key = 'book/covers/' + b.id + '.webp';
-  const r = await api('admin/cover?key=' + encodeURIComponent(key), { method: 'POST', headers: { 'Content-Type': 'image/webp' }, body: webp });
-  if (!r.ok) throw new Error('HTTP ' + r.status);
-  const j = await r.json().catch(() => ({}));
-  await updateBook(b, { coverKey: (j && j.key) || key });
+  const e = await envelope(await api('covers', { method: 'POST', headers: { 'Content-Type': 'image/webp' }, body: webp }));
+  if (!e.ok || !e.data || !e.data.key) throw new Error(e.ok ? 'no-key' : e.code);
+  await updateBook(b, { cover_key: e.data.key });
   toast(tx('coverUpdated'));
 }
 
@@ -237,7 +234,7 @@ async function reextractCover() {
   const b = cur;
   if (!b) return;
   try {
-    const r = await api(fileUrl(b.id, can.use));
+    const r = await api(fileUrl(b.id));
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const webp = await extractCover(await r.blob(), b.format);
     if (!webp) { toast(tx('coverNotFound')); return; }
@@ -268,8 +265,8 @@ async function doDelete() {
   $('bo-confirm').close();
   if (!b) return;
   try {
-    const r = await api('admin/book?id=' + encodeURIComponent(b.id), { method: 'DELETE' });
-    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const e = await envelope(await api('books/' + encodeURIComponent(b.id), { method: 'DELETE' }));
+    if (!e.ok) throw new Error(e.code);
     books = books.filter((x) => x !== b);
     try { localStorage.removeItem('sgx-book-progress-' + b.id); } catch (e) { /* 忽略 */ }
     cur = null;
@@ -283,13 +280,13 @@ async function backfill() {
   const btn = $('bo-backfill');
   btn.disabled = true;
   try {
-    const r = await api('admin/books/backfill-covers', { method: 'POST' });
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    const j = await r.json();
+    const e = await envelope(await api('covers/backfill', { method: 'POST' }));
+    if (!e.ok) throw new Error(e.code);
+    const j = e.data || {};
     const fixed = Number(j.fixed || 0), checked = Number(j.checked || 0);
     if (fixed > 0) {
       toast(tx('backfillDone', { fixed, checked }));
-      books = await loadBooks(can.use, can.manage);
+      books = await loadBooks();
       renderAll();
     } else toast(tx('backfillNone'));
   } catch (e) { toast(tx('failed')); }
@@ -402,7 +399,7 @@ async function boot() {
   const h = location.hash.slice(1);
   if (h === 'shelf' || (h === 'reading' && can.use)) st.group = h;
   try {
-    books = await loadBooks(can.use, can.manage);
+    books = await loadBooks();
   } catch (e) {
     $('bo-loading').textContent = tx('failed');
     return;

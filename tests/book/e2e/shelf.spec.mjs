@@ -55,7 +55,7 @@ test('访客：只看到公开书；详情只有「开始阅读」（链到阅�
   await expect(page.locator('#bo-auth')).toBeVisible();
   await expect(page.locator('#bo-up')).toBeHidden();
   await expect(page.locator('[data-bo-drop]')).toBeHidden();
-  expect(be.log.some((l) => l.startsWith('GET /book/api/admin/books 401'))).toBe(true);
+  expect(be.log.some((l) => l.startsWith('GET /book/api/books/count 401'))).toBe(true);
 });
 
 test('筛选：grep 按书名 / 作者就地过滤，格式 chip、书单 tab；没有结果时显示提示', async ({ page }) => {

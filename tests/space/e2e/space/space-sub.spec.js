@@ -186,22 +186,23 @@ test('home [05] games: latest games from /games/api/games fill the row; fewer dr
   await expect(t).toHaveText(['—', '—', '—', '—']);
 });
 
-/* [06] 书库（仿 [05] 游戏）：取 /book/api/books（测试构建要先设 window.__sgxBookApi），按添加时间从新到旧取 4 本；
-   有封面画 /book/api/cover?key=（带 &v=updated_at），第二行是作者，链接 = 阅读器 ?id=<id>；只有 2 本时多的占位删掉；接口失败保持「—」 */
-test('home [06] book: latest books from /book/api/books fill the row; fewer drop slots; API failure keeps —', async ({ page: pg }) => {
+/* [06] 书库（仿 [05] 游戏）：取 /book/api/books?limit=4（信封；测试构建要先设 window.__sgxBookApi），按添加时间从新到旧取 4 本；
+   有封面画 /book/api/books/<id>/cover（带 ?v=updated_at），第二行是作者，链接 = 阅读器 ?id=<id>；只有 2 本时多的占位删掉；接口失败保持「—」 */
+test('home [06] book: latest books from /book/api/books (envelope) fill the row; fewer drop slots; API failure keeps —', async ({ page: pg }) => {
   await pinLang(pg, 'zh');
   await pg.addInitScript(() => { window.__sgxBookApi = true; });
   const books = [
-    { id: 'b1', title: 'Old', author: 'A', cover_key: null, created_at: 100, updated_at: 100 },
-    { id: 'b5', title: '三体', author: '刘慈欣', cover_key: 'book/covers/b5.webp', created_at: 500, updated_at: 600 },
-    { id: 'b4', title: 'Dune', author: 'Frank Herbert', cover_key: null, created_at: 400, updated_at: 400 },
-    { id: 'b3', title: 'Solaris', author: 'Stanisław Lem', cover_key: null, created_at: 300, updated_at: 300 },
-    { id: 'b2', title: 'Ubik', author: 'Philip K. Dick', cover_key: null, created_at: 200, updated_at: 200 },
+    { id: 'b1', title: 'Old', author: 'A', cover_key: null, created_at: '1970-01-01T00:00:00.100Z', updated_at: '1970-01-01T00:00:00.100Z' },
+    { id: 'b5', title: '三体', author: '刘慈欣', cover_key: 'book/covers/k5.webp', created_at: '1970-01-01T00:00:00.500Z', updated_at: '1970-01-01T00:00:00.600Z' },
+    { id: 'b4', title: 'Dune', author: 'Frank Herbert', cover_key: null, created_at: '1970-01-01T00:00:00.400Z', updated_at: '1970-01-01T00:00:00.400Z' },
+    { id: 'b3', title: 'Solaris', author: 'Stanisław Lem', cover_key: null, created_at: '1970-01-01T00:00:00.300Z', updated_at: '1970-01-01T00:00:00.300Z' },
+    { id: 'b2', title: 'Ubik', author: 'Philip K. Dick', cover_key: null, created_at: '1970-01-01T00:00:00.200Z', updated_at: '1970-01-01T00:00:00.200Z' },
   ];
-  let reply = { books };
+  const env = (list) => ({ ok: true, data: list, page: { next_cursor: null } });
+  let reply = env(books);
   await blockExternalRequests(pg);
-  await pg.route(/\/book\/api\/books(\?|$)/, (r) => r.fulfill(reply ? { json: reply } : { status: 500, json: { ok: false, error: 'server' } }));
-  await pg.route(/\/book\/api\/cover/, (r) => r.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>' }));
+  await pg.route(/\/book\/api\/books(\?|$)/, (r) => r.fulfill(reply ? { json: reply } : { status: 503, json: { ok: false, error: { code: 'common.unavailable' } } }));
+  await pg.route(/\/book\/api\/books\/[^/]+\/cover/, (r) => r.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>' }));
   await pg.goto('/zh/', { waitUntil: 'domcontentloaded' });
   const t = pg.locator('#book .home-alb-t');
   await expect(t).toHaveText(['三体', 'Dune', 'Solaris', 'Ubik']);
@@ -209,8 +210,8 @@ test('home [06] book: latest books from /book/api/books fill the row; fewer drop
   await expect(pg.locator('#book [data-bk-wait]')).toBeHidden();
   expect(await pg.locator('#book a.home-alb').evaluateAll((els) => els.map((a) => a.getAttribute('href')))).toEqual(['/book/zh/read/?id=b5', '/book/zh/read/?id=b4', '/book/zh/read/?id=b3', '/book/zh/read/?id=b2']);
   await expect(pg.locator('#book .home-alb img')).toHaveCount(1);
-  await expect(pg.locator('#book .home-alb').first().locator('img')).toHaveAttribute('src', '/book/api/cover?key=book%2Fcovers%2Fb5.webp&v=600');
-  reply = { books: books.slice(0, 2) };
+  await expect(pg.locator('#book .home-alb').first().locator('img')).toHaveAttribute('src', '/book/api/books/b5/cover?v=1970-01-01T00%3A00%3A00.600Z');
+  reply = env(books.slice(0, 2));
   await pg.reload();
   await expect(t).toHaveText(['三体', 'Old']);
   reply = null;
