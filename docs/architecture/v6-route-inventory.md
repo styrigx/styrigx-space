@@ -3,8 +3,8 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-SPEC-004 |
-| 版本 | 1.3 |
-| 日期 | 2026-12-05 |
+| 版本 | 1.4 |
+| 日期 | 2026-12-08 |
 | 状态 | 现行 |
 
 
@@ -17,7 +17,7 @@
 1. 档（`access/groups.js` `ACCESS_LEVELS`）：**public**（谁都行）/ **user**（任一已登录身份，含无组的临时用户）/ **组名**（`access/groups.js` `GROUPS`：特殊组 wheel、sudoers；use 组 music-use、curio-use、daymark-use、status-use、ai-use、games-use、book-use；manage 组 music-manage、curio-manage、daymark-manage、games-manage、book-manage；manage 包含 use，在 permits 一处实现）/ **webmaster**（站长 = styrigx 的 uid）/ **root**。判断全站只有一处：`access/groups.js` `permits()`，顺序固定：① 救援会话只放标了「救援可用」的路由 / action，其余一律拒、不往下走；② root 一律放行；③ 按档。
 8. 救援白名单：路由标「救援可用」；一条路由多个 action 的，只放列出的那几个（`rescueActions`，判断用 `rescueOf()`）。
 2. 未列入的接口一律拒绝（fail closed）；页面与静态文件（不在 `/api/`、`/<子站>/api/` 下）一律 public，不进表。
-3. 路径参数写 `:名`，每个参数精确一段：代理主机 `proxy.styrigx.com` 的 `/s/:token/:source`、`/:rules` 按主机单独认；主站上带参数的行（`/avatar/:file`、API 契约 A2 起的 `/api/devices/:id/revoke`、`/proxy/api/sources/:name…`、`/proxy/api/mappings/:word`）逐段比对，字面路径优先。
+3. 路径参数写 `:名`，每个参数精确一段：代理主机 `proxy.styrigx.com` 的 `/s/:token/:source`、`/:rules` 按主机单独认；主站上带参数的行（`/avatar/:file`、API 契约 A2 起的 `/api/devices/:id/revoke`、`/proxy/api/sources/:name…`、`/proxy/api/mappings/:word`，A4 book 起的 `/book/api/books/:id…`、`/book/api/uploads/:id…`）逐段比对，字面路径优先。
 4. 一个接口多个 action 的，「档」是进接口的最低一档，「action 另定」列出更高的档，由接口读完 body 后按同一张表判断。网关 admit 只看路由这一档。
 5. 删除两级：**单条内容删除归 manage 组**；**批量 / 结构删除只属 root**。
 6. 需要再验证的操作一律 **root 档**：sudoers 经 `sudo` 每次输自己的凭据借 root 执行（atlas 的 root 档接口用一次性 sudo 票，`sudoTicket`）。
@@ -28,7 +28,7 @@
 
 | 档 | 路由数 |
 |---|---|
-| public | 31 |
+| public | 28 |
 | user | 1 |
 | ai-use | 2 |
 | status-use | 1 |
@@ -37,13 +37,13 @@
 | curio-manage | 2 |
 | daymark-manage | 6 |
 | games-manage | 3 |
-| book-use | 6 |
+| book-use | 2 |
 | book-manage | 9 |
 | webmaster | 5 |
 | root | 21 |
-| **合计** | **92**（另有 11 个只经服务绑定 / RPC 的入口） |
+| **合计** | **85**（另有 11 个只经服务绑定 / RPC 的入口） |
 
-按 Worker：站点核心 6、账号 26、奇趣 6、音乐 7（奇趣、音乐、日刻、游戏都在 atlas）、日刻 13、游戏 5、书库 23、代理 6。有 action 另定档的接口 15 个（`POST /music/api/music`、identity；`private`：curio links / icon、music、daymark quotes / collections、games games / cover、book books / file / cover / shelf / shelf/cover 的 GET，这些 GET 另有 `manage`；`POST /api/answers` 的 `private`）。
+按 Worker：站点核心 6、账号 26、奇趣 6、音乐 7（奇趣、音乐、日刻、游戏都在 atlas）、日刻 13、游戏 5、书库 16、代理 6。有 action 另定档的接口 15 个（`POST /music/api/music`、identity；`private`：curio links / icon、music、daymark quotes / collections、games games / cover、book me / books / books/:id/file / books/:id/cover 的 GET，这些 GET 另有 `manage`；`POST /api/answers` 的 `private`）。
 
 ### 已定（Gray 2026-11-11）
 
@@ -143,33 +143,28 @@ user 档的硬要求（ADR-0006）：所有 user 档 handler 的 uid 只取服�
 | POST | `/games/api/cover` | **games-manage** |  |  | 新增（奇趣重组 PR 1） | 上传 / 换游戏封面 |  |
 | DELETE | `/games/api/cover` | **games-manage** |  | 单条 → manage 组 | 新增（奇趣重组 PR 1） | 删一张游戏封面 |  |
 
-### 书库接口 styrigx-atlas（styrigx.com/book/api/*，不经网关；路由表 space/workers/atlas/src/book/routes.js，handler 在 src/book/api/）
+### 书库接口 styrigx-atlas（styrigx.com/book/api/*，不经网关；路由表 space/workers/atlas/src/book/routes.js，handler 在 src/book/api/；路径按 API 契约 A4 book，Gray 2026-12-08 定，权限不进路径）
 
 | 方法 | 路径 | 档 | action 另定 | 删除 | 去向 | 说明 | 已定 |
 |---|---|---|---|---|---|---|---|
-| GET | `/book/api/status` | **public** |  |  | 新增（书库） | 存储是否可用 |  |
-| GET | `/book/api/books` | **public** | `private` → book-use、`manage` → book-manage |  | 新增（书库） | 书目列表（私密书给 book-use） |  |
-| GET | `/book/api/file` | **public** | `private` → book-use、`manage` → book-manage |  | 新增（书库） | 书文件（Range；私密书只给 book-use，看不到 = 404） |  |
-| GET | `/book/api/cover` | **public** | `private` → book-use、`manage` → book-manage |  | 新增（书库） | 封面（私密书只给 book-use，看不到 = 404） |  |
-| GET | `/book/api/shelf` | **public** | `private` → book-use、`manage` → book-manage |  | 新增（书库） | 书单（in_shelf 的书；私密书给 book-use） |  |
-| OPTIONS | `/book/api/shelf` | **public** |  |  | 新增（书库） | CORS 预检 |  |
-| GET | `/book/api/shelf/cover` | **public** | `private` → book-use、`manage` → book-manage |  | 新增（书库） | 书单封面（私密书只给 book-use，看不到 = 404） |  |
-| OPTIONS | `/book/api/shelf/cover` | **public** |  |  | 新增（书库） | CORS 预检 |  |
-| GET | `/book/api/private/books` | **book-use** |  |  | 新增（书库） | 全部书（含私密）+ 阅读进度 |  |
-| GET | `/book/api/private/file` | **book-use** |  |  | 新增（书库） | 按 id 取书文件 |  |
-| GET | `/book/api/private/cover` | **book-use** |  |  | 新增（书库） | 按 key 取封面 |  |
-| GET | `/book/api/private/me` | **book-use** |  |  | 新增（书库） | 能不能读私密书、记进度 |  |
-| GET | `/book/api/private/progress` | **book-use** |  |  | 新增（书库） | 读阅读进度 |  |
-| PUT | `/book/api/private/progress` | **book-use** |  |  | 新增（书库） | 记阅读进度 |  |
-| GET | `/book/api/admin/books` | **book-manage** |  |  | 新增（书库） | 管理列表 + 统计 |  |
-| PUT | `/book/api/admin/book` | **book-manage** |  |  | 新增（书库） | 改书目信息 / 可见性 / 书单 / 封面 |  |
-| DELETE | `/book/api/admin/book` | **book-manage** |  | 单条 → manage 组 | 新增（书库） | 删一本书（文件、封面、进度一起） |  |
-| POST | `/book/api/admin/books/backfill-covers` | **book-manage** |  |  | 新增（书库） | 补封面 |  |
-| POST | `/book/api/admin/cover` | **book-manage** |  |  | 新增（书库） | 上传封面 |  |
-| POST | `/book/api/admin/upload/init` | **book-manage** |  |  | 新增（书库） | 开分片上传（≤ 500 MB） |  |
-| POST | `/book/api/admin/upload/part` | **book-manage** |  |  | 新增（书库） | 传一个分片（可续传） |  |
-| POST | `/book/api/admin/upload/complete` | **book-manage** |  |  | 新增（书库） | 合并分片、写书目 |  |
-| POST | `/book/api/admin/upload/abort` | **book-manage** |  |  | 新增（书库） | 取消分片上传 |  |
+| GET | `/book/api/status` | **public** |  |  | 保留 | 存储是否可用 |  |
+| GET | `/book/api/me` | **public** | `private` → book-use、`manage` → book-manage |  | 新增（A4 book；代替 `private/me` 与 `admin/books` 探测） | 这位访客在书库能做什么：`{use, manage}` |  |
+| GET | `/book/api/books` | **public** | `private` → book-use、`manage` → book-manage |  | 保留（A4 book 改路径；合并 `private/books`、`admin/books`） | 书目列表（分页；私密书与阅读进度给 book-use） |  |
+| GET | `/book/api/books/count` | **book-manage** |  |  | 新增（A4 book；代替 `admin/books` 的 total / bytes） | 本数与总字节 |  |
+| PATCH | `/book/api/books/:id` | **book-manage** |  |  | 保留（A4 book 改路径；原 `PUT /book/api/admin/book?id=`） | 改书目信息 / 可见性 / 书单 / 封面 |  |
+| DELETE | `/book/api/books/:id` | **book-manage** |  | 单条 → manage 组 | 保留（A4 book 改路径；原 `DELETE /book/api/admin/book?id=`） | 删一本书（文件、封面、进度一起） |  |
+| GET | `/book/api/books/:id/file` | **public** | `private` → book-use、`manage` → book-manage |  | 保留（A4 book 改路径；合并 `file?id=`、`private/file?id=`） | 书文件（Range；私密书只给 book-use，看不到 = 404） |  |
+| GET | `/book/api/books/:id/cover` | **public** | `private` → book-use、`manage` → book-manage |  | 保留（A4 book 改路径；合并 `cover?key=`、`private/cover?key=`、`shelf/cover?id=`） | 封面（私密书只给 book-use，看不到 = 404） |  |
+| GET | `/book/api/books/:id/progress` | **book-use** |  |  | 保留（A4 book 改路径；原 `private/progress`） | 读阅读进度 |  |
+| PUT | `/book/api/books/:id/progress` | **book-use** |  |  | 保留（A4 book 改路径；原 `private/progress`） | 记阅读进度 |  |
+| POST | `/book/api/covers` | **book-manage** |  |  | 保留（A4 book 改路径；原 `admin/cover?key=`，键改由服务端生成） | 上传封面 |  |
+| POST | `/book/api/covers/backfill` | **book-manage** |  |  | 保留（A4 book 改路径；原 `admin/books/backfill-covers`） | 补封面 |  |
+| POST | `/book/api/uploads` | **book-manage** |  |  | 保留（A4 book 改路径；原 `admin/upload/init`） | 开分片上传（≤ 500 MB） |  |
+| PUT | `/book/api/uploads/:id/parts/:n` | **book-manage** |  |  | 保留（A4 book 改路径；原 `POST admin/upload/part`） | 传一个分片（可续传） |  |
+| POST | `/book/api/uploads/:id/complete` | **book-manage** |  |  | 保留（A4 book 改路径；原 `admin/upload/complete`） | 合并分片、写书目 |  |
+| POST | `/book/api/uploads/:id/abort` | **book-manage** |  |  | 保留（A4 book 改路径；原 `admin/upload/abort`） | 取消分片上传 |  |
+
+书单接口 `GET`、`OPTIONS /book/api/shelf` 与 `/book/api/shelf/cover`（含 CORS）A4 book 起删除，不留别名（Gray 2026-12-08 定）。
 
 ### 日刻接口 styrigx-atlas（styrigx.com/daymark/api/*，不经网关）
 

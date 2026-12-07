@@ -5,7 +5,7 @@
  * 1. 只认表里逐条写出的「主机 + 方法 + 路径」；不在表里的接口一律拒绝（fail closed）。页面和静态文件（不在 /api/、/<子站>/api/ 下）
  *    一律 public，不进表（同 v5 S3：整站放开）。
  * 2. 路径参数写 `:名`，每个参数精确一段（不含 /、不为空）：proxy.styrigx.com 的 /s/:token/:source 与 /:rules 按主机单独认；
- *    主站上带参数的行（/avatar/:file、API 契约 A2 起的 /api/devices/:id/revoke、/proxy/api/sources/:name…）逐段比对，
+ *    主站上带参数的行（/avatar/:file、API 契约 A2 起的 /api/devices/:id/revoke、/proxy/api/sources/:name…，A4 book 起的 /book/api/books/:id…）逐段比对，
  *    字面段优先（/api/devices/revoke 不会被当成 :id）。（/s/:code 分享短链一段的那条 v6 P4 删除。）
  * 3. 一条路由下有多个 action / op 的（POST { action }），level 是进这个接口的最低一档；某个 action 要更高的档写在 actions 里，
  *    由接口在读完 body 后按同一张表判断（levelOf(method, path, { action })）。网关 admit 只看路由这一档。
@@ -184,32 +184,26 @@ export const ROUTE_ACCESS = Object.freeze([
   R({ method: 'POST', path: '/games/api/cover', product: 'games', kind: 'manage', worker: 'atlas', why: '上传 / 换游戏封面' }),
   R({ method: 'DELETE', path: '/games/api/cover', product: 'games', kind: 'manage', worker: 'atlas', why: '删一张游戏封面', del: 'item' }),
 
-  /* 书库（设计稿 space-tasks「2026-11-28 书库并入 space 设计稿-v1.0」）：styrigx.com/book/api/*，同一个 Worker（atlas；space/workers/atlas/src/book/routes.js）；product 'book'
-     （组 book-use / book-manage 由 product 推出）。书目 / 文件 / 封面 / 书单公开读，私密书给 book-use（看不到 = 404）；/private/* 读私密书与阅读进度 = book-use；
-     /admin/*（上传、编辑、删除、改可见性、补封面）= book-manage */
+  /* 书库（设计稿 space-tasks「2026-11-28 书库并入 space 设计稿-v1.0」；路径按 API 契约 A4 book，Gray 2026-12-08 定）：styrigx.com/book/api/*，
+     同一个 Worker（atlas；space/workers/atlas/src/book/routes.js）；product 'book'（组 book-use / book-manage 由 product 推出）。
+     权限不进路径（SGX-API-001 §3.3）：书目 / 文件 / 封面公开读，私密书给 book-use（看不到 = 404）；me 公开，按 private / manage 两档回能力；
+     阅读进度 = book-use；计数、改 / 删一本、封面上传与补封面、分片上传 = book-manage */
   R({ method: 'GET', path: '/book/api/status', product: 'book', level: 'public', worker: 'atlas', why: '存储是否可用（前端据此显示上传入口）' }),
-  R({ method: 'GET', path: '/book/api/books', product: 'book', kind: 'read', worker: 'atlas', why: '书目列表（私密书给 book-use）' }),
-  R({ method: 'GET', path: '/book/api/file', product: 'book', kind: 'read', worker: 'atlas', why: '书文件（Range；私密书只给 book-use，看不到 = 404）' }),
-  R({ method: 'GET', path: '/book/api/cover', product: 'book', kind: 'read', worker: 'atlas', why: '封面（私密书的封面只给 book-use，看不到 = 404）' }),
-  R({ method: 'GET', path: '/book/api/shelf', product: 'book', kind: 'read', worker: 'atlas', why: '书单（in_shelf 的书；私密书给 book-use）' }),
-  R({ method: 'OPTIONS', path: '/book/api/shelf', product: 'book', level: 'public', worker: 'atlas', why: 'CORS 预检' }),
-  R({ method: 'GET', path: '/book/api/shelf/cover', product: 'book', kind: 'read', worker: 'atlas', why: '书单封面（私密书只给 book-use，看不到 = 404）' }),
-  R({ method: 'OPTIONS', path: '/book/api/shelf/cover', product: 'book', level: 'public', worker: 'atlas', why: 'CORS 预检' }),
-  R({ method: 'GET', path: '/book/api/private/books', product: 'book', kind: 'use', worker: 'atlas', why: '全部书（含私密）+ 阅读进度' }),
-  R({ method: 'GET', path: '/book/api/private/file', product: 'book', kind: 'use', worker: 'atlas', why: '按 id 取书文件（不看可见性）' }),
-  R({ method: 'GET', path: '/book/api/private/cover', product: 'book', kind: 'use', worker: 'atlas', why: '按 key 取封面（不看可见性）' }),
-  R({ method: 'GET', path: '/book/api/private/me', product: 'book', kind: 'use', worker: 'atlas', why: '能不能读私密书、记进度' }),
-  R({ method: 'GET', path: '/book/api/private/progress', product: 'book', kind: 'use', worker: 'atlas', why: '读阅读进度' }),
-  R({ method: 'PUT', path: '/book/api/private/progress', product: 'book', kind: 'use', worker: 'atlas', why: '记阅读进度（读书本身的一部分，归 use）' }),
-  R({ method: 'GET', path: '/book/api/admin/books', product: 'book', kind: 'manage', worker: 'atlas', why: '管理列表 + 统计' }),
-  R({ method: 'PUT', path: '/book/api/admin/book', product: 'book', kind: 'manage', worker: 'atlas', why: '改书目信息 / 可见性 / 书单 / 封面' }),
-  R({ method: 'DELETE', path: '/book/api/admin/book', product: 'book', kind: 'manage', worker: 'atlas', why: '删一本书（文件、封面、进度一起）', del: 'item' }),
-  R({ method: 'POST', path: '/book/api/admin/books/backfill-covers', product: 'book', kind: 'manage', worker: 'atlas', why: '补封面（只写回 cover_key）' }),
-  R({ method: 'POST', path: '/book/api/admin/cover', product: 'book', kind: 'manage', worker: 'atlas', why: '上传封面' }),
-  R({ method: 'POST', path: '/book/api/admin/upload/init', product: 'book', kind: 'manage', worker: 'atlas', why: '开分片上传（≤ 500 MB）' }),
-  R({ method: 'POST', path: '/book/api/admin/upload/part', product: 'book', kind: 'manage', worker: 'atlas', why: '传一个分片（可续传）' }),
-  R({ method: 'POST', path: '/book/api/admin/upload/complete', product: 'book', kind: 'manage', worker: 'atlas', why: '合并分片、写书目' }),
-  R({ method: 'POST', path: '/book/api/admin/upload/abort', product: 'book', kind: 'manage', worker: 'atlas', why: '取消分片上传' }),
+  R({ method: 'GET', path: '/book/api/me', product: 'book', kind: 'read', worker: 'atlas', why: '这位访客在书库能做什么：{use, manage}（按 action private / manage 问）' }),
+  R({ method: 'GET', path: '/book/api/books', product: 'book', kind: 'read', worker: 'atlas', why: '书目列表（分页；私密书与阅读进度给 book-use）' }),
+  R({ method: 'GET', path: '/book/api/books/count', product: 'book', kind: 'manage', worker: 'atlas', why: '全部书的本数与总字节（上传页统计）' }),
+  R({ method: 'PATCH', path: '/book/api/books/:id', product: 'book', kind: 'manage', worker: 'atlas', why: '改书目信息 / 可见性 / 书单 / 封面' }),
+  R({ method: 'DELETE', path: '/book/api/books/:id', product: 'book', kind: 'manage', worker: 'atlas', why: '删一本书（文件、封面、进度一起）', del: 'item' }),
+  R({ method: 'GET', path: '/book/api/books/:id/file', product: 'book', kind: 'read', worker: 'atlas', why: '书文件（Range；私密书只给 book-use，看不到 = 404）' }),
+  R({ method: 'GET', path: '/book/api/books/:id/cover', product: 'book', kind: 'read', worker: 'atlas', why: '封面（私密书的封面只给 book-use，看不到 = 404）' }),
+  R({ method: 'GET', path: '/book/api/books/:id/progress', product: 'book', kind: 'use', worker: 'atlas', why: '读阅读进度' }),
+  R({ method: 'PUT', path: '/book/api/books/:id/progress', product: 'book', kind: 'use', worker: 'atlas', why: '记阅读进度（读书本身的一部分，归 use）' }),
+  R({ method: 'POST', path: '/book/api/covers', product: 'book', kind: 'manage', worker: 'atlas', why: '上传封面（键由服务端生成）' }),
+  R({ method: 'POST', path: '/book/api/covers/backfill', product: 'book', kind: 'manage', worker: 'atlas', why: '补封面（只写回 cover_key）' }),
+  R({ method: 'POST', path: '/book/api/uploads', product: 'book', kind: 'manage', worker: 'atlas', why: '开分片上传（≤ 500 MB）' }),
+  R({ method: 'PUT', path: '/book/api/uploads/:id/parts/:n', product: 'book', kind: 'manage', worker: 'atlas', why: '传一个分片（可续传）' }),
+  R({ method: 'POST', path: '/book/api/uploads/:id/complete', product: 'book', kind: 'manage', worker: 'atlas', why: '合并分片、写书目' }),
+  R({ method: 'POST', path: '/book/api/uploads/:id/abort', product: 'book', kind: 'manage', worker: 'atlas', why: '取消分片上传' }),
 
   /* ---------- 日刻接口 styrigx-atlas（styrigx.com/daymark/api/*，不经网关；space/workers/atlas/src/daymark/routes.js；2026-11-14 由 daymark-core 合并进 atlas） ---------- */
   R({ method: 'GET', path: '/daymark/api/today', product: 'daymark', level: 'public', worker: 'atlas', why: '今日一句（首页跨站读）' }),

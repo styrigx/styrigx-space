@@ -4,7 +4,7 @@
  * - [03] 音乐 最新 4 张专辑（/music/api/music，只有元数据；封面 /music/api/music-cover 公开）
  * - [04] 奇趣 最新 4 条收藏（/curio/api/links，进门即可读，私密的服务端不给；奇趣重组 PR 2 起奇趣 = 发现，原 finds / devices / games 三个目录卡删了）
  * - [05] 游戏 最新 4 个游戏（/games/api/games，同上；封面 /games/api/cover?id= 公开）
- * - [06] 书库 最新 4 本书（/book/api/books，公开只读，私密的服务端不给；封面 /book/api/cover?key= 公开）
+ * - [06] 书库 最新 4 本书（/book/api/books?limit=4，信封、新的在前，私密的服务端不给；封面 /book/api/books/<id>/cover 公开）
  * - 首屏状态胶囊：接外壳 topbar/panel.js mountStatus 发的 sgx:status-cells（同一份 /api/status，不另取）
  * - hero：$ 行标语打字轮播（apps/home-typer.js）；# 行签名 motto 空值时整行隐藏（跟 sgx-profile-changed）
  * mountHome() 由 apps/entries/entry-space.js 在加载时调一次（先于 initCore，事件监听在外壳取数之前挂好）。
@@ -87,26 +87,28 @@ export function gamesLatest(j, gamesHref, n) {
 /** 主页 [06] 书库放几本 */
 export const BOOK_LATEST_N = 4;
 /**
- * 最新几本书（纯函数，单测看它）：/book/api/books 的结果 → 按添加时间（created_at）从新到旧的前 n 本。
- * 链接 = 阅读器直接打开这本（?id=<id>，同书架「less」）；封面有才给 /book/api/cover?key=<cover_key>（带 &v=updated_at，换封面后取新图，同书架 coverUrl）。
- * @param {any} j GET /book/api/books 的回答（{books:[{id, title, author, cover_key, created_at, updated_at}]}）或 null
+ * 最新几本书（纯函数，单测看它）：GET /book/api/books 的信封 → 按添加时间（created_at，ISO）从新到旧的前 n 本
+ * （接口本身新的在前，这里再排一次不依赖顺序）。
+ * 链接 = 阅读器直接打开这本（?id=<id>，同书架「less」）；封面有才给 /book/api/books/<id>/cover（带 ?v=updated_at，换封面后取新图，同书架 coverUrl）。
+ * @param {any} j GET /book/api/books 的回答（{ok:true, data:[{id, title, author, cover_key, created_at, updated_at}], page}）或 null
  * @param {string} readHref 当前语言的阅读器地址（/book/read/、/book/zh/read/）
  * @param {number} [n]
- * @returns {Array<{id:string, title:string, author:string, cover:string, href:string}>|null} 拿不到（ok:false / 没列表；成功的回答不带 ok）给 null
+ * @returns {Array<{id:string, title:string, author:string, cover:string, href:string}>|null} 拿不到（不是成功信封 / 没列表）给 null
  */
 export function bookLatest(j, readHref, n) {
-  if (!j || j.ok === false || !Array.isArray(j.books)) return null;
+  if (!j || j.ok !== true || !Array.isArray(j.data)) return null;
   const base = String(readHref || '/book/read/');
-  return j.books
+  const ms = function (/** @type {any} */ v) { const t = Date.parse(String(v || '')); return isNaN(t) ? 0 : t; };
+  return j.data
     .filter(function (/** @type {any} */ b) { return b && typeof b.id === 'string' && b.id; })
-    .sort(function (/** @type {any} */ a, /** @type {any} */ b) { return Number(b.created_at || 0) - Number(a.created_at || 0); })
+    .sort(function (/** @type {any} */ a, /** @type {any} */ b) { return ms(b.created_at) - ms(a.created_at); })
     .slice(0, n || BOOK_LATEST_N)
     .map(function (/** @type {any} */ b) {
       return {
         id: String(b.id),
         title: String(b.title || ''),
         author: String(b.author || ''),
-        cover: b.cover_key ? '/book/api/cover?key=' + encodeURIComponent(String(b.cover_key)) + (b.updated_at ? '&v=' + encodeURIComponent(String(b.updated_at)) : '') : '',
+        cover: b.cover_key ? '/book/api/books/' + encodeURIComponent(String(b.id)) + '/cover' + (b.updated_at ? '?v=' + encodeURIComponent(String(b.updated_at)) : '') : '',
         href: base + '?id=' + encodeURIComponent(String(b.id)),
       };
     });
@@ -319,7 +321,7 @@ export function mountHome(o) {
   const bkWait = /** @type {HTMLElement|null} */ (document.querySelector('[data-bk-wait]'));
   const noBkApi = typeof SGX_TEST_NO_WB !== 'undefined' && SGX_TEST_NO_WB && !(/** @type {any} */ (window).__sgxBookApi);
   if (bk && !noBkApi && typeof fetch === 'function') {
-    getJSON('/book/api/books').then(function (j) {
+    getJSON('/book/api/books?limit=' + BOOK_LATEST_N).then(function (j) {
       if (bkWait) bkWait.hidden = true;
       const list = bookLatest(j, bk.getAttribute('data-book-read') || '/book/read/');
       if (!list || !list.length) return;

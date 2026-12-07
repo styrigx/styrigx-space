@@ -3,8 +3,8 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-ARCH-012 |
-| 版本 | 2.3 |
-| 日期 | 2026-12-01 |
+| 版本 | 2.4 |
+| 日期 | 2026-12-08 |
 | 状态 | 现行 |
 
 ## 1. 范围
@@ -50,7 +50,7 @@
 | `days` | GET 公开：往前几天的「今日一句」（只读 `daily_pick`，最多 31 天） |
 | `quotes`、`collections` | GET 公开：私密句子只给 `daymark-use`，`daymark-manage` 另回 `canManage`；POST / PUT / DELETE `quotes`、POST / PUT `collections`：`daymark-manage` + 同源；DELETE `collections`（删整个专题）：`root` |
 
-3.2 访问档：每站的 `src/<站>/routes.js` 有自己的 `ROUTE_ACCESS`（方法 + 路径精确匹配，`public` / `entry`；表里没有的一律 `entry`，fail closed；单测对整张表快照）。`entry` 的接口经服务绑定 `JANUS`（`JanusVerifier.admit()`）问站点核心、由账号 Worker 按它的路由表与 `permits()` 判档：没有身份 401 `unauthorized`，档不够 403 `forbidden`。公开读不拒绝，只在要私密行 / `canManage` 时经公用 `src/common/visibility.js` 的 `visibility()` 分别问 action `private`（= `<产品>-use`）、`manage`（= `<产品>-manage`）（ADR-0007，历史）。每条路由的档见 SGX-SPEC-004。
+3.2 访问档：每站的 `src/<站>/routes.js` 有自己的 `ROUTE_ACCESS`（方法 + 路径精确匹配；书库 A4 起路径参数 `:名` 逐段比对、字面路径优先，`public` / `entry`；表里没有的一律 `entry`，fail closed；单测对整张表快照）。`entry` 的接口经服务绑定 `JANUS`（`JanusVerifier.admit()`）问站点核心、由账号 Worker 按它的路由表与 `permits()` 判档：没有身份 401 `unauthorized`，档不够 403 `forbidden`。公开读不拒绝，只在要私密行 / `canManage` 时经公用 `src/common/visibility.js` 的 `visibility()` 分别问 action `private`（= `<产品>-use`）、`manage`（= `<产品>-manage`）（ADR-0007，历史）。每条路由的档见 SGX-SPEC-004。
 
 3.3 搜索索引：写接口成功后重建、每小时兜底（styrigx-status 的 41 分 Cron 经服务绑定 `JOB_ATLAS` 调 atlas 的 `HourlyJob`，先奇趣后日刻），写 KV `KV_SEARCH_INDEX` 的 `site:curio` / `site:daymark`（内容没变不写；私密条目标 `private`）。
 
@@ -58,16 +58,16 @@
 
 3.5 奇趣图片响应 `private, no-cache` + ETag + `Vary: Cookie`，304 排在会话与可见性检查之后。
 
-3.6 书库接口 `/book/api/*`（设计稿 space-tasks「2026-11-28 书库并入 space 设计稿-v1.0」；页面见 3.7）。同一个 Worker `styrigx-atlas`：代码 `space/workers/atlas/src/book/`（`app.js` 分流、`routes.js` 路由表与访问表、`api/` 一一对应），由 `src/app.js` 按前缀 `/book/api/` 交给 `book/app.js`（响应头 `X-Book-Runtime: worker`）。product `book`，组 `book-use` / `book-manage` 由账号 Worker 路由表按 product 推出。
+3.6 书库接口 `/book/api/*`（设计稿 space-tasks「2026-11-28 书库并入 space 设计稿-v1.0」；页面见 3.7）。同一个 Worker `styrigx-atlas`：代码 `space/workers/atlas/src/book/`（`app.js` 分流、`routes.js` 路由表与访问表、`api/` 一一对应），由 `src/app.js` 按前缀 `/book/api/` 交给 `book/app.js`（响应头 `X-Book-Runtime: worker`）。product `book`，组 `book-use` / `book-manage` 由账号 Worker 路由表按 product 推出。路径、信封、错误码、分页、时间按 API 契约 A4 book（SGX-API-001）：权限不进路径，JSON 一律信封，码登记在 atlas `src/errors.js`（`common.*`、`book.*`），时间输出 ISO。
 
 | 书库 `/book/api/*` | 鉴权 |
 |---|---|
-| `status` | GET 公开：`{storage_enabled}`（R2_BOOKS 绑没绑） |
-| `books`、`file`、`cover`、`shelf`、`shelf/cover` | GET 公开：公开书谁都能读；私密书要 `book-use`（公用 `canSeePrivate` / `privateNotFound`），看不到的列表里没有、文件 / 封面 / 书单封面 404，和不存在一样；`file` 支持 Range（206 / 416）；`shelf` 只列 `in_shelf` 的书，`read_url` 只给公开书；`shelf`、`shelf/cover` 另有 OPTIONS（CORS 只给 `https://styrigx.com`） |
-| `private/books`、`private/file`、`private/cover`、`private/me`、`private/progress`（GET / PUT） | `book-use`：全部书 + 阅读进度、按 id / key 取文件和封面、读写进度（PUT 另要同源） |
-| `admin/books`、`admin/book`（PUT / DELETE）、`admin/books/backfill-covers`、`admin/cover`、`admin/upload/init`、`part`、`complete`、`abort` | `book-manage` + 同源：管理列表、改信息 / 可见性 / 书单 / 封面、删一本（R2 文件和封面、进度一起）、补封面、上传封面、分片上传（单本 ≤ 500 MB；上传会话 `book_upload_sessions` 2 小时内有效，同一个 uploadId 可续传） |
+| `status`、`me` | GET 公开：`status` → `{storage_enabled}`（R2_BOOKS 绑没绑）；`me` → `{use, manage}`（按 `book-use` / `book-manage` 两档问，访客两样 false） |
+| `books`、`books/<id>/file`、`books/<id>/cover` | GET 公开：公开书谁都能读；私密书要 `book-use`（公用 `canSeePrivate` / `privateNotFound`），看不到的列表里没有、文件 / 封面 404，和不存在一样；`books` 分页（`limit` 默认 50、上限 200，`cursor` 不透明），能看私密的每本另带 `percent`、`progress_updated_at`；文件、封面不套信封，支持 Range（206 / 416） |
+| `books/<id>/progress`（GET / PUT） | `book-use`：读写阅读进度（PUT 另要同源） |
+| `books/count`、`books/<id>`（PATCH / DELETE）、`covers`、`covers/backfill`、`uploads`、`uploads/<id>/parts/<n>`（PUT）、`uploads/<id>/complete`、`uploads/<id>/abort` | `book-manage` + 同源：本数与总字节、改信息 / 可见性 / 书单 / 封面、删一本（R2 文件和封面、进度一起）、上传封面（键由服务端生成）、补封面、分片上传（单本 ≤ 500 MB；上传会话 `book_upload_sessions` 2 小时内有效，同一个 `<id>` 可续传，键按 `<id>` 从会话查） |
 
-数据：D1 绑定 `D1_BOOKS`（库 `styrigx-atlas`，表 `book_items`、`book_progress`、`book_upload_sessions`，迁移 `0003_book`）；R2 绑定 `R2_BOOKS`（桶 `styrigx-atlas`，书文件 `book/files/<uuid>.epub|pdf`、封面 `book/covers/<uuid>.webp`）。书库不进全站搜索索引，没有每小时任务。测试：`tests/workers/atlas/book.test.mjs`（路由表、权限两档、私密 404、读接口、进度、管理）、`book-upload.test.mjs`（分片上传、续传、会话、补封面）。
+数据：D1 绑定 `D1_BOOKS`（库 `styrigx-atlas`，表 `book_items`、`book_progress`、`book_upload_sessions`，迁移 `0003_book`）；R2 绑定 `R2_BOOKS`（桶 `styrigx-atlas`，书文件 `book/files/<uuid>.epub|pdf`、封面 `book/covers/<uuid>.webp`）。书库不进全站搜索索引，没有每小时任务。测试：`tests/workers/atlas/book.test.mjs`（路由表、信封、权限两档、私密 404、读接口与分页、进度、管理）、`book-upload.test.mjs`（分片上传、续传、会话、补封面）。
 
 3.7 书库页面：子站 `https://styrigx.com/book/`，中文 `/book/zh/`，和其他子站同一个 Hugo 站、同一套共享外壳（顶栏、页脚、调色板、`lang-boot.js`、`ui-cookie-read.js`）；导航面板里是 06 书库。
 
@@ -80,9 +80,9 @@
 | 文案 | `data/book/i18n/en.yaml`、`zh.yaml`；页面脚本的表 `js.book`（书架）、`js.bookReader`（阅读器）、`js.bookUpload`（上传） |
 | 第三方库 | `static/book/vendor/`：foliate-js（EPUB）、pdf.js（PDF，worker `pdf.worker.min.mjs`），版本写死在根 `package.json`，`space/scripts/gen/sync-book-vendor.mjs` 按白名单从 `node_modules` 拷（CI `--check`）；页面运行时动态 import，不打包；`_headers` 给 `/book/vendor/*` `no-cache`，`/book/css/*`、`/book/js/*` 一年 immutable |
 
-- 书架：先探能力（`private/me` 200 = `book-use`，`admin/books` 200 = `book-manage`）。访客只看公开书，公开书 ≥ 8 本时出「最近添加」条；`book-use` 取 `private/books`（全部书 + 进度），多出「在读」tab、阅读状态 chips、进度角标、最近阅读条，默认按最近阅读排序；只有 `book-manage` 的取 `admin/books`。分组 tab（全部 / 在读 / 书单）、grep、排序、布局（列表 / 网格 / 大封面）、随机打开一本、格式 chips。详情弹层：开始 / 继续阅读；`book-manage` 另有公开给访客、放进书单、换封面（上传图片 / 从书里重新提取）、改书名作者、删除（确认框）、命令链里的上传与补封面。
-- 阅读器：EPUB 用 `<foliate-view>`，PDF 逐页画 canvas（只画看得见的前后两页，双指缩放）；上栏目录、书内搜索（EPUB）、设置（阅读模式、字号、页边距、行距；PDF 适应宽度 / 整页 / 自定义缩放），下栏进度条；正文左右三分之一翻页、中间显隐上下栏，← → 翻页。没有阅读器自己的主题：EPUB 正文底色 / 字色 / 链接色取共享外壳调色板当前值（调色板变了跟着变），PDF 页在深色调色板下反色。进度：localStorage `sgx-book-progress-<id>`，`book-use` 时 2 秒合并一次 `PUT private/progress {id, location, percent}`（EPUB 位置是 CFI、PDF 是页码），离开页面 keepalive 补发；打开时本地和接口取新的。设置存 `sgx-book-reader`。
-- 上传页：存储没接上（`status` 的 `storage_enabled: false`）显示「暂未开放」；没有 `book-manage` 只显示提示，页面上没有上传入口。选文件 / 拖放 → 本地校验和解析 → 每本一张卡填信息 → 10 MB 一片分片上传；单片网络错误自动重试，重试用完保留续传状态，「续传」从断开的那片接着传。
+- 书架：先探能力（`GET me` → `{use, manage}`），书目一律 `GET books` 按 `next_cursor` 取完（服务端按身份给）。访客只看公开书，公开书 ≥ 8 本时出「最近添加」条；`book-use` 拿到全部书 + 进度，多出「在读」tab、阅读状态 chips、进度角标、最近阅读条，默认按最近阅读排序。分组 tab（全部 / 在读 / 书单）、grep、排序、布局（列表 / 网格 / 大封面）、随机打开一本、格式 chips。详情弹层：开始 / 继续阅读；`book-manage` 另有公开给访客、放进书单、换封面（上传图片 / 从书里重新提取）、改书名作者、删除（确认框）、命令链里的上传与补封面。
+- 阅读器：EPUB 用 `<foliate-view>`，PDF 逐页画 canvas（只画看得见的前后两页，双指缩放）；上栏目录、书内搜索（EPUB）、设置（阅读模式、字号、页边距、行距；PDF 适应宽度 / 整页 / 自定义缩放），下栏进度条；正文左右三分之一翻页、中间显隐上下栏，← → 翻页。没有阅读器自己的主题：EPUB 正文底色 / 字色 / 链接色取共享外壳调色板当前值（调色板变了跟着变），PDF 页在深色调色板下反色。进度：localStorage `sgx-book-progress-<id>`，`book-use` 时 2 秒合并一次 `PUT books/<id>/progress {location, percent}`（EPUB 位置是 CFI、PDF 是页码），离开页面 keepalive 补发；打开时本地和接口取新的。设置存 `sgx-book-reader`。
+- 上传页：存储没接上（`status` 的 `storage_enabled: false`）显示「暂未开放」；没有 `book-manage`（`GET books/count` 不成功）只显示提示，页面上没有上传入口。选文件 / 拖放 → 本地校验和解析 → 每本一张卡填信息 → 10 MB 一片分片上传；单片网络错误自动重试，重试用完保留续传状态，「续传」从断开的那片接着传。
 - CSP：书架、上传页同其他子站（SGX-ARCH-001 10.3）。阅读器 `/book/read/`、`/book/zh/read/` 强制 `script-src 'self' <全站内联脚本哈希>`（不含 `blob:`、`unsafe-*`）：EPUB 章节在 `blob:` iframe 里、继承页面 CSP，书里的脚本不执行；其余指令是阅读器自己的 Report-Only（SGX-ARCH-001 10.4）。pdf.js 关掉 `isEvalSupported`，worker 是同源文件。e2e 的阅读器页面按部署产物的 `_headers` 补头（`tests/book/e2e/_harness.mjs`），`reader-csp.spec.mjs` 测页面零违规、章节脚本被拦。
 - 测试：`tests/book/*.test.mjs`（纯逻辑、页面接线、字符串表、外观继承、vendor 白名单、上传流程对真接口）进 `npm run test:sites`；e2e `tests/book/e2e/`（`deploy.yml` 的 `e2e-sites (book)`）：接口用 `page.route` 转给真的 atlas 书库代码（`tests/workers/atlas/_book-env.mjs` 的内存 D1 / R2），测空书架、访客看不到管理与上传、EPUB / PDF 打开与进度、断网后续传；视觉 `book-visual.spec.mjs` 只在有基线目录或 `SGX_SHOTS=1` 时截图，基线由 `update-snapshots.yml` 生成。
 

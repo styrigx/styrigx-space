@@ -1,5 +1,5 @@
 // 阅读器 /book/read/?id=：小 EPUB（foliate-js）和小 PDF（pdf.js，worker 在 /book/vendor/pdfjs/）都能打开、翻页；
-// 有 book-use 时进度 PUT 到 /book/api/private/progress（真的 atlas 书库代码，进度落进内存库），访客只记在本地。
+// 有 book-use 时进度 PUT 到 /book/api/books/<id>/progress（真的 atlas 书库代码，进度落进内存库），访客只记在本地。
 import { test, expect } from '@playwright/test';
 import { backend, routeBook, seedBook } from './_harness.mjs';
 import { tinyEpub, tinyPdf } from './_fixtures.mjs';
@@ -27,13 +27,13 @@ test('EPUB：访客打开公开书，书名进上栏和标签页；正文是 fol
   await page.locator('#bo-rd-next').click();
   await expect.poll(() => page.locator('#bo-rd-slider').inputValue()).not.toBe(before);
   await expect.poll(() => page.evaluate((id) => localStorage.getItem('sgx-book-progress-' + id), b.id)).toContain('epubcfi(');
-  expect(be.log.filter((l) => l.startsWith('PUT /book/api/private/progress'))).toEqual([]);
+  expect(be.log.filter((l) => l.startsWith('PUT ') && l.includes('/progress'))).toEqual([]);
   expect(errors).toEqual([]);
   /* 返回链接 = 本语言书架 */
   await expect(page.locator('#bo-rd-back')).toHaveAttribute('href', '/book/');
 });
 
-test('PDF：两页，页码框 / 共 2 页；canvas 画出来；→ 到第 2 页；book-use 读私密书，进度 {id, location: 页码, percent} 写进库', async ({ page }) => {
+test('PDF：两页，页码框 / 共 2 页；canvas 画出来；→ 到第 2 页；book-use 读私密书，进度 {location: 页码, percent} 写进库', async ({ page }) => {
   const be = backend('reader');
   const b = await seedBook(be, 2, { title: 'Tiny PDF', format: 'pdf', bytes: tinyPdf(), visibility: 'private', cover: false });
   await routeBook(page, be);
@@ -46,7 +46,7 @@ test('PDF：两页，页码框 / 共 2 页；canvas 画出来；→ 到第 2 页
   await expect(page.locator('#bo-rd-page')).toHaveValue('2');
   await expect(page.locator('#bo-rd-pct')).toHaveText('2 / 2');
   await expect.poll(() => be.db.raw.prepare('SELECT location, percent FROM book_progress WHERE book_id = ?').get(b.id), { timeout: 15000 }).toEqual({ location: '2', percent: 100 });
-  expect(be.log.some((l) => l.startsWith('GET /book/api/private/file 200'))).toBe(true);
+  expect(be.log.some((l) => l.startsWith('GET /book/api/books/' + b.id + '/file 200'))).toBe(true);
   await expect(page.locator('#bo-rd-back')).toHaveAttribute('href', '/book/zh/');
 });
 

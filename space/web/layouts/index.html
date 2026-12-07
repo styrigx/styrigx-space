@@ -161,7 +161,7 @@
   </section>
 
   {{/* [06] 书库 · ls book/（仿 [05] 游戏）：最新几本书（封面 + 书名 + 作者），
-     apps/index.js 运行时取 /book/api/books（公开只读，私密的服务端不给），按添加时间从新到旧取前 4 本。
+     apps/index.js 运行时取 /book/api/books?limit=4（信封；公开只读，私密的服务端不给），按添加时间从新到旧取前 4 本。
      首帧 4 个「—」占位（默认书本封面），取到就填上、多的占位删掉；取不到 / 没有书保持「—」，都链到书架。
      点一本 = 阅读器直接打开这本（/book/read/?id=<id>，zh 走 /book/zh/read/?id=；同书架「less」）。封面竖版 2:3（同书架 .bo-cover）。 */}}
   {{ $bkHome := partial "common/lang-path.html" (dict "path" "/book/" "lang" $pageLang) }}

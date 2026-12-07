@@ -1,0 +1,40 @@
+/**
+ * @fileoverview styrigx-atlas 的错误码登记表（SGX-API-001 §4.6、§4.8；ADR-0009）：`ERRORS = { '<码>': <HTTP 状态> }`。
+ * atlas 是五个产品域（book、curio、daymark、games、music）的宿主，一张表登记全部；业务码挂在各自的产品域下（`book.*`…），
+ * 请求层公共的挂 `common.*`。src/common/http.js 的 fail() 按它查状态码，调用方不传状态码。
+ * common.* 与其他模块的登记表逐条一致（space/scripts/check/check-error-codes.mjs 核对），这一组不许单独改。
+ * API 契约 A4 按产品分批：A4 book 起登记 common.* 与 book.*；curio / daymark / music / games 在各自那一批补进来。
+ * 新码先登记再用，GUI 文案表（space/web/data/common/frame/i18n/<语言>.yaml 的 errors 节）同 PR 补中英两份。
+ * 叶子模块：不 import 任何东西。
+ */
+export const ERRORS = Object.freeze({
+  /* 请求本身 */
+  'common.bad_request': 400,
+  'common.bad_params': 400,
+  'common.bad_json': 400,
+  'common.origin_denied': 403,
+  'common.not_found': 404,
+  'common.method_not_allowed': 405,
+  'common.too_large': 413,
+  'common.unsupported_type': 415,
+  /* 鉴权 */
+  'common.unauthorized': 401,
+  'common.forbidden': 403,
+  /* 限流与服务端 */
+  'common.rate_limited': 429,
+  'common.busy': 429,
+  'common.internal': 500,
+  'common.upstream': 502,
+  'common.unavailable': 503,
+
+  /* book（书库，A4 book） */
+  'book.exists': 409,               // 同一个 sha256 的书已在库里（detail.id、detail.title）
+  'book.range_not_satisfiable': 416, // 书文件 / 封面的 Range 越界（detail.size）
+  'book.storage_unavailable': 503,  // 没绑 R2_BOOKS：上传 / 写入类接口用不了
+  'book.storage_error': 500,        // R2 写分片出错（上传已中止）
+  'book.bad_file_magic': 400,       // 第 1 片的文件头不是声明的格式（detail.bytes；上传已中止）
+  'book.empty_part': 400,           // 分片 body 为空（会话保留，可重传这一片）
+  'book.complete_failed': 400,      // R2 合并分片失败（分片清单对不上；上传已中止）
+  'book.upload_not_found': 404,     // 上传会话不存在（不是本站开的、已完成 / 已取消）
+  'book.upload_expired': 410,       // 上传会话超过 2 小时
+});

@@ -64,21 +64,22 @@ test('gamesLatest：取不到 / ok:false / 没有列表 → null；空列表 →
   assert.deepEqual(gamesLatest({ ok: true, games: [] }, '/games/'), []);
 });
 
-test('bookLatest：按添加时间从新到旧取前 4 本；有封面才给 /book/api/cover?key=（带 &v=updated_at）；链接 = 阅读器 ?id=<id>', () => {
+test('bookLatest：信封 data → 按添加时间（ISO）从新到旧取前 4 本；有封面才给 /book/api/books/<id>/cover（带 ?v=updated_at）；链接 = 阅读器 ?id=<id>', () => {
   assert.equal(BOOK_LATEST_N, 4);
-  const j = { books: [
-    { id: 'a1', title: 'Old', author: 'X', cover_key: null, created_at: 100, updated_at: 100 },
-    { id: 'b2', title: '三体', author: '刘慈欣', cover_key: 'book/covers/b2.webp', created_at: 500, updated_at: 600 },
-    { id: 'c3', title: 'Dune', author: '', cover_key: 'book/covers/c3.webp', created_at: 400 },
-    { id: 'd4', title: '', author: 'Y', cover_key: null, created_at: 300, updated_at: 300 },
-    { id: 'e 5', title: 'Spaced', author: 'Z', cover_key: null, created_at: 200, updated_at: 200 },
+  const at = (ms) => new Date(ms).toISOString();
+  const j = { ok: true, page: { next_cursor: null }, data: [
+    { id: 'a1', title: 'Old', author: 'X', cover_key: null, created_at: at(100), updated_at: at(100) },
+    { id: 'b2', title: '三体', author: '刘慈欣', cover_key: 'book/covers/k2.webp', created_at: at(500), updated_at: at(600) },
+    { id: 'c3', title: 'Dune', author: '', cover_key: 'book/covers/k3.webp', created_at: at(400) },
+    { id: 'd4', title: '', author: 'Y', cover_key: null, created_at: at(300), updated_at: at(300) },
+    { id: 'e 5', title: 'Spaced', author: 'Z', cover_key: null, created_at: at(200), updated_at: at(200) },
     null,
-    { id: '', title: 'bad', created_at: 999 },
+    { id: '', title: 'bad', created_at: at(999) },
   ] };
   const r = bookLatest(j, '/book/zh/read/');
   assert.deepEqual(r.map((x) => x.id), ['b2', 'c3', 'd4', 'e 5'], '最旧的 a1 挤掉；空 id 不进');
-  assert.deepEqual(r[0], { id: 'b2', title: '三体', author: '刘慈欣', cover: '/book/api/cover?key=book%2Fcovers%2Fb2.webp&v=600', href: '/book/zh/read/?id=b2' });
-  assert.equal(r[1].cover, '/book/api/cover?key=book%2Fcovers%2Fc3.webp', '没有 updated_at 不带 v');
+  assert.deepEqual(r[0], { id: 'b2', title: '三体', author: '刘慈欣', cover: '/book/api/books/b2/cover?v=' + encodeURIComponent(at(600)), href: '/book/zh/read/?id=b2' });
+  assert.equal(r[1].cover, '/book/api/books/c3/cover', '没有 updated_at 不带 v');
   assert.equal(r[2].cover, '', '没封面给空串');
   assert.equal(r[3].href, '/book/zh/read/?id=e%205');
   assert.deepEqual(bookLatest(j, '/book/read/', 2).map((x) => x.href), ['/book/read/?id=b2', '/book/read/?id=c3']);
@@ -86,9 +87,10 @@ test('bookLatest：按添加时间从新到旧取前 4 本；有封面才给 /bo
 
 test('bookLatest：取不到 / ok:false / 没有列表 → null；空列表 → []', () => {
   assert.equal(bookLatest(null, '/book/read/'), null);
-  assert.equal(bookLatest({ ok: false, error: 'server' }, '/book/read/'), null);
+  assert.equal(bookLatest({ ok: false, error: { code: 'common.unavailable' } }, '/book/read/'), null);
   assert.equal(bookLatest({}, '/book/read/'), null);
-  assert.deepEqual(bookLatest({ books: [] }, '/book/read/'), []);
+  assert.equal(bookLatest({ books: [] }, '/book/read/'), null, '旧形状（没有信封）不认');
+  assert.deepEqual(bookLatest({ ok: true, data: [], page: { next_cursor: null } }, '/book/read/'), []);
 });
 
 test('statusSummary：up / n、有数格子的平均延迟（四舍五入）、检查时间按北京时间 HH:MM', () => {

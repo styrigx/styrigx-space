@@ -10,16 +10,57 @@ const R = await import(BASE + 'reader-core.js');
 
 const book = (id, o = {}) => ({ id, title: 'T' + id, author: '', format: 'epub', created_at: id, in_shelf: 0, percent: null, progress_updated_at: null, ...o });
 
-test('book-core：接口前缀、书目接口按能力选、文件 / 封面地址分公开和私密两档；换封面后地址带 updated_at', () => {
+test('book-core：接口前缀；文件 / 封面只有一条地址 books/<id>/file|cover（权限不进路径）；换封面后封面地址带 updated_at', () => {
   assert.equal(C.API, '/book/api');
-  assert.equal(C.booksPath(true, true), 'private/books');
-  assert.equal(C.booksPath(false, true), 'admin/books', '只有 book-manage：全部书，没有进度');
-  assert.equal(C.booksPath(false, false), 'books');
-  assert.equal(C.fileUrl('a b', true), '/book/api/private/file?id=a%20b');
-  assert.equal(C.fileUrl('x', false), '/book/api/file?id=x');
-  assert.equal(C.coverUrl({ cover_key: 'book/covers/x.webp' }, false), '/book/api/cover?key=book%2Fcovers%2Fx.webp');
-  assert.equal(C.coverUrl({ cover_key: 'book/covers/x.webp', updated_at: 5 }, true), '/book/api/private/cover?key=book%2Fcovers%2Fx.webp&v=5');
-  assert.equal(C.coverUrl({ cover_key: null }, true), '');
+  assert.equal(C.fileUrl('a b'), '/book/api/books/a%20b/file');
+  assert.equal(C.coverUrl({ id: 'x', cover_key: 'book/covers/k.webp' }), '/book/api/books/x/cover');
+  assert.equal(C.coverUrl({ id: 'x', cover_key: 'book/covers/k.webp', updated_at: '2026-12-08T01:02:03.004Z' }), '/book/api/books/x/cover?v=2026-12-08T01%3A02%3A03.004Z');
+  assert.equal(C.coverUrl({ id: 'x', cover_key: null }), '');
+  assert.equal(C.msOf('1970-01-01T00:00:01.500Z'), 1500);
+  assert.equal(C.msOf(42), 42);
+  assert.equal(C.msOf(null), 0);
+  assert.equal(C.msOf('nope'), 0);
+});
+
+/** 把全局 fetch 换成按地址回答的替身，跑完换回来 @param {(url: string, opts: any) => any} answer @param {() => Promise<void>} fn */
+async function withFetch(answer, fn) {
+  const orig = globalThis.fetch;
+  const seen = [];
+  globalThis.fetch = async (url, opts) => {
+    seen.push(url);
+    const [status, body] = answer(String(url), opts);
+    return new Response(typeof body === 'string' ? body : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+  };
+  try { await fn(); } finally { globalThis.fetch = orig; }
+  return seen;
+}
+
+test('book-core：读信封（成功 data / page，失败 error.code，不是信封 HTTP <状态>）；probe 读 GET me；loadBooks 按 next_cursor 取完；status', async () => {
+  const ok = await C.envelope(new Response(JSON.stringify({ ok: true, data: [1], page: { next_cursor: null } }), { status: 200 }));
+  assert.deepEqual(ok, { ok: true, data: [1], page: { next_cursor: null } });
+  assert.deepEqual(await C.envelope(new Response(JSON.stringify({ ok: false, error: { code: 'common.forbidden' } }), { status: 403 })), { ok: false, code: 'common.forbidden', detail: null });
+  assert.equal((await C.envelope(new Response('<html>', { status: 502 }))).code, 'HTTP 502');
+
+  let seen = await withFetch((u) => (u === '/book/api/me' ? [200, { ok: true, data: { use: true, manage: false } }] : [404, {}]), async () => {
+    assert.deepEqual(await C.probe(), { use: true, manage: false });
+  });
+  assert.deepEqual(seen, ['/book/api/me'], '一个请求问两档');
+  await withFetch(() => [500, 'x'], async () => assert.deepEqual(await C.probe(), { use: false, manage: false }, '取不到 = 两样都没有'));
+
+  const pages = { '': { data: [{ id: 'a' }, { id: 'b' }], next: 'C1' }, C1: { data: [{ id: 'c' }], next: null } };
+  seen = await withFetch((u) => {
+    const cur = new URL(u, 'https://x').searchParams.get('cursor') || '';
+    const p = pages[cur];
+    return [200, { ok: true, data: p.data, page: { next_cursor: p.next } }];
+  }, async () => {
+    assert.deepEqual((await C.loadBooks()).map((b) => b.id), ['a', 'b', 'c']);
+  });
+  assert.deepEqual(seen, ['/book/api/books?limit=' + C.PAGE_LIMIT, '/book/api/books?limit=' + C.PAGE_LIMIT + '&cursor=C1']);
+  await withFetch(() => [503, { ok: false, error: { code: 'common.unavailable' } }], async () => {
+    await assert.rejects(C.loadBooks(), /common\.unavailable/);
+  });
+  await withFetch(() => [200, { ok: true, data: { storage_enabled: false } }], async () => assert.equal(await C.storageEnabled(), false));
+  await withFetch(() => [500, 'x'], async () => assert.equal(await C.storageEnabled(), true, '取不到按开着算'));
 });
 
 test('book-core：进度百分比钳到 0–100；未读 / 在读 / 已读（≥ 99 算读完）', () => {
@@ -52,11 +93,11 @@ test('book-core：大小 / 日期格式；排版封面转义、按调色板前�
   assert.equal(C.coverTitleHTML('三体（全集）'), '三体<wbr>（全集）', '括号前给断行机会，括号里不断');
   assert.equal(C.coverTitleHTML('A：B'), 'A：<wbr>B');
   /* 封面块：有封面是 <img>（失败回落靠 data-*，不写内联 onerror），没有封面是排版封面；角标拼在里面 */
-  const box = C.coverBoxHTML({ title: 'x"y', author: '', cover_key: 'book/covers/a.webp' }, false, 'md', '<i>%</i>');
-  assert.match(box, /^<span class="bo-cover"><img class="bo-cover-img" src="\/book\/api\/cover\?key=/);
+  const box = C.coverBoxHTML({ id: 'a', title: 'x"y', author: '', cover_key: 'book/covers/a.webp' }, 'md', '<i>%</i>');
+  assert.match(box, /^<span class="bo-cover"><img class="bo-cover-img" src="\/book\/api\/books\/a\/cover"/);
   assert.doesNotMatch(box, /onerror/);
   assert.ok(box.includes('data-bo-cover-t="x&quot;y"') && box.endsWith('<i>%</i></span>'));
-  assert.match(C.coverBoxHTML({ title: 'x', cover_key: '' }, true), /bo-gen/);
+  assert.match(C.coverBoxHTML({ id: 'b', title: 'x', cover_key: '' }), /bo-gen/);
 });
 
 test('shelf-core：分组（在读 = 有进度未读完；书单 = in_shelf）、计数、筛选生效判断', () => {
@@ -89,6 +130,12 @@ test('shelf-core：排序（添加时间新的在前 / 书名 / 作者 / 最近�
   assert.deepEqual(S.visibleBooks(list, { ...st, sort: 'title' }, 'en').map((b) => b.id), [2, 1, 3]);
   assert.deepEqual(S.visibleBooks(list, { ...st, sort: 'author' }, 'en').map((b) => b.id), [3, 2, 1]);
   assert.deepEqual(S.visibleBooks(list, { ...st, sort: 'recent' }).map((b) => b.id), [3, 2, 1]);
+  /* 接口给的是 ISO 时间（API 契约 A4 book）：照样按时间排 */
+  const iso = (ms) => new Date(ms).toISOString();
+  const isoList = [book('x', { created_at: iso(3000) }), book('y', { created_at: iso(9000), progress_updated_at: iso(50), percent: 3 }), book('z', { created_at: iso(1000), progress_updated_at: iso(70), percent: 3 })];
+  assert.deepEqual(S.visibleBooks(isoList, { ...st, sort: 'added' }).map((b) => b.id), ['y', 'x', 'z']);
+  assert.deepEqual(S.visibleBooks(isoList, { ...st, sort: 'recent' }).map((b) => b.id), ['z', 'y', 'x']);
+  assert.deepEqual(S.stripOf(isoList, true, false).books.map((b) => b.id), ['z', 'y']);
 });
 
 test('shelf-core：最近条（book-use 最近阅读最多 5 本；访客最近添加要 ≥ 8 本公开书；筛选时都没有）、随机、阅读器地址', () => {

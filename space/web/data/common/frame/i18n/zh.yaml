@@ -669,3 +669,13 @@ errors:
     region: "外部模型不支持当前地区"
     timeout: "模型迟迟没有回应，请再试一次"
     empty: "没能拿到回答，请再试一次"
+  book:
+    exists: "书库里已经有这本书"
+    range_not_satisfiable: "请求的范围超出了文件大小"
+    storage_unavailable: "书库存储暂未开放"
+    storage_error: "存储出错，这次上传已取消"
+    bad_file_magic: "文件内容和格式对不上"
+    empty_part: "分片是空的，请重传"
+    complete_failed: "合并分片失败，这次上传已取消"
+    upload_not_found: "上传会话不存在，请重新上传"
+    upload_expired: "上传会话已过期，请重新上传"

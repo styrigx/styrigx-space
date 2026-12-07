@@ -3,8 +3,8 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-API-002 |
-| 版本 | 1.2 |
-| 日期 | 2026-12-05 |
+| 版本 | 1.3 |
+| 日期 | 2026-12-08 |
 | 状态 | 现行（分批落地，进度见 SGX-API-001 第 11 节） |
 
 > 规则在 [`api-contract.md`](api-contract.md)（SGX-API-001），决定在 [ADR-0009](../decisions/ADR-0009-api-contract.md)。本页是**登记处**：域、动作、资源、CLI 保留命令族。
@@ -61,6 +61,7 @@ atlas 本身不是域，它是五个产品域的宿主。
 | `admit` | 准入判定 |
 | `notify` | 发通知 |
 | `run` | 跑一次定时任务 |
+| `backfill` | 补齐已有条目缺的字段（书库：按 R2 里已有的封面补 `cover_key`） |
 
 ## 4. 资源
 
@@ -88,11 +89,12 @@ atlas 本身不是域，它是五个产品域的宿主。
 | `fingerprints` | proxy | `GET`、`POST /proxy/api/fingerprints` | — | 已定 |
 | `proxy` | proxy | `/s/:token/:source`、`/:rules`、`/healthz`（proxy.styrigx.com）；RPC `ProxyAdmin.*` | — | 待定（A5） |
 | `summaries` | status | `GET /summary`（服务绑定） | — | 待定（A6） |
-| `books` | book | `/book/api/books`、`/book/api/private/books`、`/book/api/admin/books`、`/book/api/admin/book` | — | 已定 |
-| `covers` | book | `/book/api/cover`、`/book/api/private/cover`、`/book/api/admin/cover`、`/book/api/shelf/cover` | — | 已定 |
-| `uploads` | book | `/book/api/admin/upload/{init,part,complete,abort}` | — | 已定 |
-| `progress` | book | `/book/api/private/progress`（`books/<id>` 的子资源） | — | 已定 |
-| `file`、`shelf`、`me`、`status`、`backfill-covers` | book | `/book/api/file`、`/book/api/shelf`、`/book/api/private/me`、`/book/api/status`、`/book/api/admin/books/backfill-covers` | — | 待定（A4 book） |
+| `books` | book | `GET /book/api/books`（list：`?limit`、`?cursor`；私密书与阅读进度 `percent`、`progress_updated_at` 只给 book-use）、`GET /book/api/books/count`（`{count, bytes}`）、`PATCH`、`DELETE /book/api/books/<id>`（A4 book 起；原 `books`、`private/books`、`admin/books`、`admin/book?id=`） | 新的在前（`created_at` 降序，同一毫秒按 `id` 降序） | 已定 |
+| `file`、`cover` | book | `GET /book/api/books/<id>/file`、`GET /book/api/books/<id>/cover`（`books/<id>` 的单数子资源，一本一个；不套信封，支持 Range；A4 book 起，原 `file?id=`、`private/file?id=`、`cover?key=`、`private/cover?key=`、`shelf/cover?id=`） | — | 已定（Gray 2026-12-08 定） |
+| `covers` | book | `POST /book/api/covers`（传一张封面，键 `book/covers/<uuid>.webp` 由服务端生成，回 `{key}`）、`POST /book/api/covers/backfill`（A4 book 起；原 `admin/cover?key=`、`admin/books/backfill-covers`） | — | 已定 |
+| `uploads`、`parts` | book | `POST /book/api/uploads`（开分片上传，回 `{id, key}`，`id` = uploadId）、`PUT /book/api/uploads/<id>/parts/<n>`、`POST /book/api/uploads/<id>/complete`、`POST /book/api/uploads/<id>/abort`（A4 book 起；原 `admin/upload/{init,part,complete,abort}`；键按 `<id>` 从上传会话查，客户端不传） | — | 已定 |
+| `progress` | book | `GET`、`PUT /book/api/books/<id>/progress`（`books/<id>` 的子资源；A4 book 起，原 `private/progress`） | — | 已定 |
+| `me`、`status` | book | `GET /book/api/me`（单例：这位访客在书库能做什么 `{use, manage}`；A4 book 起，代替 `private/me` 与 `admin/books` 探测）、`GET /book/api/status`（单例：`{storage_enabled}`） | — | 已定（Gray 2026-12-08 定） |
 | `links` | curio | `/curio/api/links` | — | 已定 |
 | `icon`、`preview` | curio | `/curio/api/icon`、`/curio/api/preview` | — | 待定（A4 curio） |
 | `quotes` | daymark | `/daymark/api/quotes` | — | 已定 |
@@ -109,6 +111,8 @@ atlas 本身不是域，它是五个产品域的宿主。
 | `music-play`、`music-stream` | music | `/music/api/music-play`、`/music/api/music-stream` | — | 待定（A4 music） |
 
 daymark 的「一天」按哪个时区切，在 A4 daymark 那个 PR 里照代码现状补进 `days` 这一行（SGX-API-001 §6）。
+
+书库的书单接口（`/book/api/shelf`、`/book/api/shelf/cover`，含 CORS 预检）A4 book 起删除，`shelf` 不登记（Gray 2026-12-08 定）；书目里的 `in_shelf` 字段照旧。
 
 ## 5. CLI 保留命令族
 

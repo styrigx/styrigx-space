@@ -5,7 +5,7 @@
    共享顶栏下面一层整屏：上栏（返回书库 / 书名 / PDF 缩放与页码 / 目录 / 书内搜索 / 设置）+ 正文 + 下栏（上一页 / 进度条 / 百分比 / 下一页）。
    轻触正文左右三分之一翻页、中间显隐上下栏；← → 键翻页，Esc 关面板。
    设置面板 #bo-sheet（原生 <dialog>）：目录 / 字号（阅读模式、字号、页边距；PDF 是缩放）/ 行距。没有阅读器自己的主题：页面和正文配色都跟共享外壳的调色板。
-   进度：每次翻页写 localStorage；有 book-use 时再 PUT /book/api/private/progress（2 秒合并一次，离开页面时补发）。
+   进度：每次翻页写 localStorage；有 book-use 时再 PUT /book/api/books/<id>/progress（2 秒合并一次，离开页面时补发）。
    文件只读进内存渲染，页面上没有下载入口。返回链接 = 本语言的书架首页。 */}}
 <div id="bo-rd" class="bo-rd" data-state="loading" data-bo-home="{{ $home }}" data-bo-vendor="{{ "book/vendor/" | relURL }}">
   <header class="bo-rd-bar bo-rd-top">

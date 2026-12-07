@@ -1,15 +1,15 @@
 /**
  * @fileoverview 阅读器 /book/read/?id=<书 id>（layouts/book/read.html）：EPUB 用 foliate-js 的 <foliate-view>，PDF 用 pdf.js 逐页画 canvas（只画看得见的前后几页）。
  * 第三方库都是 /book/vendor/ 下的本地副本，按需动态 import（book-meta.js importVendor / loadPdfjs）。设置、进度规则在 reader-core.js。
- * - 书目：有 book-use 取 private/books（含私密书），否则取公开的 books；找不到 = 「找不到这本书」。文件同样分 private/file 和 file。
+ * - 书目：取 GET /book/api/books（服务端按身份给：能看私密的含私密书），找这本；找不到 = 「找不到这本书」。文件取 books/<id>/file（私密书服务端只给 book-use）。
  * - 配色跟共享外壳的调色板：EPUB 正文的底色 / 字色 / 链接色读 <html> 上的 --sgx-* 当前值，调色板一换（<html> 的 class / data-palette 变）就重设；
  *   PDF 页在深色调色板下反色显示。
- * - 进度：翻页即写 localStorage（sgx-book-progress-<id>）；有 book-use 时 2 秒合并一次 PUT /book/api/private/progress {id, location, percent}，离开页面补发（keepalive）。
+ * - 进度：翻页即写 localStorage（sgx-book-progress-<id>）；有 book-use 时 2 秒合并一次 PUT /book/api/books/<id>/progress {location, percent}，离开页面补发（keepalive）。
  *   打开时本地和接口两份取新的。EPUB 的位置是 CFI，PDF 是页码。
  * 测试钩子：#bo-rd 的 data-state（loading → ready / error）和 data-format（epub / pdf）。
  */
 import { i18nTable } from '../../common/js/i18n/i18n.js';
-import { api, probe, fileUrl } from './book-core.js';
+import { api, envelope, probe, loadBooks, fileUrl } from './book-core.js';
 import { setVendorBase, importVendor, loadPdfjs } from './book-meta.js';
 import {
   LS_SETTINGS, lsProgressKey, CHROME_MARGIN, sanitizeSettings, marginToGap, pickProgress, epubLocation, pdfLocation, detectFormat, epubCss, tapZone,
@@ -60,19 +60,21 @@ function saveProgress(/** @type {string} */ loc, /** @type {number} */ percent) 
   clearTimeout(saveT);
   saveT = window.setTimeout(flushProgress, 2000);
 }
+/** 这本书的进度接口（books/<id>/progress） */
+const progressPath = () => 'books/' + encodeURIComponent(bookId) + '/progress';
 function flushProgress() {
   if (!pending || !use) return;
-  const body = JSON.stringify({ id: bookId, location: pending.location, percent: pending.percent });
+  const body = JSON.stringify({ location: pending.location, percent: pending.percent });
   pending = null;
   clearTimeout(saveT);
-  api('private/progress', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body, keepalive: true }).catch(() => {});
+  api(progressPath(), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body, keepalive: true }).catch(() => {});
 }
 async function loadProgress() {
   let local = null;
   try { local = JSON.parse(localStorage.getItem(lsProgressKey(bookId)) || 'null'); } catch (e) { local = null; }
   let remote = null;
   if (use) {
-    try { const r = await api('private/progress?id=' + encodeURIComponent(bookId)); if (r.ok) remote = await r.json(); } catch (e) { remote = null; }
+    try { const got = await envelope(await api(progressPath())); if (got.ok) remote = got.data; } catch (e) { remote = null; }
   }
   return pickProgress(local, remote);
 }
@@ -481,8 +483,7 @@ async function boot() {
   use = (await probe()).use;
   let book = null;
   try {
-    const r = await api(use ? 'private/books' : 'books');
-    if (r.ok) { const j = await r.json(); book = ((j && j.books) || []).find((/** @type {any} */ b) => String(b.id) === bookId) || null; }
+    book = (await loadBooks()).find((/** @type {any} */ b) => String(b.id) === bookId) || null;
   } catch (e) { book = null; }
   if (!book) { showError(tx('errNotFound')); return; }
   title = book.title || '';
@@ -491,7 +492,7 @@ async function boot() {
   const progress = await loadProgress();
   let buf;
   try {
-    const r = await api(fileUrl(bookId, use));
+    const r = await api(fileUrl(bookId));
     if (!r.ok) throw new Error('HTTP ' + r.status);
     buf = await r.arrayBuffer();
   } catch (e) { showError(tx('errFile')); return; }

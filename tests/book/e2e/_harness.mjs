@@ -21,7 +21,7 @@ export { seedBook, UUID, ORIGIN };
  * @property {any} db
  * @property {any} r2
  * @property {string|null} who
- * @property {string[]} log 每个转过去的请求：「方法 路径[#分片号] 状态」
+ * @property {string[]} log 每个转过去的请求：「方法 路径 状态」；分片记成「PUT /book/api/uploads/<id>/parts#<n> 状态」
  * @property {((u: URL) => boolean)|null} fault
  */
 
@@ -62,7 +62,8 @@ export async function routeBook(page, be, o = {}) {
   await page.route('**/book/api/**', async (route) => {
     const req = route.request();
     const u = new URL(req.url());
-    const tag = req.method() + ' ' + u.pathname + (u.searchParams.get('partNumber') ? '#' + u.searchParams.get('partNumber') : '');
+    const pn = /\/parts\/(\d+)$/.exec(u.pathname);
+    const tag = req.method() + ' ' + (pn ? u.pathname.slice(0, pn.index) + '/parts#' + pn[1] : u.pathname);
     if (be.fault && be.fault(u)) {
       be.log.push(tag + ' net');
       return route.abort('failed');
