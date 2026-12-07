@@ -192,7 +192,7 @@ test('分类 chips 筛选并写 hash，刷新还在；grep 行内过滤（Esc �
   await expect(page.locator('.cu-cc')).toHaveCount(1);
   await page.reload();
   await expect(page.locator('#cu-chips [data-cat="2"]')).toHaveAttribute('aria-selected', 'true');
-  await page.locator('#cu-chips [data-cat="0"]').click();
+  await page.locator('#cu-chips [data-cat=""]').click();
   await expect(page.locator('.cu-cc')).toHaveCount(2);
   /* grep：点「grep _」变成行内输入；按名字 / 域名 / #分类过滤；没有匹配时一句提示；Esc 清空收起 */
   await expect(page.locator('#cu-grep-box')).toBeHidden();
