@@ -71,9 +71,9 @@ test('hostOf / initial：去 www、首字大写', () => {
 });
 
 test('hash：#c/<id> ↔ 分类，其余当全部', () => {
-  assert.equal(C.parseHash('#c/12'), 12);
-  assert.equal(C.parseHash(''), 0);
-  assert.equal(C.parseHash('#c/x'), 0);
+  assert.equal(C.parseHash('#c/12'), '12', 'id 是字符串（API 契约 A4 curio）');
+  assert.equal(C.parseHash(''), '');
+  assert.equal(C.parseHash('#c/x'), '');
   assert.equal(C.catHash(3), '#c/3');
   assert.equal(C.catHash(0), '');
 });
@@ -97,6 +97,15 @@ test('moveId：上移 / 下移，到头返回 null', () => {
   assert.equal(C.moveId([1, 2, 3], 9, 1), null);
 });
 
+test('buildTree：分类、收藏两张列表拼成树；顺序照列表，对不上分类的收藏不挂', () => {
+  const t = C.buildTree(
+    [{ id: '2', name: { zh: '乙', en: '' }, private: false, created_at: 'x' }, { id: '1', name: { zh: '甲', en: '' }, private: true }],
+    [{ id: '11', category_id: '1' }, { id: '21', category_id: '2' }, { id: '12', category_id: '1' }, { id: '99', category_id: '9' }]);
+  assert.deepEqual(t.map((c) => [c.id, c.private, c.links.map((l) => l.id)]), [['2', false, ['21']], ['1', true, ['11', '12']]]);
+  assert.equal('created_at' in t[0], false);
+  assert.deepEqual(C.buildTree(null, null), []);
+});
+
 test('normalizeUrl：没写协议补 https；只收 http(s)', () => {
   assert.equal(C.normalizeUrl('github.com/styrigx'), 'https://github.com/styrigx');
   assert.equal(C.normalizeUrl(' http://a.com '), 'http://a.com/');
@@ -105,9 +114,9 @@ test('normalizeUrl：没写协议补 https；只收 http(s)', () => {
 });
 
 test('importSummary：文案走字符串表 js.curio.imp*，复数按语言', () => {
-  assert.equal(C.importSummary({ added: 12, cats_added: 2, skipped: 3 }, trOf('curio', 'zh')), '新增 12 条、2 个分类，3 条已经有了。');
-  assert.equal(C.importSummary({ added: 1, cats_added: 0, skipped: 0 }, trOf('curio', 'en')), 'Added 1 link.');
-  assert.equal(C.importSummary({ added: 2, cats_added: 1, skipped: 4 }, trOf('curio', 'en')), 'Added 2 links, 1 new category; 4 already here.');
+  assert.equal(C.importSummary({ added: 12, categories_added: 2, skipped: 3 }, trOf('curio', 'zh')), '新增 12 条、2 个分类，3 条已经有了。');
+  assert.equal(C.importSummary({ added: 1, categories_added: 0, skipped: 0 }, trOf('curio', 'en')), 'Added 1 link.');
+  assert.equal(C.importSummary({ added: 2, categories_added: 1, skipped: 4 }, trOf('curio', 'en')), 'Added 2 links, 1 new category; 4 already here.');
 });
 
 /* ===== 音乐（music/js/music-page.js，music 搬家第 3 步前 curio-music.js）；设备 curio-items.js、首页旧 hash curio-home.js、电影 curio-movies.js 奇趣重组 PR 3 删了 ===== */

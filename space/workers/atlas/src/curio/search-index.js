@@ -17,11 +17,11 @@
  *     站有门锁、音乐已付费，不按版权敏感处理）；没有私密列，不标 private（进门即可问）
  *   - 设备、电影：奇趣重组 PR 3（2026-11-23）整块删了，不再进索引（下一次重建起 site:curio 里就没有 device:* / movie:* 条目）
  *   - text 最多 2000 字，只参与匹配，搜索 Worker 不回给前端
- *   - private：账号未登录看不到的标 private:true，只给账号已登录的人搜到。规则同 _store.js 的 listAll、_items.js 的 listGames：
+ *   - private：账号未登录看不到的标 private:true，只给账号已登录的人搜到。规则同 _store.js 的 listCategories / listLinks、_items.js 的 listGames：
  *     收藏是「分类或收藏任一私密」，游戏看自己的 private
  *
  * 什么时候写：
- *   - 每次改内容的写接口（/api/links、/api/import、音乐、/games/api/games，见 CONTENT_ROUTES）成功后由 app.js 用 ctx.waitUntil 重建
+ *   - 每次改内容的写接口（奇趣的 categories、links 及其 reorder / import，音乐、/games/api/games，见 CONTENT_ROUTES）成功后由 app.js 用 ctx.waitUntil 重建
  *   - Cron 每小时兜底重建一次（wrangler.toml [triggers]），首次部署后也靠它填上。
  *     兜底时先读 KV 里那份的 metadata.sha（内容指纹，不含 generated 时间），一样就不写：一次读换一次写，
  *     省下账号共享的 KV 写额度（免费版每天 1000 次）。写接口触发的重建照常写。
@@ -242,7 +242,8 @@ export async function rebuildSearchIndex(env, now = Date.now(), opts = {}) {
 
 /* 改内容的接口：收藏、导入、音乐（专辑 / 曲目增删改、上传曲目）、游戏（/games/api/games，奇趣重组 PR 1）。
    游戏封面（/games/api/cover）不进索引，换封面不用重建。/api/items、/api/movies 奇趣重组 PR 3 删了 */
-const CONTENT_ROUTES = ['/api/links', '/api/import', '/api/music', '/api/music-upload', '/api/games'];
+const CONTENT_ROUTES = ['/api/categories', '/api/categories/:id', '/api/categories/reorder', '/api/links', '/api/links/:id', '/api/links/reorder', '/api/links/import',
+  '/api/music', '/api/music-upload', '/api/games'];
 const MUTATING = ['POST', 'PUT', 'DELETE', 'PATCH'];
 
 /** 这次请求成功改了要进索引的内容吗（内容接口 + 写方法 + 2xx）；key 是 routeKey 后的路径 */

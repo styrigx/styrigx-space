@@ -3,7 +3,7 @@
 // 经网关 JanusVerifier.admit 问账号 Worker「这个会话能不能走这条路由」（路由表 ROUTE_ACCESS + permits 只在账号 Worker），本文件只认结论：
 //   - 三档守卫（v5 S3，GUARDS；app.js 按 routes.js ROUTE_ACCESS 套用，每个请求只套一次）：
 //     publicRead（不拒绝）· requireEntry · requireMusic（都按路由表的档问 admit）
-//   - 读私密 / canManage 提示：不在这里——公用 visibility()（common/visibility.js，组权限 v1.1 §八），经本文件 v6Of 问 action private / manage
+//   - 读私密 / manage 提示：不在这里——公用 visibility()（common/visibility.js，组权限 v1.1 §八），经本文件 v6Of 问 action private / manage
 // 错误码：没有 v6 身份 401 unauthorized；有身份但档不够 403 forbidden；非同源 403 origin（_write.js / 各接口自己查）。
 // 旧的进站 / 账号结论（JanusVerifier.conclusion）随应用授权删除（定稿 v5.3 §十二）。
 // fail closed：绑定没有 admit / 出错 → 当没有 v6 身份。
@@ -20,17 +20,9 @@ export async function requireScope(context) {
   return { response: v.signedIn ? err('forbidden', 403) : err('unauthorized', 401) };
 }
 
-/**
- * 要求账号会话（导出含私密的书签，路由档 root）：同 requireScope。
- * @param {any} context
- */
-export async function requireAccount(context) {
-  return requireScope(context);
-}
-
 /* ---------- 三档守卫（v5 S3；routes.js ROUTE_ACCESS 的 public / entry / music，app.js handle 套用） ---------- */
 
-/** public：谁都能调，不拒绝、不问网关（要私密行 / canManage 的 handler 调公用 visibility()） @returns {Promise<null>} */
+/** public：谁都能调，不拒绝、不问网关（要私密行 / manage 的 handler 调公用 visibility / canSeePrivate） @returns {Promise<null>} */
 export async function publicRead() {
   return null;
 }

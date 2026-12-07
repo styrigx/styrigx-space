@@ -1,7 +1,7 @@
 /**
  * 2026-11 对齐 PR-B（设计稿 tb4.html）：主页的纯函数（[04] 旷野小卡 2026-11-12 删除，statusSummary 只给首屏状态胶囊用）。
  * （lib/wb-view.js 的 fmtShort / charBar / termRows / renderWbTerm 用例 v6 P4 随数字健康整套删除，定稿 v5.5 §四）
- * - apps/index.js：musicLatest（[03] 音乐 最新 4 张专辑，2026-11-21）、curioLatest（[04] 奇趣 最新 4 条收藏；奇趣重组 PR 2 前是三个目录卡的 curioSummary）、
+ * - apps/index.js：musicLatest（[03] 音乐 最新 4 张专辑，2026-11-21）、curioLatest（[04] 奇趣 最新 4 条收藏，分类、收藏两张列表；奇趣重组 PR 2 前是三个目录卡的 curioSummary）、
  *   gamesLatest（[05] 游戏 最新 4 个，奇趣重组 PR 2）、bookLatest（[06] 书库 最新 4 本）、statusSummary（外壳六格状态的摘要：up/n、平均延迟、检查时间；首屏胶囊用 up/n）
  * 运行：node --test tests/space/ui/home/home-summary.test.mjs
  */
@@ -12,31 +12,40 @@ import { installI18nDom } from '../../../fixtures/i18n-dom.mjs';
 installI18nDom('zh');
 const { curioLatest, CURIO_LATEST_N, gamesLatest, GAMES_LATEST_N, bookLatest, BOOK_LATEST_N, statusSummary, musicLatest, MUSIC_LATEST_N } = await import('../../../../space/web/assets/common/js/frame/apps/index.js');
 
-test('curioLatest：所有分类的收藏按 id 从新到旧取前 4 条；名字 / 分类名按语言取（缺了回退另一种，收藏名再缺用域名）；链接 = 奇趣首页这个分类 #c/<分类 id>', () => {
+test('curioLatest：分类、收藏两张列表 → 收藏按 id 从新到旧取前 4 条；名字 / 分类名按语言取（缺了回退另一种，收藏名再缺用域名）；链接 = 奇趣首页这个分类 #c/<分类 id>', () => {
   assert.equal(CURIO_LATEST_N, 4);
-  const links = { ok: true, cats: [
-    { id: 1, name: { zh: '工具', en: 'Tools' }, links: [{ id: 3, name: { zh: '三', en: 'Three' }, url: 'https://a.com' }, { id: 9, name: { en: 'Nine' }, url: 'https://b.com' }] },
-    { id: 2, name: { zh: '', en: 'Reading' }, links: [{ id: 5, name: '', url: 'https://c.example.org/x' }, null, { id: 1, name: { zh: '一' }, url: 'https://d.com' }] },
-    { id: 4, name: { zh: '空' }, links: [] },
+  const cats = [
+    { id: '1', name: { zh: '工具', en: 'Tools' } },
+    { id: '2', name: { zh: '', en: 'Reading' } },
+    { id: '4', name: { zh: '空' } },
     null,
-    { id: 6, name: { zh: '新', en: 'New' }, links: [{ id: 12, name: { zh: '十二', en: 'Twelve' }, url: 'not a url' }] },
-  ] };
-  const zh = curioLatest(links, '/curio/zh/', 'zh');
-  assert.deepEqual(zh.map((x) => x.id), [12, 9, 5, 3], '最旧的 1 挤掉');
-  assert.deepEqual(zh[0], { id: 12, name: '十二', cat: '新', href: '/curio/zh/#c/6' });
-  assert.deepEqual(zh[1], { id: 9, name: 'Nine', cat: '工具', href: '/curio/zh/#c/1' }, '缺中文名回退英文');
-  assert.deepEqual(zh[2], { id: 5, name: 'c.example.org', cat: 'Reading', href: '/curio/zh/#c/2' }, '没名字用域名；分类缺中文回退英文');
-  const en = curioLatest(links, '/curio/', 'en', 2);
-  assert.deepEqual(en, [{ id: 12, name: 'Twelve', cat: 'New', href: '/curio/#c/6' }, { id: 9, name: 'Nine', cat: 'Tools', href: '/curio/#c/1' }]);
-  assert.equal(curioLatest({ ok: true, cats: [{ id: 1, name: {}, links: [{ id: 1, url: 'not a url' }] }] }, '/curio/', 'en')[0].name, '', '没名字、网址也坏 → 空名（页面写「—」）');
+    { id: '6', name: { zh: '新', en: 'New' } },
+  ];
+  const links = [
+    { id: '3', category_id: '1', name: { zh: '三', en: 'Three' }, url: 'https://a.com' },
+    { id: '9', category_id: '1', name: { en: 'Nine' }, url: 'https://b.com' },
+    { id: '5', category_id: '2', name: '', url: 'https://c.example.org/x' },
+    null,
+    { id: '1', category_id: '2', name: { zh: '一' }, url: 'https://d.com' },
+    { id: '12', category_id: '6', name: { zh: '十二', en: 'Twelve' }, url: 'not a url' },
+    { id: '99', category_id: '77', name: { zh: '孤儿' }, url: 'https://e.com' },
+  ];
+  const zh = curioLatest(cats, links, '/curio/zh/', 'zh');
+  assert.deepEqual(zh.map((x) => x.id), ['12', '9', '5', '3'], '最旧的 1 挤掉；对不上分类的 99 不要');
+  assert.deepEqual(zh[0], { id: '12', name: '十二', cat: '新', href: '/curio/zh/#c/6' });
+  assert.deepEqual(zh[1], { id: '9', name: 'Nine', cat: '工具', href: '/curio/zh/#c/1' }, '缺中文名回退英文');
+  assert.deepEqual(zh[2], { id: '5', name: 'c.example.org', cat: 'Reading', href: '/curio/zh/#c/2' }, '没名字用域名；分类缺中文回退英文');
+  const en = curioLatest(cats, links, '/curio/', 'en', 2);
+  assert.deepEqual(en, [{ id: '12', name: 'Twelve', cat: 'New', href: '/curio/#c/6' }, { id: '9', name: 'Nine', cat: 'Tools', href: '/curio/#c/1' }]);
+  assert.equal(curioLatest([{ id: '1', name: {} }], [{ id: '1', category_id: '1', url: 'not a url' }], '/curio/', 'en')[0].name, '', '没名字、网址也坏 → 空名（页面写「—」）');
 });
 
-test('curioLatest：取不到 / ok:false / 没有分类表 → null；空 → []', () => {
-  assert.equal(curioLatest(null, '/curio/', 'zh'), null);
-  assert.equal(curioLatest({ ok: false }, '/curio/', 'zh'), null);
-  assert.equal(curioLatest({ ok: true }, '/curio/', 'zh'), null);
-  assert.deepEqual(curioLatest({ ok: true, cats: [] }, '/curio/', 'en'), []);
-  assert.deepEqual(curioLatest({ ok: true, cats: [{ id: 1, links: [] }] }, '/curio/', 'en'), []);
+test('curioLatest：任一张取不到 → null；空 → []', () => {
+  assert.equal(curioLatest(null, [], '/curio/', 'zh'), null);
+  assert.equal(curioLatest([], null, '/curio/', 'zh'), null);
+  assert.equal(curioLatest({ ok: true }, [], '/curio/', 'zh'), null);
+  assert.deepEqual(curioLatest([], [], '/curio/', 'en'), []);
+  assert.deepEqual(curioLatest([{ id: '1' }], [], '/curio/', 'en'), []);
 });
 
 test('gamesLatest：不分状态、按 id 从新到旧取前 4 个；有封面才给 /games/api/cover?id=；链接 = 游戏页直达 ?game=<id>；状态只认四种', () => {

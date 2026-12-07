@@ -15,7 +15,7 @@ const worker = app.default;
 const F = await import(new URL('common/freeze.js', A).href);
 const { HourlyJob } = await import(new URL('rpc/hourly-job.js', A).href);
 const DR = await import(new URL('rpc/daymark-reader.js', A).href);
-const I = await import(new URL('curio/api/icon.js', A).href);
+const I = await import(new URL('curio/api/links/[id]/icon.js', A).href);
 
 const ORIGIN = 'https://styrigx.com';
 const CTX = { waitUntil() {} };
@@ -24,7 +24,7 @@ const req = (p, init = {}) => new Request(ORIGIN + p, init);
 function makeD1(db, log) {
   const stmt = (sql, args = []) => ({
     bind: (...a) => stmt(sql, a),
-    run: async () => { log.push(sql); return { meta: { changes: Number(db.prepare(sql).run(...args).changes) } }; },
+    run: async () => { log.push(sql); const r = db.prepare(sql).run(...args); return { meta: { changes: Number(r.changes), last_row_id: Number(r.lastInsertRowid) } }; },
     all: async () => ({ results: db.prepare(sql).all(...args) }),
     first: async () => db.prepare(sql).get(...args) || null,
     raw: async () => db.prepare(sql).all(...args).map((r) => Object.values(r)),
@@ -82,9 +82,9 @@ test('isFrozen：只认非空字符串；没设、空串、空白、非字符串
   assert.equal(F.isFrozen({ ATLAS_WRITE_FREEZE: 'on' }), true);
 });
 
-test('冻结：五个产品前缀的非 GET/HEAD 一律 503 + Retry-After（书库 common.unavailable 信封，其余旧形状 frozen），不进产品、不碰任何绑定', async () => {
+test('冻结：五个产品前缀的非 GET/HEAD 一律 503 + Retry-After（书库、奇趣 common.unavailable 信封，其余旧形状 frozen），不进产品、不碰任何绑定', async () => {
   const env = untouchable('1');
-  const paths = ['/curio/api/links', '/curio/api/import', '/daymark/api/quotes', '/daymark/api/today', '/music/api/music-play',
+  const paths = ['/curio/api/links', '/curio/api/links/import', '/daymark/api/quotes', '/daymark/api/today', '/music/api/music-play',
     '/music/api/music-upload', '/games/api/games', '/book/api/uploads', '/book/api/books/x/progress'];
   for (const p of paths) {
     for (const method of ['POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']) {
@@ -92,8 +92,8 @@ test('冻结：五个产品前缀的非 GET/HEAD 一律 503 + Retry-After（书�
       assert.equal(r.status, 503, method + ' ' + p);
       assert.equal(r.headers.get('Retry-After'), String(F.FREEZE_RETRY_AFTER));
       assert.equal(r.headers.get('X-Atlas-Runtime'), 'worker');
-      if (p.startsWith('/book/')) {
-        /* API 契约 A4 book：书库已套信封 → common.unavailable，detail.reason 'write_freeze' */
+      if (p.startsWith('/book/') || p.startsWith('/curio/')) {
+        /* API 契约 A4 book、curio：已套信封 → common.unavailable，detail.reason 'write_freeze' */
         assert.equal(r.headers.get('Cache-Control'), 'private, no-store');
         assert.deepEqual(await r.json(), { ok: false, error: { code: 'common.unavailable', detail: { reason: 'write_freeze', retry_after_ms: F.FREEZE_RETRY_AFTER * 1000 } } });
       } else {
@@ -154,7 +154,7 @@ test('冻结：图标照常现抓现回，但不写 R2 缓存、不记 miss', as
     const fetchImpl = async (url) => url === 'https://site.example/favicon.ico'
       ? new Response(PNG, { headers: { 'Content-Type': 'application/octet-stream' } })
       : new Response('nope', { status: 404 });
-    const get = (id) => I.onRequestGet({ request: req('/curio/api/icon?id=' + id, { headers: { Cookie: 'sgx-session=x' } }), env: s.env, fetchImpl, waitUntil() {} });
+    const get = (id) => I.onRequestGet({ request: req('/curio/api/links/' + id + '/icon', { headers: { Cookie: 'sgx-session=x' } }), params: { id: String(id) }, env: s.env, fetchImpl, waitUntil() {} });
     const hit = await get(1);
     const miss = await get(2);
     return { s, hit, miss };
@@ -177,11 +177,11 @@ test('没设 secret / 设成空串：同一批请求与每小时任务，响应�
     const out = [];
     const send = async (p, init) => {
       const r = await worker.fetch(req(p, init), s.env, CTX);
-      out.push([p, init && init.method || 'GET', r.status, await r.text()]);
+      out.push([p, init && init.method || 'GET', r.status, (await r.text()).replace(/"(created_at|updated_at)":"[^"]*"/g, '"$1":0')]);
     };
     const post = (p, body) => ({ method: 'POST', headers: { Origin: ORIGIN, 'Content-Type': 'application/json', Cookie: 'sgx-session=x' }, body: JSON.stringify(body) });
-    await send('/curio/api/links', post('/curio/api/links', { op: 'cat.add', name: 'x' }));
-    await send('/curio/api/links', post('/curio/api/links', { op: 'link.add', cat: 1, url: 'https://a.example/', name: 'A' }));
+    await send('/curio/api/categories', post('/curio/api/categories', { name: 'x' }));
+    await send('/curio/api/links', post('/curio/api/links', { category_id: '1', url: 'https://a.example/', name: 'A' }));
     await send('/daymark/api/today');
     await send('/curio/api/links');
     out.push(['hourly', await new HourlyJob({}, s.env).run(Date.UTC(2026, 10, 14, 3))]);

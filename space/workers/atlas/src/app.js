@@ -71,7 +71,7 @@ export async function runHourly(env, at) {
 }
 
 /**
- * 写入冻结的回答，已套信封的产品用（API 契约 A4 起：book）：503 common.unavailable，detail.reason 'write_freeze'，Retry-After 同 frozenResponse。
+ * 写入冻结的回答，已套信封的产品用（API 契约 A4 起：book、curio）：503 common.unavailable，detail.reason 'write_freeze'，Retry-After 同 frozenResponse。
  * 还没套信封的产品照旧用 frozenResponse()，A4 各批接上后合并成这一个。
  */
 export function frozenEnvelope() {
@@ -93,7 +93,7 @@ export default {
     try {
       const product = productOf(new URL(request.url).pathname);
       /* 写入冻结（common/freeze.js）：Atlas 的接口除 GET/HEAD 外一律 503，不进各产品 */
-      if (product && request.method !== 'GET' && request.method !== 'HEAD' && isFrozen(env)) return tag(product === 'book' ? frozenEnvelope() : frozenResponse());
+      if (product && request.method !== 'GET' && request.method !== 'HEAD' && isFrozen(env)) return tag(product === 'book' || product === 'curio' ? frozenEnvelope() : frozenResponse());
       if (product === 'curio' || product === 'music' || product === 'games') return tag(await curio.fetch(request, env, ctx));
       if (product === 'daymark') return tag(await daymark.fetch(request, env, ctx));
       if (product === 'book') return tag(await book.fetch(request, env, ctx));

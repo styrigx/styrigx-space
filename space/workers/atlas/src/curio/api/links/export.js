@@ -1,19 +1,18 @@
-// space/workers/core/src/api/export.js
-// GET /api/export[?lang=en]  —— 导出全部收藏为浏览器书签文件（Netscape HTML，Chrome / 三星浏览器都能导入）。
-// v6 路由档 root（含私密）；必须同站（_lib.js 的 isSameSite：直接点链接下载时浏览器只带 Sec-Fetch-Site）。
-// 没有 v6 身份 401 unauthorized；档不够 403 forbidden。私密的也导出。
-import { err, methodNotAllowed, isSameSite } from './_lib.js';
-import { requireAccount, createAuditsOp } from './_auth.js';
-import { renderBookmarks } from './_netscape.js';
-import { LANGS, DEFAULT_LANG } from '../search-index.js';
+// space/workers/atlas/src/curio/api/links/export.js
+// GET /api/links/export[?lang=en]  —— 导出全部收藏为浏览器书签文件（Netscape HTML，Chrome / 三星浏览器都能导入）。成功回文件、不套信封。
+// v6 路由档 root（含私密；账号 Worker 路由表 sudoTicket，非 root 带一次性 sudo 票）；必须同站（_lib.js 的 isSameSite：直接点链接下载时浏览器只带 Sec-Fetch-Site）。
+// 非同站 403 common.origin_denied；没有 v6 身份 401 common.unauthorized，档不够 403 common.forbidden（app.js 守卫）；没绑 D1 503 common.unavailable。私密的也导出。
+import { fail, methodNotAllowed } from '../../../common/http.js';
+import { isSameSite } from '../_lib.js';
+import { createAuditsOp } from '../_auth.js';
+import { renderBookmarks } from '../_netscape.js';
+import { LANGS, DEFAULT_LANG } from '../../search-index.js';
 
 export async function onRequestGet(context) {
   const { request, env } = context;
-  if (!isSameSite(request)) return err('origin', 403);
-  const { response } = await requireAccount(context);
-  if (response) return response;
+  if (!isSameSite(request)) return fail('common.origin_denied');
   const db = env && env.D1_FINDS;
-  if (!db) return err('server', 503);
+  if (!db) return fail('common.unavailable');
   const [cats, links] = await db.batch([
     db.prepare('SELECT id, name_zh, name_en FROM cats ORDER BY pos, id'),
     db.prepare('SELECT cat_id, url, name_zh, name_en, desc_zh, desc_en, created_at FROM links ORDER BY pos, id'),

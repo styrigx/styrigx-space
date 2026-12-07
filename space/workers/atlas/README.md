@@ -37,7 +37,7 @@
 `src/common/freeze.js`，命名设计稿 0c 把 D1 与 R2 从 `styrigx-atlas` 搬到 `styrigx-atlas` 时用：窗口里旧库和旧桶不能再有写入。
 
 - **开关** `ATLAS_WRITE_FREEZE`（Worker secret，`wrangler secret put`，`wrangler.toml` 不写）：值不为空 = 冻结；没设或为空 = 不冻结，行为与没有这个开关时一样。
-- **冻结时**：Atlas 接口除 GET / HEAD 外一律 503，带 `Retry-After: 900`，不进产品（书库回信封 `common.unavailable`，`detail.reason` 为 `write_freeze`；其余产品 `{ok:false, error:'frozen'}`）；每小时任务（`HourlyJob.run`、`scheduled`）整轮跳过、照报成功；两个会顺手写的读接口改成只读：今日一句（`GET /daymark/api/today`、`DaymarkReader`）不回写 `daily_pick`，图标（`GET /curio/api/icon`）照抓照回、不写 R2 缓存也不记 miss。
+- **冻结时**：Atlas 接口除 GET / HEAD 外一律 503，带 `Retry-After: 900`，不进产品（书库、奇趣回信封 `common.unavailable`，`detail.reason` 为 `write_freeze`；其余产品 `{ok:false, error:'frozen'}`）；每小时任务（`HourlyJob.run`、`scheduled`）整轮跳过、照报成功；两个会顺手写的读接口改成只读：今日一句（`GET /daymark/api/today`、`DaymarkReader`）不回写 `daily_pick`，图标（`GET /curio/api/links/:id/icon`）照抓照回、不写 R2 缓存也不记 miss。
 - 窗口结束删掉 secret 即恢复。单测 `tests/workers/atlas/write-freeze.test.mjs`。
 
 ## 入口
@@ -60,6 +60,26 @@
 | `styrigx.com/book/api/*` | 书库接口 |
 
 `space/scripts/check/check-worker-routes.mjs` 核对这 5 条；页面本身归站点核心的 `styrigx.com/*`。
+
+奇趣接口（`src/curio/routes.js`）。档位取自账号 Worker 访问表 `ROUTE_ACCESS` 里 `/curio/api/*` 的行，资源词登记在 `docs/architecture/api-vocabulary.md`。
+
+| 方法 | 路径 | 资源 | 档位 |
+|---|---|---|---|
+| GET | `/curio/api/me` | `me` | `public` |
+| GET | `/curio/api/categories` | `categories` | `public` |
+| POST | `/curio/api/categories` | `categories` | `curio-manage` |
+| PATCH | `/curio/api/categories/:id` | `categories` | `curio-manage` |
+| DELETE | `/curio/api/categories/:id` | `categories` | `curio-manage` |
+| POST | `/curio/api/categories/reorder` | `categories` | `curio-manage` |
+| GET | `/curio/api/links` | `links` | `public` |
+| POST | `/curio/api/links` | `links` | `curio-manage` |
+| PATCH | `/curio/api/links/:id` | `links` | `curio-manage` |
+| DELETE | `/curio/api/links/:id` | `links` | `curio-manage` |
+| GET | `/curio/api/links/:id/icon` | `icon` | `public` |
+| POST | `/curio/api/links/reorder` | `links` | `curio-manage` |
+| GET | `/curio/api/links/export` | `links` | `root` |
+| POST | `/curio/api/links/import` | `links` | `root` |
+| POST | `/curio/api/previews` | `previews` | `curio-manage` |
 
 书库接口（`src/book/routes.js`）。档位取自账号 Worker 访问表 `ROUTE_ACCESS` 里 `/book/api/*` 的行，资源词登记在 `docs/architecture/api-vocabulary.md`。
 

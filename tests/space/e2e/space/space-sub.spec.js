@@ -123,18 +123,31 @@ test('home [03] music: latest albums from /music/api/music fill the row; fewer a
   await expect(t).toHaveText(['—', '—', '—', '—']);
 });
 
-/* [04] 奇趣（奇趣重组 PR 2）：取 /curio/api/links（测试构建要先设 window.__sgxCurioApi），所有分类的收藏按 id 从新到旧取 4 条，名字 + 分类；
-   链接 = 奇趣首页这个分类 #c/<分类 id>；只有 2 条时多的占位删掉；接口失败保持「—」 */
-test('home [04] curio: latest finds from /curio/api/links fill the row; fewer drop slots; API failure keeps —', async ({ page: pg }) => {
+/* [04] 奇趣（API 契约 A4 curio）：取 /curio/api/categories、/curio/api/links（信封，跟着 cursor 拉完；测试构建要先设 window.__sgxCurioApi），
+   收藏按 id 从新到旧取 4 条，名字 + 分类；链接 = 奇趣首页这个分类 #c/<分类 id>；只有 2 条时多的占位删掉；接口失败保持「—」 */
+test('home [04] curio: latest finds from /curio/api/categories + links fill the row; fewer drop slots; API failure keeps —', async ({ page: pg }) => {
   await pinLang(pg, 'zh');
   await pg.addInitScript(() => { window.__sgxCurioApi = true; });
-  const cats = [
-    { id: 1, name: { zh: '工具', en: 'Tools' }, links: [{ id: 3, name: { zh: '三', en: 'Three' }, url: 'https://a.com/' }, { id: 9, name: { zh: '九', en: 'Nine' }, url: 'https://b.com/' }] },
-    { id: 2, name: { zh: '阅读', en: 'Reading' }, links: [{ id: 5, name: { zh: '', en: '' }, url: 'https://c.example.org/x' }, { id: 1, name: { zh: '一' }, url: 'https://d.com/' }, { id: 7, name: { zh: '七' }, url: 'https://e.com/' }] },
+  const cats = [{ id: '1', name: { zh: '工具', en: 'Tools' } }, { id: '2', name: { zh: '阅读', en: 'Reading' } }];
+  const links = [
+    { id: '3', category_id: '1', name: { zh: '三', en: 'Three' }, url: 'https://a.com/' },
+    { id: '9', category_id: '1', name: { zh: '九', en: 'Nine' }, url: 'https://b.com/' },
+    { id: '5', category_id: '2', name: { zh: '', en: '' }, url: 'https://c.example.org/x' },
+    { id: '1', category_id: '2', name: { zh: '一' }, url: 'https://d.com/' },
+    { id: '7', category_id: '2', name: { zh: '七' }, url: 'https://e.com/' },
   ];
-  let reply = { ok: true, cats };
+  /** @type {{cats: any[], links: any[]}|null} */
+  let reply = { cats, links };
   await blockExternalRequests(pg);
-  await pg.route(/\/curio\/api\/links(\?|$)/, (r) => r.fulfill(reply ? { json: reply } : { status: 500, json: { ok: false } }));
+  /* 收藏分两页给（第二页靠 cursor），看主页确实跟着 cursor 拉完 */
+  await pg.route(/\/curio\/api\/(categories|links)(\?|$)/, (r) => {
+    if (!reply) return r.fulfill({ status: 500, json: { ok: false, error: { code: 'common.internal' } } });
+    const u = new URL(r.request().url());
+    if (u.pathname.endsWith('/categories')) return r.fulfill({ json: { ok: true, data: reply.cats, page: { next_cursor: null } } });
+    const second = u.searchParams.get('cursor') === 'p2';
+    const half = Math.ceil(reply.links.length / 2);
+    return r.fulfill({ json: { ok: true, data: second ? reply.links.slice(half) : reply.links.slice(0, half), page: { next_cursor: second || half >= reply.links.length ? null : 'p2' } } });
+  });
   await pg.goto('/zh/', { waitUntil: 'domcontentloaded' });
   const t = pg.locator('#curio .home-find-t');
   await expect(t).toHaveText(['九', '七', 'c.example.org', '三']);
@@ -143,7 +156,7 @@ test('home [04] curio: latest finds from /curio/api/links fill the row; fewer dr
   const row = await pg.locator('#curio .home-finds').evaluate((ul) => ({ cols: getComputedStyle(ul).gridTemplateColumns.split(' ').length, sw: document.scrollingElement.scrollWidth, vw: innerWidth }));
   expect(row.cols).toBe(2);
   expect(row.sw).toBeLessThanOrEqual(row.vw);
-  reply = { ok: true, cats: [cats[0]] };
+  reply = { cats: [cats[0]], links: links.filter((l) => l.category_id === '1') };
   await pg.reload();
   await expect(t).toHaveText(['九', '三']);
   reply = null;

@@ -1,8 +1,8 @@
-// space/workers/core/src/api/import.js
-// POST /api/import[?private=0]   body：浏览器导出的书签文件原文（.html，最多 8 MB，按 UTF-8 字节计）
+// space/workers/atlas/src/curio/api/links/import.js
+// POST /api/links/import[?private=0]   body：浏览器导出的书签文件原文（.html，最多 8 MB，按 UTF-8 字节计）
 //
-// v6 路由档 root（批量写入、原文进 R2）；必须同源。
-// 没有 v6 身份 401 unauthorized；档不够 403 forbidden。步骤：
+// v6 路由档 root（批量写入、原文进 R2；账号 Worker 路由表 sudoTicket）；必须同源（非同源 403 common.origin_denied）。
+// 没有 v6 身份 401 common.unauthorized；档不够 403 common.forbidden（app.js 守卫）。步骤：
 //   1. 先把原始文件原样存进 R2：imports/<UTC 时间>-<sha256 前 12 位>.html（存不进去就整个不导入：备份优先，书签不能再丢）
 //   2. 解析（_netscape.js）：文件夹路径 → 分类名；已有同名分类就并进去，没有就新建
 //   3. 网址已经收藏过的跳过（库里按网址去重；同一个文件里重复的也只留一个）
@@ -10,13 +10,14 @@
 //      新分类、收藏、imports 记录放在同一个 db.batch（一个事务）里，中途失败不会留下空分类
 //   5. imports 表记一笔
 // 默认导入成私密（浏览器书签里什么都有）；?private=0 导入成公开。新建的分类也跟着这个设置。
-// 返回 {ok:true, found, added, skipped, invalid, cats_added, backup:<R2 key>, canManage:true, showPrivate:true, cats:[...]}
-// 400 not-bookmarks（不是书签文件）/ empty（一条网址都没有）；409 limit（超出 5000 条，一条都不写）；413 too-large；503 backup（R2 不可用）
-import { json, err, methodNotAllowed } from './_lib.js';
-import { guardWrite } from './_write.js';
-import { createAuditsOp } from './_auth.js';
-import { listAll, LIMITS } from './_store.js';
-import { parseBookmarks, looksLikeBookmarks, UNSORTED } from './_netscape.js';
+// 只回计数：data {found, added, skipped, invalid, categories_added}（前端再拉列表）。
+// 400 curio.not_bookmarks（不是书签文件）/ curio.import_empty（一条网址都没有）；409 curio.limit_reached（超出上限，一条都不写）；
+// 413 common.too_large；503 curio.backup_failed（R2 不可用或存不进去）/ common.unavailable（没绑 D1）。
+import { ok, fail, methodNotAllowed } from '../../../common/http.js';
+import { originDenied } from '../_rest.js';
+import { createAuditsOp } from '../_auth.js';
+import { LIMITS } from '../_store.js';
+import { parseBookmarks, looksLikeBookmarks, UNSORTED } from '../_netscape.js';
 
 export const MAX_IMPORT = 8 * 1024 * 1024;
 const CHUNK = 500; /* 每条 INSERT 带的条数（json 参数远小于 D1 单值 2 MB 上限） */
@@ -33,21 +34,21 @@ export function backupKey(now, hash) {
 
 export async function onRequestPost(context) {
   const { request, env } = context;
-  const denied = await guardWrite(context);
+  const denied = originDenied(request);
   if (denied) return denied;
   const db = env && env.D1_FINDS;
   const r2 = env && env.R2_PHOTOS;
-  if (!db) return err('server', 503);
-  if (!r2) return err('backup', 503);
+  if (!db) return fail('common.unavailable');
+  if (!r2) return fail('curio.backup_failed');
   const len = Number(request.headers.get('Content-Length') || 0);
-  if (len > MAX_IMPORT) return err('too-large', 413);
+  if (len > MAX_IMPORT) return fail('common.too_large');
   const raw = await request.text();
   /* 按字节计（raw.length 数的是 UTF-16 码元，中文文件实际能到约 3 倍）；没有 Content-Length 的请求也靠这里挡 */
   const bytes = new TextEncoder().encode(raw).length;
-  if (bytes > MAX_IMPORT) return err('too-large', 413);
-  if (!looksLikeBookmarks(raw)) return err('not-bookmarks', 400);
+  if (bytes > MAX_IMPORT) return fail('common.too_large');
+  if (!looksLikeBookmarks(raw)) return fail('curio.not_bookmarks');
   const parsed = parseBookmarks(raw);
-  if (!parsed.items.length) return err('empty', 400);
+  if (!parsed.items.length) return fail('curio.import_empty');
   const priv = new URL(request.url).searchParams.get('private') === '0' ? 0 : 1;
   const now = Date.now();
 
@@ -57,7 +58,7 @@ export async function onRequestPost(context) {
     await r2.put(key, raw, { httpMetadata: { contentType: 'text/html; charset=utf-8' }, customMetadata: { found: String(parsed.found) } });
   } catch (e) {
     console.error('[curio-import] r2 put failed');
-    return err('backup', 503);
+    return fail('curio.backup_failed');
   }
 
   /* 2–3. 已有分类、已有网址 */
@@ -69,7 +70,7 @@ export async function onRequestPost(context) {
   const have = new Set((urlRows.results || []).map((r) => r.url));
   const fresh = parsed.items.filter((it) => !have.has(it.url));
   const skipped = parsed.items.length - fresh.length;
-  if ((urlRows.results || []).length + fresh.length > LIMITS.links) return err('limit', 409);
+  if ((urlRows.results || []).length + fresh.length > LIMITS.links) return fail('curio.limit_reached', { limit: LIMITS.links });
 
   /** @type {Map<string, number>} 分类名（中文名或英文名）→ id */
   const catId = new Map();
@@ -80,7 +81,7 @@ export async function onRequestPost(context) {
   const nameOf = (it) => it.cat || UNSORTED.zh;
   const newCats = [...new Set(fresh.map(nameOf))].filter((n) => !catId.has(n));
   const catCount = (cnt.results && cnt.results[0]) || { n: 0, p: -1 };
-  if (catCount.n + newCats.length > LIMITS.cats) return err('limit', 409);
+  if (catCount.n + newCats.length > LIMITS.cats) return fail('curio.limit_reached', { limit: LIMITS.cats });
 
   /* 4. 写（一个 batch = 一个事务）：建新分类 → 插收藏 → 记录。
      新分类的 id 还不知道：收藏行带分类名 k，INSERT 里按「本次新建（created_at = now）且同名」查出 id；已有分类直接带 id c */
@@ -121,17 +122,12 @@ export async function onRequestPost(context) {
   await db.batch(stmts);
   /* 割接：经 v6 放进来的 root 批量导入留痕 */
   await createAuditsOp(context, 'import curio bookmarks');
-  return json({
-    ok: true,
+  return ok({
     found: parsed.found,
     added: rows.length,
     skipped: skipped + parsed.dupes,
     invalid: parsed.invalid,
-    cats_added: newCats.length,
-    backup: key,
-    canManage: true,
-    showPrivate: true,
-    cats: await listAll(db, true),
+    categories_added: newCats.length,
   });
 }
 

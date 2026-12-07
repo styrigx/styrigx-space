@@ -679,3 +679,12 @@ errors:
     complete_failed: "合并分片失败，这次上传已取消"
     upload_not_found: "上传会话不存在，请重新上传"
     upload_expired: "上传会话已过期，请重新上传"
+  curio:
+    category_not_empty: "分类里还有收藏，先移走或删掉"
+    order_mismatch: "顺序对不上，请刷新后再试"
+    limit_reached: "超出上限"
+    duplicate_url: "这个网址已经收藏过了"
+    not_bookmarks: "这不是浏览器导出的书签文件"
+    import_empty: "文件里没有网址"
+    backup_failed: "备份失败，这次没有导入"
+    preview_failed: "没能抓到这个网页的信息"

@@ -2,9 +2,9 @@
 //   （#cu-tabs 只剩 grep 一行），/curio/finds/ 301 到首页，游戏是第五个子站 /games/（用例在 games.spec.js），音乐是自己的子站 /music/（用例在 curio-music-*.spec.js）；
 //   奇趣重组 PR 3 删了设备 / 电影子页：/curio/devices/、/curio/movies/（含中文）直接 404、不跳，首页旧 hash #devices 也不再转跳。
 // - 顶栏：字标 · 页名胶囊（首页 = 奇趣）· 外观 · 盾牌 · >_ · 头像；页头没有分区 tab
-// - 账号没登录（canManage=false）：命令链里没有「收藏 / 管理分类 / 导入 / 导出」，只有「su · su 登录后可编辑」打开顶栏终端预填 su （2c，v6 割接）；封面卡点开新标签页；图标取不到显示首字母
+// - 账号没登录（manage=false）：命令链里没有「收藏 / 管理分类 / 导入 / 导出」，只有「su · su 登录后可编辑」打开顶栏终端预填 su （2c，v6 割接）；封面卡点开新标签页；图标取不到显示首字母
 // - 分类 chips 筛选 + hash；grep 行内过滤；排序；分页条；#c/<分类> 就地生效；左右滑切分区已删
-// - 能编辑（canManage + showPrivate）：私密带锁；没有「su 登录后可编辑」；收藏 → 填网址自动补全 → 保存发 link.add；长按卡片编辑、删除要确认；管理分类；导入发原文
+// - 能编辑（me 的 manage + use）：私密带锁；没有「su 登录后可编辑」；收藏 → 填网址自动补全 → 保存发 POST /api/links；长按卡片编辑、删除要确认；管理分类；导入发原文
 // - 英文页
 const { test, expect } = require('@playwright/test');
 
@@ -26,42 +26,59 @@ const CATS = [
 ];
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 
-/* signedIn = true：接口回 canManage / showPrivate 都是 true（有 curio-manage）；false：都是 false（访客 / 没组）；'use'：只有 curio-use（showPrivate true、canManage false） */
-async function mock(page, signedIn) {
-  /* 组权限 v1.1 §七、§八：'use' = 只有 curio-use（看得到私密行、canManage false，管理入口不画） */
+/* 假后端（API 契约 A4 curio：信封；GET /api/me、/api/categories、/api/links，写按资源路径）。
+   signedIn = true：me 回 {use, manage} 都是 true（有 curio-manage）；false：都是 false（访客 / 没组）；'use'：只有 curio-use（use true、manage false）。
+   base：分类树（测试里好写），接口按服务端规则摊成两张列表：看不到私密的，私密分类、私密收藏都不给，没有可见收藏的分类也不给。
+   calls：写请求 {method, path, url, body, type}（path 去掉 /curio/api）。 */
+async function mock(page, signedIn, base = CATS) {
   const show = signedIn === true || signedIn === 'use';
   const manage = signedIn === true;
-  let cats = show
-    ? JSON.parse(JSON.stringify(CATS))
-    : JSON.parse(JSON.stringify(CATS)).filter((c) => !c.private).map((c) => ({ ...c, links: c.links.filter((l) => !l.private) })).filter((c) => c.links.length);
+  let cats = JSON.parse(JSON.stringify(base));
   const calls = [];
+  const view = () => {
+    const vis = show ? cats : cats.filter((c) => !c.private).map((c) => ({ ...c, links: c.links.filter((l) => !l.private) })).filter((c) => c.links.length);
+    return {
+      categories: vis.map((c) => ({ id: String(c.id), name: c.name, private: !!c.private, created_at: null })),
+      links: vis.flatMap((c) => c.links.map((l) => ({ ...l, id: String(l.id), category_id: String(c.id) }))),
+    };
+  };
   await page.route('**/avatar/**', (r) => r.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>' }));
   await page.route('**/api/lock-session-check', (r) => r.fulfill({ json: { ok: true } }));
   /* D-3 a′：可写会话按 root 模拟（whoami 回 root），root 档操作不走领票；非 whoami 的身份请求放行给别的路由。 */
   await page.route('**/api/identity', (r) => { const b = r.request().postData() || ''; return (manage) && b.includes('"whoami"') ? r.fulfill({ json: { ok: true, data: { user: { root: true } } } }) : r.fallback(); });
-  await page.route('**/api/icon**', (r) => (new URL(r.request().url()).searchParams.get('id') === '11'
-    ? r.fulfill({ status: 200, contentType: 'image/png', body: PNG })
-    : r.fulfill({ status: 404, json: { ok: false } })));
-  await page.route('**/api/preview**', (r) => r.fulfill({ json: { ok: true, url: 'https://mdn.dev/', title: 'MDN Web Docs', desc: 'Web 开发文档', icon: '' } }));
-  await page.route('**/api/import**', async (r) => {
-    calls.push({ url: r.request().url(), body: r.request().postData(), type: r.request().headers()['content-type'] });
-    cats = cats.concat({ id: 9, name: { zh: '工具', en: '' }, private: true, links: [{ id: 91, url: 'https://t.example/', name: { zh: 'T', en: '' }, desc: { zh: '', en: '' }, icon: '', private: true }] });
-    return r.fulfill({ json: { ok: true, found: 3, added: 1, skipped: 2, invalid: 0, cats_added: 1, backup: 'imports/x.html', canManage: true, showPrivate: true, cats } });
-  });
-  await page.route('**/api/links**', async (r) => {
+  await page.route(/\/curio\/api\//, async (r) => {
     const req = r.request();
-    if (req.method() === 'GET') return r.fulfill({ json: { ok: true, canManage: manage, showPrivate: show, cats } });
-    const body = req.postDataJSON();
-    calls.push(body);
-    if (body.op === 'link.add') cats[0].links.push({ id: 99, url: body.url, name: body.name, desc: body.desc, icon: '', private: !!body.private });
-    if (body.op === 'link.del') cats.forEach((c) => { c.links = c.links.filter((l) => l.id !== body.id); });
-    if (body.op === 'cat.add') cats.push({ id: 50, name: body.name, private: false, links: [] });
-    return r.fulfill({ json: { ok: true, canManage: true, showPrivate: true, cats } });
+    const u = new URL(req.url());
+    const p = u.pathname.replace(/^\/curio\/api/, '');
+    const m = req.method();
+    const ok = (data, list) => r.fulfill({ json: list ? { ok: true, data, page: { next_cursor: null } } : { ok: true, data } });
+    if (m === 'GET' && p === '/me') return ok({ use: show, manage });
+    if (m === 'GET' && p === '/categories') return ok(view().categories, true);
+    if (m === 'GET' && p === '/links') return ok(view().links, true);
+    const icon = /^\/links\/(\d+)\/icon$/.exec(p);
+    if (icon) return icon[1] === '11' ? r.fulfill({ status: 200, contentType: 'image/png', body: PNG }) : r.fulfill({ status: 404, json: { ok: false, error: { code: 'common.not_found' } } });
+    if (m === 'GET') return r.fallback();
+    let body = null;
+    try { body = req.postDataJSON(); } catch (e) { body = req.postData(); }
+    calls.push({ method: m, path: p, url: req.url(), body, type: req.headers()['content-type'] });
+    if (p === '/previews') return ok({ url: 'https://mdn.dev/', title: 'MDN Web Docs', desc: 'Web 开发文档', icon: '' });
+    if (p.startsWith('/links/import')) {
+      cats = cats.concat({ id: 9, name: { zh: '工具', en: '' }, private: true, links: [{ id: 91, url: 'https://t.example/', name: { zh: 'T', en: '' }, desc: { zh: '', en: '' }, icon: '', private: true }] });
+      return ok({ found: 3, added: 1, skipped: 2, invalid: 0, categories_added: 1 });
+    }
+    if (m === 'POST' && p === '/links') {
+      cats.find((c) => String(c.id) === String(body.category_id)).links.push({ id: 99, url: body.url, name: body.name, desc: body.desc, icon: '', private: !!body.private });
+      return ok({ id: '99' });
+    }
+    const one = /^\/links\/(\d+)$/.exec(p);
+    if (m === 'DELETE' && one) { cats.forEach((c) => { c.links = c.links.filter((l) => String(l.id) !== one[1]); }); return ok({ id: one[1] }); }
+    if (m === 'POST' && p === '/categories') { cats.push({ id: 50, name: body.name, private: false, links: [] }); return ok({ id: '50', name: body.name, private: false, created_at: null }); }
+    return ok({});
   });
   return calls;
 }
 
-test('组权限 v1.1：只有 curio-use（showPrivate true、canManage false）——看得到私密收藏，但不画收藏 / 管理分类 / 导入 / 导出，长按 / E 不开编辑', async ({ page }) => {
+test('组权限 v1.1：只有 curio-use（use true、manage false）——看得到私密收藏，但不画收藏 / 管理分类 / 导入 / 导出，长按 / E 不开编辑', async ({ page }) => {
   await mock(page, 'use');
   await page.goto('/curio/zh/');
   await expect(page.locator('.cu-cc')).toHaveCount(3);
@@ -175,7 +192,7 @@ test('分类 chips 筛选并写 hash，刷新还在；grep 行内过滤（Esc �
   await expect(page.locator('.cu-cc')).toHaveCount(1);
   await page.reload();
   await expect(page.locator('#cu-chips [data-cat="2"]')).toHaveAttribute('aria-selected', 'true');
-  await page.locator('#cu-chips [data-cat="0"]').click();
+  await page.locator('#cu-chips [data-cat=""]').click();
   await expect(page.locator('.cu-cc')).toHaveCount(2);
   /* grep：点「grep _」变成行内输入；按名字 / 域名 / #分类过滤；没有匹配时一句提示；Esc 清空收起 */
   await expect(page.locator('#cu-grep-box')).toBeHidden();
@@ -200,9 +217,8 @@ test('分类 chips 筛选并写 hash，刷新还在；grep 行内过滤（Esc �
 });
 
 test('分页：先显示一页（手机 8 张），分页条滚进视口再加一页，左边「-- 已显示 / 共 --」', async ({ page }) => {
-  await mock(page, false);
   const many = [{ id: 1, name: { zh: '很多', en: '' }, private: false, links: Array.from({ length: 11 }, (_, i) => ({ id: 200 + i, url: `https://s${i}.example/`, name: { zh: '站' + i, en: '' }, desc: { zh: '', en: '' }, icon: '', private: false })) }];
-  await page.route('**/api/links**', (r) => r.fulfill({ json: { ok: true, canManage: false, showPrivate: false, cats: many } }));
+  await mock(page, false, many);
   await page.goto('/curio/zh/');
   await expect(page.locator('.cu-cc')).toHaveCount(11);
   await expect(page.locator('.cu-cc:visible')).toHaveCount(8);
@@ -212,7 +228,7 @@ test('分页：先显示一页（手机 8 张），分页条滚进视口再加�
   await expect(page.locator('.cu-cc:visible')).toHaveCount(11);
 });
 
-test('账号已登录（可写）：私密带锁、空分类也在；收藏 → 自动填写 → 保存发 link.add', async ({ page }) => {
+test('账号已登录（可写）：私密带锁、空分类也在；收藏 → 自动填写 → 保存发 POST /api/links', async ({ page }) => {
   const calls = await mock(page, true);
   await page.goto('/curio/zh/');
   for (const id of ['#cu-fab', '#menu-cats', '#menu-import', '#menu-export']) await expect(page.locator(id)).toBeVisible();
@@ -232,8 +248,8 @@ test('账号已登录（可写）：私密带锁、空分类也在；收藏 → 
   await page.locator('#f-cats .cu-chip[data-cat="2"]').click();
   await page.locator('#edit-save').click();
   await expect(page.locator('#edit-wrap')).not.toHaveClass(/open/);
-  const add = calls.find((c) => c.op === 'link.add');
-  expect(add).toMatchObject({ url: 'https://mdn.dev/', cat: 2, name: { zh: 'MDN Web Docs', en: '' }, desc: { zh: 'Web 开发文档', en: '' }, private: false });
+  const add = calls.find((c) => c.method === 'POST' && c.path === '/links');
+  expect(add.body).toMatchObject({ url: 'https://mdn.dev/', category_id: '2', name: { zh: 'MDN Web Docs', en: '' }, desc: { zh: 'Web 开发文档', en: '' }, private: false });
   await expect(page.locator('#bk-toast')).toHaveText('已保存');
 });
 
@@ -253,11 +269,11 @@ test('账号已登录（可写）：长按卡片编辑，删除要确认', async
   await page.locator('#edit-del').click();
   await expect(page.locator('#confirm-wrap')).toHaveClass(/open/);
   await page.locator('#confirm-ok').click();
-  await expect.poll(() => calls.some((c) => c.op === 'link.del' && c.id === 21)).toBe(true);
+  await expect.poll(() => calls.some((c) => c.method === 'DELETE' && c.path === '/links/21')).toBe(true);
   await expect(page.locator('.cu-cc[data-id="21"]')).toHaveCount(0);
 });
 
-test('账号已登录（可写）：管理分类新建；导入把文件原文发给 /api/import（默认私密）并显示结果', async ({ page }) => {
+test('账号已登录（可写）：管理分类新建；导入把文件原文发给 /api/links/import（默认私密）并显示结果', async ({ page }) => {
   const calls = await mock(page, true);
   await page.goto('/curio/zh/');
   await page.locator('#menu-cats').click();
@@ -267,7 +283,7 @@ test('账号已登录（可写）：管理分类新建；导入把文件原文�
   await page.locator('#cats-new').fill('读书');
   await page.locator('#cats-add').click();
   await expect(page.locator('#cats-list .cu-catrow')).toHaveCount(4);
-  expect(calls.find((c) => c.op === 'cat.add')).toMatchObject({ name: { zh: '读书', en: '' } });
+  expect(calls.find((c) => c.method === 'POST' && c.path === '/categories').body).toMatchObject({ name: { zh: '读书', en: '' } });
   await page.locator('#cats-wrap [data-close="cats"]').first().click();
 
   await page.locator('#menu-import').click();
@@ -277,7 +293,7 @@ test('账号已登录（可写）：管理分类新建；导入把文件原文�
   await expect(page.locator('#imp-file-name')).toHaveText('bookmarks.html');
   await page.locator('#imp-go').click();
   await expect(page.locator('#imp-msg')).toHaveText('新增 1 条、1 个分类，2 条已经有了。');
-  const imp = calls.find((c) => c.url && c.url.includes('/api/import'));
+  const imp = calls.find((c) => c.path.startsWith('/links/import'));
   expect(imp.body).toBe(html);
   expect(imp.url).not.toContain('private=0');
   await expect(page.locator('.cu-cc[data-id="91"]')).toHaveCount(1);
@@ -293,7 +309,7 @@ test('英文页：分类名、命令说明用英文（英文空时退回中文�
   await expect(page.locator('#menu-cats i')).toHaveText('categories');
   await expect(page.locator('.cu-cc[data-id="11"]')).toHaveAttribute('title', /^Code hosting · /);
   await expect(page.locator('.cu-cc .cu-desc')).toHaveCount(0);
-  await expect(page.locator('#menu-export')).toHaveAttribute('href', '/curio/api/export?lang=en');
+  await expect(page.locator('#menu-export')).toHaveAttribute('href', '/curio/api/links/export?lang=en');
 });
 
 /* ================= 删掉的子页（奇趣重组 PR 3）：设备 / 电影 ================= */
