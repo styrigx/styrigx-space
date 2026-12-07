@@ -688,3 +688,7 @@ errors:
     import_empty: "文件里没有网址"
     backup_failed: "备份失败，这次没有导入"
     preview_failed: "没能抓到这个网页的信息"
+  daymark:
+    quote_private: "私密句子不能设为今日"
+    limit_reached: "超出上限"
+    order_mismatch: "顺序对不上，请刷新后再试"

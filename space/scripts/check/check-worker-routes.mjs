@@ -69,7 +69,9 @@ export const CORE_WORKERS = [
     /* 奇趣接口（路径按 API 契约 A4 curio） */
     samples: ['/curio/api/me', '/curio/api/categories?limit=50', '/curio/api/categories/1', '/curio/api/links', '/curio/api/links/1/icon', '/curio/api/links/import',
       '/curio/api/links/export', '/curio/api/previews',
-      '/daymark/api/quotes', '/daymark/api/today', '/daymark/api/today?x=1', '/daymark/api/collections', '/daymark/api/days',
+      /* 日刻接口（路径按 API 契约 A4 daymark） */
+      '/daymark/api/me', '/daymark/api/quotes?limit=50', '/daymark/api/quotes/abc123abc123', '/daymark/api/today', '/daymark/api/today?x=1',
+      '/daymark/api/collections', '/daymark/api/collections/abc123abc123', '/daymark/api/collections/reorder', '/daymark/api/days?from=2026-12-01&to=2026-12-08',
       /* 音乐接口只在 /music/api/*（music 搬家第 4 步删掉旧 /curio/api/music*，那些地址落在 /curio/api/* 上、由 atlas 当表外路径回 401） */
       '/music/api/music', '/music/api/music-upload?album=1&kind=track', '/music/api/music-play', '/music/api/music-stream?t=x&id=1', '/music/api/music-cover?album=1',
       /* 游戏接口（奇趣重组设计稿 v1.0 第三节 PR 1） */

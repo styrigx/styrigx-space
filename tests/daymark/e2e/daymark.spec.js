@@ -18,14 +18,15 @@ test.use({ locale: 'zh-CN' });
 const chooseLang = (page, l) => page.evaluate((v) => { localStorage.setItem('sgx-lang', v); }, l);
 
 const QUOTES = [
-  { id: 'aaaaaaaaaaa1', text: '世上本没有路，走的人多了，也便成了路。', trans: '', author: '鲁迅', source: '故乡', source_type: 'book', tags: ['人生'], visibility: 'public', created_at: 4, updated_at: 4 },
-  { id: 'aaaaaaaaaaa2', text: 'Stay hungry, stay foolish.', trans: '求知若饥，虚心若愚。', author: 'Steve Jobs', source: '', source_type: '', tags: ['English'], visibility: 'private', created_at: 3, updated_at: 3 },
-  { id: 'aaaaaaaaaaa3', text: '人生如逆旅，我亦是行人。', trans: '', author: '苏轼', source: '临江仙', source_type: 'poetry', tags: ['人生'], visibility: 'public', created_at: 2, updated_at: 2 },
-  { id: 'aaaaaaaaaaa4', text: '回首向来萧瑟处，也无风雨也无晴。', trans: '', author: '苏轼', source: '定风波', source_type: 'poetry', tags: [], visibility: 'public', created_at: 1, updated_at: 1 },
+  { id: 'aaaaaaaaaaa1', text: '世上本没有路，走的人多了，也便成了路。', trans: '', author: '鲁迅', source: '故乡', source_type: 'book', tags: ['人生'], visibility: 'public', created_at: '2026-10-04T00:00:00.000Z', updated_at: '2026-10-04T00:00:00.000Z' },
+  { id: 'aaaaaaaaaaa2', text: 'Stay hungry, stay foolish.', trans: '求知若饥，虚心若愚。', author: 'Steve Jobs', source: '', source_type: '', tags: ['English'], visibility: 'private', created_at: '2026-10-03T00:00:00.000Z', updated_at: '2026-10-03T00:00:00.000Z' },
+  { id: 'aaaaaaaaaaa3', text: '人生如逆旅，我亦是行人。', trans: '', author: '苏轼', source: '临江仙', source_type: 'poetry', tags: ['人生'], visibility: 'public', created_at: '2026-10-02T00:00:00.000Z', updated_at: '2026-10-02T00:00:00.000Z' },
+  { id: 'aaaaaaaaaaa4', text: '回首向来萧瑟处，也无风雨也无晴。', trans: '', author: '苏轼', source: '定风波', source_type: 'poetry', tags: [], visibility: 'public', created_at: '2026-10-01T00:00:00.000Z', updated_at: '2026-10-01T00:00:00.000Z' },
 ];
-const COLS = [{ id: 'cccccccccc01', name: '晨读', intro: '早上读一遍', created_at: 1, sort: 0, quote_ids: ['aaaaaaaaaaa3', 'aaaaaaaaaaa1', 'aaaaaaaaaaa2'] }];
+const COLS = [{ id: 'cccccccccc01', name: '晨读', intro: '早上读一遍', created_at: '2026-10-01T00:00:00.000Z', quote_ids: ['aaaaaaaaaaa3', 'aaaaaaaaaaa1', 'aaaaaaaaaaa2'] }];
 
-/* signedIn = true：接口回 canManage / showPrivate 都是 true（有 daymark-manage）；false：都是 false（访客 / 没组）；'use'：只有 daymark-use（showPrivate true、canManage false，组权限 v1.1 §七、§八） */
+/* signedIn = true：GET /api/me 回 {use, manage} 都是 true（有 daymark-manage）；false：都是 false（访客 / 没组）；'use'：只有 daymark-use（use true、manage false，组权限 v1.1 §七、§八）。
+   接口一律信封（API 契约 A4 daymark）：list 回 {ok, data:[…], page:{next_cursor:null}}，写回 {ok, data}。 */
 async function mock(page, signedIn) {
   const show = signedIn === true || signedIn === 'use';
   const manage = signedIn === true;
@@ -38,34 +39,36 @@ async function mock(page, signedIn) {
   await page.route('**/api/lock-session-check', (r) => r.fulfill({ json: { ok: true } }));
   /* D-3 a′：可写会话按 root 模拟（whoami 回 root），root 档操作不走领票；非 whoami 的身份请求放行给别的路由。 */
   await page.route('**/api/identity', (r) => { const b = r.request().postData() || ''; return (manage) && b.includes('"whoami"') ? r.fulfill({ json: { ok: true, data: { user: { root: true } } } }) : r.fallback(); });
-  await page.route('**/api/today**', (r) => r.fulfill({ json: { ok: true, day: '2026-10-20', quote: { ...QUOTES[0] } } }));
+  const idOf = (url) => decodeURIComponent(new URL(url).pathname.split('/').pop());
+  await page.route('**/daymark/api/me', (r) => r.fulfill({ json: { ok: true, data: { use: show, manage } } }));
+  await page.route('**/api/today**', (r) => r.fulfill({ json: { ok: true, data: { picked_on: '2026-10-20', quote: { ...QUOTES[0] } } } }));
   await page.route('**/api/collections**', async (r) => {
     const req = r.request();
     calls.push({ method: req.method(), url: req.url(), body: req.postDataJSON ? req.postDataJSON() : null });
-    if (req.method() === 'GET') return r.fulfill({ json: { ok: true, canManage: manage, showPrivate: show, collections: cols } });
+    if (req.method() === 'GET') return r.fulfill({ json: { ok: true, data: cols, page: { next_cursor: null } } });
     if (req.method() === 'POST') {
-      const c = { id: 'cccccccccc09', name: req.postDataJSON().name, intro: req.postDataJSON().intro || '', created_at: 9, sort: 9, quote_ids: [] };
+      const c = { id: 'cccccccccc09', name: req.postDataJSON().name, intro: req.postDataJSON().intro || '', created_at: '2026-10-09T00:00:00.000Z', quote_ids: [] };
       cols = cols.concat(c);
-      return r.fulfill({ status: 201, json: { ok: true, collection: c } });
+      return r.fulfill({ status: 201, json: { ok: true, data: c } });
     }
-    if (req.method() === 'PUT') {
-      const id = new URL(req.url()).searchParams.get('id');
+    if (req.method() === 'PATCH') {
+      const id = idOf(req.url());
       cols = cols.map((c) => (c.id === id ? { ...c, ...req.postDataJSON() } : c));
-      return r.fulfill({ json: { ok: true, collection: cols.find((c) => c.id === id) } });
+      return r.fulfill({ json: { ok: true, data: cols.find((c) => c.id === id) } });
     }
-    return r.fulfill({ json: { ok: true } });
+    return r.fulfill({ json: { ok: true, data: { id: idOf(req.url()) } } });
   });
   await page.route('**/api/quotes**', async (r) => {
     const req = r.request();
-    if (req.method() === 'GET') return r.fulfill({ json: { ok: true, canManage: manage, showPrivate: show, quotes: list } });
+    if (req.method() === 'GET') return r.fulfill({ json: { ok: true, data: list, page: { next_cursor: null } } });
     const body = req.postDataJSON();
     calls.push({ method: req.method(), url: req.url(), body });
     if (req.method() === 'POST') {
-      const q = { id: 'bbbbbbbbbbb1', trans: '', author: '', source: '', source_type: '', tags: [], visibility: 'public', note: '', collections: [], created_at: 9, updated_at: 9, ...body };
-      return r.fulfill({ status: 201, json: { ok: true, quote: q } });
+      const q = { id: 'bbbbbbbbbbb1', trans: '', author: '', source: '', source_type: '', tags: [], visibility: 'public', note: '', collections: [], created_at: '2026-10-09T00:00:00.000Z', updated_at: '2026-10-09T00:00:00.000Z', ...body };
+      return r.fulfill({ status: 201, json: { ok: true, data: q } });
     }
-    if (req.method() === 'PUT') return r.fulfill({ json: { ok: true, quote: { ...list[0], ...body } } });
-    return r.fulfill({ json: { ok: true } });
+    if (req.method() === 'PATCH') return r.fulfill({ json: { ok: true, data: { ...list[0], ...body } } });
+    return r.fulfill({ json: { ok: true, data: { id: idOf(req.url()) } } });
   });
   return calls;
 }
@@ -213,11 +216,11 @@ test('余响 · 账号已登录（可写）：再抽一句 → 设为今日 → 
     if (req.method() === 'PUT') {
       const body = req.postDataJSON();
       puts.push(body);
-      const q = QUOTES.find((x) => x.id === body.id);
+      const q = QUOTES.find((x) => x.id === body.quote_id);
       todayQ = { id: q.id, text: q.text, trans: q.trans, author: q.author, source: q.source, source_type: q.source_type, tags: q.tags };
-      return r.fulfill({ json: { ok: true, day: '2026-10-20', quote: todayQ } });
+      return r.fulfill({ json: { ok: true, data: { picked_on: '2026-10-20', quote: todayQ } } });
     }
-    return r.fulfill({ json: { ok: true, day: '2026-10-20', quote: todayQ } });
+    return r.fulfill({ json: { ok: true, data: { picked_on: '2026-10-20', quote: todayQ } } });
   });
   /* 抽签固定：账号已登录能抽的是另外三句（私密的 Jobs 排第一），random 0.99 → 最后一句（苏轼《定风波》，公开） */
   await page.addInitScript(() => { Math.random = () => 0.99; });
@@ -240,7 +243,7 @@ test('余响 · 账号已登录（可写）：再抽一句 → 设为今日 → 
   expect(st).toEqual({ dash: 'dashed', same: true });
   await page.locator('#dm-set-today').click();
   await expect(page.locator('#bk-toast')).toHaveText('已设为今日');
-  expect(puts).toEqual([{ id: 'aaaaaaaaaaa4' }]);
+  expect(puts).toEqual([{ quote_id: 'aaaaaaaaaaa4' }]);
   await expect(page.locator('#dm-echo-day')).toHaveText('2026 · 10 · 20 · 星期二');
   await expect(page.locator('#dm-echo-body')).toContainText('也无风雨也无晴');
   await expect(page.locator('#dm-set-today')).toBeHidden();
@@ -298,7 +301,7 @@ test('拾录 · 账号没登录：只有公开句子、没有记一句和锁；�
   await expect(page.locator('#dm-signin-trove .sgx-cmd-k')).toHaveText('su');
 });
 
-test('拾录 · 只有 daymark-use（组权限 v1.1：showPrivate true、canManage false）：看得到私密句子（带锁），没有记一句；点句子不开编辑；百味没有新建', async ({ page }) => {
+test('拾录 · 只有 daymark-use（组权限 v1.1：GET /api/me use true、manage false）：看得到私密句子（带锁），没有记一句；点句子不开编辑；百味没有新建', async ({ page }) => {
   await mock(page, 'use');
   await page.goto('/daymark/zh/#trove');
   await expect(page.locator('#dm-list .dm-card')).toHaveCount(4);
@@ -337,7 +340,7 @@ test('拾录 · 账号已登录（可写）：新的在前、私密带锁、右�
   await page.locator('#confirm-ok').click();
   await expect(page.locator('#edit-wrap')).not.toHaveClass(/open/);
   await expect(page.locator('#dm-list .dm-card')).toHaveCount(3);
-  expect(calls.some((c) => c.method === 'DELETE' && c.url.includes('id=aaaaaaaaaaa1'))).toBe(true);
+  expect(calls.some((c) => c.method === 'DELETE' && c.url.endsWith('/api/quotes/aaaaaaaaaaa1'))).toBe(true);
 });
 
 test('记一句：预览、加译文、作者补全 + 最近作者、出处类型、归入百味（含新建）、标签块、随手一笔 → 已拾录', async ({ page }) => {
@@ -401,7 +404,7 @@ test('记一句：预览、加译文、作者补全 + 最近作者、出处类�
   await expect(page.locator('#dm-list .dm-card').first()).toContainText('人生如逆旅');
 });
 
-test('百味 · 账号已登录（可写）：专题在前带新建、人物每位作者一组；进分组页内返回；上移和移出走 PUT', async ({ page }) => {
+test('百味 · 账号已登录（可写）：专题在前带新建、人物每位作者一组；进分组页内返回；上移和移出走 PATCH /api/collections/<id>', async ({ page }) => {
   const calls = await mock(page, true);
   await page.goto('/daymark/zh/#flavors');
   await expect(page.locator('#dm-cols .dm-fcard')).toHaveCount(2);
@@ -422,11 +425,11 @@ test('百味 · 账号已登录（可写）：专题在前带新建、人物每�
   await page.locator('#dm-g-edit').click();
   await page.locator('#dm-g-list [data-move="-1"][data-i="1"]').click();
   await expect(page.locator('#dm-g-list .dm-card').first()).toContainText('世上本没有路');
-  let put = calls.filter((c) => c.method === 'PUT' && c.url.includes('/api/collections')).pop();
+  let put = calls.filter((c) => c.method === 'PATCH' && c.url.includes('/api/collections/')).pop();
   expect(put.body.quote_ids).toEqual(['aaaaaaaaaaa1', 'aaaaaaaaaaa3', 'aaaaaaaaaaa2']);
   await page.locator('#dm-g-list [data-remove="2"]').click();
   await expect(page.locator('#dm-g-list .dm-card')).toHaveCount(2);
-  put = calls.filter((c) => c.method === 'PUT' && c.url.includes('/api/collections')).pop();
+  put = calls.filter((c) => c.method === 'PATCH' && c.url.includes('/api/collections/')).pop();
   expect(put.body.quote_ids).toEqual(['aaaaaaaaaaa1', 'aaaaaaaaaaa3']);
   await page.locator('#dm-fl-back').click();
   await expect(page).toHaveURL(/#flavors$/);
@@ -487,16 +490,16 @@ test('余响 · 日期条 / 前后日（/api/days）：记下的日子能点，�
   const asked = [];
   await page.route('**/api/days**', (r) => {
     asked.push(new URL(r.request().url()).search);
-    return r.fulfill({ json: { ok: true, today: '2026-10-20', days: [
-      { day: '2026-10-19', quote: { id: 'aaaaaaaaaaa3', text: '人生如逆旅，我亦是行人。', trans: '', author: '苏轼', source: '临江仙', source_type: 'poetry', tags: [] } },
-      { day: '2026-10-17', quote: { id: 'aaaaaaaaaaa4', text: '回首向来萧瑟处，也无风雨也无晴。', trans: '', author: '苏轼', source: '定风波', source_type: 'poetry', tags: [] } },
+    return r.fulfill({ json: { ok: true, page: { next_cursor: null }, data: [
+      { picked_on: '2026-10-19', quote: { id: 'aaaaaaaaaaa3', text: '人生如逆旅，我亦是行人。', trans: '', author: '苏轼', source: '临江仙', source_type: 'poetry', tags: [] } },
+      { picked_on: '2026-10-17', quote: { id: 'aaaaaaaaaaa4', text: '回首向来萧瑟处，也无风雨也无晴。', trans: '', author: '苏轼', source: '定风波', source_type: 'poetry', tags: [] } },
     ] } });
   });
   await page.goto('/daymark/zh/');
   /* R-15（主号 22:14）：今天那句只在大字里，余响窗只列往前记下的几天，计数 = 那几天 */
   await expect(page.locator('#dm-w-echo .dm-li')).toHaveText(['10-19人生如逆旅，我亦是行人。', '10-17回首向来萧瑟处，也无风雨也无晴。']);
   await expect(page.locator('#dm-n-echo')).toHaveText('2');
-  expect(asked[0]).toBe('?from=2026-10-14&to=2026-10-19');
+  expect(asked[0]).toBe('?from=2026-10-14&to=2026-10-19&limit=200');
   /* 10-18 没记下：灰掉 */
   await expect(page.locator('#dm-dcal [data-day="2026-10-18"]')).toBeDisabled();
   await expect(page.locator('#dm-nx a.sgx-nx-a').first()).toHaveText('‹ cat 2026-10-19人生如逆旅，我亦是行人。');

@@ -706,7 +706,7 @@ export function mountTopbar(o) {
           if (!r || !r.ok) throw new Error('http');
           return r.json();
         }).then(function (/** @type {any} */ j) {
-          const q = j && j.quote;
+          const q = j && j.ok && j.data && j.data.quote; /* 信封 {ok, data: {picked_on, quote}}（API 契约 A4 daymark） */
           if (!q || !q.text) return null;
           const by = [q.author, q.source].filter(Boolean).join(' · ');
           return { text: String(q.text), by: by ? '— ' + by : '' };

@@ -1,0 +1,80 @@
+// space/workers/atlas/src/daymark/api/_store.js
+// 句子与百味专题的读写小件（quotes*.js、collections*.js 共用）。下划线开头：不是接口。
+import { isoOf } from '../../common/time.js';
+import { QUOTE_COLS, rowToQuote } from './_quotes.js';
+
+export const COLLECTION_COLS = 'id, name, intro, created_at, sort';
+
+/** 专题行 → 对外对象（顺序由列表本身给出，不带 sort） @param {any} r @param {string[]} quoteIds */
+export function rowToCollection(r, quoteIds) {
+  return { id: r.id, name: r.name, intro: r.intro || '', created_at: isoOf(r.created_at), quote_ids: quoteIds };
+}
+
+/**
+ * 一组专题里的句子 id（按位置）；publicOnly=true 时只要公开句子。
+ * @param {any} db @param {string[]} ids @param {boolean} publicOnly @returns {Promise<Record<string, string[]>>}
+ */
+export async function membersOf(db, ids, publicOnly) {
+  /** @type {Record<string, string[]>} */
+  const by = {};
+  if (!ids.length) return by;
+  const { results } = await db.prepare(
+    'SELECT cq.collection_id AS c, cq.quote_id AS q FROM collection_quotes cq JOIN quotes q ON q.id = cq.quote_id ' +
+    'WHERE cq.collection_id IN (SELECT value FROM json_each(?1))' + (publicOnly ? " AND q.visibility = 'public'" : '') +
+    ' ORDER BY cq.collection_id, cq.position, cq.quote_id'
+  ).bind(JSON.stringify(ids)).all();
+  for (const r of results || []) (by[r.c] = by[r.c] || []).push(r.q);
+  return by;
+}
+
+/** 一个专题（全部句子 id；不存在 → null） @param {any} db @param {string} id */
+export async function oneCollection(db, id) {
+  const row = await db.prepare(`SELECT ${COLLECTION_COLS} FROM collections WHERE id = ?1`).bind(id).first();
+  if (!row) return null;
+  const by = await membersOf(db, [id], false);
+  return rowToCollection(row, by[id] || []);
+}
+
+/**
+ * 一组句子所在的专题 id（按专题自己的顺序）。
+ * @param {any} db @param {string[]} ids @returns {Promise<Record<string, string[]>>}
+ */
+export async function collectionsOfQuotes(db, ids) {
+  /** @type {Record<string, string[]>} */
+  const by = {};
+  if (!ids.length) return by;
+  const { results } = await db.prepare(
+    'SELECT cq.quote_id AS q, cq.collection_id AS c FROM collection_quotes cq JOIN collections c ON c.id = cq.collection_id ' +
+    'WHERE cq.quote_id IN (SELECT value FROM json_each(?1)) ORDER BY c.sort, c.created_at, c.id'
+  ).bind(JSON.stringify(ids)).all();
+  for (const r of results || []) (by[r.q] = by[r.q] || []).push(r.c);
+  return by;
+}
+
+/** 按给的专题 id 重设一句的归属：不存在的专题忽略；新加入的排到该专题末尾，原来就在的位置不变 */
+export async function setCollections(db, quoteId, ids) {
+  const { results } = await db.prepare('SELECT id FROM collections').all();
+  const exist = new Set((results || []).map((r) => r.id));
+  const want = ids.filter((c) => exist.has(c));
+  const have = (await collectionsOfQuotes(db, [quoteId]))[quoteId] || [];
+  const stmts = [];
+  for (const c of have) {
+    if (!want.includes(c)) stmts.push(db.prepare('DELETE FROM collection_quotes WHERE collection_id = ?1 AND quote_id = ?2').bind(c, quoteId));
+  }
+  for (const c of want) {
+    if (have.includes(c)) continue;
+    stmts.push(db.prepare(
+      'INSERT OR IGNORE INTO collection_quotes (collection_id, quote_id, position) VALUES (?1, ?2, (SELECT COALESCE(MAX(position), -1) + 1 FROM collection_quotes WHERE collection_id = ?1))'
+    ).bind(c, quoteId));
+  }
+  if (stmts.length) await db.batch(stmts);
+}
+
+/** 一句的完整对象（主人看到的：带 note 与所在专题；不存在 → null） @param {any} db @param {string} id */
+export async function fullQuote(db, id) {
+  const row = await db.prepare(`SELECT ${QUOTE_COLS} FROM quotes WHERE id = ?1`).bind(id).first();
+  if (!row) return null;
+  const q = rowToQuote(row, true);
+  q.collections = (await collectionsOfQuotes(db, [id]))[id] || [];
+  return q;
+}

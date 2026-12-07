@@ -3,7 +3,7 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-SPEC-004 |
-| 版本 | 1.5 |
+| 版本 | 1.6 |
 | 日期 | 2026-12-08 |
 | 状态 | 现行 |
 
@@ -17,7 +17,7 @@
 1. 档（`access/groups.js` `ACCESS_LEVELS`）：**public**（谁都行）/ **user**（任一已登录身份，含无组的临时用户）/ **组名**（`access/groups.js` `GROUPS`：特殊组 wheel、sudoers；use 组 music-use、curio-use、daymark-use、status-use、ai-use、games-use、book-use；manage 组 music-manage、curio-manage、daymark-manage、games-manage、book-manage；manage 包含 use，在 permits 一处实现）/ **webmaster**（站长 = styrigx 的 uid）/ **root**。判断全站只有一处：`access/groups.js` `permits()`，顺序固定：① 救援会话只放标了「救援可用」的路由 / action，其余一律拒、不往下走；② root 一律放行；③ 按档。
 8. 救援白名单：路由标「救援可用」；一条路由多个 action 的，只放列出的那几个（`rescueActions`，判断用 `rescueOf()`）。
 2. 未列入的接口一律拒绝（fail closed）；页面与静态文件（不在 `/api/`、`/<子站>/api/` 下）一律 public，不进表。
-3. 路径参数写 `:名`，每个参数精确一段：代理主机 `proxy.styrigx.com` 的 `/s/:token/:source`、`/:rules` 按主机单独认；主站上带参数的行（`/avatar/:file`、API 契约 A2 起的 `/api/devices/:id/revoke`、`/proxy/api/sources/:name…`、`/proxy/api/mappings/:word`，A4 book 起的 `/book/api/books/:id…`、`/book/api/uploads/:id…`）逐段比对，字面路径优先。
+3. 路径参数写 `:名`，每个参数精确一段：代理主机 `proxy.styrigx.com` 的 `/s/:token/:source`、`/:rules` 按主机单独认；主站上带参数的行（`/avatar/:file`、API 契约 A2 起的 `/api/devices/:id/revoke`、`/proxy/api/sources/:name…`、`/proxy/api/mappings/:word`，A4 book 起的 `/book/api/books/:id…`、`/book/api/uploads/:id…`，A4 daymark 起的 `/daymark/api/quotes/:id`、`/daymark/api/collections/:id`）逐段比对，字面路径优先。
 4. 一个接口多个 action 的，「档」是进接口的最低一档，「action 另定」列出更高的档，由接口读完 body 后按同一张表判断。网关 admit 只看路由这一档。
 5. 删除两级：**单条内容删除归 manage 组**；**批量 / 结构删除只属 root**。
 6. 需要再验证的操作一律 **root 档**：sudoers 经 `sudo` 每次输自己的凭据借 root 执行（atlas 的 root 档接口用一次性 sudo 票，`sudoTicket`）。
@@ -28,14 +28,14 @@
 
 | 档 | 路由数 |
 |---|---|
-| public | 30 |
+| public | 29 |
 | user | 1 |
 | ai-use | 2 |
 | status-use | 1 |
 | music-use | 3 |
 | music-manage | 2 |
 | curio-manage | 9 |
-| daymark-manage | 6 |
+| daymark-manage | 7 |
 | games-manage | 3 |
 | book-use | 2 |
 | book-manage | 9 |
@@ -43,7 +43,7 @@
 | root | 21 |
 | **合计** | **94**（另有 11 个只经服务绑定 / RPC 的入口） |
 
-按 Worker：站点核心 6、账号 26、奇趣 6、音乐 7（奇趣、音乐、日刻、游戏都在 atlas）、日刻 13、游戏 5、书库 16、代理 6。有 action 另定档的接口 15 个（`POST /music/api/music`、identity；`private`：curio links / icon、music、daymark quotes / collections、games games / cover、book me / books / books/:id/file / books/:id/cover 的 GET，这些 GET 另有 `manage`；`POST /api/answers` 的 `private`）。
+按 Worker：站点核心 6、账号 26、奇趣 15、音乐 7（奇趣、音乐、日刻、游戏都在 atlas）、日刻 13、游戏 5、书库 16、代理 6。有 action 另定档的接口 17 个（`POST /music/api/music`、identity；`private`：curio me / categories / links / links/:id/icon、music、daymark me / quotes / collections、games games / cover、book me / books / books/:id/file / books/:id/cover 的 GET，这些 GET 另有 `manage`；`POST /api/answers` 的 `private`）。
 
 ### 已定（Gray 2026-11-11）
 
@@ -60,7 +60,7 @@
 | `GET /curio/api/links` | public | 私密行给 curio-use（组权限 v1.1 §七） |
 | `GET /curio/api/links/export` | **root** | 导出全部收藏含私密 |
 | `GET /daymark/api/quotes` | public | 私密句子给 daymark-use（组权限 v1.1 §七） |
-| `DELETE /daymark/api/collections` | root | 删整个专题 = 结构删除 |
+| `DELETE /daymark/api/collections/:id` | root | 删整个专题 = 结构删除 |
 
 user 档的硬要求（ADR-0006）：所有 user 档 handler 的 uid 只取服务端会话，绝不取客户端参数 / 请求体；每条 user 路由都要有「传他人 uid 被拒 / 被忽略」的测试。
 
@@ -179,18 +179,18 @@ user 档的硬要求（ADR-0006）：所有 user 档 handler 的 uid 只取服�
 
 | 方法 | 路径 | 档 | action 另定 | 删除 | 去向 | 说明 | 已定 |
 |---|---|---|---|---|---|---|---|
-| GET | `/daymark/api/today` | **public** |  |  | 保留 | 今日一句（主站首页读） |  |
-| HEAD | `/daymark/api/today` | **public** |  |  | 保留 | 同上 |  |
-| OPTIONS | `/daymark/api/today` | **public** |  |  | 保留 | CORS 预检 |  |
-| PUT | `/daymark/api/today` | **daymark-manage** |  |  | 保留 | 设为今日 |  |
-| GET | `/daymark/api/quotes` | **public** | `private` → daymark-use、`manage` → daymark-manage |  | 保留 | 句子列表（私密句子给 daymark-use，管理提示给 daymark-manage，见 decided） | Gray 2026-11-11 定 public；组权限 v1.1 §七：私密句子给 daymark-use |
+| GET | `/daymark/api/me` | **public** | `private` → daymark-use、`manage` → daymark-manage |  | 保留 | 这位访客在日刻能做什么：{use, manage}（按 action private / manage 问） |  |
+| GET | `/daymark/api/quotes` | **public** | `private` → daymark-use、`manage` → daymark-manage |  | 保留 | 句子列表（分页；私密句子与随手一笔给 daymark-use） | Gray 2026-11-11 定 public；组权限 v1.1 §七：私密句子给 daymark-use |
 | POST | `/daymark/api/quotes` | **daymark-manage** |  |  | 保留 | 新增句子 |  |
-| PUT | `/daymark/api/quotes` | **daymark-manage** |  |  | 保留 | 改句子 |  |
-| DELETE | `/daymark/api/quotes` | **daymark-manage** |  | 单条 → manage 组 | 保留 | 删一句（日记条目） |  |
-| GET | `/daymark/api/collections` | **public** | `private` → daymark-use、`manage` → daymark-manage |  | 保留 | 百味专题列表（含私密句子的部分只给 daymark-use） |  |
+| PATCH | `/daymark/api/quotes/:id` | **daymark-manage** |  |  | 保留 | 改句子 |  |
+| DELETE | `/daymark/api/quotes/:id` | **daymark-manage** |  | 单条 → manage 组 | 保留 | 删一句（日记条目） |  |
+| GET | `/daymark/api/collections` | **public** | `private` → daymark-use、`manage` → daymark-manage |  | 保留 | 百味专题列表（分页；含私密句子的部分只给 daymark-use） |  |
 | POST | `/daymark/api/collections` | **daymark-manage** |  |  | 保留 | 新建专题 |  |
-| PUT | `/daymark/api/collections` | **daymark-manage** |  |  | 保留 | 改专题 / 重排专题里的句子 |  |
-| DELETE | `/daymark/api/collections` | **root** |  | 结构 → root | 保留 | 删整个专题（句子本身不删）= 结构删除 | Gray 2026-11-11 定 root：删整个专题 = 结构删除 |
+| PATCH | `/daymark/api/collections/:id` | **daymark-manage** |  |  | 保留 | 改专题 / 重设专题里的句子和顺序 |  |
+| DELETE | `/daymark/api/collections/:id` | **root** |  | 结构 → root | 保留 | 删整个专题（句子本身不删）= 结构删除 | Gray 2026-11-11 定 root：删整个专题 = 结构删除 |
+| POST | `/daymark/api/collections/reorder` | **daymark-manage** |  |  | 保留 | 专题排序 |  |
+| GET | `/daymark/api/today` | **public** |  |  | 保留 | 今日一句（主站首页、顶栏、余响） |  |
+| PUT | `/daymark/api/today` | **daymark-manage** |  |  | 保留 | 设为今日 |  |
 | GET | `/daymark/api/days` | **public** |  |  | 保留 | 按日浏览 |  |
 
 ### 代理订阅 / 规则集 styrigx-proxy（proxy.styrigx.com，不经网关）

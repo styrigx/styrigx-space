@@ -3,7 +3,7 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-API-002 |
-| 版本 | 1.4 |
+| 版本 | 1.5 |
 | 日期 | 2026-12-08 |
 | 状态 | 现行（分批落地，进度见 SGX-API-001 第 11 节） |
 
@@ -101,10 +101,11 @@ atlas 本身不是域，它是五个产品域的宿主。
 | `icon` | curio | `GET /curio/api/links/<id>/icon`（`links/<id>` 的单数子资源，一条一个；不套信封；A4 curio 起，原 `icon?id=`） | — | 已定（Gray 2026-12-08 定） |
 | `previews` | curio | `POST /curio/api/previews`（`{url}` → `{url, title, desc, icon}`；抓不到 502 `curio.preview_failed`，`detail.reason`；A4 curio 起，原 `GET preview?url=`） | — | 已定（Gray 2026-12-08 定） |
 | `me` | curio | `GET /curio/api/me`（单例：这位访客在奇趣能做什么 `{use, manage}`；A4 curio 起，代替 links 回答里的 `canManage`、`showPrivate`） | — | 已定（Gray 2026-12-08 定） |
-| `quotes` | daymark | `/daymark/api/quotes` | — | 已定 |
-| `collections` | daymark | `/daymark/api/collections` | — | 已定 |
-| `days` | daymark | `/daymark/api/days` | — | 已定 |
-| `today` | daymark | `/daymark/api/today`、RPC `DaymarkReader.today` | — | 待定（A4 daymark） |
+| `quotes` | daymark | `GET`、`POST /daymark/api/quotes`（list：`?limit`、`?cursor`；私密句子与随手一笔 `note`、所在专题 `collections` 只给 daymark-use）、`PATCH`、`DELETE /daymark/api/quotes/<id>`（A4 daymark 起；原 `PUT`、`DELETE ?id=`；写接口只回这一条，删除回 `{id}`） | 新的在前（`created_at` 降序，同一毫秒按 `id` 降序） | 已定（Gray 2026-12-08 定） |
+| `collections` | daymark | `GET`、`POST /daymark/api/collections`（list：`?limit`、`?cursor`；没有 daymark-use 时 `quote_ids` 只含公开句子，一句公开句子都没有的专题不出）、`PATCH /daymark/api/collections/<id>`（name、intro；`quote_ids` 重设专题里的句子和顺序）、`DELETE /daymark/api/collections/<id>`（root，非 root 带一次性 sudo 票）、`POST /daymark/api/collections/reorder`（`{ids}`，全部专题的新顺序）（A4 daymark 起；原 `PUT`、`DELETE ?id=`，专题顺序原是 `PUT` 的 `sort`） | `sort`、`created_at`、`id` 升序 | 已定（Gray 2026-12-08 定） |
+| `days` | daymark | `GET /daymark/api/days?from=&to=`（list：`?limit`、`?cursor`；最多 31 天，一般一页；每项 `{picked_on, quote}`）。「一天」按北京时间（Asia/Shanghai，UTC+8，没有夏令时）切，`today`、`days` 同一个时区 | 新的在前（`picked_on` 降序） | 已定（Gray 2026-12-08 定） |
+| `today` | daymark | `GET`、`PUT /daymark/api/today`（单例：今天这一句 `{picked_on, quote}`；PUT body `{quote_id}` 设为今日，私密句子 409 `daymark.quote_private`；A4 daymark 起删 `?d=` 与 CORS、`OPTIONS`、`HEAD`，原 PUT body `{id}`）、RPC `DaymarkReader.today`（不改名） | — | 已定（Gray 2026-12-08 定） |
+| `me` | daymark | `GET /daymark/api/me`（单例：这位访客在日刻能做什么 `{use, manage}`；A4 daymark 起，代替 quotes、collections 回答里的 `canManage`、`showPrivate`） | — | 已定（Gray 2026-12-08 定） |
 | `games` | games | `/games/api/games` | — | 已定 |
 | `covers` | games | `/games/api/cover` | — | 已定 |
 | `tracks` | music | `POST /music/api/music`（track.*） | — | 已定 |
@@ -113,8 +114,6 @@ atlas 本身不是域，它是五个产品域的宿主。
 | `covers` | music | `/music/api/music-cover` | — | 已定 |
 | `uploads` | music | `/music/api/music-upload` | — | 已定 |
 | `music-play`、`music-stream` | music | `/music/api/music-play`、`/music/api/music-stream` | — | 待定（A4 music） |
-
-daymark 的「一天」按哪个时区切，在 A4 daymark 那个 PR 里照代码现状补进 `days` 这一行（SGX-API-001 §6）。
 
 书库的书单接口（`/book/api/shelf`、`/book/api/shelf/cover`，含 CORS 预检）A4 book 起删除，`shelf` 不登记（Gray 2026-12-08 定）；书目里的 `in_shelf` 字段照旧。
 

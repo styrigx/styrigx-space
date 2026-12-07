@@ -131,8 +131,8 @@ test('AccountVerifier.admit 带 action：按 action 的档、回答带回 action
   assert.equal(r.allowed, true); assert.equal(r.action, '');
   assert.equal((await a(sty, 'GET', '/curio/api/links/export')).allowed, false, '导出 = root');
   assert.equal((await a(rt, 'GET', '/curio/api/links/export')).allowed, true);
-  assert.equal((await a(sty, 'DELETE', '/daymark/api/collections')).allowed, false, '删整个专题 = root');
-  assert.equal((await a(sty, 'DELETE', '/daymark/api/quotes')).allowed, true, '删一句 = 写组');
+  assert.equal((await a(sty, 'DELETE', '/daymark/api/collections/abc123abc123')).allowed, false, '删整个专题 = root');
+  assert.equal((await a(sty, 'DELETE', '/daymark/api/quotes/abc123abc123')).allowed, true, '删一句 = 写组');
   assert.equal((await a(rt, 'POST', '/api/share')).reason, 'not-listed', '分享短链 v6 P4 删除：表里没有这条');
   assert.equal((await a(sty, 'GET', '/api/audits')).allowed, false);
   assert.equal((await a(rt, 'GET', '/api/audits')).allowed, true);
@@ -145,7 +145,7 @@ test('路由表：action private 挂在奇趣 / 日刻 / 音乐公开 GET 上（
   assert.deepEqual(withPrivate.map((r) => r.method + ' ' + r.path).sort(), [
     'GET /book/api/books', 'GET /book/api/books/:id/cover', 'GET /book/api/books/:id/file', 'GET /book/api/me',
     'GET /curio/api/categories', 'GET /curio/api/links', 'GET /curio/api/links/:id/icon', 'GET /curio/api/me',
-    'GET /daymark/api/collections', 'GET /daymark/api/quotes', 'GET /games/api/cover', 'GET /games/api/games', 'GET /music/api/music', 'POST /api/answers',
+    'GET /daymark/api/collections', 'GET /daymark/api/me', 'GET /daymark/api/quotes', 'GET /games/api/cover', 'GET /games/api/games', 'GET /music/api/music', 'POST /api/answers',
   ]);
   for (const r of withPrivate) {
     if (r.path === '/api/answers') {

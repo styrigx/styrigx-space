@@ -14,11 +14,11 @@ const D = box.module.exports;
 const plain = (v) => JSON.parse(JSON.stringify(v));
 
 const QS = [
-  { id: 'a', text: 'Stay hungry', trans: '求知若饥', author: 'Steve Jobs', source: '', tags: ['人生', 'English'], created_at: 5 },
-  { id: 'b', text: '世上本没有路', trans: '', author: '鲁迅', source: '故乡', source_type: 'book', tags: ['人生'], created_at: 4 },
-  { id: 'c', text: '无题', trans: '', author: '', source: '', tags: [], created_at: 3 },
-  { id: 'd', text: '人生如逆旅', trans: '', author: '苏轼', source: '临江仙', source_type: 'poetry', tags: [], created_at: 2 },
-  { id: 'e', text: '也无风雨也无晴', trans: '', author: '苏轼', source: '定风波', source_type: 'poetry', tags: [], created_at: 1 },
+  { id: 'a', text: 'Stay hungry', trans: '求知若饥', author: 'Steve Jobs', source: '', tags: ['人生', 'English'], created_at: '2026-10-05T00:00:00.000Z' },
+  { id: 'b', text: '世上本没有路', trans: '', author: '鲁迅', source: '故乡', source_type: 'book', tags: ['人生'], created_at: '2026-10-04T00:00:00.000Z' },
+  { id: 'c', text: '无题', trans: '', author: '', source: '', tags: [], created_at: '2026-10-03T00:00:00.000Z' },
+  { id: 'd', text: '人生如逆旅', trans: '', author: '苏轼', source: '临江仙', source_type: 'poetry', tags: [], created_at: '2026-10-02T00:00:00.000Z' },
+  { id: 'e', text: '也无风雨也无晴', trans: '', author: '苏轼', source: '定风波', source_type: 'poetry', tags: [], created_at: '2026-10-01T00:00:00.000Z' },
 ];
 
 test('页签顺序固定：余响 · 拾录 · 百味', () => {
@@ -117,11 +117,12 @@ test('日期行：今日 / 抽到的那句记于哪天（北京时间）', () =>
   assert.equal(D.fmtDay('2026-10-20', 'zh'), '10月20日星期二');
   assert.equal(D.fmtDay('2026-10-20', 'en'), 'Tuesday, Oct 20');
   assert.equal(D.fmtDay('bad', 'zh'), '');
-  /* 2026-10-20 16:30 UTC = 10-21 00:30 北京 */
+  /* 2026-10-20 16:30 UTC = 10-21 00:30 北京；created_at 是 ISO 字符串（API 契约 A4 daymark） */
   const zhTr = D.makeTr(ZH, 'zh'), enTr = D.makeTr(EN, 'en');
-  assert.equal(D.fmtKept(Date.UTC(2026, 9, 20, 16, 30), 'zh', zhTr), '拾于 2026年10月21日');
-  assert.equal(D.fmtKept(Date.UTC(2026, 9, 20, 12), 'en', enTr), 'Kept Oct 20, 2026');
-  assert.equal(D.fmtKept(0, 'en', enTr), 'From the trove');
+  assert.equal(D.fmtKept(new Date(Date.UTC(2026, 9, 20, 16, 30)).toISOString(), 'zh', zhTr), '拾于 2026年10月21日');
+  assert.equal(D.fmtKept(new Date(Date.UTC(2026, 9, 20, 12)).toISOString(), 'en', enTr), 'Kept Oct 20, 2026');
+  assert.equal(D.fmtKept('', 'en', enTr), 'From the trove');
+  assert.equal(D.fmtKept('bad', 'en', enTr), 'From the trove');
   assert.equal(D.fmtKept(0, 'zh', zhTr), '拾录里的一句');
 });
 

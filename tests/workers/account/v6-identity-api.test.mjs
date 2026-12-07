@@ -468,7 +468,7 @@ test('救援会话：白名单 whoami / passwd / passkey / groups / exit / lock 
   }
   assert.equal(rows(env, "SELECT * FROM account_users WHERE name = 'x1'").length, 0);
   const req = new Request(ORIGIN + '/', { headers: { Cookie: 'sgx-session=' + rt } });
-  for (const [m, p] of [['GET', '/curio/api/links/export'], ['GET', '/proxy/api/sources'], ['POST', '/curio/api/links/import'], ['DELETE', '/daymark/api/collections'],
+  for (const [m, p] of [['GET', '/curio/api/links/export'], ['GET', '/proxy/api/sources'], ['POST', '/curio/api/links/import'], ['DELETE', '/daymark/api/collections/abc123abc123'],
     ['GET', '/api/audits'], ['POST', '/api/answers'], ['PUT', '/api/profile'], ['GET', '/api/find'], ['GET', '/api/profile']]) {
     const c = await AD.admitRoute(env, req, m, p);
     assert.equal(c.allowed, false, m + ' ' + p);
@@ -921,7 +921,7 @@ test('P2c sudo 的目标：身份接口本身 400 common.bad_params；v6 P4 删�
     [{ method: 'POST', path: '/api/account/session', body: { action: 'password' } }, 400, 'common.bad_params'],
     [{ method: 'POST', path: '/api/account/reauth' }, 400, 'common.bad_params'],
     [{ method: 'GET', path: '/curio/api/links/export' }, 400, 'account.sudo_unsupported'],
-    [{ method: 'DELETE', path: '/daymark/api/collections' }, 400, 'account.sudo_unsupported'],
+    [{ method: 'DELETE', path: '/daymark/api/collections/abc123abc123' }, 400, 'account.sudo_unsupported'],
     [{ method: 'GET', path: '/api/audits' }, 400, 'account.sudo_unsupported'],
     [{ method: 'GET', path: '/api/nope' }, 400, 'common.bad_params'],
     [{ method: 'POST', path: '/api/account/proxy', body: { action: 'status' } }, 400, 'common.bad_params'],

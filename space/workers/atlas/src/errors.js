@@ -3,7 +3,7 @@
  * atlas 是五个产品域（book、curio、daymark、games、music）的宿主，一张表登记全部；业务码挂在各自的产品域下（`book.*`…），
  * 请求层公共的挂 `common.*`。src/common/http.js 的 fail() 按它查状态码，调用方不传状态码。
  * common.* 与其他模块的登记表逐条一致（space/scripts/check/check-error-codes.mjs 核对），这一组不许单独改。
- * API 契约 A4 按产品分批：book、curio 已登记；daymark / music / games 在各自那一批补进来。
+ * API 契约 A4 按产品分批：book、curio、daymark 已登记；music / games 在各自那一批补进来。
  * 新码先登记再用，GUI 文案表（space/web/data/common/frame/i18n/<语言>.yaml 的 errors 节）同 PR 补中英两份。
  * 叶子模块：不 import 任何东西。
  */
@@ -47,4 +47,9 @@ export const ERRORS = Object.freeze({
   'curio.import_empty': 400,        // 书签文件里一条网址都没有
   'curio.backup_failed': 503,       // 导入原文存不进 R2（整个不导入）
   'curio.preview_failed': 502,      // 抓不到网页信息（detail.reason：blocked、timeout、fetch、too_many_redirects、http_<状态>）
+
+  /* daymark（日刻，A4 daymark） */
+  'daymark.quote_private': 409,     // 私密句子不能设为今日
+  'daymark.limit_reached': 409,     // 超出上限（句子 20000、专题 200）
+  'daymark.order_mismatch': 409,    // reorder 的 ids 和现有专题对不上（多了、少了）
 });
