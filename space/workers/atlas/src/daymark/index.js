@@ -6,16 +6,17 @@
  *
  * 请求顺序（下面的 /api/* 都是去掉 /daymark 前缀后的路径，公开地址是 styrigx.com/daymark/api/*）：
  *   1. 访问档（v5 S3）：routes.js ROUTE_ACCESS 按「方法 + 路径」给出 public / entry（不在表里 = entry），在这里套上那一档的守卫
- *      （api/_auth.js GUARDS）。public：今日一句（主站首页跨站调用，带 CORS，只给北京时间的今天，边缘缓存最多 60 秒，见 api/today.js）、
+ *      （api/_auth.js GUARDS）。public：今日一句（只给北京时间的今天，边缘缓存最多 60 秒，见 api/today.js）、
  *      句子 / 专题 / 往日的读（没有 v6 档只拿公开的）。entry：经网关 JanusVerifier.admit 问 v6 会话的档，没有身份 → 401 unauthorized（不 302，fetch 不跟跳转）。
- *   2. 按路由表交给 src/api/<路径>.js；读私密（私密句子、随手一笔）按 v6 action 'private' 的档（= daymark-use）、管理提示按 action 'manage'（= daymark-manage），都经公用 visibility()（common/visibility.js），
+ *   2. 按路由表交给 src/daymark/api/<路径>.js（路径参数 `:名` 逐段比对，解码后放进 context.params）；读私密（私密句子、随手一笔）按 v6 action 'private' 的档（= daymark-use）、管理提示按 action 'manage'（= daymark-manage），都经公用 visibility()（common/visibility.js），
  *      写按路由表的档 + 同源（_auth.js requireScope）
- * 不在路由表里的路径 → 404；方法不支持 → 405。
+ * 不在路由表里的路径 → 404；方法不支持 → 405。响应一律信封（API 契约 A4 daymark；atlas 公用 common/http.js），守卫与 404 / 405 / 500 也回信封。
  *
  * 全站搜索索引（src/search-index.js）：写接口成功后用 ctx.waitUntil 重建 KV site:daymark；
  * 每小时兜底重建（2026-11-10 起本 Worker 不自带 Cron：styrigx-status 的 Cron 经服务绑定 JOB_DAYMARK 调命名入口 HourlyJob，rpc/hourly-job.js），内容没变不写 KV。重建出错只打日志，不影响接口响应。
  */
-import { API_ROUTES, accessOf, routeOf } from './routes.js';
+import { API_ROUTES, accessOf, routeOf, matchRoute } from './routes.js';
+import { fail } from '../common/http.js';
 import { GUARDS, v6Of } from './api/_auth.js';
 import { rebuildSearchIndex, isMutation } from './search-index.js';
 import { purgeTodayCache } from './api/today.js';
@@ -23,7 +24,6 @@ import { purgeTodayCache } from './api/today.js';
 export { HourlyJob } from './rpc/hourly-job.js';
 
 const METHODS = ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'HEAD', 'OPTIONS'];
-const NO_STORE = 'private, no-store';
 
 /** /api/quotes/ 与 /api/quotes 等价（Pages 也这样匹配） */
 export function routeKey(pathname) {
@@ -41,18 +41,11 @@ export function pickHandler(mod, method) {
   return null;
 }
 
-function json(status, body) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { 'Content-Type': 'application/json', 'Cache-Control': NO_STORE },
-  });
-}
-
-/** 找处理模块：{ mod, params, functionPath } 或 null */
+/** 找处理模块：{ mod, params, functionPath }（functionPath = 路由表路径）或 null */
 export function resolve(pathname) {
-  const key = routeKey(pathname);
-  const mod = API_ROUTES.get(key);
-  return mod ? { mod, params: {}, functionPath: key } : null;
+  const hit = matchRoute(routeKey(pathname));
+  const mod = hit ? API_ROUTES.get(hit.pattern) : null;
+  return mod ? { mod, params: hit.params, functionPath: hit.pattern } : null;
 }
 
 function makeContext(request, env, ctx, params, functionPath) {
@@ -64,7 +57,7 @@ function makeContext(request, env, ctx, params, functionPath) {
     functionPath,
     waitUntil: (p) => { if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(p); },
     passThroughOnException: () => {},
-    next: async () => json(404, { ok: false, error: 'not-found' }),
+    next: async () => fail('common.not_found'),
   };
 }
 
@@ -94,7 +87,7 @@ export function apiPath(pathname) {
 export async function handle(request, env, ctx) {
   const url = new URL(request.url);
   const path = apiPath(url.pathname);
-  if (!path) return json(404, { ok: false, error: 'not-found' });
+  if (!path) return fail('common.not_found');
 
   const hit = resolve(path);
   const context = makeContext(request, env, ctx, hit ? hit.params : {}, hit ? hit.functionPath : path);
@@ -104,9 +97,9 @@ export async function handle(request, env, ctx) {
   /* 先过访问档（不在路由表里的路径也是 entry：没进门 401，进了门才 404） */
   const denied = await GUARDS[accessOf(request.method, path)](context);
   if (denied) return denied;
-  if (!hit) return json(404, { ok: false, error: 'not-found' });
+  if (!hit) return fail('common.not_found');
   const handler = pickHandler(hit.mod, request.method);
-  if (!handler) return json(405, { ok: false, error: 'method' });
+  if (!handler) return fail('common.method_not_allowed');
   const res = await handler(context);
   /* 设为今日不改句子本身，不用重建搜索索引（它自己清今日缓存） */
   if (res && isMutation(request.method, res.status) && hit.functionPath !== '/api/today') {
@@ -139,7 +132,7 @@ export default {
       return tag(await handle(request, env, ctx));
     } catch (e) {
       console.error('[daymark] unhandled: ' + (e && e.name ? e.name : 'error'));
-      return tag(json(500, { ok: false, error: 'internal' }));
+      return tag(fail('common.internal'));
     }
   },
 

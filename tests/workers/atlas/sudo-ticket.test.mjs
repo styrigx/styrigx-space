@@ -85,9 +85,9 @@ test('音乐搬家第 2 步：新路径 POST /music/api/music 的票同样绑 bo
 
 test('日刻删专题：票不绑 action', async () => {
   const S = space(true);
-  const c = ctx('DELETE', '/daymark/api/collections?id=2', { JANUS: S });
+  const c = ctx('DELETE', '/daymark/api/collections/2', { JANUS: S });
   assert.equal((await DA.requireScope(c)).response, null);
-  assert.deepEqual(S.calls, [['admitSudoTickets', TICKET, 'DELETE', '/daymark/api/collections', '']]);
+  assert.deepEqual(S.calls, [['admitSudoTickets', TICKET, 'DELETE', '/daymark/api/collections/2', '']]);
 });
 
 test('出错时不把票打进日志（atlas）', async () => {

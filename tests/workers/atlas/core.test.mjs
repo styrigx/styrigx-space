@@ -224,7 +224,7 @@ test('DaymarkReader.today（R-35，给 styrigx-ai）：和 GET /daymark/api/toda
   assert.equal('note' in r.quote, false);
   assert.equal('visibility' in r.quote, false);
   const g = await (await worker.fetch(req('/daymark/api/today'), env, CTX)).json();
-  assert.equal(g.quote.id, r.quote.id, '同 GET 接口锁住的那句');
+  assert.equal(g.data.quote.id, r.quote.id, '同 GET 接口锁住的那句');
   assert.deepEqual(await DR.todayPick({}), { ok: false, error: 'db-binding-missing' });
   assert.equal(typeof DR.DaymarkReader, 'function');
 });

@@ -153,9 +153,9 @@ test('写接口成功后重建并 put site:daymark；读接口、失败的写不
   assert.equal(kv.last().key, 'site:daymark');
   assert.equal(kv.last().value.site, 'daymark');
   assert.deepEqual(kv.last().value.items.map((i) => i.title), ['第一句', '第一句']);
-  const id = (await r.json()).quote.id;
+  const id = (await r.json()).data.id;
   /* 改 → 重建（私密） */
-  await call('/daymark/api/quotes?id=' + id, { db, kv, method: 'PUT', body: { visibility: 'private' } });
+  await call('/daymark/api/quotes/' + id, { db, kv, method: 'PATCH', body: { visibility: 'private' } });
   assert.equal(kv.puts.length, 2);
   assert.ok(kv.last().value.items.every((i) => i.private === true));
   /* 读、失败的写、没写权限的写不触发 */
@@ -168,7 +168,7 @@ test('写接口成功后重建并 put site:daymark；读接口、失败的写不
   await call('/daymark/api/collections', { db, kv, method: 'POST', body: { name: '晨读' } });
   assert.equal(kv.puts.length, 3);
   /* 删 → 重建后没了 */
-  await call('/daymark/api/quotes?id=' + id, { db, kv, method: 'DELETE' });
+  await call('/daymark/api/quotes/' + id, { db, kv, method: 'DELETE' });
   assert.equal(kv.puts.length, 4);
   assert.deepEqual(kv.last().value.items, []);
 });

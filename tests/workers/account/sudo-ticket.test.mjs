@@ -98,7 +98,7 @@ const EXPORT = { method: 'GET', path: '/curio/api/links/export' };
 
 test('路由表：只有 atlas 的四条 root 接口（音乐搬家第 4 步起只剩 /music/api/music）标了 sudoTicket；sudo-grant 是 sudoers 档、不在救援白名单', () => {
   const marked = RA.ROUTE_ACCESS.filter((r) => r.sudoTicket).map((r) => r.method + ' ' + r.path).sort();
-  assert.deepEqual(marked, ['DELETE /daymark/api/collections', 'GET /curio/api/links/export', 'POST /curio/api/links/import', 'POST /music/api/music']);
+  assert.deepEqual(marked, ['DELETE /daymark/api/collections/:id', 'GET /curio/api/links/export', 'POST /curio/api/links/import', 'POST /music/api/music']);
   for (const r of RA.ROUTE_ACCESS.filter((x) => x.sudoTicket)) assert.equal(r.worker, 'atlas', r.path);
   assert.equal(RA.levelOf('POST', '/api/identity', { action: 'sudo-grant' }), 'sudoers');
   assert.equal(RA.rescueOf('POST', '/api/identity', { action: 'sudo-grant' }), false);
@@ -107,7 +107,7 @@ test('路由表：只有 atlas 的四条 root 接口（音乐搬家第 4 步起�
 test('ticketTarget：root 档才发；带 action 的按 action；账号自己的接口、写组档、查询串一律拒', () => {
   assert.equal(T.ticketTarget(EXPORT).ok, true);
   assert.equal(T.ticketTarget({ method: 'post', path: '/curio/api/links/import/' }).ok, true, '方法大小写、结尾 / 规范化');
-  assert.equal(T.ticketTarget({ method: 'DELETE', path: '/daymark/api/collections' }).ok, true);
+  assert.equal(T.ticketTarget({ method: 'DELETE', path: '/daymark/api/collections/abc123abc123' }).ok, true);
   assert.equal(T.ticketTarget({ method: 'POST', path: '/music/api/music', action: 'album.del' }).ok, true);
   assert.equal(T.ticketTarget({ method: 'POST', path: '/music/api/music' }).code, 'common.bad_params', '音乐路由本身是写组档');
   assert.equal(T.ticketTarget({ method: 'POST', path: '/music/api/music', action: 'album.edit' }).code, 'common.bad_params');

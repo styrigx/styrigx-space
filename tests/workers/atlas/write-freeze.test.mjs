@@ -82,7 +82,7 @@ test('isFrozen：只认非空字符串；没设、空串、空白、非字符串
   assert.equal(F.isFrozen({ ATLAS_WRITE_FREEZE: 'on' }), true);
 });
 
-test('冻结：五个产品前缀的非 GET/HEAD 一律 503 + Retry-After（书库、奇趣 common.unavailable 信封，其余旧形状 frozen），不进产品、不碰任何绑定', async () => {
+test('冻结：五个产品前缀的非 GET/HEAD 一律 503 + Retry-After（书库、奇趣、日刻 common.unavailable 信封，其余旧形状 frozen），不进产品、不碰任何绑定', async () => {
   const env = untouchable('1');
   const paths = ['/curio/api/links', '/curio/api/links/import', '/daymark/api/quotes', '/daymark/api/today', '/music/api/music-play',
     '/music/api/music-upload', '/games/api/games', '/book/api/uploads', '/book/api/books/x/progress'];
@@ -92,8 +92,8 @@ test('冻结：五个产品前缀的非 GET/HEAD 一律 503 + Retry-After（书�
       assert.equal(r.status, 503, method + ' ' + p);
       assert.equal(r.headers.get('Retry-After'), String(F.FREEZE_RETRY_AFTER));
       assert.equal(r.headers.get('X-Atlas-Runtime'), 'worker');
-      if (p.startsWith('/book/') || p.startsWith('/curio/')) {
-        /* API 契约 A4 book、curio：已套信封 → common.unavailable，detail.reason 'write_freeze' */
+      if (p.startsWith('/book/') || p.startsWith('/curio/') || p.startsWith('/daymark/')) {
+        /* API 契约 A4 book、curio、daymark：已套信封 → common.unavailable，detail.reason 'write_freeze' */
         assert.equal(r.headers.get('Cache-Control'), 'private, no-store');
         assert.deepEqual(await r.json(), { ok: false, error: { code: 'common.unavailable', detail: { reason: 'write_freeze', retry_after_ms: F.FREEZE_RETRY_AFTER * 1000 } } });
       } else {
@@ -111,7 +111,7 @@ test('冻结：GET / HEAD 照常放行（读接口不受影响）', async () => 
   db.exec("INSERT INTO quotes (id, text, trans, author, source, visibility, note) VALUES ('q1', '公开一句', '', '', '', 'public', '')");
   const r = await worker.fetch(req('/daymark/api/today'), env, CTX);
   assert.equal(r.status, 200);
-  assert.equal((await r.json()).quote.id, 'q1');
+  assert.equal((await r.json()).data.quote.id, 'q1');
   const h = await worker.fetch(req('/daymark/api/today', { method: 'HEAD' }), env, CTX);
   assert.notEqual(h.status, 503);
 });
@@ -135,7 +135,7 @@ test('冻结：今日一句（GET /daymark/api/today、DaymarkReader）照常挑
   const r = await DR.todayPick(env);
   assert.equal(r.quote.id, 'q1');
   const g = await (await worker.fetch(req('/daymark/api/today'), env, CTX)).json();
-  assert.equal(g.quote.id, 'q1');
+  assert.equal(g.data.quote.id, 'q1');
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM daily_pick').get().n, 0);
   assert.deepEqual(log, []);
   /* 对照：不冻结会锁住这一天 */

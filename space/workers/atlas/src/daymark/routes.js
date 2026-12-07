@@ -1,55 +1,73 @@
 /**
- * @fileoverview 接口路由表：/api/<路径> → src/api/<路径>.js。
- * src/api/ 新增或删除接口文件时这里要同步，tests/workers/core/worker.test.mjs 会检查两边一致。
- * 下划线开头的文件不是接口（_auth、_lib、_quotes、_write）。
- * 同一文件里的 ROUTE_ACCESS 是本 Worker 唯一的访问表（谁能调哪个接口）。
+ * @fileoverview 日刻的接口路由表（公开地址 styrigx.com/daymark/api/*；路径按 API 契约 A4 daymark，SGX-API-001 §3，Gray 2026-12-08 定）：
+ * /api/<路径> → src/daymark/api/<路径>.js，由 src/daymark/index.js 选用本表。
+ * 路径参数写 `:名`，对应的文件名写 `[名]`（/api/quotes/:id → api/quotes/[id].js）；字面路径优先（/api/collections/reorder 不当成 :id）。
+ * src/daymark/api/ 新增或删除接口文件时这里要同步，tests/workers/atlas/daymark.test.mjs 会检查两边一致。
+ * 下划线开头的文件不是接口（_auth、_quotes、_rest、_store、_today）。
+ * 同一文件里的 ROUTE_ACCESS 是日刻接口在本 Worker 的访问表（谁能调哪个接口；组名在账号 Worker 路由表按 product 推：daymark-use / daymark-manage）。
+ * 权限不进路径（SGX-API-001 §3.3）：同一个资源只有一条路径，档位只看这张表和账号 Worker 的路由表。
  */
-import * as collections from './api/collections.js';
-import * as days from './api/days.js';
+import { makeMatcher, trimSlash } from '../common/route-path.js';
+import * as me from './api/me.js';
 import * as quotes from './api/quotes.js';
+import * as quote from './api/quotes/[id].js';
+import * as collections from './api/collections.js';
+import * as collection from './api/collections/[id].js';
+import * as collectionsReorder from './api/collections/reorder.js';
 import * as today from './api/today.js';
+import * as days from './api/days.js';
 
 /** @type {Map<string, Record<string, Function>>} */
 export const API_ROUTES = new Map([
-  ['/api/collections', collections],
-  ['/api/days', days],
+  ['/api/me', me],
   ['/api/quotes', quotes],
+  ['/api/quotes/:id', quote],
+  ['/api/collections', collections],
+  ['/api/collections/:id', collection],
+  ['/api/collections/reorder', collectionsReorder],
   ['/api/today', today],
+  ['/api/days', days],
 ]);
 
 /**
- * 访问档（v5 S3，一档一个守卫，见 api/_auth.js GUARDS；index.js handle 是唯一套用它们的地方）：
- * - public：谁都能调（publicRead：不拒绝、不问网关；要私密行 / canManage 的 handler 调公用 visibility()，common/visibility.js）
- * - entry：按账号 Worker 路由表的档问 v6（requireEntry：没有身份 401 unauthorized，档不够 403 forbidden）；写在 handler 里另要同源
- * 精确匹配「方法 + 路由表路径」（结尾一个 / 当同一条）；表里没有的方法 / 路径一律 entry（fail closed）。
- * product（组权限 v1.1 §八）：这一行归哪个产品（同账号 Worker 路由表行上的 product）；公用 visibility(context) 从命中的这一行取。
+ * 访问档（一档一个守卫，见 api/_auth.js GUARDS；index.js handle 是唯一套用它们的地方）：
+ * - public：谁都能调（publicRead：不拒绝、不问网关）。列表的私密行按公用 visibility() 问 action private（= daymark-use）；
+ *   GET /api/me 按 action private / manage 回 {use, manage}。
+ * - entry：按账号 Worker 路由表的档问 v6（没有身份 401 common.unauthorized，档不够 403 common.forbidden）：增删改、排序、设为今日 = daymark-manage；
+ *   删整个专题 = root（非 root 带一次性 sudo 票）；写在 handler 里另要同源。
+ * 匹配「方法 + 路由表路径」（参数段逐段比对，字面路径优先；结尾一个 / 当同一条）；表里没有的方法 / 路径一律 entry（fail closed）。
+ * product 都是 'daymark'（同账号 Worker 路由表 /daymark/api/* 行上的 product）；公用 visibility 从命中的这一行取。
  * 改这张表 = 改谁能调接口：tests/workers/atlas/daymark.test.mjs 对整张表做快照。
  * @type {ReadonlyArray<Readonly<{method: string, path: string, access: 'public'|'entry', product: 'daymark'}>>}
  */
 export const ROUTE_ACCESS = Object.freeze([
-  { method: 'GET', path: '/api/today', access: 'public', product: 'daymark' },
-  { method: 'HEAD', path: '/api/today', access: 'public', product: 'daymark' },
-  { method: 'OPTIONS', path: '/api/today', access: 'public', product: 'daymark' },
-  { method: 'PUT', path: '/api/today', access: 'entry', product: 'daymark' },
+  { method: 'GET', path: '/api/me', access: 'public', product: 'daymark' },
   { method: 'GET', path: '/api/quotes', access: 'public', product: 'daymark' },
   { method: 'POST', path: '/api/quotes', access: 'entry', product: 'daymark' },
-  { method: 'PUT', path: '/api/quotes', access: 'entry', product: 'daymark' },
-  { method: 'DELETE', path: '/api/quotes', access: 'entry', product: 'daymark' },
+  { method: 'PATCH', path: '/api/quotes/:id', access: 'entry', product: 'daymark' },
+  { method: 'DELETE', path: '/api/quotes/:id', access: 'entry', product: 'daymark' },
   { method: 'GET', path: '/api/collections', access: 'public', product: 'daymark' },
   { method: 'POST', path: '/api/collections', access: 'entry', product: 'daymark' },
-  { method: 'PUT', path: '/api/collections', access: 'entry', product: 'daymark' },
-  { method: 'DELETE', path: '/api/collections', access: 'entry', product: 'daymark' },
+  { method: 'PATCH', path: '/api/collections/:id', access: 'entry', product: 'daymark' },
+  { method: 'DELETE', path: '/api/collections/:id', access: 'entry', product: 'daymark' },
+  { method: 'POST', path: '/api/collections/reorder', access: 'entry', product: 'daymark' },
+  { method: 'GET', path: '/api/today', access: 'public', product: 'daymark' },
+  { method: 'PUT', path: '/api/today', access: 'entry', product: 'daymark' },
   { method: 'GET', path: '/api/days', access: 'public', product: 'daymark' },
 ].map((r) => Object.freeze(r)));
 
 const ROUTE_KEYS = new Map(ROUTE_ACCESS.map((r) => [r.method + ' ' + r.path, r]));
+
+/** 实际路径 → 路由表路径与参数（{ pattern, params }，参数已解码）；不在表里 → null。path = 去掉 /daymark 前缀后的路径。 */
+export const matchRoute = makeMatcher(API_ROUTES.keys());
 
 /**
  * 命中的表行（不在表里 → null）。path = 去掉 /daymark 前缀后的路径。
  * @param {string} method @param {string} path
  */
 export function routeOf(method, path) {
-  const p = path.length > 1 && path.endsWith('/') ? path.slice(0, -1) : path;
+  const hit = matchRoute(path);
+  const p = hit ? hit.pattern : trimSlash(String(path || ''));
   return ROUTE_KEYS.get(String(method || 'GET').toUpperCase() + ' ' + p) || null;
 }
 

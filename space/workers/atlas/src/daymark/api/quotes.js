@@ -1,86 +1,55 @@
-// /api/quotes —— 句子的读和写。
-//
-// GET    /api/quotes             公开（v5 S3）：账号已登录拿全部，没登录只拿公开的。按添加时间倒序。
-//                                返回 {ok:true, canManage, showPrivate, quotes:[{id,text,trans,author,source,source_type,tags,visibility,created_at,updated_at}]}
-//                                showPrivate 时每句另带 note（随手一笔）和 collections（所在百味专题 id）；没登录账号的响应里没有这两个键。
-// POST   /api/quotes             账号会话 + 作用域 daymark.write + 同源：新增。body {text, trans?, author?, source?, source_type?, tags?, visibility?, note?, collections?}
-// PUT    /api/quotes?id=<id>     账号会话 + daymark.write + 同源：修改，只改给了的字段（collections 给了就按它重设归属：新加的排到专题末尾）
-// DELETE /api/quotes?id=<id>     账号会话 + daymark.write + 同源：删除（连同它在百味专题里的位置）
-// 写操作成功返回 {ok:true, quote}（删除返回 {ok:true}）。
-// 错误：400 bad-json / bad-body / bad-text / bad-visibility / bad-source-type / bad-collections / nothing / bad-id；
-//       401 unauthorized；403 origin / forbidden；404 not-found；409 limit；413 too-large
-import { json, err, methodNotAllowed } from './_lib.js';
-import { visibility, filterPrivate } from '../../common/visibility.js';
-import { readBody, guardWrite, idParam } from './_write.js';
+// space/workers/atlas/src/daymark/api/quotes.js
+// GET  /api/quotes   public：list（?limit 默认 50、上限 200，?cursor；SGX-API-001 §5）。新的在前（created_at 降序，同一毫秒按 id 降序）。
+//                    data [{id, text, trans, author, source, source_type, tags, visibility, created_at, updated_at}]，page {next_cursor}。
+//                    daymark-use（action private）看全部，每句另带 note（随手一笔）和 collections（所在百味专题 id）；别人只拿公开句子，响应里没有这两个键。
+// POST /api/quotes   daymark-manage + 同源：新增。body {text, trans?, author?, source?, source_type?, tags?, visibility?, note?, collections?}
+//                    → 201 data 新的这一句（带 note、collections）。
+// 错误：400 common.bad_request（body 不是对象）/ common.bad_params（detail.field）/ common.bad_json；401 common.unauthorized；
+//       403 common.origin_denied / common.forbidden；409 daymark.limit_reached（满 20000 句）；413 common.too_large。
+import { ok, fail, methodNotAllowed } from '../../common/http.js';
+import { encodeCursor } from '../../common/page.js';
+import { visibility } from '../../common/visibility.js';
+import { readJson, guardWrite, pageParams } from './_rest.js';
 import { parseQuote, rowToQuote, newId, LIMITS, QUOTE_COLS } from './_quotes.js';
-
-/** 一句所在的专题 id（按专题自己的顺序） */
-async function collectionsOf(db, id) {
-  const { results } = await db.prepare(
-    'SELECT cq.collection_id AS c FROM collection_quotes cq JOIN collections c ON c.id = cq.collection_id WHERE cq.quote_id = ?1 ORDER BY c.sort, c.created_at, c.id'
-  ).bind(id).all();
-  return (results || []).map((r) => r.c);
-}
-
-/** 按给的专题 id 重设一句的归属：不存在的专题忽略；新加入的排到该专题末尾，原来就在的位置不变 */
-async function setCollections(db, quoteId, ids) {
-  const { results } = await db.prepare('SELECT id FROM collections').all();
-  const exist = new Set((results || []).map((r) => r.id));
-  const want = ids.filter((c) => exist.has(c));
-  const have = await collectionsOf(db, quoteId);
-  const stmts = [];
-  for (const c of have) {
-    if (!want.includes(c)) stmts.push(db.prepare('DELETE FROM collection_quotes WHERE collection_id = ?1 AND quote_id = ?2').bind(c, quoteId));
-  }
-  for (const c of want) {
-    if (have.includes(c)) continue;
-    stmts.push(db.prepare(
-      'INSERT OR IGNORE INTO collection_quotes (collection_id, quote_id, position) VALUES (?1, ?2, (SELECT COALESCE(MAX(position), -1) + 1 FROM collection_quotes WHERE collection_id = ?1))'
-    ).bind(c, quoteId));
-  }
-  if (stmts.length) await db.batch(stmts);
-}
-
-async function fullQuote(db, id) {
-  const row = await db.prepare(`SELECT ${QUOTE_COLS} FROM quotes WHERE id = ?1`).bind(id).first();
-  if (!row) return null;
-  const q = rowToQuote(row, true);
-  q.collections = await collectionsOf(db, id);
-  return q;
-}
-
-/** 句子是不是私密的（visibility 列不是 'public' 的都算私密，同原 SQL「WHERE visibility = 'public'」） @param {any} r */
-const isPrivateQuote = (r) => r.visibility !== 'public';
+import { collectionsOfQuotes, setCollections, fullQuote } from './_store.js';
 
 export async function onRequestGet(context) {
-  const { env } = context;
-  const vis = await visibility(context);
-  const showPrivate = vis.showPrivate;
-  const { results } = await env.D1_QUOTES.prepare(`SELECT ${QUOTE_COLS} FROM quotes ORDER BY created_at DESC, id`).all();
-  /* 公用私密过滤（组权限 v1.1 §八）：句子表的私密列是 visibility（'private' / 'public'，历史结构，不改列） */
-  const quotes = filterPrivate(results || [], showPrivate, isPrivateQuote).map((r) => rowToQuote(r, showPrivate));
+  const { env, request } = context;
+  const pg = pageParams(request, ['number', 'string']);
+  if (pg.response) return pg.response;
+  const { showPrivate } = await visibility(context);
+  const where = [];
+  const args = [];
+  if (!showPrivate) where.push("visibility = 'public'");
+  if (pg.after) {
+    args.push(pg.after[0], pg.after[1]);
+    where.push(`(created_at < ?${args.length - 1} OR (created_at = ?${args.length - 1} AND id < ?${args.length}))`);
+  }
+  args.push(pg.limit + 1);
+  const sql = `SELECT ${QUOTE_COLS} FROM quotes${where.length ? ' WHERE ' + where.join(' AND ') : ''} ORDER BY created_at DESC, id DESC LIMIT ?${args.length}`;
+  const { results } = await env.D1_QUOTES.prepare(sql).bind(...args).all();
+  const rows = results || [];
+  const more = rows.length > pg.limit;
+  const page = more ? rows.slice(0, pg.limit) : rows;
+  const quotes = page.map((r) => rowToQuote(r, showPrivate));
   if (showPrivate) {
-    const m = await env.D1_QUOTES.prepare(
-      'SELECT cq.quote_id AS q, cq.collection_id AS c FROM collection_quotes cq JOIN collections c ON c.id = cq.collection_id ORDER BY c.sort, c.created_at, c.id'
-    ).all();
-    /** @type {Record<string, string[]>} */
-    const by = {};
-    for (const r of m.results || []) (by[r.q] = by[r.q] || []).push(r.c);
+    const by = await collectionsOfQuotes(env.D1_QUOTES, quotes.map((q) => q.id));
     for (const q of quotes) q.collections = by[q.id] || [];
   }
-  return json({ ok: true, ...vis, quotes });
+  const last = page[page.length - 1];
+  return ok(quotes, { page: { next_cursor: more ? encodeCursor([Number(last.created_at) || 0, last.id]) : null } });
 }
 
 export async function onRequestPost(context) {
   const denied = await guardWrite(context);
   if (denied) return denied;
   const { request, env } = context;
-  const r = await readBody(request);
+  const r = await readJson(request);
   if (r.response) return r.response;
   const p = parseQuote(r.body, false);
-  if ('error' in p) return err(p.error, 400);
+  if ('error' in p) return fail(p.error, p.detail);
   const n = await env.D1_QUOTES.prepare('SELECT COUNT(*) AS n FROM quotes').first();
-  if (n && n.n >= LIMITS.total) return err('limit', 409);
+  if (n && n.n >= LIMITS.total) return fail('daymark.limit_reached');
   const f = p.fields;
   const now = Date.now();
   const id = newId();
@@ -88,49 +57,9 @@ export async function onRequestPost(context) {
     'INSERT INTO quotes (id, text, trans, author, source, source_type, tags, visibility, note, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10)'
   ).bind(id, f.text, f.trans, f.author, f.source, f.source_type, JSON.stringify(f.tags), f.visibility, f.note, now).run();
   if (p.collections && p.collections.length) await setCollections(env.D1_QUOTES, id, p.collections);
-  return json({ ok: true, quote: await fullQuote(env.D1_QUOTES, id) }, 201);
+  return ok(await fullQuote(env.D1_QUOTES, id), { status: 201 });
 }
 
-export async function onRequestPut(context) {
-  const denied = await guardWrite(context);
-  if (denied) return denied;
-  const { request, env } = context;
-  const id = idParam(request);
-  if (!id) return err('bad-id', 400);
-  const r = await readBody(request);
-  if (r.response) return r.response;
-  const p = parseQuote(r.body, true);
-  if ('error' in p) return err(p.error, 400);
-  const sets = [];
-  const args = [];
-  for (const [k, v] of Object.entries(p.fields)) {
-    args.push(k === 'tags' ? JSON.stringify(v) : v);
-    sets.push(k + ' = ?' + args.length);
-  }
-  args.push(Date.now());
-  sets.push('updated_at = ?' + args.length);
-  args.push(id);
-  const res = await env.D1_QUOTES.prepare('UPDATE quotes SET ' + sets.join(', ') + ' WHERE id = ?' + args.length).bind(...args).run();
-  if (!res.meta || !res.meta.changes) return err('not-found', 404);
-  if (p.collections) await setCollections(env.D1_QUOTES, id, p.collections);
-  return json({ ok: true, quote: await fullQuote(env.D1_QUOTES, id) });
-}
-
-export async function onRequestDelete(context) {
-  const denied = await guardWrite(context);
-  if (denied) return denied;
-  const { request, env } = context;
-  const id = idParam(request);
-  if (!id) return err('bad-id', 400);
-  /* 句子和它的专题归属在同一个 batch（一个事务）里删，不会留下孤儿归属行 */
-  const [res] = await env.D1_QUOTES.batch([
-    env.D1_QUOTES.prepare('DELETE FROM quotes WHERE id = ?1').bind(id),
-    env.D1_QUOTES.prepare('DELETE FROM collection_quotes WHERE quote_id = ?1').bind(id),
-  ]);
-  if (!res || !res.meta || !res.meta.changes) return err('not-found', 404);
-  return json({ ok: true });
-}
-
-export async function onRequest(context) {
-  return methodNotAllowed('GET, POST, PUT, DELETE');
+export function onRequest() {
+  return methodNotAllowed('GET, POST');
 }

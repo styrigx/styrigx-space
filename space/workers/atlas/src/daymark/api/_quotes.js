@@ -1,6 +1,11 @@
 // space/workers/atlas/src/daymark/api/_quotes.js
 // 句子：校验、行映射、今日一句的挑选（锁定 / 改写见 _today.js）。下划线开头：不是接口。
 // 表（quotes、collections、collection_quotes、daily_pick）只由迁移建，现状表见 space/workers/atlas/README.md。
+// 校验结果（API 契约 A4 daymark）：body 不是对象 → common.bad_request；字段不对 → common.bad_params + detail.field；改的时候一项都没给 → common.bad_request。
+import { isoOf } from '../../common/time.js';
+
+const bad = (/** @type {string} */ field) => ({ error: 'common.bad_params', detail: { field } });
+const NOT_OBJECT = Object.freeze({ error: 'common.bad_request' });
 
 /** 上限：正文、译文、随手一笔 500 字；作者 60；出处 120；标签最多 8 个、每个 20 字；总数 20000 条；
  *  百味专题：名字 30、简介 80、最多 200 个、每个最多 2000 句 */
@@ -38,42 +43,42 @@ export function cleanTags(v) {
 
 /**
  * 校验新增 / 修改的字段。partial=true（修改）时只处理给了的字段。
- * @returns {{error:string} | {fields: Record<string, any>, collections?: string[]}}
+ * @returns {{error:string, detail?: any} | {fields: Record<string, any>, collections?: string[]}}
  */
 export function parseQuote(b, partial = false) {
-  if (!b || typeof b !== 'object') return { error: 'bad-body' };
+  if (!b || typeof b !== 'object' || Array.isArray(b)) return NOT_OBJECT;
   /** @type {Record<string, any>} */
   const f = {};
   if (!partial || b.text !== undefined) {
     f.text = cleanText(b.text, LIMITS.text, true);
-    if (!f.text) return { error: 'bad-text' };
+    if (!f.text) return bad('text');
   }
   if (!partial || b.trans !== undefined) f.trans = cleanText(b.trans, LIMITS.trans, true);
   if (!partial || b.author !== undefined) f.author = cleanText(b.author, LIMITS.author);
   if (!partial || b.source !== undefined) f.source = cleanText(b.source, LIMITS.source);
   if (!partial || b.source_type !== undefined) {
     const t = b.source_type == null ? '' : b.source_type;
-    if (t !== '' && !SOURCE_TYPES.includes(t)) return { error: 'bad-source-type' };
+    if (t !== '' && !SOURCE_TYPES.includes(t)) return bad('source_type');
     f.source_type = t;
   }
   if (!partial || b.note !== undefined) f.note = cleanText(b.note, LIMITS.note, true);
   if (!partial || b.tags !== undefined) f.tags = cleanTags(b.tags);
   if (!partial || b.visibility !== undefined) {
     const v = b.visibility === undefined ? 'public' : b.visibility;
-    if (v !== 'public' && v !== 'private') return { error: 'bad-visibility' };
+    if (v !== 'public' && v !== 'private') return bad('visibility');
     f.visibility = v;
   }
   /* 归入百味：专题 id 数组（可选；给了就按它重设这句的归属） */
   let collections;
   if (b.collections !== undefined) {
-    if (!Array.isArray(b.collections) || b.collections.length > LIMITS.collections) return { error: 'bad-collections' };
+    if (!Array.isArray(b.collections) || b.collections.length > LIMITS.collections) return bad('collections');
     collections = [];
     for (const c of b.collections) {
-      if (typeof c !== 'string' || !ID_RE.test(c)) return { error: 'bad-collections' };
+      if (typeof c !== 'string' || !ID_RE.test(c)) return bad('collections');
       if (!collections.includes(c)) collections.push(c);
     }
   }
-  if (partial && Object.keys(f).length === 0 && !collections) return { error: 'nothing' };
+  if (partial && Object.keys(f).length === 0 && !collections) return NOT_OBJECT;
   return { fields: f, collections };
 }
 
@@ -102,40 +107,37 @@ export function rowToQuote(r, showPrivate = false) {
     source_type: SOURCE_TYPES.includes(r.source_type) ? r.source_type : '',
     tags: parseTags(r.tags),
     visibility: r.visibility === 'private' ? 'private' : 'public',
-    created_at: r.created_at || 0,
-    updated_at: r.updated_at || 0,
+    created_at: isoOf(r.created_at),
+    updated_at: isoOf(r.updated_at),
   };
   if (showPrivate) q.note = r.note || '';
   return q;
 }
 
 /**
- * 百味专题的名字 / 简介。partial=true（修改）时只处理给了的字段。
- * @returns {{error:string} | {fields: Record<string, any>, quote_ids?: string[]}}
+ * 百味专题：建 {name, intro?}；改（partial）{name?, intro?, quote_ids?}（quote_ids 按它重设专题里的句子和顺序），至少一项。
+ * 专题之间的顺序走 POST /api/collections/reorder，不在这里。
+ * @returns {{error:string, detail?: any} | {fields: Record<string, any>, quote_ids?: string[]}}
  */
 export function parseCollection(b, partial = false) {
-  if (!b || typeof b !== 'object') return { error: 'bad-body' };
+  if (!b || typeof b !== 'object' || Array.isArray(b)) return NOT_OBJECT;
   /** @type {Record<string, any>} */
   const f = {};
   if (!partial || b.name !== undefined) {
     f.name = cleanText(b.name, LIMITS.cname);
-    if (!f.name) return { error: 'bad-name' };
+    if (!f.name) return bad('name');
   }
   if (!partial || b.intro !== undefined) f.intro = cleanText(b.intro, LIMITS.cintro);
-  if (partial && b.sort !== undefined) {
-    if (!Number.isInteger(b.sort) || b.sort < 0 || b.sort > 1e6) return { error: 'bad-sort' };
-    f.sort = b.sort;
-  }
   let quote_ids;
   if (partial && b.quote_ids !== undefined) {
-    if (!Array.isArray(b.quote_ids) || b.quote_ids.length > LIMITS.members) return { error: 'bad-quote-ids' };
+    if (!Array.isArray(b.quote_ids) || b.quote_ids.length > LIMITS.members) return bad('quote_ids');
     quote_ids = [];
     for (const id of b.quote_ids) {
-      if (typeof id !== 'string' || !ID_RE.test(id)) return { error: 'bad-quote-ids' };
+      if (typeof id !== 'string' || !ID_RE.test(id)) return bad('quote_ids');
       if (!quote_ids.includes(id)) quote_ids.push(id);
     }
   }
-  if (partial && Object.keys(f).length === 0 && !quote_ids) return { error: 'nothing' };
+  if (partial && Object.keys(f).length === 0 && !quote_ids) return NOT_OBJECT;
   return { fields: f, quote_ids };
 }
 

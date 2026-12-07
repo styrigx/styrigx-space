@@ -7,7 +7,7 @@
  * - mountDaymarkToday()：先画本地缓存（同一天才用），再静默拉新；拉失败且没缓存 → 保持隐藏
  * （旧的大引号卡片结构 daymarkCardHtml / .dm-w-* 随对齐 PR-B 删除）
  *
- * 只读公开字段：{ok, day, quote|null}，quote = {text, trans, author, source}。
+ * 接口回信封 {ok, data: {picked_on, quote|null}}（API 契约 A4 daymark）；这里只留公开字段，换成内部形状 {ok, day, quote|null}（缓存、画卡片都用它），quote = {text, trans, author, source}。
  * 不读、不显示任何私密内容（随手一笔 note 等）：即使响应里带了别的字段也不用。
  * 本文件在 lib/ 层：不 import shell/ 或 apps/。
  */
@@ -136,8 +136,9 @@ export function mountDaymarkToday(root, o) {
   const timer = ctl ? setTimeout(function () { ctl.abort(); }, opts.timeoutMs || 8000) : 0;
   fetch(DAYMARK_API, { credentials: 'omit', mode: 'cors', signal: ctl ? ctl.signal : undefined })
     .then(function (r) { return r.ok ? r.json() : null; })
-    .then(function (d) {
+    .then(function (j) {
       if (cancelled) return;
+      const d = j && j.ok && j.data ? { ok: true, day: j.data.picked_on, quote: j.data.quote } : null;
       if (!d || !d.ok) {
         settle(painted);
         return;
@@ -158,7 +159,7 @@ export function mountDaymarkToday(root, o) {
 }
 
 /**
- * 主页日刻小字的计数（2026-11-15 R-05）：GET /daymark/api/quotes + /daymark/api/collections（公开只读，带同源 cookie：
+ * 主页日刻小字的计数（2026-11-15 R-05）：GET /daymark/api/quotes + /daymark/api/collections（公开只读，分页拉完，带同源 cookie：
  * 登录了数到的和日刻页同一个人看到的一样），算法 = daymark-counts.js（与日刻页同一套）。
  * 槽位 [data-dm="counts"] 默认 hidden；两个都成功才填「 · 拾录 N · 百味 N」并显示，任何一个失败 / 超时都保持隐藏（只留「余响 · 日期」）。
  * 测试构建（<html data-sgx-test-no-api>）不问，除非 window.__sgxDaymarkApi = true（同 daymark.js）。
@@ -179,9 +180,21 @@ export function mountDaymarkCounts(root, o) {
       .then(function (j) { clearTimeout(timer); if (!j || j.ok === false) throw new Error('bad'); return j; },
         function (e) { clearTimeout(timer); throw e; });
   };
-  return Promise.all([get('/daymark/api/quotes'), get('/daymark/api/collections')]).then(function (res) {
-    if (!Array.isArray(res[0].quotes) || !Array.isArray(res[1].collections)) return false;
-    const c = daymarkCounts(res[0].quotes, res[1].collections);
+  /* list 接口跟着 cursor 拉完（API 契约 A4 daymark：信封 {ok, data:[…], page:{next_cursor}}，limit 上限 200） */
+  const all = function (/** @type {string} */ path) {
+    /** @type {any[]} */
+    let out = [];
+    const next = function (/** @type {string} */ cursor) {
+      return get(path + '?limit=200' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : '')).then(function (j) {
+        if (!Array.isArray(j.data)) throw new Error('bad');
+        out = out.concat(j.data);
+        return j.page && j.page.next_cursor ? next(j.page.next_cursor) : out;
+      });
+    };
+    return next('');
+  };
+  return Promise.all([all('/daymark/api/quotes'), all('/daymark/api/collections')]).then(function (res) {
+    const c = daymarkCounts(res[0], res[1]);
     slot.textContent = tx('dmCounts', { q: c.trove, f: c.flavors }) || (' · ' + c.trove + ' · ' + c.flavors);
     slot.hidden = false;
     return true;

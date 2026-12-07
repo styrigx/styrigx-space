@@ -35,7 +35,7 @@ test('styrigx：组档放行、root 档 need-root；su root 后 root 档放行�
   seedBase(env);
   const s = await seedSession(env, { uid: 1000 });
   const req = reqWithToken(s.token);
-  for (const [m, p] of [['GET', '/api/status'], ['POST', '/api/answers'], ['POST', '/music/api/music-play'], ['DELETE', '/daymark/api/quotes'], ['PUT', '/api/avatar']]) {
+  for (const [m, p] of [['GET', '/api/status'], ['POST', '/api/answers'], ['POST', '/music/api/music-play'], ['DELETE', '/daymark/api/quotes/abc123abc123'], ['PUT', '/api/avatar']]) {
     const r = await A.admitRoute(env, req, m, p, NOW);
     assert.equal(r.allowed, true, m + ' ' + p);
     assert.equal(r.uid, 1000);

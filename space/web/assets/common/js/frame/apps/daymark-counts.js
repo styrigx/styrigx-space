@@ -2,7 +2,7 @@
  * @fileoverview 日刻计数（主页 [03] 日刻小字「余响 · 日期 · 拾录 N · 百味 N」用；2026-11-15 偏离收尾 P3 / R-05，设计稿 2026-11-08 tb4.html 主页 [03]）。
  *
  * 算法与日刻页同一套（assets/daymark/js/daymark.js：countBy / authorGroups / renderWindows 里的百味 groups）：
- * - 拾录 = 能看到的句子数（/daymark/api/quotes 的 quotes.length；没登录只有公开的）
+ * - 拾录 = 能看到的句子数（/daymark/api/quotes 拉完的条数；没登录只有公开的）
  * - 百味 = 自建专题数 + 按作者自动分组的「人物」数（没写作者的不分组）
  * daymark.js 是不经打包的浏览器 IIFE，引不了这里；两处的一致性由 tests/space/ui/home/daymark-counts.test.mjs 用同一批数据对照。
  * 本文件只放纯函数，不碰 DOM。

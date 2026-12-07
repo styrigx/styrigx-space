@@ -4,11 +4,11 @@
  *   hash：余响 = 无（看某一天 #d/<YYYY-MM-DD>），#trove，#flavors；百味里的分组 #flavors/c/<专题 id>、#flavors/a/<作者>。只用 replaceState，切分区不加历史。
  * - 余响（2026-11 对齐 PR-C2，设计稿 pg=day）：居中一句（今日一句 /api/today，当天锁定），上面「cat daymark/<日期>」和日期行「2026 · 11 · 08 · 星期日」。
  *   命令链：shuf -n1 再抽一句（从能看到的句子里随机抽：账号已登录全部、没登录公开），抽过或看别的日子时多一条 cat today 回到今日；
- *   能编辑（接口回 canManage：daymark-manage）时抽到公开句子还多一条 set today 设为今日（PUT /api/today 改写今天那句，回到今日状态，toast 已设为今日；主站首页和锁屏跟着变）。
+ *   能编辑（GET /api/me 回 manage：daymark-manage）时抽到公开句子还多一条 set today 设为今日（PUT /api/today 改写今天那句，回到今日状态，toast 已设为今日；主站首页和锁屏跟着变）。
  *   13 格日期条（以正在看的那天为中心；今天主题色描边；还没到 / 那天没记下的灰掉）：点格子看那天记下的句子（/api/days，只读往前已锁定的日子）。
  *   下面三个终端窗：余响（最近几天的句子，点了看那天）· 拾录（最新三句）· 百味（专题 / 人物），窗标题进完整列表；再下面前后日两卡（明天是「明天见」）。
  *   长按复制（toast 已复制）；分享本页并入顶栏 NAVIGATE share（旧的右上角分享图标删掉）。
- * - 拾录：全部句子，新的在前；没有搜索。能编辑：页头命令「touch trove/ + 记一句」，点句子进编辑；私密句子带小锁（showPrivate：账号已登录）。
+ * - 拾录：全部句子，新的在前；没有搜索。能编辑：页头命令「touch trove/ + 记一句」，点句子进编辑；私密句子带小锁（GET /api/me 回 use：daymark-use）。
  * - 百味：先是自建专题（能编辑时多一张「＋ 新建」），再是按作者自动分组的「人物」；点进去是该组的句子（页内返回）。
  *   能编辑时在自建专题里可以上移 / 下移 / 移出句子、删专题。
  * - 不能编辑（canManage=false）：余响命令链里多一条（#dm-signin，signinHint）：没登录 →「su · su 登录后可编辑」，点了打开顶栏终端、预填 su （2c）
@@ -16,7 +16,8 @@
  * - 记一句（底部弹层）：顶部实时预览；句子；「＋ 加译文」；作者（自动补全 + 最近作者）；出处（类型 + 名字自动补全）；
  *   归入百味（多选 + 就地新建）；标签（回车 / 逗号成块，推荐已有标签）；随手一笔（只有账号已登录看得到）；公开开关。
  *
- * 数据：GET /api/quotes、GET /api/collections、GET /api/today、GET /api/days（往前几天）；写：POST/PUT/DELETE /api/quotes、/api/collections、PUT /api/today（daymark-manage + 同源）。
+ * 数据（API 契约 A4 daymark，信封 {ok, data, page?}）：GET /api/me、/api/quotes、/api/collections（list 跟着 cursor 拉完）、/api/today、/api/days（往前几天）；
+ *   写：POST /api/quotes、PATCH / DELETE /api/quotes/<id>、POST /api/collections、PATCH / DELETE /api/collections/<id>、PUT /api/today（daymark-manage + 同源；删整个专题 = root）。
  * 读接口公开（v5 S3）；写请求回 401 = 没进站 → 发 sgx:sudo（顶栏终端预填 su ）。纯函数导出给 tests/daymark/daymark.test.mjs。
  */
 (function(){
@@ -93,7 +94,7 @@ function authorGroups(quotes){ return countBy(quotes, function(q){ return q.auth
 /** 最近用过的作者（按添加时间新→旧去重），最多 n 个 */
 function recentAuthors(quotes, n){
   var out = [];
-  (quotes || []).slice().sort(function(a, b){ return (b.created_at || 0) - (a.created_at || 0); }).forEach(function(q){
+  (quotes || []).slice().sort(function(a, b){ var x = String(a.created_at || ''), y = String(b.created_at || ''); return x < y ? 1 : x > y ? -1 : 0; }).forEach(function(q){
     var a = String(q.author || '').trim();
     if (a && out.indexOf(a) < 0 && out.length < (n || 6)) out.push(a);
   });
@@ -195,8 +196,9 @@ function fmtDay(day, lang){
  * @param {number} ts @param {string} lang @param {(k:string, v?:object)=>string} tr
  */
 function fmtKept(ts, lang, tr){
-  if (!ts) return tr('fromTrove');
-  var d = new Date(ts + 8 * 3600 * 1000);
+  var t = ts ? Date.parse(ts) : NaN; /* created_at 是 ISO 字符串（API 契约 A4 daymark） */
+  if (!isFinite(t)) return tr('fromTrove');
+  var d = new Date(t + 8 * 3600 * 1000);
   return tr('keptOn', { d: intlDate(d, lang, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) });
 }
 
@@ -294,8 +296,8 @@ T.count = function(n){ return tr('count', { n: n }); };
 var $ = function(s){ return doc.querySelector(s); };
 var quotes = [];
 var collections = [];
-var canManage = false;    /* 接口回的 canManage：daymark-manage */
-var showPrivate = false; /* 接口回的 showPrivate：账号已登录（私密句子、随手一笔） */
+var canManage = false;    /* GET /api/me 的 manage：daymark-manage */
+var showPrivate = false; /* GET /api/me 的 use：daymark-use（私密句子、随手一笔） */
 var loaded = false;
 var today = { day: '', quote: null };
 var echoQuote = null;
@@ -338,27 +340,48 @@ function sudoTicket(line, grant){
 /** 票 → 请求头 @param {string} t @param {Object} [h] */
 function sudoHeaders(t, h){ h = h || {}; if (t) h[SUDO_HEADER] = t; return h; }
 
-function getJSON(url){
-  return fetch(url, { credentials: 'same-origin', cache: 'no-store' }).then(function(r){
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    return r.json();
+var API = '/daymark/api';
+/** 失败信封 → Error（code = error.code） @param {any} j @param {number} status */
+function apiError(j, status){
+  var e = j && j.error && typeof j.error === 'object' ? j.error : {};
+  return Object.assign(new Error(e.code || ('HTTP ' + status)), { code: e.code || '', detail: e.detail || null });
+}
+/** GET 一个接口 → 信封（data、page） @param {string} path */
+function getJSON(path){
+  return fetch(API + path, { credentials: 'same-origin', cache: 'no-store' }).then(function(r){
+    return r.json().catch(function(){ return {}; }).then(function(j){
+      if (!r.ok || !j.ok) throw apiError(j, r.status);
+      return j;
+    });
   });
 }
-function send(method, url, body, ticket){
-  return fetch(url, {
+/** list 接口跟着 cursor 拉完 → 全部 data @param {string} path 可带查询串 */
+function getAll(path){
+  var out = [];
+  function next(cursor){
+    return getJSON(path + (path.indexOf('?') < 0 ? '?' : '&') + 'limit=200' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : '')).then(function(j){
+      out = out.concat(j.data || []);
+      return j.page && j.page.next_cursor ? next(j.page.next_cursor) : out;
+    });
+  }
+  return next('');
+}
+/** 写请求 → 信封的 data；401 = 没进站（发 sgx:sudo） */
+function send(method, path, body, ticket){
+  return fetch(API + path, {
     method: method, credentials: 'same-origin',
     headers: sudoHeaders(ticket || '', body ? { 'Content-Type': 'application/json' } : {}),
     body: body ? JSON.stringify(body) : undefined,
   }).then(function(r){
     return r.json().catch(function(){ return {}; }).then(function(j){
       if (isLockedReply(r.status)) { askSudo(); throw Object.assign(new Error('locked'), { sgxLocked: true }); }
-      if (!r.ok || !j.ok) throw Object.assign(new Error(j.error || ('HTTP ' + r.status)), { code: j.error });
-      return j;
+      if (!r.ok || !j.ok) throw apiError(j, r.status);
+      return j.data;
     });
   });
 }
-/** 写失败的提示：403 forbidden = v6 身份档不够（不在 daymark-manage，或删整个专题不是 root）→ 无权限句，其余通用 */
-function failText(e){ var c = e && e.code; return c === 'forbidden' && T.noPermission ? T.noPermission : T.failed; }
+/** 写失败的提示：403 common.forbidden = v6 身份档不够（不在 daymark-manage，或删整个专题不是 root）→ 无权限句，其余通用 */
+function failText(e){ var c = e && e.code; return c === 'common.forbidden' && T.noPermission ? T.noPermission : T.failed; }
 /**
  * 不能编辑时那一条（2c 起是 su 入口，data-sec-open）：没登录 → su；已以 v6 用户登录但不在写组 → 无权限句，仍是 su。
  */
@@ -534,9 +557,9 @@ function ensureDays(center){
   var key = from + '_' + to;
   if (!need || loadingDays[key]) return;
   loadingDays[key] = true;
-  getJSON('/daymark/api/days?from=' + from + '&to=' + to).then(function(j){
+  getAll('/days?from=' + from + '&to=' + to).then(function(list){
     for (var x = from; x && x <= to; x = addDay(x, 1)) if (!(x in picks)) picks[x] = null;
-    (j.days || []).forEach(function(r){ if (r && r.day) picks[r.day] = r.quote || null; });
+    list.forEach(function(r){ if (r && r.picked_on) picks[r.picked_on] = r.quote || null; });
     if (view && view !== today.day) echoQuote = quoteOn(view) || null;
     renderEcho();
   }, function(){ loadingDays[key] = false; });
@@ -562,9 +585,9 @@ $('#dm-set-today').addEventListener('click', function(){
   var q = echoQuote;
   if (settingToday || !canSetToday(canManage, drawn, q, today.quote)) return;
   settingToday = true;
-  send('PUT', '/daymark/api/today', { id: q.id }).then(function(j){
-    today = { day: j.day, quote: j.quote };
-    if (echoQuote === q) { echoQuote = j.quote; drawn = false; view = ''; }
+  send('PUT', '/today', { quote_id: q.id }).then(function(d){
+    today = { day: d.picked_on, quote: d.quote };
+    if (echoQuote === q) { echoQuote = d.quote; drawn = false; view = ''; }
     renderEcho(); haptic(); toast(T.setToday);
   }).catch(function(e){ if (!e.sgxLocked) toast(failText(e)); }).then(function(){ settingToday = false; });
 });
@@ -664,8 +687,8 @@ function reorder(ids, msg){
   col.quote_ids = ids;
   syncQuoteCollections();
   renderGroup();
-  send('PUT', '/daymark/api/collections?id=' + encodeURIComponent(col.id), { quote_ids: ids }).then(function(j){
-    col.quote_ids = j.collection.quote_ids; syncQuoteCollections();
+  send('PATCH', '/collections/' + encodeURIComponent(col.id), { quote_ids: ids }).then(function(c){
+    col.quote_ids = c.quote_ids; syncQuoteCollections();
     if (msg) toast(msg);
   }).catch(function(e){
     if (e.sgxLocked) return;
@@ -683,8 +706,9 @@ $('#dm-g-edit').addEventListener('click', function(){ groupEditing = !groupEditi
 $('#dm-g-del').addEventListener('click', function(){
   var col = currentCollection(); if (!col) return;
   ask(T.delCol, T.del, function(){
-    sudoTicket('sudo daymark collection rm ' + col.id, { method: 'DELETE', path: '/daymark/api/collections' }).then(function(t){
-      return send('DELETE', '/daymark/api/collections?id=' + encodeURIComponent(col.id), undefined, t);
+    var path = '/collections/' + encodeURIComponent(col.id);
+    sudoTicket('sudo daymark collection rm ' + col.id, { method: 'DELETE', path: API + path }).then(function(t){
+      return send('DELETE', path, undefined, t);
     }).then(function(){
       collections = collections.filter(function(c){ return c.id !== col.id; });
       syncQuoteCollections(); groupEditing = false;
@@ -701,9 +725,9 @@ function openNewCollection(){
   setTimeout(function(){ $('#c-name').focus(); }, 60);
 }
 function createCollection(name, intro){
-  return send('POST', '/daymark/api/collections', { name: name, intro: intro || '' }).then(function(j){
-    collections.push(j.collection);
-    return j.collection;
+  return send('POST', '/collections', { name: name, intro: intro || '' }).then(function(c){
+    collections.push(c);
+    return c;
   });
 }
 $('#col-save').addEventListener('click', function(){
@@ -927,7 +951,7 @@ function formBody(){
   };
 }
 function reloadCollections(){
-  return getJSON('/daymark/api/collections').then(function(j){ collections = j.collections || []; syncQuoteCollections(); renderFlavors(); }, function(){});
+  return getAll('/collections').then(function(list){ collections = list; syncQuoteCollections(); renderFlavors(); }, function(){});
 }
 var saving = false;
 $('#edit-save').addEventListener('click', function(){
@@ -936,15 +960,15 @@ $('#edit-save').addEventListener('click', function(){
   if (!body.text.trim()) { $('#edit-err').textContent = T.needText; $('#edit-err').classList.remove('hidden'); $('#f-text').focus(); return; }
   saving = true;
   var was = editing;
-  var p = was ? send('PUT', '/daymark/api/quotes?id=' + encodeURIComponent(was.id), body) : send('POST', '/daymark/api/quotes', body);
-  p.then(function(j){
-    if (was) quotes = quotes.map(function(x){ return x.id === j.quote.id ? j.quote : x; });
-    else quotes.unshift(j.quote);
-    if (echoQuote && echoQuote.id === j.quote.id) echoQuote = j.quote;
+  var p = was ? send('PATCH', '/quotes/' + encodeURIComponent(was.id), body) : send('POST', '/quotes', body);
+  p.then(function(q){
+    if (was) quotes = quotes.map(function(x){ return x.id === q.id ? q : x; });
+    else quotes.unshift(q);
+    if (echoQuote && echoQuote.id === q.id) echoQuote = q;
     closeOverlay('edit-wrap');
     renderAll(); haptic(); toast(T.kept);
     reloadCollections();
-    if (!was || (today.quote && today.quote.id === j.quote.id)) loadToday();
+    if (!was || (today.quote && today.quote.id === q.id)) loadToday();
   }).catch(function(e){
     if (e.sgxLocked) return;
     $('#edit-err').textContent = failText(e); $('#edit-err').classList.remove('hidden');
@@ -953,7 +977,7 @@ $('#edit-save').addEventListener('click', function(){
 $('#edit-del').addEventListener('click', function(){
   var q = editing; if (!q) return;
   ask(T.delQuote, T.del, function(){
-    send('DELETE', '/daymark/api/quotes?id=' + encodeURIComponent(q.id)).then(function(){
+    send('DELETE', '/quotes/' + encodeURIComponent(q.id)).then(function(){
       quotes = quotes.filter(function(x){ return x.id !== q.id; });
       collections.forEach(function(c){ c.quote_ids = c.quote_ids.filter(function(id){ return id !== q.id; }); });
       if (echoQuote && echoQuote.id === q.id) { echoQuote = today.quote; drawn = false; }
@@ -967,11 +991,12 @@ $('#dm-fab').addEventListener('click', function(){ openEdit(null); });
 /* ---------- 启动 ---------- */
 function renderAll(){ renderEcho(); renderTrove(); renderFlavors(); }
 function loadToday(){
-  return getJSON('/daymark/api/today').then(function(j){
+  return getJSON('/today').then(function(j){
+    var d = j.data || {};
     var wasToday = !drawn && !view;
-    today = { day: j.day, quote: j.quote };
+    today = { day: d.picked_on || '', quote: d.quote || null };
     if (view === today.day) view = '';
-    if (wasToday) echoQuote = j.quote;
+    if (wasToday) echoQuote = today.quote;
     renderEcho();
     ensureDays(view || today.day);
   }, function(e){ if (!e.sgxLocked) renderEcho(); });
@@ -981,11 +1006,12 @@ function boot(){
   go(r, { initial: true });
   renderEcho();
   loadToday();
-  Promise.all([getJSON('/daymark/api/quotes'), getJSON('/daymark/api/collections').catch(function(e){ if (e && e.sgxLocked) throw e; return { collections: [] }; })]).then(function(res){
-    canManage = !!res[0].canManage;
-    showPrivate = !!res[0].showPrivate;
-    quotes = res[0].quotes || [];
-    collections = res[1].collections || [];
+  Promise.all([getJSON('/me'), getAll('/quotes'), getAll('/collections').catch(function(e){ if (e && e.sgxLocked) throw e; return []; })]).then(function(res){
+    var me = res[0].data || {};
+    canManage = !!me.manage;
+    showPrivate = !!me.use;
+    quotes = res[1];
+    collections = res[2];
     if (showPrivate) syncQuoteCollections();
     loaded = true;
     doc.documentElement.classList.toggle('dm-can-write', canManage);

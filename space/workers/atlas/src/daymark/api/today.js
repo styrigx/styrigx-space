@@ -1,23 +1,21 @@
-// /api/today —— 今日一句。
+// space/workers/atlas/src/daymark/api/today.js
+// /api/today —— 今日一句（单例，API 契约 A4 daymark）。「一天」按北京时间（Asia/Shanghai，UTC+8，没有夏令时）切。
 //
-// GET（公开，不验会话）：主站首页小组件跨站读（CORS 只放 https://styrigx.com），本站余响也用它。
-//   按北京时间的日期：当天第一次请求挑好一句写进 D1（daily_pick，见 _today.js），当天之后都读这一句——
-//   新增句子不会让当天的句子变。只出公开句子；记下的那句被删了或改成私密了，就重挑并重新锁住。
-//   只给今天的：不带 ?d=，或 ?d= 正好是北京时间的今天 → 200；?d= 是别的日期或格式不对 → 400 bad-day
-//   返回 {ok:true, day, quote|null}（quote 只带 id/text/trans/author/source/source_type/tags；随手一笔 note、可见性、百味归属一律不带）。
+// GET（public，不验会话）：主站首页小组件、顶栏面板、本站余响都用它（同源）。
+//   当天第一次请求挑好一句写进 D1（daily_pick，见 _today.js），当天之后都读这一句——新增句子不会让当天的句子变。
+//   只出公开句子；记下的那句被删了或改成私密了，就重挑并重新锁住。只给今天，不收参数（查询串全部忽略）。
+//   data {picked_on: 'YYYY-MM-DD', quote|null}（quote 只带 id/text/trans/author/source/source_type/tags；随手一笔 note、可见性、百味归属一律不带）。
 //   缓存：Cache-Control: public, max-age=N, s-maxage=N，N = min(60, 离北京时间零点的秒数)，不会跨过换天；
 //   边缘用 caches.default 存一份（键带当天日期，换天自然失效），首页的匿名流量大多不碰 D1。
-//   主人改了今日（或增删改了句子）后，本机房的边缘缓存当场清掉；别的机房和浏览器最多一分钟跟上（和以前的 max-age=60 一样）。
-// PUT（v6 会话够账号路由表 daymark manage 档 + 同源，同其他写接口）：余响「设为今日」。body {id}，改写北京时间今天的那一句，返回同 GET 的形状。
-//   错误：400 bad-json / bad-id；401 unauthorized（没有 v6 身份）；403 origin / forbidden；404 not-found；409 private（私密句子不能设为今日）。
-import { json, err } from './_lib.js';
+//   主人改了今日（或增删改了句子）后，本机房的边缘缓存当场清掉；别的机房和浏览器最多一分钟跟上。
+// PUT（daymark-manage + 同源，同其他写接口）：余响「设为今日」。body {quote_id}，改写北京时间今天的那一句 → data 同 GET。
+//   错误：400 common.bad_request / common.bad_params（detail.field quote_id）/ common.bad_json；401 common.unauthorized；
+//   403 common.origin_denied / common.forbidden；404 common.not_found；409 daymark.quote_private（私密句子不能设为今日）。
+import { ok, fail, methodNotAllowed } from '../../common/http.js';
 import { dayInShanghai, ID_RE } from './_quotes.js';
 import { resolveDay, setPick, publicQuote } from './_today.js';
-import { guardWrite, readBody } from './_write.js';
+import { guardWrite, readJson } from './_rest.js';
 import { isFrozen } from '../../common/freeze.js';
-
-const CORS_ORIGIN = 'https://styrigx.com';
-const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 const MAX_AGE = 60;
 const DAY_MS = 86400000;
@@ -32,10 +30,6 @@ export function cacheSeconds(now = Date.now()) {
 function headers(now = Date.now()) {
   const n = cacheSeconds(now);
   return {
-    'Access-Control-Allow-Origin': CORS_ORIGIN,
-    'Access-Control-Allow-Methods': 'GET, OPTIONS',
-    'Access-Control-Max-Age': '86400',
-    Vary: 'Origin',
     'Cache-Control': n > 0 ? `public, max-age=${n}, s-maxage=${n}` : 'public, max-age=0, must-revalidate',
   };
 }
@@ -63,14 +57,10 @@ export function purgeTodayCache(request, now = Date.now()) {
     .then(() => {}, () => console.error('[daymark-today] purge failed'));
 }
 
-export async function onRequest(context) {
-  const { request, env } = context;
-  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: headers() });
-  if (request.method !== 'GET' && request.method !== 'HEAD') return json({ ok: false, error: 'method' }, 405, { Allow: 'GET, PUT, OPTIONS' });
+export async function onRequestGet(context) {
+  const { request } = context;
   const now = Date.now();
   const today = dayInShanghai(now);
-  const q = new URL(request.url).searchParams.get('d');
-  if (q !== null && (!DAY_RE.test(q) || q !== today)) return err('bad-day', 400);
   /* 零点前最后一秒不读也不存边缘缓存 */
   const cache = cacheSeconds(now) > 0 ? edgeCache() : null;
   const key = cache ? cacheKey(request, today) : null;
@@ -90,7 +80,7 @@ export async function onRequest(context) {
 async function fresh(context, today, now, cache, key) {
   const { env } = context;
   const row = await resolveDay(env.D1_QUOTES, today, { persist: !isFrozen(env), now });
-  const res = json({ ok: true, day: today, quote: publicQuote(row) }, 200, headers(now));
+  const res = ok({ picked_on: today, quote: publicQuote(row) }, { headers: headers(now) });
   if (cache && key) {
     const put = cache.put(key, res.clone()).catch(() => console.error('[daymark-today] cache put failed'));
     if (typeof context.waitUntil === 'function') context.waitUntil(put);
@@ -102,17 +92,22 @@ export async function onRequestPut(context) {
   const { request, env } = context;
   const denied = await guardWrite(context);
   if (denied) return denied;
-  const { body, response } = await readBody(request);
+  const { body, response } = await readJson(request);
   if (response) return response;
-  const id = body && typeof body.id === 'string' ? body.id : '';
-  if (!ID_RE.test(id)) return err('bad-id', 400);
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return fail('common.bad_request');
+  const id = typeof body.quote_id === 'string' ? body.quote_id : '';
+  if (!ID_RE.test(id)) return fail('common.bad_params', { field: 'quote_id' });
   const db = env.D1_QUOTES;
   const row = await db.prepare('SELECT id, text, trans, author, source, source_type, tags, visibility, created_at, updated_at FROM quotes WHERE id = ?1').bind(id).first();
-  if (!row) return err('not-found', 404);
-  if (row.visibility === 'private') return err('private', 409);
+  if (!row) return fail('common.not_found');
+  if (row.visibility === 'private') return fail('daymark.quote_private');
   const now = Date.now();
   const day = dayInShanghai(now);
   await setPick(db, day, id, now);
   await purgeTodayCache(request, now);
-  return json({ ok: true, day, quote: publicQuote(row) });
+  return ok({ picked_on: day, quote: publicQuote(row) });
+}
+
+export function onRequest() {
+  return methodNotAllowed('GET, PUT');
 }

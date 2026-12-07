@@ -3,10 +3,10 @@
 // 经网关 JanusVerifier.admit 问账号 Worker「这个会话能不能走这条路由」（路由表 ROUTE_ACCESS + permits 只在账号 Worker），本文件只认结论：
 //   - 两档守卫（v5 S3，GUARDS；index.js 按 routes.js ROUTE_ACCESS 套用）：publicRead（不拒绝）· requireEntry（按路由表的档问 admit）
 //   - 写：requireScope（同上）；读私密 / canManage 提示：公用 visibility()（common/visibility.js，组权限 v1.1 §八），经本文件 v6Of 问 action private / manage
-// 错误码：没有 v6 身份 401 unauthorized；有身份但档不够 403 forbidden；非同源 403 origin（_write.js / 各接口自己查）。
+// 错误码（信封，API 契约 A4 daymark）：没有 v6 身份 401 common.unauthorized；有身份但档不够 403 common.forbidden；非同源 403 common.origin_denied（_rest.js guardWrite）。
 // 旧的进站 / 账号结论（JanusVerifier.conclusion）随应用授权删除（定稿 v5.3 §十二）。
 // fail closed：绑定没有 admit / 出错 → 当没有 v6 身份。
-import { err } from './_lib.js';
+import { fail } from '../../common/http.js';
 
 /**
  * 要求这条路由的档（写接口：本产品的 manage 组；导入 / 导出：root，见账号 Worker 路由表）：通过 → { response: null }；否则 { response: 错误 }。
@@ -16,7 +16,7 @@ import { err } from './_lib.js';
 export async function requireScope(context) {
   const v = await v6Of(context);
   if (v.allowed) { context.data.via = 'v6'; return { response: null }; }
-  return { response: v.signedIn ? err('forbidden', 403) : err('unauthorized', 401) };
+  return { response: fail(v.signedIn ? 'common.forbidden' : 'common.unauthorized') };
 }
 
 /* ---------- 两档守卫（v5 S3；routes.js ROUTE_ACCESS 的 public / entry，index.js handle 套用） ---------- */
