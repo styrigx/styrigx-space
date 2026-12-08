@@ -324,7 +324,7 @@ export function mountIdentityLayer(o) {
    * D-3 a′「先验后发票」：页面上 root 档的操作（奇趣导出 / 导入 / 删专辑、日刻删专题）预填的 sudo 行回车后到这里——
    * root 不用票 → done('')；不是 sudoers → 一行红字；否则先验自己的凭据（同 sudo），POST /api/identity sudo-grant 领一次性票 → done(票)。
    * 票只交回页面（不打印、不存）。
-   * @param {{method:string, path:string, action?:string}} grant @param {string} label @param {(ticket: string) => void} done
+   * @param {{method:string, path:string}} grant @param {string} label @param {(ticket: string) => void} done
    */
   C.sudoGrant = function (grant, label, done) {
     const u = me();

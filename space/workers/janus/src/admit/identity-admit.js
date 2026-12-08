@@ -160,19 +160,18 @@ const SUDO_TICKET_RE = /^[A-Za-z0-9_-]{43}$/;
 /**
  * 把票交给账号 Worker 核销（AccountVerifier.admitSudoTickets）。原样回账号 Worker 的结论；没绑定 / 票或参数不合法 / 出错 → null。
  * 票只透传，不进日志（出错也只记错误名）。
- * @param {Record<string, any>} env @param {string} cookieHeader @param {string} ticket @param {string} method @param {string} pathname @param {string} [action]
+ * @param {Record<string, any>} env @param {string} cookieHeader @param {string} ticket @param {string} method @param {string} pathname
  */
-export async function askAdmitSudoTickets(env, cookieHeader, ticket, method, pathname, action) {
+export async function askAdmitSudoTickets(env, cookieHeader, ticket, method, pathname) {
   const v = env && env.ACCOUNT_VERIFIER;
   if (!v || typeof v.admitSudoTickets !== 'function') return null;
   if (typeof ticket !== 'string' || !SUDO_TICKET_RE.test(ticket)) return null;
-  if (action !== undefined && action !== '' && (typeof action !== 'string' || !ACTION_RE.test(action))) return null;
   const cookie = typeof cookieHeader === 'string' ? cookieHeader.slice(0, MAX_COOKIE_HEADER) : '';
   if (!/(?:^|;\s*)sgx-session=[^;]+/.test(cookie)) return null;
   try {
     const m = typeof method === 'string' ? method.toUpperCase().slice(0, 10) : '';
     const p = typeof pathname === 'string' ? pathname.slice(0, 2048) : '';
-    return await v.admitSudoTickets(cookie, ticket, m, p, action ? { action } : {});
+    return await v.admitSudoTickets(cookie, ticket, m, p);
   } catch (e) {
     console.error('[sgx-auth] account admitSudoTickets rpc failed: ' + (e && /** @type {any} */ (e).name ? /** @type {any} */ (e).name : 'error'));
     return null;

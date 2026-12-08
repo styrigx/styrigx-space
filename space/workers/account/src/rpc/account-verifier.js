@@ -10,9 +10,9 @@
  *   在账号侧身份审计（account_user_audit）留一行。会话由这里重新判定（只认真 root 层，救援不算），调用方给的身份一概不认。
  * - listAudits(cookieHeader, opts)：状态页审计卡（GET /api/audits，网关）读 v6 的 su / sudo 审计（定稿 v5.5 §四「恢复写入」、§十 审计条）。
  *   会话由这里重新判定（GET /api/audits 的路由档 root，救援不在白名单）；不够 → { ok:false }。
- * - admitSudoTickets(cookieHeader, ticket, method, pathname, opts?)：D-3 a′ 一次性 sudo 票的核销（identity/sudo-ticket.js）。atlas 收到带
+ * - admitSudoTickets(cookieHeader, ticket, method, pathname)：D-3 a′ 一次性 sudo 票的核销（identity/sudo-ticket.js）。atlas 收到带
  *   X-Sgx-Sudo 头的请求，经 janus JanusVerifier.admitSudoTickets 转来；会话由这里重新判定（栈顶身份、sudoers 档、非救援），
- *   票对得上（同 uid、同会话、同方法、同路径、同 action、没过期）就作废并回 root 结论 { allowed, root:true, sudo:true, sudoBy }。
+ *   票对得上（同 uid、同会话、同方法、同路径、没过期）就作废并回 root 结论 { allowed, root:true, sudo:true, sudoBy }。
  *   凭据从不经这里（发票时已在 POST /api/identity sudo-grant 验过）。
  * 除 admitSudoTickets 核销票外，不签发、不写任何东西（createAudits 写审计）。
  * cloudflare:workers 只在 Workers 里有：node 单测用 tests/workers/account/_cf-workers.mjs 的替身。
@@ -120,23 +120,22 @@ export async function checkListAudits(env, cookieHeader, opts) {
 
 /**
  * AccountVerifier.admitSudoTickets 的实现（D-3 a′）：会话栈顶的人仍是 sudoers（非救援）、票对得上 → 作废票、回 root 结论；否则拒。
- * 永不抛错；票本身不进日志。回 { allowed, reason, uid, root, rescue, sudo, sudoBy, action }（allowed 时 uid = 0、root = true）。
+ * 永不抛错；票本身不进日志。回 { allowed, reason, uid, root, rescue, sudo, sudoBy }（allowed 时 uid = 0、root = true）。
  * @param {Record<string, any>} env @param {string} cookieHeader @param {string} ticket @param {string} method @param {string} pathname
- * @param {{action?: string}} [opts] @param {number} [now]
+ * @param {number} [now]
  */
-export async function checkAdmitSudoTickets(env, cookieHeader, ticket, method, pathname, opts, now) {
-  const action = opts && typeof opts === 'object' && typeof opts.action === 'string' ? opts.action : '';
-  const deny = (/** @type {string} */ reason, /** @type {number|null} */ uid) => ({ allowed: false, reason, uid, root: false, rescue: false, sudo: false, sudoBy: null, action });
+export async function checkAdmitSudoTickets(env, cookieHeader, ticket, method, pathname, now) {
+  const deny = (/** @type {string} */ reason, /** @type {number|null} */ uid) => ({ allowed: false, reason, uid, root: false, rescue: false, sudo: false, sudoBy: null });
   try {
-    const tg = ticketTarget({ method: typeof method === 'string' ? method.slice(0, 10) : '', path: typeof pathname === 'string' ? pathname.slice(0, 2048) : '', action });
+    const tg = ticketTarget({ method: typeof method === 'string' ? method.slice(0, 10) : '', path: typeof pathname === 'string' ? pathname.slice(0, 2048) : '' });
     if (!tg.ok) return deny('not-listed', null);
     const adm = await admitRequest(env || {}, verifierRequest(cookieHeader), now);
     if (!adm || !adm.ok) return deny(adm && adm.reason === 'error' ? 'error' : 'session', null);
     const id = adm.identity;
     if (id.rescue === true || id.uid === ROOT_UID || !permits(id, 'sudoers')) return deny('need-sudoers', id.uid);
-    const ok = await consumeSudoTicket(env, ticket, { uid: id.uid, sessionId: adm.sessionId, method: tg.method, path: tg.path, action: tg.action }, now);
+    const ok = await consumeSudoTicket(env, ticket, { uid: id.uid, sessionId: adm.sessionId, method: tg.method, path: tg.path }, now);
     if (!ok) return deny('ticket', id.uid);
-    return { allowed: true, reason: 'ok', uid: ROOT_UID, root: true, rescue: false, sudo: true, sudoBy: id.uid, action };
+    return { allowed: true, reason: 'ok', uid: ROOT_UID, root: true, rescue: false, sudo: true, sudoBy: id.uid };
   } catch (e) {
     return deny('error', null);
   }
@@ -162,10 +161,10 @@ export class AccountVerifier extends WorkerEntrypoint {
 
   /**
    * D-3 a′ 一次性 sudo 票核销（atlas → janus → 这里）。
-   * @param {string} cookieHeader @param {string} ticket @param {string} method @param {string} pathname @param {{action?: string}} [opts]
+   * @param {string} cookieHeader @param {string} ticket @param {string} method @param {string} pathname
    */
-  async admitSudoTickets(cookieHeader, ticket, method, pathname, opts) {
-    return checkAdmitSudoTickets(this.env, cookieHeader, ticket, method, pathname, opts);
+  async admitSudoTickets(cookieHeader, ticket, method, pathname) {
+    return checkAdmitSudoTickets(this.env, cookieHeader, ticket, method, pathname);
   }
 
   /**

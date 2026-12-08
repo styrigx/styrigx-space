@@ -94,7 +94,7 @@ export function gatewayEnvOf(env, ctx) {
     admit: (/** @type {string} */ cookie, /** @type {string} */ method, /** @type {string} */ path, /** @type {any} */ opts) => checkAdmit(acct, cookie, method, path, opts),
     createAudits: (/** @type {string} */ cookie, /** @type {string} */ command, /** @type {string} */ address) => checkCreateAudits(acct, cookie, command, address),
     listAudits: (/** @type {string} */ cookie) => checkListAudits(acct, cookie),
-    admitSudoTickets: (/** @type {string} */ cookie, /** @type {string} */ ticket, /** @type {string} */ method, /** @type {string} */ path, /** @type {any} */ opts) => checkAdmitSudoTickets(acct, cookie, ticket, method, path, opts),
+    admitSudoTickets: (/** @type {string} */ cookie, /** @type {string} */ ticket, /** @type {string} */ method, /** @type {string} */ path) => checkAdmitSudoTickets(acct, cookie, ticket, method, path),
   };
   /* P4-1：不调真实 Workers AI */
   out.AI_SERVICE = { fetch: previewAiService };
