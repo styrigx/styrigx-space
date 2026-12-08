@@ -2,7 +2,7 @@
  * D-3 a′「先验后发票」（偏离稿 v3.12 第 9 节）：跨 Worker sudo 的一次性票（账号 Worker 侧）。
  * - POST /api/identity sudo-grant：只给 sudoers；每次验自己的凭据（输错 401 + login-fail 审计、不发票）；目标只认路由表标了 sudoTicket 且这一档是 root 的
  * - 库里只存票的 SHA-256，审计只记 sudo <方法> <路径> [action]，票本身不落库、不进审计
- * - AccountVerifier.admitSudoTickets：同 uid、同会话、同方法、同路径、同 action、60 秒内才放行（root，sudo，sudoBy）；只能用一次；
+ * - AccountVerifier.admitSudoTickets：同 uid、同会话、同方法、同路径、60 秒内才放行（root，sudo，sudoBy）；只能用一次；
  *   对不上的票同样作废；会话栈顶已是 root / 救援 / 不在 sudoers → 拒；并发两次核销只有一次成功
  *
  * 运行：node --test tests/workers/account/sudo-ticket.test.mjs
@@ -104,15 +104,14 @@ test('路由表：只有 atlas 的六条 root 接口（A4 music 起音乐是删�
   assert.equal(RA.rescueOf('POST', '/api/identity', { action: 'sudo-grant' }), false);
 });
 
-test('ticketTarget：root 档才发；带 action 的按 action；账号自己的接口、写组档、查询串一律拒', () => {
+test('ticketTarget：root 档才发；账号自己的接口、写组档、查询串一律拒', () => {
   assert.equal(T.ticketTarget(EXPORT).ok, true);
   assert.equal(T.ticketTarget({ method: 'post', path: '/curio/api/links/import/' }).ok, true, '方法大小写、结尾 / 规范化');
   assert.equal(T.ticketTarget({ method: 'DELETE', path: '/daymark/api/collections/abc123abc123' }).ok, true);
   for (const t of [{ method: 'DELETE', path: '/music/api/albums/7' }, { method: 'POST', path: '/music/api/artists/7/merge' }, { method: 'DELETE', path: '/music/api/artists/7' }]) assert.equal(T.ticketTarget(t).ok, true, t.method + ' ' + t.path);
-  assert.equal(T.ticketTarget({ method: 'DELETE', path: '/music/api/albums/7', action: 'album.del' }).code, 'common.bad_params', '路由没列这个 action');
   assert.equal(T.ticketTarget({ method: 'DELETE', path: '/music/api/tracks/7' }).code, 'account.sudo_unsupported', '删一首是写组档');
-  assert.equal(T.ticketTarget({ method: 'POST', path: '/music/api/music', action: 'album.del' }).ok, false, 'A4 music：旧路径删掉，不发票');
-  assert.equal(T.ticketTarget({ method: 'POST', path: '/curio/api/music', action: 'album.del' }).ok, false, 'music 搬家第 4 步：旧路径删掉，不发票');
+  assert.equal(T.ticketTarget({ method: 'POST', path: '/music/api/music' }).ok, false, 'A4 music：旧路径删掉，不发票');
+  assert.equal(T.ticketTarget({ method: 'POST', path: '/curio/api/music' }).ok, false, 'music 搬家第 4 步：旧路径删掉，不发票');
   assert.equal(T.ticketTarget({ method: 'DELETE', path: '/proxy/api/sources/jc' }).code, 'account.sudo_unsupported', '账号自己的 root 接口（代理订阅管理）走 sudo，不发票');
   assert.equal(T.ticketTarget({ method: 'POST', path: '/curio/api/links' }).code, 'account.sudo_unsupported', '写组档不发票');
   assert.equal(T.ticketTarget({ method: 'POST', path: '/curio/api/items' }).code, 'account.sudo_unsupported', '奇趣重组 PR 3：旧路径删掉，不在表里');
@@ -120,7 +119,7 @@ test('ticketTarget：root 档才发；带 action 的按 action；账号自己的
   assert.equal(T.ticketTarget({ method: 'PATCH', path: '/curio/api/links/export' }).ok, false);
 });
 
-test('sudo-grant：sudoers 验自己的凭据领票；库里只存哈希；审计记 sudo <方法> <路径> [action]，不含票', async () => {
+test('sudo-grant：sudoers 验自己的凭据领票；库里只存哈希；审计记 sudo <方法> <路径>，不含票', async () => {
   const env = await setup();
   const tok = await login(env, 'styrigx');
   const r = await grant(env, tok, EXPORT);
@@ -160,30 +159,30 @@ test('admitSudoTickets：对得上 → root（sudo，sudoBy = 本人），只能
   const env = await setup();
   const tok = await login(env, 'styrigx');
   const { ticket } = (await grant(env, tok, EXPORT)).json;
-  const a = await checkAdmitSudoTickets(env, ck(tok), ticket, 'GET', '/curio/api/links/export', {});
-  assert.deepEqual({ allowed: a.allowed, uid: a.uid, root: a.root, sudo: a.sudo, sudoBy: a.sudoBy, action: a.action }, { allowed: true, uid: 0, root: true, sudo: true, sudoBy: 1000, action: '' });
-  const b = await checkAdmitSudoTickets(env, ck(tok), ticket, 'GET', '/curio/api/links/export', {});
+  const a = await checkAdmitSudoTickets(env, ck(tok), ticket, 'GET', '/curio/api/links/export');
+  assert.deepEqual({ allowed: a.allowed, uid: a.uid, root: a.root, sudo: a.sudo, sudoBy: a.sudoBy }, { allowed: true, uid: 0, root: true, sudo: true, sudoBy: 1000 });
+  const b = await checkAdmitSudoTickets(env, ck(tok), ticket, 'GET', '/curio/api/links/export');
   assert.equal(b.allowed, false, '第二次用 → 拒');
   assert.equal(b.reason, 'ticket');
   assert.equal(rows(env, 'SELECT * FROM account_sudo_tickets').length, 0);
 });
 
-test('admitSudoTickets：方法 / 路径 / action 对不上 → 拒且票作废；别的会话、过期、坏票 → 拒', async () => {
+test('admitSudoTickets：方法 / 路径对不上 → 拒且票作废；别的会话、过期、坏票 → 拒', async () => {
   const env = await setup();
   const tok = await login(env, 'styrigx');
   const t1 = (await grant(env, tok, EXPORT)).json.ticket;
-  assert.equal((await checkAdmitSudoTickets(env, ck(tok), t1, 'POST', '/curio/api/links/import', {})).allowed, false, '换路径');
-  assert.equal((await checkAdmitSudoTickets(env, ck(tok), t1, 'GET', '/curio/api/links/export', {})).allowed, false, '对不上的票已作废，不给重试');
+  assert.equal((await checkAdmitSudoTickets(env, ck(tok), t1, 'POST', '/curio/api/links/import')).allowed, false, '换路径');
+  assert.equal((await checkAdmitSudoTickets(env, ck(tok), t1, 'GET', '/curio/api/links/export')).allowed, false, '对不上的票已作废，不给重试');
   const t2 = (await grant(env, tok, { method: 'DELETE', path: '/music/api/albums/7' })).json.ticket;
-  assert.equal((await checkAdmitSudoTickets(env, ck(tok), t2, 'DELETE', '/music/api/albums/8', {})).allowed, false, '换 id');
+  assert.equal((await checkAdmitSudoTickets(env, ck(tok), t2, 'DELETE', '/music/api/albums/8')).allowed, false, '换 id');
   const t3 = (await grant(env, tok, EXPORT)).json.ticket;
   const other = await login(env, 'styrigx');
-  assert.equal((await checkAdmitSudoTickets(env, ck(other), t3, 'GET', '/curio/api/links/export', {})).allowed, false, '同一个人的另一个会话');
+  assert.equal((await checkAdmitSudoTickets(env, ck(other), t3, 'GET', '/curio/api/links/export')).allowed, false, '同一个人的另一个会话');
   const t4 = (await grant(env, tok, EXPORT)).json.ticket;
-  assert.equal((await checkAdmitSudoTickets(env, ck(tok), t4, 'GET', '/curio/api/links/export', {}, Date.now() + T.SUDO_TICKET_TTL_MS + 1)).allowed, false, '过期');
-  assert.equal((await checkAdmitSudoTickets(env, ck(tok), 'x'.repeat(43), 'GET', '/curio/api/links/export', {})).allowed, false, '编的票');
-  assert.equal((await checkAdmitSudoTickets(env, ck(tok), 'short', 'GET', '/curio/api/links/export', {})).allowed, false);
-  assert.equal((await checkAdmitSudoTickets(env, '', t4, 'GET', '/curio/api/links/export', {})).allowed, false, '没会话');
+  assert.equal((await checkAdmitSudoTickets(env, ck(tok), t4, 'GET', '/curio/api/links/export', Date.now() + T.SUDO_TICKET_TTL_MS + 1)).allowed, false, '过期');
+  assert.equal((await checkAdmitSudoTickets(env, ck(tok), 'x'.repeat(43), 'GET', '/curio/api/links/export')).allowed, false, '编的票');
+  assert.equal((await checkAdmitSudoTickets(env, ck(tok), 'short', 'GET', '/curio/api/links/export')).allowed, false);
+  assert.equal((await checkAdmitSudoTickets(env, '', t4, 'GET', '/curio/api/links/export')).allowed, false, '没会话');
 });
 
 test('admitSudoTickets：会话栈顶已是 root（su root 后）→ 拒；发票时清掉过期行', async () => {
@@ -191,7 +190,7 @@ test('admitSudoTickets：会话栈顶已是 root（su root 后）→ 拒；发�
   const tok = await login(env, 'styrigx');
   const t = (await grant(env, tok, EXPORT)).json.ticket;
   await suRoot(env, tok);
-  const a = await checkAdmitSudoTickets(env, ck(tok), t, 'GET', '/curio/api/links/export', {});
+  const a = await checkAdmitSudoTickets(env, ck(tok), t, 'GET', '/curio/api/links/export');
   assert.equal(a.allowed, false);
   assert.equal(a.reason, 'need-sudoers');
   env.D1_ACCOUNT.raw.prepare('INSERT INTO account_sudo_tickets (id, uid, session_id, method, path, action, expires_at) VALUES (?, 1000, ?, ?, ?, ?, ?)')
@@ -205,6 +204,6 @@ test('admitSudoTickets：并发两次核销同一张票只有一次成功', asyn
   const env = await setup();
   const tok = await login(env, 'styrigx');
   const t = (await grant(env, tok, EXPORT)).json.ticket;
-  const [a, b] = await Promise.all([checkAdmitSudoTickets(env, ck(tok), t, 'GET', '/curio/api/links/export', {}), checkAdmitSudoTickets(env, ck(tok), t, 'GET', '/curio/api/links/export', {})]);
+  const [a, b] = await Promise.all([checkAdmitSudoTickets(env, ck(tok), t, 'GET', '/curio/api/links/export'), checkAdmitSudoTickets(env, ck(tok), t, 'GET', '/curio/api/links/export')]);
   assert.equal([a.allowed, b.allowed].filter(Boolean).length, 1);
 });

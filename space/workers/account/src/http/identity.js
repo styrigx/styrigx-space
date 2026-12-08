@@ -19,8 +19,8 @@
  * | who                      | user    | 会话与身份路径（root via styrigx）；普通用户只看自己，root 看全部 |
  * | sudo-challenge / sudo    | sudoers | 每次输自己的凭据，借 root 执行一条（useradd / userdel / usermod / passwd <名> / groups <名> / who）；不发票据、不压栈；
  * |                          |         | 不能动 root 的凭据（passwd / passkey 一律拒） |
- * | sudo-grant（D-3 a′）     | sudoers | command = { method, path, action? }：别的 Worker（atlas）上标了 sudoTicket 的 root 接口；验自己的凭据后
- * |                          |         | 发一次性票（identity/sudo-ticket.js，60 秒、绑会话 + 方法 + 路径 + action），前端带 X-Sgx-Sudo 头发真请求 |
+ * | sudo-grant（D-3 a′）     | sudoers | command = { method, path }：别的 Worker（atlas）上标了 sudoTicket 的 root 接口；验自己的凭据后
+ * |                          |         | 发一次性票（identity/sudo-ticket.js，60 秒、绑会话 + 方法 + 路径），前端带 X-Sgx-Sudo 头发真请求 |
  * | （sudo，P2c）            | sudoers | command = { method, path, body? }：借 root 执行账号 Worker 里任何一条接口（http/sudo-route.js）；
  * |                          |         | 同样每次验自己的凭据、不发票据、不压栈；root 的凭据接口（/api/account/keys、reset）与身份接口本身拒绝 |
  * | useradd / userdel / usermod / passwd-user | root | 用户管理（users/admin.js）；passwd-user 对站长 styrigx 拒（protected），
@@ -482,7 +482,7 @@ async function dispatch(c) {
 
     case 'sudo-grant': {
       /* D-3 a′「先验后发票」：别的 Worker（atlas）上 root 档的接口——先在这里验自己的凭据（用途同 sudo），验过发一次性票
-         （identity/sudo-ticket.js：绑 uid + 会话 + 方法 + 路径 + action，60 秒，只能用一次）；前端带 X-Sgx-Sudo 头发真请求，
+         （identity/sudo-ticket.js：绑 uid + 会话 + 方法 + 路径，60 秒，只能用一次）；前端带 X-Sgx-Sudo 头发真请求，
          atlas 经 janus 交 AccountVerifier.admitSudoTickets 核销。凭据不出本 Worker；票不进审计、不进日志。 */
       const cmd = body.command && typeof body.command === 'object' && !Array.isArray(body.command) ? body.command : {};
       const tg = ticketTarget(cmd);
@@ -491,11 +491,11 @@ async function dispatch(c) {
       if (!v.ok) { await audit('login-fail sudo', false); return credError(v.error); }
       let t;
       try {
-        t = await issueSudoTicket(env, { uid: identity.uid, sessionId: adm.sessionId, method: tg.method, path: tg.path, action: tg.action }, now);
+        t = await issueSudoTicket(env, { uid: identity.uid, sessionId: adm.sessionId, method: tg.method, path: tg.path }, now);
       } catch (e) {
         return fail('common.unavailable');
       }
-      await audit('sudo ' + tg.method + ' ' + tg.path.replace(/[^a-z0-9/\-]/gi, '').slice(0, 64) + (tg.action ? ' ' + tg.action : ''), true); /* action 已过 ticketTarget 的白名单（[a-z0-9.-]） */
+      await audit('sudo ' + tg.method + ' ' + tg.path.replace(/[^a-z0-9/\-]/gi, '').slice(0, 64), true);
       return ok({ ticket: t.ticket, expiresAt: t.expiresAt });
     }
 

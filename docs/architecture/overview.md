@@ -151,7 +151,7 @@ proxy.styrigx.com → styrigx-proxy（自定义域名，不经站点核心）
 
 账号 Worker 收到转发后自己从 `sgx-session` 判身份；`styrigx-status` 收到的请求不带身份头。
 
-8.3 RPC 下游（atlas）调 `JanusVerifier`：`admit(cookie, method, pathname, { action })`（路由档，或读接口的 action `private` / `manage`，`space/workers/atlas/src/common/visibility.js`）、`admitSudoTickets(cookie, ticket, method, pathname, { action })`（一次性 sudo 票核销）、`createAudits(cookie, command, address)`（root 特权操作留痕）。三者都原样转给账号 Worker。
+8.3 RPC 下游（atlas）调 `JanusVerifier`：`admit(cookie, method, pathname, { action })`（路由档，或读接口的 action `private` / `manage`，`space/workers/atlas/src/common/visibility.js`）、`admitSudoTickets(cookie, ticket, method, pathname)`（一次性 sudo 票核销，票只绑方法 + 路径）、`createAudits(cookie, command, address)`（root 特权操作留痕）。三者都原样转给账号 Worker。
 
 ## 9. 一致性规则
 

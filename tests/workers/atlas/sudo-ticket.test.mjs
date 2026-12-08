@@ -3,7 +3,7 @@
 //   不退回会话本身的档
 // - 音乐（A4 music）：删专辑、合并 / 删歌手各是一条路径，票只绑方法 + 路径（不再读 body 里的 op）
 // - 本 Worker、janus 都不把票打进日志
-// - janus JanusVerifier.admitSudoTickets 原样转账号 Worker，只认 allowed + root + sudo + uid 0 + 同一个 action
+// - janus JanusVerifier.admitSudoTickets 原样转账号 Worker（只给方法 + 路径，不带 action），只认 allowed + root + sudo + uid 0
 // 运行：node --test tests/workers/atlas/sudo-ticket.test.mjs
 import '../account/_cf-workers.mjs';
 import { test } from 'node:test';
@@ -26,10 +26,10 @@ function space(ok, o = {}) {
   return {
     calls,
     async admit() { calls.push(['admit']); return { allowed: true, uid: 1000, root: false, rescue: false, action: '' }; },
-    async admitSudoTickets(cookie, ticket, method, p, opts) {
-      calls.push(['admitSudoTickets', ticket, method, p, opts && opts.action ? opts.action : '']);
+    async admitSudoTickets(cookie, ticket, method, p, ...rest) {
+      calls.push(['admitSudoTickets', ticket, method, p, rest.length]);
       if (o.throws) throw new Error('boom ' + ticket);
-      return ok ? { allowed: true, uid: 0, root: true, sudo: true, sudoBy: 1000, action: opts && opts.action ? opts.action : '' } : { allowed: false, uid: 1000, root: false, sudo: false, action: '' };
+      return ok ? { allowed: true, uid: 0, root: true, sudo: true, sudoBy: 1000 } : { allowed: false, uid: 1000, root: false, sudo: false };
     },
   };
 }
@@ -47,7 +47,7 @@ test('导出：票对得上 → root（sudo），整个请求只核销一次；�
   assert.equal(v.root, true);
   assert.equal(v.sudo, true);
   assert.equal((await CA.v6Of(c, 'private')).allowed, true);
-  assert.deepEqual(S.calls, [['admitSudoTickets', TICKET, 'GET', '/curio/api/links/export', '']]);
+  assert.deepEqual(S.calls, [['admitSudoTickets', TICKET, 'GET', '/curio/api/links/export', 0]]);
   assert.equal(await CA.createAuditsOp(c, 'export curio bookmarks'), false, '发票时已审计，不再走 createAudits');
 });
 
@@ -67,7 +67,7 @@ test('音乐（A4 music）：删专辑、合并 / 删歌手各是一条路径，
     const S = space(true);
     const c = ctx(method, path, { JANUS: S }, method === 'POST' ? { body: JSON.stringify({ into: '1' }) } : {});
     assert.equal((await CA.requireScope(c)).response, null, path);
-    assert.deepEqual(S.calls, [['admitSudoTickets', TICKET, method, path, '']], path);
+    assert.deepEqual(S.calls, [['admitSudoTickets', TICKET, method, path, 0]], path);
     if (method === 'POST') assert.equal((await c.request.json()).into, '1', '处理函数照样能读 body');
   }
 });
@@ -76,7 +76,7 @@ test('日刻删专题：票不绑 action', async () => {
   const S = space(true);
   const c = ctx('DELETE', '/daymark/api/collections/2', { JANUS: S });
   assert.equal((await DA.requireScope(c)).response, null);
-  assert.deepEqual(S.calls, [['admitSudoTickets', TICKET, 'DELETE', '/daymark/api/collections/2', '']]);
+  assert.deepEqual(S.calls, [['admitSudoTickets', TICKET, 'DELETE', '/daymark/api/collections/2', 0]]);
 });
 
 test('出错时不把票打进日志（atlas）', async () => {
@@ -91,15 +91,15 @@ test('出错时不把票打进日志（atlas）', async () => {
   assert.ok(logs.every((l) => !l.includes(TICKET)));
 });
 
-test('janus：JanusVerifier.admitSudoTickets 原样转账号 Worker，只认 root + sudo + uid 0 + 同一个 action；出错不打票', async () => {
+test('janus：JanusVerifier.admitSudoTickets 原样转账号 Worker（只给方法 + 路径），只认 root + sudo + uid 0；出错不打票', async () => {
   const seen = [];
   const acct = (r, throws) => ({ async admitSudoTickets(...a) { seen.push(a); if (throws) throw new Error('x ' + a[1]); return r; } });
   const sv = (A) => Object.assign(Object.create(JanusVerifier.prototype), { env: { ACCOUNT_VERIFIER: A } });
-  const good = { allowed: true, uid: 0, root: true, sudo: true, sudoBy: 1000, action: 'album.del' };
-  const r = await sv(acct(good)).admitSudoTickets(COOKIE, TICKET, 'post', '/music/api/music', { action: 'album.del' });
+  const good = { allowed: true, uid: 0, root: true, sudo: true, sudoBy: 1000 };
+  const r = await sv(acct(good)).admitSudoTickets(COOKIE, TICKET, 'delete', '/music/api/albums/3');
   assert.deepEqual({ a: r.allowed, root: r.root, sudo: r.sudo, by: r.sudoBy }, { a: true, root: true, sudo: true, by: 1000 });
-  assert.deepEqual(seen[0].slice(1), [TICKET, 'POST', '/music/api/music', { action: 'album.del' }]);
-  assert.equal((await sv(acct(Object.assign({}, good, { action: '' }))).admitSudoTickets(COOKIE, TICKET, 'POST', '/music/api/music', { action: 'album.del' })).allowed, false, 'action 对不上');
+  assert.deepEqual(seen[0].slice(1), [TICKET, 'DELETE', '/music/api/albums/3']);
+  assert.equal((await sv(acct(Object.assign({}, good, { sudo: false }))).admitSudoTickets(COOKIE, TICKET, 'DELETE', '/music/api/albums/3')).allowed, false, '不是 sudo');
   assert.equal((await sv(acct(Object.assign({}, good, { uid: 1000 }))).admitSudoTickets(COOKIE, TICKET, 'GET', '/curio/api/links/export')).allowed, false, '不是 uid 0');
   assert.equal((await sv(acct(good)).admitSudoTickets('', TICKET, 'GET', '/curio/api/links/export')).allowed, false, '没会话不转');
   assert.equal(await IA.askAdmitSudoTickets({ ACCOUNT_VERIFIER: acct(good) }, COOKIE, 'bad', 'GET', '/curio/api/links/export'), null, '票格式不对不转');

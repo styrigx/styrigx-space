@@ -28,16 +28,15 @@ export class JanusVerifier extends WorkerEntrypoint {
 
   /**
    * D-3 a′：一次性 sudo 票核销，转给账号 Worker AccountVerifier.admitSudoTickets（会话、sudoers 档、票都在那边判）。
-   * 回 { allowed, reason, uid, root, sudo, sudoBy, action }；没绑定 / 出错 → { allowed:false }。
-   * @param {string} cookieHeader @param {string} ticket @param {string} method @param {string} pathname @param {{action?: string}} [opts]
+   * 回 { allowed, reason, uid, root, sudo, sudoBy }；没绑定 / 出错 → { allowed:false }。
+   * @param {string} cookieHeader @param {string} ticket @param {string} method @param {string} pathname
    */
-  async admitSudoTickets(cookieHeader, ticket, method, pathname, opts) {
-    const action = opts && typeof opts === 'object' && typeof opts.action === 'string' ? opts.action : '';
-    const r = await askAdmitSudoTickets(this.env, cookieHeader, ticket, method, pathname, action);
-    if (!r || typeof r !== 'object') return { allowed: false, reason: 'no-v6', uid: null, root: false, sudo: false, sudoBy: null, action };
-    const allowed = r.allowed === true && r.root === true && r.sudo === true && r.uid === 0 && r.action === action;
+  async admitSudoTickets(cookieHeader, ticket, method, pathname) {
+    const r = await askAdmitSudoTickets(this.env, cookieHeader, ticket, method, pathname);
+    if (!r || typeof r !== 'object') return { allowed: false, reason: 'no-v6', uid: null, root: false, sudo: false, sudoBy: null };
+    const allowed = r.allowed === true && r.root === true && r.sudo === true && r.uid === 0;
     return { allowed, reason: String(r.reason || ''), uid: Number.isInteger(r.uid) ? r.uid : null, root: allowed, sudo: allowed,
-      sudoBy: allowed && Number.isInteger(r.sudoBy) ? r.sudoBy : null, action };
+      sudoBy: allowed && Number.isInteger(r.sudoBy) ? r.sudoBy : null };
   }
 
   /**

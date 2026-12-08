@@ -29,7 +29,7 @@ function whoIsRoot(f){
 }
 /**
  * 领一次性票：root → 空串；否则登记待办、预填终端 sudo 行，等终端交回票（没回车就一直等，下次点会顶掉这笔待办）
- * @param {any} g 全局（window） @param {any} doc @param {string} line 终端里预填的 sudo 行 @param {any} grant {method, path, action}
+ * @param {any} g 全局（window） @param {any} doc @param {string} line 终端里预填的 sudo 行 @param {any} grant {method, path}
  * @returns {Promise<string>}
  */
 function sudoTicketOf(g, doc, line, grant){

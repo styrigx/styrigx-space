@@ -39,13 +39,13 @@ test('takeSudoGrant：原样那一行才取走（前后空白不计），取走�
   const r = takeSudoGrant('  ' + LINE + ' ', w, 2000);
   assert.ok(r);
   assert.equal(r.line, LINE);
-  assert.deepEqual(r.grant, { ...GRANT, action: undefined });
+  assert.deepEqual(r.grant, GRANT);
   assert.equal(r.done, done);
   assert.equal(w[SUDO_GRANT_KEY], undefined, '取走后删掉，只能用一次');
   assert.equal(takeSudoGrant(LINE, w, 2000), null, '第二次回车没有待办');
   const w2 = {};
-  pend(w2, { grant: { method: 'GET', path: '/curio/api/links/export' } });
-  assert.equal(takeSudoGrant(LINE, w2, 2000).grant.action, undefined, '没有 action 就不带');
+  pend(w2, { grant: { method: 'GET', path: '/curio/api/links/export', action: 'x' } });
+  assert.deepEqual(takeSudoGrant(LINE, w2, 2000).grant, { method: 'GET', path: '/curio/api/links/export' }, '票只绑方法 + 路径，多给的字段不带');
 });
 
 test('takeSudoGrant：过期（≥ 等待时长）作废并删掉；没有待办 / 缺字段 → null', () => {
@@ -73,7 +73,7 @@ test('sudo 命令：预填行 → 身份层 sudoGrant（标签去掉 sudo）；�
     assert.equal(r.flow, true);
     const call = L.calls.find((c) => c[0] === 'sudoGrant');
     assert.ok(call, '调了 sudoGrant');
-    assert.deepEqual(call[1], { ...GRANT, action: undefined });
+    assert.deepEqual(call[1], GRANT);
     assert.equal(call[2], 'curio music rm 3');
     assert.equal(call[3], done);
     assert.equal(globalThis.window[SUDO_GRANT_KEY], undefined, '待办已取走');
