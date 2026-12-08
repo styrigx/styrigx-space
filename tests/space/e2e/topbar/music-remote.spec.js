@@ -1,6 +1,6 @@
 /**
  * 音乐分层方案 v1.13 §九：顶栏音乐图标的小遥控层（topbar/panel.js mountMusic + #sgx-mu）。
- * 播放器用同源另一页的 BroadcastChannel 冒充（静态测试站没有 /music/api/music），只验遥控这一侧：
+ * 播放器用同源另一页的 BroadcastChannel 冒充（静态测试站没有 /music/api/*），只验遥控这一侧：
  * - 加载先问 player-hello；没人答 → 点图标开播放器（music-open.spec.js 管）；
  * - 答了在播 → 点图标弹遥控层（歌名、歌手、上一曲 / 暂停 / 下一曲），图标亮小点；按钮发 remote-cmd；「播放器」切到播放器窗；
  * - 播放器关窗（player-bye）→ 遥控层收起、小点灭。

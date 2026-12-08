@@ -3,7 +3,9 @@
  * 接口改走 /music/api/*；本页不再出声——播放条、<audio>、同步歌词、倍速都删了，发声只归弹出播放器 /music/player/（Gray 2026-11-21 02:02–02:09）。
  *
  * 三层（v5 S3；接口档在账号 Worker access/route-access.js 与 space/workers/atlas/src/curio/routes.js ROUTE_ACCESS）：
- *   - 看：GET /music/api/music 谁都能调（只有专辑 / 曲目元数据，没有音频地址）；回 canManage（music-manage）才显示上传 / 删除专辑。
+ *   - 看：GET /music/api/albums、/music/api/artists 谁都能调（只有元数据，没有音频地址；分页，本页跟着 cursor 拉完）；GET /music/api/me 回 manage（music-manage）才显示上传 / 删除。
+ *   - 接口按 API 契约 A4 music：回信封（data / error.code）；ID 是字符串，本页内部（data-* 属性、地址 ?album= / ?artist=、比较）用数字——读进来 albumsIn / artistsIn 转一次，发出去写进路径或 String()。
+ *     写接口只回那一条，写完本页自己重拉歌单（loadList）。
  *   - 听：要进站。没进站（网关标记 <html data-sgx-lock-session="locked">，或接口回 401）= 只看模式（html.mu-view-only）：
  *     「播放整张」是锁；点播放、点曲目都发 sgx:sudo（经 music-ui.js SgxMusicUI.sudo；= common/js/auth/sudo.js SUDO_EVENT），顶栏终端预填 su ，不开播放器。
  *   - 写的接口 401 同样按没进站处理。
@@ -19,7 +21,7 @@
  *     点歌名 = 回到播放器、队列 = 回到播放器并开它的队列（发 sgx-music-dock，顶栏 reach()）；播放 / 暂停只是遥控，本页照旧不出声。
  *     播放器 ⋯ 的「专辑」「回到曲库」经顶栏发 sgx-music-link，本页接住页内换视图（同歌手名 sgx-music-artist）。
  * 上传（M2 PR-a 起，见「上传」一节）：分段「单首 | 批量」；歌名 / 歌手按音频标签（music-tags.js）、没有再按文件名预填；单首选「不划 / 新建 / 已有专辑」，
- *   批量选「这批划入哪个专辑」；封面裁方、≤ 1000、jpeg；音频按文件名排序直传（单个 ≤ 95 MB）→ 每首一个 track.edit 写歌手 / 歌词。
+ *   批量选「这批划入哪个专辑」；封面裁方、≤ 1000、jpeg；音频按文件名排序直传（单个 ≤ 95 MB）→ 每首一个 PATCH /tracks/<id> 写歌手 / 歌词。
  *   PR-b：一次 2 首、每首状态 + XHR 进度、只重试失败的（不重建记录）、拖放、去重提醒（可跳过）、没对上的歌词 / 封面手动配对。
  * 单曲 / 专辑分类（音乐 v1.13 ②，Gray 2026-11-14 17:33 定）：
  *   - 列表每条带 kind；页面分段「专辑 · 单曲」（两边都有才显示分段，哪边为空只显示有的那边）。专辑 = 封面横滑照旧；
@@ -29,8 +31,8 @@
  *     专辑数和单曲数（有简介 / 风格才显示），下面专辑一区、单曲一区。点专辑回到音乐页那张专辑；单曲区点一首 = 这位歌手的单曲当播放列表交给播放器。
  *   - 入口：专辑标题下的歌手名、单曲行的歌手名（链接 / data-artist）；弹出播放器里的歌手名经 BroadcastChannel 让主窗口切过来
  *     （顶栏 mountMusic 收 artist-go 发 sgx-music-artist 事件，本页接住就在页内换视图，不接就整页跳过来）。
- *   - 改歌手（能写才有「编辑」）：名字、风格、简介（artist.edit，music-manage）+ 头像（浏览器裁方、≤ 1000、jpeg，music-upload kind=avatar）；
- *     合并到另一个歌手（artist.merge）、删歌手（artist.del，名下没作品才能删）都是 root 档：先确认，再领一次性票（同删专辑）。
+ *   - 改歌手（能写才有「编辑」）：名字、风格、简介（PATCH /artists/<id>，music-manage）+ 头像（浏览器裁方、≤ 1000、jpeg，PUT /artists/<id>/avatar）；
+ *     合并到另一个歌手（POST /artists/<id>/merge）、删歌手（DELETE /artists/<id>，名下没作品才能删）都是 root 档：先确认，再领一次性票（同删专辑）。
  *   - 单曲没封面：封面空 → 歌手头像 → 默认图（共用核 coverOf）。
  *   - 歌手栏联想（7.5「输入带联想」）：上传 / 编辑 / 批量改的歌手栏挂同一个 <datalist>（已有歌手）；输入和已有歌手只差大小写 / 空格时提示一句，可点一下换成已有的。
  * 确认框、提示条、sudo / sudoTicket 在本站 music-ui.js（window.SgxMusicUI；打磨 6.2 从奇趣 curio.js 拆来，本页不再加载 curio.js）。
@@ -44,7 +46,7 @@ var CORE = typeof module !== 'undefined' && module.exports ? require('../../comm
 /* 上传预填（读标签、清理文件名，M2）在 music-tags.js */
 var TAGS = typeof module !== 'undefined' && module.exports ? require('./music-tags.js') : G.SgxMusicTags;
 var fmtTime = CORE.fmtTime;
-/** 单个音频上限（同 space/workers/atlas/src/curio/api/_music.js MUSIC_LIMITS.trackBytes） */
+/** 单个音频上限（同 space/workers/atlas/src/music/api/_store.js MUSIC_LIMITS.trackBytes） */
 var TRACK_MAX = 95 * 1024 * 1024;
 var EXT_TYPES = { mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', flac: 'audio/flac', ogg: 'audio/ogg', opus: 'audio/opus', wav: 'audio/wav', webm: 'audio/webm' };
 
@@ -95,24 +97,25 @@ function lrcChange(orig, val){
   return val === orig ? null : val;
 }
 /**
- * 编辑表单 → 一个 track.edit 请求（所有改动一次发，后端一个 batch 提交）；什么都没改返回 null。
+ * 编辑表单 → PATCH /music/api/tracks/<id> 的 body（所有改动一次发，后端一个 batch 提交）；什么都没改返回 null。
  * t = 表单打开时显示的值 {id, title, artist, year（单曲记录的年份）}；cur = {albumId, single}；
  * f = {title, artist, album: 下拉的值（'0' = 移出变单曲 / 专辑 id）, lrc: lrcChange 的结果, year: yearOf 的结果（单曲才有）}。
+ * album_id：移到专辑 = 专辑 id（字符串）；移出变单曲 = null（A4 music）。
  * 下拉停在原处（单曲停在顶项、曲目停在本专辑）= 不移，不带 album_id（后端对「移到本来那张」回 400，十一 第 5 条）。
  * 单曲：改名后端连单曲记录名一起改；year 只在单曲没移走时带（后端写单曲记录，专辑曲目 / 移专辑时 400）。都在同一个请求、同一个 batch（Gray 审 1、3）。
  */
 function trackEditBody(t, cur, f){
-  var b = { op: 'track.edit', id: t.id };
+  var b = {};
   var title = String(f.title == null ? '' : f.title).trim(), artist = String(f.artist == null ? '' : f.artist).trim();
   if (title && title !== String(t.title || '')) b.title = title;
   if (artist !== String(t.artist || '').trim()) b.artist = artist;
   if (f.lrc != null) b.lrc = f.lrc;
   if (f.album !== '' && f.album != null) {
     var to = Number(f.album);
-    if (!(cur.single ? to === 0 : to === cur.albumId)) b.album_id = to;
+    if (!(cur.single ? to === 0 : to === cur.albumId)) b.album_id = to ? String(to) : null;
   }
   if (cur.single && b.album_id === undefined && f.year != null && f.year !== (Number(t.year) || 0)) b.year = f.year;
-  return Object.keys(b).length > 2 ? b : null;
+  return Object.keys(b).length ? b : null;
 }
 /** 年份栏：空 = 0（不填）；1900–2100 的整数；不合格 null */
 function yearOf(v){
@@ -122,9 +125,9 @@ function yearOf(v){
   return Number.isInteger(n) && n >= 1900 && n <= 2100 ? n : null;
 }
 /**
- * 批量改（十二 M3 第 3 条）→ 每条一个 track.edit（前端逐条发，没有后端批量接口）。
+ * 批量改（十二 M3 第 3 条）→ 每条一个 PATCH /music/api/tracks/<id>（前端逐条发，没有后端批量接口）：[{name, id: 曲目 id, body}]。
  * items = [{trackId, albumId（所在专辑 / 单曲记录 id）, name}]；f = {artist: ''（= 不改）, album: ''（不改）/ '0'（移出变单曲）/ 专辑 id, year: ''（不改）/ 数字}；
- * singles = 单曲区：年份只对单曲，跟歌手一起放进同一个 track.edit（后端同一个 batch 写进单曲记录，跟单曲编辑窗一样，Gray 审）；
+ * singles = 单曲区：年份只对单曲，跟歌手一起放进同一个请求（后端同一个 batch 写进单曲记录，跟单曲编辑窗一样，Gray 审）；
  * 单曲划进专辑时年份不发（记录会删）。没有要改的条目不出现。
  */
 function batchRequests(items, f, singles){
@@ -133,11 +136,11 @@ function batchRequests(items, f, singles){
   var yr = singles && f.year !== '' && f.year != null ? Number(f.year) : null;
   var out = [];
   (items || []).forEach(function(it){
-    var b = { op: 'track.edit', id: it.trackId };
+    var b = {};
     if (artist) b.artist = artist;
-    if (to !== null && to !== it.albumId && !(singles && to === 0)) b.album_id = to;
+    if (to !== null && to !== it.albumId && !(singles && to === 0)) b.album_id = to ? String(to) : null;
     if (yr !== null && b.album_id === undefined) b.year = yr;
-    if (Object.keys(b).length > 2) out.push({ name: it.name, body: b });
+    if (Object.keys(b).length) out.push({ name: it.name, id: it.trackId, body: b });
   });
   return out;
 }
@@ -308,8 +311,9 @@ function batchDups(fs){
 /** 失败原因 → 文案键（每文件状态「失败：原因」） */
 function upReason(e){
   var c = e && (e.sgxLocked ? 'locked' : e.code);
-  return ({ locked: 'whyLocked', network: 'whyNetwork', 'too-large': 'whyTooLarge', 'not-audio': 'whyNotAudio', limit: 'errLimit', 'single-full': 'singleFull',
-    'not-found': 'whyAlbumGone', albumGone: 'whyAlbumGone', storage: 'whyStorage', forbidden: 'noPermission', cover: 'whyCover', edit: 'whyEdit', album: 'whyAlbum' })[c] || 'whyOther';
+  if (c === 'music.limit_reached') return e.detail && e.detail.limit === 'single' ? 'singleFull' : 'errLimit';
+  return ({ locked: 'whyLocked', network: 'whyNetwork', 'common.too_large': 'whyTooLarge', 'common.unsupported_type': 'whyNotAudio',
+    'common.not_found': 'whyAlbumGone', albumGone: 'whyAlbumGone', 'common.unavailable': 'whyStorage', 'common.forbidden': 'noPermission', cover: 'whyCover', edit: 'whyEdit', album: 'whyAlbum' })[c] || 'whyOther';
 }
 /** 能接着用的空单曲记录（上次传到一半留下的：没有曲目，歌名、歌手都一样）；taken = 这次已经占用的记录 id → id 或 0 */
 function emptySingle(list, title, artist, taken){
@@ -342,12 +346,27 @@ var PLAYER_WIN = 'sgx-music-player';
 function playerPathOf(pathname){ return String(pathname || '/music/').replace(/[^/]*$/, '') + 'player/'; }
 /** 没开播放器时开的地址：播放器页 ?album=<记录 id>&t=<第几首（从 0 起）>；单曲 album = 那条单曲记录、t = 0（播放器从单曲组里它那一首开始） */
 function playerUrl(pathname, albumId, i){ return playerPathOf(pathname) + '?album=' + Number(albumId) + '&t=' + Number(i); }
-/** sgx-music-open 带的 cmd（顶栏 reach() 握手到播放器后包成 remote-cmd 发给它）：专辑 {cmd:'play', album, i}；单曲列表 {cmd:'play', queue:[单曲记录 id…], i} @param {{album?: number, queue?: number[], i: number}} o */
+/** sgx-music-open 带的 cmd（顶栏 reach() 握手到播放器后包成 remote-cmd 发给它）：专辑 {cmd:'play', album, i}；单曲列表 {cmd:'play', queue:[单曲记录 id…], i}；
+ *  记录 id 是字符串（同接口，SGX-API-001 §6.3；顶栏 playCmdOk 只认数字字符串） @param {{album?: number, queue?: number[], i: number}} o */
 function playCmd(o){
   var m = { cmd: 'play', i: Number(o.i) };
-  if (o.queue) m.queue = o.queue.slice(); else m.album = Number(o.album);
+  if (o.queue) m.queue = o.queue.map(String); else m.album = String(o.album);
   return m;
 }
+
+/* ---------- 接口的形状（API 契约 A4 music）→ 本页内部 ---------- */
+/** 接口的 ID（字符串，没有歌手 = null）→ 本页用的数字；不合格 0 @param {any} v */
+function numId(v){ var n = Number(v); return Number.isInteger(n) && n > 0 && n < 2147483648 ? n : 0; }
+/** GET /music/api/albums 的记录 → 本页的（id、artist_id、曲目的 id / artist_id 转数字；其余原样） @param {any[]} list */
+function albumsIn(list){
+  return (list || []).map(function(a){
+    var o = Object.assign({}, a, { id: numId(a.id), artist_id: numId(a.artist_id) });
+    o.tracks = (a.tracks || []).map(function(t){ return Object.assign({}, t, { id: numId(t.id), artist_id: numId(t.artist_id) }); });
+    return o;
+  });
+}
+/** GET /music/api/artists 的歌手 → 本页的（id 转数字） @param {any[]} list */
+function artistsIn(list){ return (list || []).map(function(r){ return Object.assign({}, r, { id: numId(r.id) }); }); }
 
 /* ---------- 迷你播放条 / 正在播高亮（打磨 6.4）的纯函数 ---------- */
 /** 迷你播放条进度（0–1）：播放器广播时的位置 t（秒）+ 之后过了多久 × 倍速（在放才往前推），不超过总长 d @param {any} st @param {number} now */
@@ -358,9 +377,9 @@ function dockPos(st, now){
   return Math.max(0, Math.min(1, t / st.d));
 }
 /** 正在放的是这张专辑的第几首（单曲列表模式不算）；不是 -1 @param {any} st @param {any} a */
-function playingTrack(st, a){ return st && st.on && !st.queue && a && st.album === a.id && st.i >= 0 ? st.i : -1; }
+function playingTrack(st, a){ return st && st.on && !st.queue && a && String(st.album) === String(a.id) && st.i >= 0 ? st.i : -1; }
 /** 单曲区里正在放的那条单曲记录 id（单曲列表模式）；没有 0 @param {any} st */
-function playingSingle(st){ return st && st.on && st.queue && st.album > 0 ? st.album : 0; }
+function playingSingle(st){ return st && st.on && st.queue ? numId(st.album) : 0; }
 
 /* ---------- 文案表（语言包化第二部分 2026-11-07；curio / daymark 各脚本同一份小工具） ---------- */
 /** 页面里 #sgx-i18n-<表> 的扁平字典；没有 / 坏了返回 {} */
@@ -392,7 +411,7 @@ function makeTr(dict, lang){
   };
 }
 
-var pure = { dockPos: dockPos, playingTrack: playingTrack, playingSingle: playingSingle, readDict: readDict, makeTr: makeTr, TRACK_MAX: TRACK_MAX, fmtTime: fmtTime, PLAYER_WIN: PLAYER_WIN, playerPathOf: playerPathOf, playerUrl: playerUrl, playCmd: playCmd, trackFromName: trackFromName, sortByName: sortByName, audioType: audioType, lrcKey: lrcKey, splitKinds: splitKinds, pickSection: pickSection, albumChoices: albumChoices, lrcChange: lrcChange, trackEditBody: trackEditBody, yearOf: yearOf, batchRequests: batchRequests, artistOf: artistOf, albumOf: albumOf, artistWorks: artistWorks, relatedAlbums: relatedAlbums, similarArtist: similarArtist, squareCrop: squareCrop, matchKey: matchKey, uploadPlan: uploadPlan, applyPairs: applyPairs, UP_CONC: UP_CONC, pctOf: pctOf, dupOf: dupOf, batchDups: batchDups, upReason: upReason, emptySingle: emptySingle, dropKinds: dropKinds, COVER_MAX: COVER_MAX, COVER_Q: COVER_Q };
+var pure = { numId: numId, albumsIn: albumsIn, artistsIn: artistsIn, dockPos: dockPos, playingTrack: playingTrack, playingSingle: playingSingle, readDict: readDict, makeTr: makeTr, TRACK_MAX: TRACK_MAX, fmtTime: fmtTime, PLAYER_WIN: PLAYER_WIN, playerPathOf: playerPathOf, playerUrl: playerUrl, playCmd: playCmd, trackFromName: trackFromName, sortByName: sortByName, audioType: audioType, lrcKey: lrcKey, splitKinds: splitKinds, pickSection: pickSection, albumChoices: albumChoices, lrcChange: lrcChange, trackEditBody: trackEditBody, yearOf: yearOf, batchRequests: batchRequests, artistOf: artistOf, albumOf: albumOf, artistWorks: artistWorks, relatedAlbums: relatedAlbums, similarArtist: similarArtist, squareCrop: squareCrop, matchKey: matchKey, uploadPlan: uploadPlan, applyPairs: applyPairs, UP_CONC: UP_CONC, pctOf: pctOf, dupOf: dupOf, batchDups: batchDups, upReason: upReason, emptySingle: emptySingle, dropKinds: dropKinds, COVER_MAX: COVER_MAX, COVER_Q: COVER_Q };
 if (typeof module !== 'undefined' && module.exports) { module.exports = pure; return; }
 G.SgxMusicPage = pure;
 
@@ -424,7 +443,7 @@ var NOTE = '<svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="
 
 /* all = 接口回的全部记录；albums = 其中的专辑（封面横滑，cur 是下标）；singles = 单曲（列表）；sec = 当前分段 'album' / 'single' */
 var all = [], albums = [], singles = [], sec = 'album', cur = 0, coverVer = 0;
-/* 歌手表（M4，GET / POST 回答里的 artists）；view = 歌手页视图里的歌手 id（0 = 音乐页本身；地址 ?artist=<id>） */
+/* 歌手表（M4，GET /music/api/artists）；view = 歌手页视图里的歌手 id（0 = 音乐页本身；地址 ?artist=<id>） */
 var arts = [], view = artistOf(G.location && G.location.search);
 function artistById(id){ for (var k = 0; k < arts.length; k++) if (arts[k].id === id) return arts[k]; return null; }
 /* 多选（M3 批量改）：on = 在多选里；ids = 选中的曲目 id（专辑页）/ 单曲记录 id（单曲区） */
@@ -444,14 +463,14 @@ function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(
 function toast(m){ if (UI) UI.toast(m); }
 /** 只看模式：没进站（网关标记；签令牌 401 时改成 true） */
 var viewOnly = doc.documentElement.getAttribute('data-sgx-lock-session') === 'locked';
-/** 写的权限（GET /api/music 回的 canManage：music-manage） */
+/** 写的权限（GET /music/api/me 回的 manage：music-manage） */
 var canManage = false;
 /** 请人进站：顶栏终端预填 su （music-ui.js SgxMusicUI.sudo → sgx:sudo，topbar/panel.js 接） */
 function askSudo(){ if (UI && UI.sudo) UI.sudo(); }
-/** 本页接口：401 = 没进站（切到只看模式 + 请人进站，抛 sgxLocked，调用方不再报错）；其它错误带 code 抛出 */
+/** 本页接口：401 = 没进站（切到只看模式 + 请人进站，抛 sgxLocked，调用方不再报错）；其它错误带 code（信封的 error.code）、detail 抛出 */
 function req(method, url, body, type, ticket){
   var h = body === undefined ? {} : { 'Content-Type': type || 'application/json' };
-  if (ticket) h['X-Sgx-Sudo'] = ticket; /* D-3 a′：album.del 的一次性票（music-ui.js SgxMusicUI.sudoTicket） */
+  if (ticket) h['X-Sgx-Sudo'] = ticket; /* D-3 a′：删专辑、合并 / 删歌手的一次性票（music-ui.js SgxMusicUI.sudoTicket） */
   return fetch(url, {
     method: method, credentials: 'same-origin', cache: 'no-store',
     headers: h,
@@ -460,14 +479,33 @@ function req(method, url, body, type, ticket){
     return r.json().catch(function(){ return {}; }).then(function(j){ return answer(r.status, j); });
   });
 }
-/** 回答的统一处理（req 和上传音频的 XHR 共用）：401 = 没进站；不 ok 带 code 抛出；歌手表跟着换 */
+/** 回答的统一处理（req 和上传音频的 XHR 共用）：401 = 没进站；不 ok 带 code、detail 抛出；回整个信封 */
 function answer(status, j){
   j = j || {};
   if (status === 401) { setViewOnly(true); askSudo(); throw Object.assign(new Error('locked'), { sgxLocked: true }); }
-  if (!(status >= 200 && status < 300) || !j.ok) throw Object.assign(new Error(j.error || ('HTTP ' + status)), { code: j.error, status: status });
-  if (Array.isArray(j.artists)) { arts = j.artists; fillArtistList(); }  /* M4：歌手表跟着每次回答换 */
+  var e = j.error && typeof j.error === 'object' ? j.error : {};
+  if (!(status >= 200 && status < 300) || !j.ok) throw Object.assign(new Error(e.code || ('HTTP ' + status)), { code: e.code || '', detail: e.detail || null, status: status });
   return j;
 }
+/** /music/api<path> → 信封的 data @param {string} method @param {string} path @param {any} [body] @param {string} [type] @param {string} [ticket] */
+function send(method, path, body, type, ticket){ return req(method, '/music/api' + path, body, type, ticket).then(function(j){ return j.data; }); }
+/** list 接口跟着 cursor 拉完 → 全部 data @param {string} path */
+function getAll(path){
+  var out = [];
+  function next(cursor){
+    return req('GET', '/music/api' + path + '?limit=200' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : '')).then(function(j){
+      out = out.concat(j.data || []);
+      return j.page && j.page.next_cursor ? next(j.page.next_cursor) : out;
+    });
+  }
+  return next('');
+}
+/** 重拉歌单和歌手表（写接口只回那一条，写完本页自己拉；歌手表跟着换）→ 本页形状的歌单 */
+function loadList(){
+  return Promise.all([getAll('/albums'), getAll('/artists')]).then(function(r){ arts = artistsIn(r[1]); fillArtistList(); return albumsIn(r[0]); });
+}
+/** 写一次再重拉 → 新歌单 */
+function write(method, path, body, type, ticket){ return send(method, path, body, type, ticket).then(function(){ return loadList(); }); }
 /** 上传音频（PR-b，7.4「换 XMLHttpRequest，不碰后端」）：同 req 的地址、头和回答处理，多一个真实的上传进度 onPct(0–99)；断网 / 超时 code = network */
 function xhrUpload(url, body, type, onPct){
   return new Promise(function(resolve, reject){
@@ -484,17 +522,18 @@ function xhrUpload(url, body, type, onPct){
     x.send(body);
   });
 }
-/** 失败提示：403 forbidden（2b：v6 身份不在 music-use / music-manage，或 album.del 不是 root）说没权限，其余「出了点问题」 */
-function failMsg(e){ return e && e.code === 'forbidden' && T.noPermission ? T.noPermission : T.failed; }
+/** 失败提示：403 common.forbidden（2b：v6 身份不在 music-use / music-manage，或删专辑不是 root）说没权限，其余「出了点问题」 */
+function failMsg(e){ return e && e.code === 'common.forbidden' && T.noPermission ? T.noPermission : T.failed; }
 function album(){ return albums[cur] || null; }
-/** 删专辑 / 单曲（album.del = root 档，D-3 a′）：先拿票再发；sudo 行带专辑 id */
+/** 删专辑 / 单曲（DELETE /music/api/albums/<id> = root 档，D-3 a′）：先拿票再发；sudo 行带专辑 id → 新歌单 */
 function delAlbum(id){
-  var get = UI && UI.sudoTicket ? UI.sudoTicket('sudo curio music rm ' + id, { method: 'POST', path: '/music/api/music', action: 'album.del' }) : Promise.resolve('');
-  return get.then(function(t){ return req('POST', '/music/api/music', { op: 'album.del', id: id }, undefined, t); });
+  var path = '/albums/' + id;
+  var get = UI && UI.sudoTicket ? UI.sudoTicket('sudo curio music rm ' + id, { method: 'DELETE', path: '/music/api' + path }) : Promise.resolve('');
+  return get.then(function(t){ return write('DELETE', path, undefined, undefined, t); });
 }
 /** 封面地址：专辑 / 单曲自己的封面；单曲没有 → 歌手头像；都没有 ''（M4，共用核 coverOf） */
 function coverUrl(a){ return CORE.coverOf(a, arts, coverVer); }
-function avatarUrl(r){ return r && r.avatar ? '/music/api/music-cover?artist=' + r.id + (coverVer ? '&v=' + coverVer : '') : ''; }
+function avatarUrl(r){ return r && r.avatar ? '/music/api/artists/' + r.id + '/avatar' + (coverVer ? '?v=' + coverVer : '') : ''; }
 /** 歌手名 → 歌手页链接（M4 入口；对不上歌手表 / 没有歌手就只是文字）。inButton：在播放按钮里面（单曲行），不能放 <a>，用不可聚焦的 span */
 function artistLink(name, id, inButton){
   var n = esc(name || '');
@@ -715,28 +754,28 @@ $('#mu-album-del').addEventListener('click', function(){
   var a = album();
   if (!a || !UI) return;
   UI.ask(T.delAlbum, T.del, function(){
-    delAlbum(a.id).then(function(j){
-      setData(j.albums); renderCovers(); renderAlbum(); toast(T.deleted);
+    delAlbum(a.id).then(function(list){
+      setData(list); renderCovers(); renderAlbum(); toast(T.deleted);
     }).catch(function(e){ if (!e.sgxLocked) toast(failMsg(e)); });
   });
 });
 
 /* ---------- 删除单曲（v1.13 ②，Gray 2026-11-14 18:40）：每行一个删除键，先弹确认（悬浮卡片 <dialog class="sgx-qp sgx-up mu-del">，同上传窗，不从底部升起），
-   确认后复用 album.del（单曲 = kind=single 的专辑记录，连音频 / 封面一起删）；回来的歌单重画，单曲区空了按 pickSection 回到专辑、分段随之隐藏 ---------- */
+   确认后删它那一首（单曲 = kind=single 的专辑记录，连音频 / 封面一起删）；回来的歌单重画，单曲区空了按 pickSection 回到专辑、分段随之隐藏 ---------- */
 var delDlg = $('#mu-del-wrap'), delId = 0;
-/* M3：同一张确认卡片也给「删曲目」用（十二 M3 第 4 条）：delOp = {title, msg, run() → Promise<歌单>}；删单曲（album.del）照旧 */
+/* M3：同一张确认卡片也给「删曲目」用（十二 M3 第 4 条）：delOp = {title, msg, run() → Promise<新歌单>} */
 var delOp = null;
 var delSheet = G.SgxModalSheet ? G.SgxModalSheet(delDlg, doc.createElement('span') /* 共享状态机要一个同步 aria-expanded 的按钮；删除键是每行画的，给个占位 */, { ms: 240, reducedMs: 120, stateKey: 'sgxMuDel', modal: false, onOpen: function(){ upLock(true); }, onClosed: function(){ upLock(false); delId = 0; delOp = null; } })
   : { open: function(){ if (!delDlg.open) { delDlg.show(); delDlg.classList.add('is-open'); upLock(true); } }, close: function(){ if (delDlg.open) { delDlg.classList.remove('is-open'); delDlg.close(); } upLock(false); delId = 0; delOp = null; } };
-/** 弹确认：id = 单曲记录 id。删的是它那一首（track.del，music-manage 档，十二 M3 第 4 条；Gray 审 2）：后端连空单曲记录和封面一起删。
- *  没有曲目的单曲记录（旧数据）没有 track.del 可发，才退回 album.del（root + 票） */
+/** 弹确认：id = 单曲记录 id。删的是它那一首（DELETE /music/api/tracks/<id>，music-manage 档，十二 M3 第 4 条；Gray 审 2）：后端连空单曲记录和封面一起删。
+ *  没有曲目的单曲记录（旧数据）没有曲目可删，才退回删记录本身（DELETE /music/api/albums/<id>，root + 票） */
 function askDelSingle(id){
   var a = singles.filter(function(x){ return x.id === id; })[0];
   if (!a || !canManage) return;
   delId = id;
   var t = a.tracks[0];
   askDel({ title: T.delSingleTitle, msg: tr('delSingle', { name: a.title }),
-    run: function(){ return t ? req('POST', '/music/api/music', { op: 'track.del', id: t.id }) : delAlbum(id); } });
+    run: function(){ return t ? write('DELETE', '/tracks/' + t.id) : delAlbum(id); } });
 }
 /** 弹确认卡片（删单曲 / 删曲目共用） */
 function askDel(o){
@@ -755,21 +794,21 @@ $('#mu-del-ok').addEventListener('click', function(){
   var o = delOp, ok = this;
   if (!o) return delSheet.close();
   ok.disabled = true;
-  o.run().then(function(j){
+  o.run().then(function(list){
     /* M4：换视图（合并后去目标歌手、删歌手后回音乐页）要等卡片的历史哨兵出栈之后再 pushState */
-    delSheet.close(o.after ? function(){ G.setTimeout(function(){ o.after(j); }, 0); } : undefined);
-    setData(j.albums); renderCovers(); renderAlbum(); toast(o.done || T.deleted);
+    delSheet.close(o.after ? function(){ G.setTimeout(function(){ o.after(list); }, 0); } : undefined);
+    setData(list); renderCovers(); renderAlbum(); toast(o.done || T.deleted);
   }).catch(function(e){ ok.disabled = false; delSheet.close(); if (!e.sgxLocked) toast(o.err ? o.err(e) : failMsg(e)); });
 });
 
 /* ---------- 上传（M2 PR-a，音乐 v1.19 7.3 / 7.4 / 7.5 / 十二 M2） ----------
  * 一个入口两种模式（分段「单首 | 批量」，默认单首）：
  *   - 单首：选 1 个音频 → 读标签（curio-music-tags.js）预填歌名、歌手（标签优先，没有再按文件名清理 + 拆「 - 」）；只是预填，用户动过的栏不再覆盖。
- *     「所属专辑」= 不划入（album.add kind=single）/ 新建专辑（album.add kind=album，歌手 = 这首的歌手）/ 已有专辑（接在最后；封面、年份跟专辑走）。
+ *     「所属专辑」= 不划入（POST /albums kind=single）/ 新建专辑（POST /albums kind=album，歌手 = 这首的歌手）/ 已有专辑（接在最后；封面、年份跟专辑走）。
  *   - 批量：多选音频 → 每首预填，右栏列出「歌名 · 歌手」（新歌手标「新」）；「这批划入哪个专辑」= 不划（每首一条单曲）/ 新建专辑（歌手默认取多数，十二 M2 第 5 条）/ 已有专辑。
  *     歌词按文件名对上；不划时封面也按文件名对上（7.4），没对上的列出来。
  *   - 歌手栏挂 M4 的联想（#mu-artist-list）+ 近似名提示；预填的歌手和已有歌手同名就是同一个人（后端按名字对上 artist_id，十一 第 4 条）。
- *   - 曲目的歌手：上传接口不收歌手，传完一首发一个 track.edit {artist, lrc}（有才发），写曲目的 artist_id。
+ *   - 曲目的歌手：上传接口不收歌手，传完一首发一个 PATCH /tracks/<id> {artist, lrc}（有才发），写曲目的 artist_id。
  *   - 封面：选的图、音频内嵌的封面都裁方、≤ 1000、jpeg（cropCover，十二 M2 第 3 条；已存的旧封面不动）。内嵌封面读不出来 / 解不开就算了，不算失败。
  * PR-b（十二 M2 第 1、4 条，7.4「批量传到一半失败」）：
  *   - 一次同时传 2 首（UP_CONC）；右栏每首一行状态：等待 / 上传中（XHR 真实进度）/ 完成 / 失败：原因 / 跳过。
@@ -1170,12 +1209,12 @@ function jobLeft(){ return job ? job.items.filter(function(it){ return it.st ===
 function jobFail(it, e){ it.st = 'fail'; it.why = upReason(e); it.pct = 0; }
 /** 内嵌封面 → Blob（任务里的那份标签） */
 function jobEmb(i){ var g = job.tags[i]; return g && g.picture ? new Blob([g.picture.bytes], { type: UP_IMG_MIME[g.picture.mime] || 'image/jpeg' }) : null; }
-function coverUp(id, file){ return cropCover(file).then(function(b){ return req('POST', '/music/api/music-upload?album=' + id + '&kind=cover', b, b.type); }); }
+function coverUp(id, file){ return cropCover(file).then(function(b){ return send('PUT', '/albums/' + id + '/cover', b, b.type); }); }
 /** 新建专辑：只建一次；专辑封面（选的没传上算失败、重试再传；内嵌的解不开就算了）。建不成 → 等着的每首都失败 */
 function jobAlbum(){
   var p = job.plan;
   if (!p.album || !p.album.add) return Promise.resolve(true);
-  var made = job.albumId ? Promise.resolve() : req('POST', '/music/api/music', { op: 'album.add', kind: 'album', title: p.album.add.title, artist: p.album.add.artist, year: p.album.add.year }).then(function(j){ job.albumId = j.id; });
+  var made = job.albumId ? Promise.resolve() : send('POST', '/albums', { kind: 'album', title: p.album.add.title, artist: p.album.add.artist, year: p.album.add.year }).then(function(d){ job.albumId = numId(d.id); });
   return made.then(function(){
     if (job.albumCoverOk) return true;
     var ac = p.albumCover, file = ac.pick !== undefined ? job.covers[ac.pick] : jobEmb(ac.embedded);
@@ -1192,7 +1231,7 @@ function jobAlbum(){
 }
 /** 这次任务已经占用的单曲记录 */
 function jobTaken(){ var m = {}; job.items.forEach(function(it){ if (it.rec) m[it.rec] = true; }); return m; }
-/** 一首：单曲记录（排队建；有能接着用的空记录就用它）→ 单曲封面 → 音频（XHR 进度）→ track.edit 歌手 / 歌词。做过的步骤跳过 */
+/** 一首：单曲记录（排队建；有能接着用的空记录就用它）→ 单曲封面 → 音频（XHR 进度）→ 改曲目的歌手 / 歌词。做过的步骤跳过 */
 function jobItem(it){
   var t = it.t, p = job.plan, f = job.files[t.file], q;
   it.st = 'up'; it.pct = 0; it.why = ''; upListSoon();
@@ -1201,7 +1240,7 @@ function jobItem(it){
   else {
     q = job.q.then(function(){
       var reuse = emptySingle(all, t.title, t.artist, jobTaken());
-      return reuse || req('POST', '/music/api/music', { op: 'album.add', kind: 'single', title: t.title, artist: t.artist, year: p.singleYear }).then(function(j){ return j.id; });
+      return reuse || send('POST', '/albums', { kind: 'single', title: t.title, artist: t.artist, year: p.singleYear }).then(function(d){ return numId(d.id); });
     }).then(function(id){ it.rec = id; return id; });
     job.q = q.catch(function(){});
   }
@@ -1216,18 +1255,18 @@ function jobItem(it){
     if (it.trackId) return null;
     return (it.dur ? Promise.resolve(it.dur) : durationOf(f)).then(function(d){
       it.dur = d;
-      var url = '/music/api/music-upload?album=' + id + '&kind=track&no=' + t.no + '&title=' + encodeURIComponent(t.title) + '&duration=' + d;
+      var url = '/music/api/albums/' + id + '/tracks?no=' + t.no + '&title=' + encodeURIComponent(t.title) + '&duration=' + d;
       return xhrUpload(url, f, audioType(f), function(pc){ if (pc !== it.pct) { it.pct = pc; upListSoon(); } });
-    }).then(function(r){ it.trackId = r.id; it.pct = 100; });
+    }).then(function(r){ it.trackId = numId(r.data && r.data.id); it.pct = 100; });
   }).then(function(){
     if (it.editOk) return null;
-    /* 曲目的歌手（写 artist_id）和歌词：一个 track.edit，有才发 */
-    var body = { op: 'track.edit', id: it.trackId };
+    /* 曲目的歌手（写 artist_id）和歌词：一个 PATCH /music/api/tracks/<id>，有才发 */
+    var body = {};
     if (t.artist) body.artist = t.artist;
     return (t.lrc >= 0 ? readText(job.lrcs[t.lrc]) : Promise.resolve(null)).then(function(text){
       if (text) body.lrc = text;
-      if (Object.keys(body).length <= 2) { it.editOk = true; return null; }
-      return req('POST', '/music/api/music', body).then(function(){ it.editOk = true; }, function(e){ throw e && e.sgxLocked ? e : { code: 'edit' }; });
+      if (!Object.keys(body).length) { it.editOk = true; return null; }
+      return send('PATCH', '/tracks/' + it.trackId, body).then(function(){ it.editOk = true; }, function(e){ throw e && e.sgxLocked ? e : { code: 'edit' }; });
     });
   }).then(function(){
     if (it.coverOk) it.st = 'done'; else jobFail(it, { code: 'cover' });
@@ -1261,13 +1300,13 @@ function jobRun(){
   return jobAlbum().then(function(ok){ return ok ? jobPool() : null; }).then(function(){
     job.running = false;
     upGuard(false);
-    return req('GET', '/music/api/music').catch(function(){ return null; });
-  }).then(function(j){
+    return loadList().catch(function(){ return null; });
+  }).then(function(list){
     /* 传上的那部分先在页面上显示出来（有失败也一样） */
-    if (j) {
+    if (list) {
       coverVer = Date.now();
       var toSingles = !job.plan.album;
-      setData(j.albums, toSingles ? 'single' : 'album');
+      setData(list, toSingles ? 'single' : 'album');
       var i = albums.map(function(a){ return a.id; }).indexOf(job.albumId);
       renderCovers();
       if (toSingles) renderAlbum(); else select(i < 0 ? 0 : i, true);
@@ -1285,7 +1324,7 @@ function jobRetry(){
   jobRun();
 }
 /**
- * 放弃剩下的：关窗、清掉任务。传了一半留下的空记录不删——删空单曲 / 空专辑只有 album.del（root，要一次性票，一条一张），
+ * 放弃剩下的：关窗、清掉任务。传了一半留下的空记录不删——删空单曲 / 空专辑只有 DELETE /albums/<id>（root，要一次性票，一条一张），
  * 前端不为它多走 sudo；空单曲在单曲区照样显示、能删，下次传同名同歌手的单曲接着用它（emptySingle）；空的新专辑留着，可在「已有专辑」里接着传。
  */
 function jobAbandon(){
@@ -1300,11 +1339,11 @@ function jobAbandon(){
 
 /* ---------- 导入后编辑（M3，音乐 v1.18 十二 M3 / 7.4 / 7.6） ----------
  * 曲目行 / 单曲行「⋯」→ #mu-ed-wrap：歌名、歌手（M4 之前只填文本，不联想）、所属专辑（只列 kind=album 按名排序，顶上「移出变单曲」）、歌词；
- *   单曲多一个封面、一个年份（专辑里的曲目不设封面，7.6；单曲选了划进专辑 → 封面不传、年份不发，跟专辑走）。所有改动一个 track.edit（后端一个 batch）：
- *   单曲改名 / 改年份由后端在同一个 batch 写进单曲记录（Gray 审 1、3）；换封面走 music-upload kind=cover。
- *   左下「删除」→ 确认卡片（同删除单曲）→ track.del（music-manage 档；单曲唯一一首 → 后端连空单曲记录和封面一起删）。
- * 专辑标题旁「编辑」→ #mu-ae-wrap：名、歌手、年份（album.edit）+ 封面（music-upload kind=cover），一个入口统一改整张专辑。
- * 多选 → 「批量改」→ #mu-be-wrap：歌手、移专辑；年份只对单曲（跟歌手同一个 track.edit，后端写单曲记录）。每条一个请求（batchRequests），失败的列出来。 */
+ *   单曲多一个封面、一个年份（专辑里的曲目不设封面，7.6；单曲选了划进专辑 → 封面不传、年份不发，跟专辑走）。所有改动一个 PATCH /tracks/<id>（后端一个 batch）：
+ *   单曲改名 / 改年份由后端在同一个 batch 写进单曲记录（Gray 审 1、3）；换封面走 PUT /albums/<id>/cover。
+ *   左下「删除」→ 确认卡片（同删除单曲）→ DELETE /tracks/<id>（music-manage 档；单曲唯一一首 → 后端连空单曲记录和封面一起删）。
+ * 专辑标题旁「编辑」→ #mu-ae-wrap：名、歌手、年份（PATCH /albums/<id>）+ 封面（PUT /albums/<id>/cover），一个入口统一改整张专辑。
+ * 多选 → 「批量改」→ #mu-be-wrap：歌手、移专辑；年份只对单曲（跟歌手同一个 PATCH /tracks/<id>，后端写单曲记录）。每条一个请求（batchRequests），失败的列出来。 */
 function mkSheet(dlg, key){
   return G.SgxModalSheet ? G.SgxModalSheet(dlg, doc.createElement('span'), { ms: 240, reducedMs: 120, stateKey: key, modal: false, onOpen: function(){ upLock(true); }, onClosed: function(){ upLock(false); } })
     : { open: function(){ if (!dlg.open) { dlg.show(); dlg.classList.add('is-open'); upLock(true); } }, close: function(after){ if (dlg.open) { dlg.classList.remove('is-open'); dlg.close(); } upLock(false); if (after) after(); } };
@@ -1315,11 +1354,11 @@ function wire(dlg, sh, x){
   openSheets.push(function(){ return dlg.open ? sh : null; });
 }
 function msgOf(id){ return function(m, bad){ var el = $(id); el.textContent = m || ''; el.classList.toggle('hidden', !m); el.classList.toggle('text-m-error', !!bad); }; }
-/** 写失败的一句话：上限 / 封面复制失败 / 没权限，其余「出了点问题」 */
+/** 写失败的一句话：上限（409 music.limit_reached）/ 存储出错（503 common.unavailable）/ 没权限，其余「出了点问题」 */
 function errText(e){
   var c = e && e.code;
-  if (c === 'limit') return T.errLimit || T.failed;
-  if (c === 'storage') return T.errStorage || T.failed;
+  if (c === 'music.limit_reached') return T.errLimit || T.failed;
+  if (c === 'common.unavailable') return T.errStorage || T.failed;
   return failMsg(e);
 }
 function fillAlbums(selEl, top, pick){
@@ -1335,8 +1374,9 @@ function refresh(list){
   if (i >= 0) cur = i;
   renderCovers(); renderAlbum();
 }
+/** 换封面：PUT /music/api/albums/<id>/cover（body 是图） */
 function upCover(albumId, file){
-  return cropCover(file).then(function(b){ return req('POST', '/music/api/music-upload?album=' + albumId + '&kind=cover', b, b.type); }).then(function(){ coverVer = Date.now(); });
+  return coverUp(albumId, file).then(function(){ coverVer = Date.now(); });
 }
 function coverPreview(img, a){
   img.classList.toggle('hidden', !(a && a.cover));
@@ -1355,12 +1395,12 @@ function edCoverName(){
   $('#mu-ed-year').disabled = into;  /* 划进专辑：年份跟专辑走，不发 */
   $('#mu-ed-cover-name').textContent = into ? T.coverAlbum : ed.cover ? ed.cover.name : ed.a.cover ? T.coverHas : T.coverPick;
 }
-/** 歌词正文只在签播放令牌时给（GET 只说有没有）：直接调 music-play 读这张的歌词，不走 req（401 不切只看模式、不请人进站） */
+/** 歌词正文只在签播放令牌时给（GET 只说有没有，has_lyrics）：直接调 POST /music/api/albums/<id>/play 读这张的歌词，不走 req（401 不切只看模式、不请人进站） */
 function loadLrc(albumId, trackId){
-  return fetch('/music/api/music-play', { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ album: albumId }) })
+  return fetch('/music/api/albums/' + albumId + '/play', { method: 'POST', credentials: 'same-origin', cache: 'no-store' })
     .then(function(r){ return r.json(); })
     .then(function(j){
-      var hit = j && j.ok && (j.tracks || []).filter(function(x){ return x.id === trackId; })[0];
+      var hit = j && j.ok && j.data && (j.data.tracks || []).filter(function(x){ return numId(x.id) === trackId; })[0];
       if (!hit || typeof hit.lrc !== 'string') throw new Error('lrc');
       return hit.lrc;
     });
@@ -1368,7 +1408,7 @@ function loadLrc(albumId, trackId){
 function openTrackEdit(a, t){
   if (!canManage || !a || !t) return;
   var single = CORE.isSingle(a), gen = ++edGen;
-  ed = { a: a, t: t, single: single, lrc: t.lrc ? null : '', cover: null };
+  ed = { a: a, t: t, single: single, lrc: t.has_lyrics ? null : '', cover: null };
   $('#mu-ed-form').reset();
   $('#mu-ed-title').textContent = single ? T.editSingle : T.editTrack;
   $('#mu-ed-name').value = single ? a.title : t.title;
@@ -1379,8 +1419,8 @@ function openTrackEdit(a, t){
   $('#mu-ed-year').value = single && a.year ? String(a.year) : '';
   if (single) { coverPreview($('#mu-ed-cover-img'), a); edCoverName(); }
   var ta = $('#mu-ed-lrc'), note = $('#mu-ed-lrc-note');
-  ta.value = ''; ta.disabled = !!t.lrc; note.classList.toggle('hidden', !t.lrc); note.textContent = t.lrc ? T.lrcLoading : '';
-  if (t.lrc) loadLrc(a.id, t.id).then(function(text){
+  ta.value = ''; ta.disabled = !!t.has_lyrics; note.classList.toggle('hidden', !t.has_lyrics); note.textContent = t.has_lyrics ? T.lrcLoading : '';
+  if (t.has_lyrics) loadLrc(a.id, t.id).then(function(text){
     if (gen !== edGen) return;
     ed.lrc = text; ta.value = text; ta.disabled = false; note.classList.add('hidden');
   }).catch(function(){ if (gen !== edGen) return; ta.disabled = false; note.textContent = T.lrcUnread; });
@@ -1403,13 +1443,13 @@ $('#mu-ed-save').addEventListener('click', function(){
   if (!body && !cover) return edSheet.close();
   btn.disabled = true; edMsg('');
   var list = null;
-  /* 歌名、歌手、歌词、所属专辑、单曲的名 / 年份：一个 track.edit（后端一个 batch）；换封面另走 music-upload */
-  (body ? req('POST', '/music/api/music', body) : Promise.resolve(null)).then(function(j){
-    if (j) list = j.albums;
+  /* 歌名、歌手、歌词、所属专辑、单曲的名 / 年份：一个 PATCH /tracks/<id>（后端一个 batch）；换封面另走 PUT /albums/<id>/cover */
+  (body ? write('PATCH', '/tracks/' + t.id, body) : Promise.resolve(null)).then(function(l){
+    if (l) list = l;
   }).then(function(){
     if (!cover) return null;
     edMsg(T.cover);
-    return upCover(a.id, cover).then(function(){ return req('GET', '/music/api/music'); }).then(function(j3){ list = j3.albums; });
+    return upCover(a.id, cover).then(loadList).then(function(l){ list = l; });
   }).then(function(){
     if (list) refresh(list);
     edSheet.close(); toast(T.savedEdit);
@@ -1426,7 +1466,7 @@ $('#mu-ed-del').addEventListener('click', function(){
     askDel({
       title: single ? T.delSingleTitle : T.delTrackTitle,
       msg: tr(single ? 'delSingle' : 'delTrack', { name: single ? a.title : t.title }),
-      run: function(){ return req('POST', '/music/api/music', { op: 'track.del', id: t.id }); },
+      run: function(){ return write('DELETE', '/tracks/' + t.id); },
     });
   }, 0); });
 });
@@ -1454,19 +1494,19 @@ $('#mu-ae-save').addEventListener('click', function(){
   var name = $('#mu-ae-name').value.trim(), artist = $('#mu-ae-artist').value.trim(), yr = yearOf($('#mu-ae-year').value);
   if (!name) return aeMsg(T.needName, true);
   if (yr === null) return aeMsg(T.badYear, true);
-  var b = { op: 'album.edit', id: a.id };
+  var b = {};
   if (name !== a.title) b.title = name;
   if (artist !== String(a.artist || '')) b.artist = artist;
   if (yr !== (a.year || 0)) b.year = yr;
-  var edit = Object.keys(b).length > 2;
+  var edit = Object.keys(b).length > 0;
   if (!edit && !file) return aeSheet.close();
   btn.disabled = true; aeMsg('');
   var list = null;
-  (edit ? req('POST', '/music/api/music', b) : Promise.resolve(null)).then(function(j){
-    if (j) list = j.albums;
+  (edit ? write('PATCH', '/albums/' + a.id, b) : Promise.resolve(null)).then(function(l){
+    if (l) list = l;
     if (!file) return null;
     aeMsg(T.cover);
-    return upCover(a.id, file).then(function(){ return req('GET', '/music/api/music'); }).then(function(j2){ list = j2.albums; });
+    return upCover(a.id, file).then(loadList).then(function(l2){ list = l2; });
   }).then(function(){
     if (list) refresh(list);
     aeSheet.close(); toast(T.savedEdit);
@@ -1518,16 +1558,15 @@ $('#mu-be-save').addEventListener('click', function(){
   var plan = batchRequests(selItems(), { artist: $('#mu-be-artist').value, album: $('#mu-be-album').value, year: one && yv ? yearOf(yv) : '' }, one);
   if (!plan.length) return beSheet.close();
   btn.disabled = true; beMsg('');
-  var fails = [], list = null, locked = false;
+  var fails = [], dirty = false, locked = false;
   var chain = Promise.resolve();
   plan.forEach(function(item){
     chain = chain.then(function(){
       if (locked) return null;
-      return req('POST', '/music/api/music', item.body).then(function(j){ list = j.albums; }).catch(function(e){ if (e.sgxLocked) { locked = true; return; } fails.push(item.name + '：' + errText(e)); });
+      return send('PATCH', '/tracks/' + item.id, item.body).then(function(){ dirty = true; }).catch(function(e){ if (e.sgxLocked) { locked = true; return; } fails.push(item.name + '：' + errText(e)); });
     });
   });
-  chain.then(function(){
-    if (list) refresh(list);
+  chain.then(function(){ return dirty ? loadList().then(refresh, function(){}) : null; }).then(function(){
     if (locked) return;
     if (fails.length) { beMsg(T.batchFail(fails.length) + '\n' + fails.join('\n'), true); return; }
     selExit(); renderAlbum();
@@ -1687,8 +1726,8 @@ var ar = null;
 function arAvatarName(){ $('#mu-ar-av-name').textContent = ar.file ? ar.file.name : ar.r.avatar ? T.avatarHas : T.avatarPick; }
 function arErr(e){
   var c = e && e.code;
-  if (c === 'artist-exists') return T.errArtistExists || T.failed;
-  if (c === 'artist-has-works') return T.errHasWorks || T.failed;
+  if (c === 'music.artist_exists') return T.errArtistExists || T.failed;
+  if (c === 'music.artist_has_works') return T.errHasWorks || T.failed;
   return failMsg(e);
 }
 $('#mu-ar-edit').addEventListener('click', function(){
@@ -1732,20 +1771,20 @@ $('#mu-ar-save').addEventListener('click', function(){
   var r = ar.r, file = ar.file, btn = this;
   var name = $('#mu-ar-name-in').value.trim(), style = $('#mu-ar-style-in').value.trim(), bio = $('#mu-ar-bio-in').value.trim();
   if (!name) { arNameErr(T.needArtist); return $('#mu-ar-name-in').focus(); }
-  var b = { op: 'artist.edit', id: r.id };
+  var b = {};
   if (name !== r.name) b.name = name;
   if (style !== (r.style || '')) b.style = style;
   if (bio !== (r.bio || '')) b.bio = bio;
-  var edit = Object.keys(b).length > 2;
+  var edit = Object.keys(b).length > 0;
   if (!edit && !file) return arSheet.close();
   btn.disabled = true; arMsg(''); arNameErr('');
   var list = null;
-  (edit ? req('POST', '/music/api/music', b) : Promise.resolve(null)).then(function(j){
-    if (j) list = j.albums;
+  (edit ? write('PATCH', '/artists/' + r.id, b) : Promise.resolve(null)).then(function(l){
+    if (l) list = l;
     if (!file) return null;
     arMsg(T.avatarUp);
-    return cropAvatar(file).then(function(blob){ return req('POST', '/music/api/music-upload?artist=' + r.id + '&kind=avatar', blob, blob.type || 'image/jpeg'); })
-      .then(function(){ coverVer = Date.now(); return req('GET', '/music/api/music'); }).then(function(j2){ list = j2.albums; });
+    return cropAvatar(file).then(function(blob){ return send('PUT', '/artists/' + r.id + '/avatar', blob, blob.type || 'image/jpeg'); })
+      .then(function(){ coverVer = Date.now(); return loadList(); }).then(function(l2){ list = l2; });
   }).then(function(){
     if (list) refresh(list);
     arDropPreview();
@@ -1753,13 +1792,13 @@ $('#mu-ar-save').addEventListener('click', function(){
   }).catch(function(e){
     if (list) refresh(list);
     if (e.sgxLocked) return;
-    if (e && e.code === 'artist-exists') { arMsg(''); arNameErr(arErr(e)); $('#mu-ar-name-in').focus(); } else arMsg(arErr(e), true);
+    if (e && e.code === 'music.artist_exists') { arMsg(''); arNameErr(arErr(e)); $('#mu-ar-name-in').focus(); } else arMsg(arErr(e), true);
   }).then(function(){ btn.disabled = false; });
 });
-/** root 档（合并 / 删歌手）：先领一次性票再发（同删专辑 delAlbum） */
-function rootOp(body, line){
-  var get = UI && UI.sudoTicket ? UI.sudoTicket(line, { method: 'POST', path: '/music/api/music', action: body.op }) : Promise.resolve('');
-  return get.then(function(t){ return req('POST', '/music/api/music', body, undefined, t); });
+/** root 档（合并 / 删歌手）：先领「方法 + 路径」的一次性票再发（同删专辑 delAlbum）→ 新歌单 */
+function rootOp(method, path, body, line){
+  var get = UI && UI.sudoTicket ? UI.sudoTicket(line, { method: method, path: '/music/api' + path }) : Promise.resolve('');
+  return get.then(function(t){ return write(method, path, body, undefined, t); });
 }
 $('#mu-ar-merge').addEventListener('click', function(){
   if (!ar) return;
@@ -1767,7 +1806,7 @@ $('#mu-ar-merge').addEventListener('click', function(){
   if (!into) return;
   arSheet.close(function(){ G.setTimeout(function(){
     askDel({ title: T.mergeTitle, msg: tr('mergeMsg', { from: from.name, to: into.name }), ok: T.mergeOk, done: T.merged, err: arErr,
-      run: function(){ return rootOp({ op: 'artist.merge', id: from.id, into: into.id }, 'sudo curio music artist merge ' + from.id + ' ' + into.id); },
+      run: function(){ return rootOp('POST', '/artists/' + from.id + '/merge', { into: String(into.id) }, 'sudo curio music artist merge ' + from.id + ' ' + into.id); },
       after: function(){ goArtist(into.id); } });
   }, 0); });
 });
@@ -1776,7 +1815,7 @@ $('#mu-ar-del').addEventListener('click', function(){
   var r = ar.r;
   arSheet.close(function(){ G.setTimeout(function(){
     askDel({ title: T.delArtistTitle, msg: tr('delArtist', { name: r.name }), err: arErr,
-      run: function(){ return rootOp({ op: 'artist.del', id: r.id }, 'sudo curio music artist rm ' + r.id); },
+      run: function(){ return rootOp('DELETE', '/artists/' + r.id, undefined, 'sudo curio music artist rm ' + r.id); },
       after: function(){ goArtist(0); } });
   }, 0); });
 });
@@ -1791,10 +1830,11 @@ function deepAlbum(){
   if (i >= 0) { cur = i; sec = 'album'; }
   return i >= 0;
 }
-req('GET', '/music/api/music').then(function(j){
-  setData(j.albums);
+/* 歌单 + 歌手表（跟着 cursor 拉完）+ GET /me（manage = music-manage，才显示上传 / 编辑 / 删除；没进站也回 200） */
+Promise.all([loadList(), send('GET', '/me').catch(function(){ return null; })]).then(function(r){
+  setData(r[0]);
   var deep = deepAlbum();
-  canManage = !!j.canManage;
+  canManage = !!(r[1] && r[1].manage);
   done();
   $('#mu-app').classList.remove('hidden');
   $('#mu-upload').classList.toggle('hidden', !canManage);

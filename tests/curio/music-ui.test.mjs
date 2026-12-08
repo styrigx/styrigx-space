@@ -26,11 +26,11 @@ test('music-ui sudoTicketOf：root 直接空票；不是 root 登记待办、发
   assert.equal(await UI.sudoTicketOf(g, { dispatchEvent() {} }, 'sudo x', {}), '');
   const sent = [];
   const g2 = { fetch: fetchOf({ ok: true, data: { user: {} } }) };
-  const p = UI.sudoTicketOf(g2, { dispatchEvent: (e) => sent.push(e) }, 'sudo rm album', { method: 'POST', path: '/music/api/music', action: 'album.del' });
+  const p = UI.sudoTicketOf(g2, { dispatchEvent: (e) => sent.push(e) }, 'sudo rm album', { method: 'DELETE', path: '/music/api/albums/3' });
   await new Promise((r) => setTimeout(r, 0));
   const pend = g2[UI.SUDO_GRANT_KEY];
   assert.equal(pend.line, 'sudo rm album');
-  assert.equal(pend.grant.action, 'album.del');
+  assert.deepEqual(pend.grant, { method: 'DELETE', path: '/music/api/albums/3' }, '票按「方法 + 路径」（A4 music）');
   assert.equal(sent[0].type, 'sgx:sudo');
   assert.equal(sent[0].detail.line, 'sudo rm album');
   pend.done('tkt');

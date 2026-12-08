@@ -96,9 +96,9 @@ const grant = (env, tok, command, pw) => id(env, { action: 'sudo-grant', passwor
 const ck = (tok) => 'sgx-session=' + tok;
 const EXPORT = { method: 'GET', path: '/curio/api/links/export' };
 
-test('路由表：只有 atlas 的四条 root 接口（音乐搬家第 4 步起只剩 /music/api/music）标了 sudoTicket；sudo-grant 是 sudoers 档、不在救援白名单', () => {
+test('路由表：只有 atlas 的六条 root 接口（A4 music 起音乐是删专辑、合并 / 删歌手三条路径）标了 sudoTicket；sudo-grant 是 sudoers 档、不在救援白名单', () => {
   const marked = RA.ROUTE_ACCESS.filter((r) => r.sudoTicket).map((r) => r.method + ' ' + r.path).sort();
-  assert.deepEqual(marked, ['DELETE /daymark/api/collections/:id', 'GET /curio/api/links/export', 'POST /curio/api/links/import', 'POST /music/api/music']);
+  assert.deepEqual(marked, ['DELETE /daymark/api/collections/:id', 'DELETE /music/api/albums/:id', 'DELETE /music/api/artists/:id', 'GET /curio/api/links/export', 'POST /curio/api/links/import', 'POST /music/api/artists/:id/merge']);
   for (const r of RA.ROUTE_ACCESS.filter((x) => x.sudoTicket)) assert.equal(r.worker, 'atlas', r.path);
   assert.equal(RA.levelOf('POST', '/api/identity', { action: 'sudo-grant' }), 'sudoers');
   assert.equal(RA.rescueOf('POST', '/api/identity', { action: 'sudo-grant' }), false);
@@ -108,10 +108,10 @@ test('ticketTarget：root 档才发；带 action 的按 action；账号自己的
   assert.equal(T.ticketTarget(EXPORT).ok, true);
   assert.equal(T.ticketTarget({ method: 'post', path: '/curio/api/links/import/' }).ok, true, '方法大小写、结尾 / 规范化');
   assert.equal(T.ticketTarget({ method: 'DELETE', path: '/daymark/api/collections/abc123abc123' }).ok, true);
-  assert.equal(T.ticketTarget({ method: 'POST', path: '/music/api/music', action: 'album.del' }).ok, true);
-  assert.equal(T.ticketTarget({ method: 'POST', path: '/music/api/music' }).code, 'common.bad_params', '音乐路由本身是写组档');
-  assert.equal(T.ticketTarget({ method: 'POST', path: '/music/api/music', action: 'album.edit' }).code, 'common.bad_params');
-  assert.equal(T.ticketTarget({ method: 'POST', path: '/music/api/music', action: 'nope' }).code, 'common.bad_params');
+  for (const t of [{ method: 'DELETE', path: '/music/api/albums/7' }, { method: 'POST', path: '/music/api/artists/7/merge' }, { method: 'DELETE', path: '/music/api/artists/7' }]) assert.equal(T.ticketTarget(t).ok, true, t.method + ' ' + t.path);
+  assert.equal(T.ticketTarget({ method: 'DELETE', path: '/music/api/albums/7', action: 'album.del' }).code, 'common.bad_params', '路由没列这个 action');
+  assert.equal(T.ticketTarget({ method: 'DELETE', path: '/music/api/tracks/7' }).code, 'account.sudo_unsupported', '删一首是写组档');
+  assert.equal(T.ticketTarget({ method: 'POST', path: '/music/api/music', action: 'album.del' }).ok, false, 'A4 music：旧路径删掉，不发票');
   assert.equal(T.ticketTarget({ method: 'POST', path: '/curio/api/music', action: 'album.del' }).ok, false, 'music 搬家第 4 步：旧路径删掉，不发票');
   assert.equal(T.ticketTarget({ method: 'DELETE', path: '/proxy/api/sources/jc' }).code, 'account.sudo_unsupported', '账号自己的 root 接口（代理订阅管理）走 sudo，不发票');
   assert.equal(T.ticketTarget({ method: 'POST', path: '/curio/api/links' }).code, 'account.sudo_unsupported', '写组档不发票');
@@ -132,10 +132,10 @@ test('sudo-grant：sudoers 验自己的凭据领票；库里只存哈希；审�
   assert.match(t[0].id, /^[0-9a-f]{64}$/);
   assert.equal(t[0].uid, 1000);
   assert.equal(t[0].expires_at - Date.now() <= T.SUDO_TICKET_TTL_MS, true);
-  const r2 = await grant(env, tok, { method: 'POST', path: '/music/api/music', action: 'album.del' });
+  const r2 = await grant(env, tok, { method: 'DELETE', path: '/music/api/albums/7' });
   assert.equal(r2.status, 200);
   const audits = rows(env, 'SELECT command, ok, uid FROM account_user_audit').filter((a) => a.command.startsWith('sudo'));
-  assert.deepEqual(audits.map((a) => a.command), ['sudo GET /curio/api/links/export', 'sudo POST /music/api/music album.del']);
+  assert.deepEqual(audits.map((a) => a.command), ['sudo GET /curio/api/links/export', 'sudo DELETE /music/api/albums/7']);
   assert.ok(audits.every((a) => a.uid === 1000));
   const all = JSON.stringify(rows(env, 'SELECT * FROM account_user_audit'));
   assert.ok(!all.includes(r.json.ticket) && !all.includes(r2.json.ticket), '审计里没有票');
@@ -152,7 +152,7 @@ test('sudo-grant：输错 401 + login-fail、不发票；不在 sudoers 403；�
   assert.equal((await grant(env, alice, EXPORT, PW.alice)).status, 403);
   assert.equal((await grant(env, undefined, EXPORT)).status, 401);
   assert.equal((await grant(env, tok, { method: 'DELETE', path: '/proxy/api/sources/jc' })).status, 400);
-  assert.equal((await grant(env, tok, { method: 'POST', path: '/music/api/music', action: 'track.del' })).status, 400);
+  assert.equal((await grant(env, tok, { method: 'DELETE', path: '/music/api/tracks/7' })).status, 400);
   assert.equal(rows(env, 'SELECT * FROM account_sudo_tickets').length, 0, '目标不对不验凭据也不发票');
 });
 
@@ -174,8 +174,8 @@ test('admitSudoTickets：方法 / 路径 / action 对不上 → 拒且票作废�
   const t1 = (await grant(env, tok, EXPORT)).json.ticket;
   assert.equal((await checkAdmitSudoTickets(env, ck(tok), t1, 'POST', '/curio/api/links/import', {})).allowed, false, '换路径');
   assert.equal((await checkAdmitSudoTickets(env, ck(tok), t1, 'GET', '/curio/api/links/export', {})).allowed, false, '对不上的票已作废，不给重试');
-  const t2 = (await grant(env, tok, { method: 'POST', path: '/music/api/music', action: 'album.del' })).json.ticket;
-  assert.equal((await checkAdmitSudoTickets(env, ck(tok), t2, 'POST', '/music/api/music', { action: 'track.del' })).allowed, false, '换 action');
+  const t2 = (await grant(env, tok, { method: 'DELETE', path: '/music/api/albums/7' })).json.ticket;
+  assert.equal((await checkAdmitSudoTickets(env, ck(tok), t2, 'DELETE', '/music/api/albums/8', {})).allowed, false, '换 id');
   const t3 = (await grant(env, tok, EXPORT)).json.ticket;
   const other = await login(env, 'styrigx');
   assert.equal((await checkAdmitSudoTickets(env, ck(other), t3, 'GET', '/curio/api/links/export', {})).allowed, false, '同一个人的另一个会话');

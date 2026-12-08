@@ -43,10 +43,10 @@
 var G = typeof globalThis !== 'undefined' ? globalThis : this;
 var CORE = typeof module !== 'undefined' && module.exports ? require('./music-core.js') : G.SgxMusicCore;
 
-/** 地址里的 ?album=<编号>；没有 / 不对返回 0 */
-function albumOf(search){ var m = /[?&]album=(\d+)(?:&|$)/.exec(String(search || '')); return m ? Number(m[1]) : 0; }
-/** 签令牌失败怎么提示：401 = 'expired'（进站过期 / 没进站），403 forbidden = 'noPermission'，其他 = 'failed' */
-function failKind(e){ if (e && (e.sgxLocked || e.status === 401)) return 'expired'; if (e && e.code === 'forbidden') return 'noPermission'; return 'failed'; }
+/** 地址里的 ?album=<记录 id>（ID 是字符串，SGX-API-001 §6.3）；没有 / 不对返回 '' */
+function albumOf(search){ var m = /[?&]album=(\d+)(?:&|$)/.exec(String(search || '')); return m ? m[1] : ''; }
+/** 签令牌失败怎么提示：401 = 'expired'（进站过期 / 没进站），403 common.forbidden = 'noPermission'，其他 = 'failed' */
+function failKind(e){ if (e && (e.sgxLocked || e.status === 401)) return 'expired'; if (e && e.code === 'common.forbidden') return 'noPermission'; return 'failed'; }
 /** Media Session 的封面（有封面才给；单曲没封面用歌手头像，M4） @param {any} a @param {any[]} [arts] */
 function artworkOf(a, arts){ var u = CORE.coverOf(a, arts); return u ? [{ src: u, sizes: '512x512' }] : []; }
 /** 地址里的 &t=<第几首>（从 0 起）；没有 / 不对返回 -1（只显示，不自动放） */
@@ -91,14 +91,14 @@ function makeTr(dict, lang){
 }
 
 /**
- * 播放器的「专辑列表」：专辑照原顺序，有单曲时最后加一项单曲组 {singles:true, id:-1, title, items:[单曲记录], tracks:[每首单曲的那一首]}。
- * @param {any[]} list GET /music/api/music 的 albums（每条带 kind） @param {string} label 单曲组的名字
+ * 播放器的「专辑列表」：专辑照原顺序，有单曲时最后加一项单曲组 {singles:true, id:'', title, items:[单曲记录], tracks:[每首单曲的那一首]}。
+ * @param {any[]} list GET /music/api/albums 拉完的全部记录（每条带 kind） @param {string} label 单曲组的名字
  */
 function groupsOf(list, label){
   var al = [], sg = [];
   (list || []).forEach(function(a){ (CORE.isSingle(a) ? sg : al).push(a); });
   sg = sg.filter(function(a){ return a.tracks && a.tracks.length; });
-  if (sg.length) al.push({ singles: true, id: -1, title: label || '', artist: '', cover: false, items: sg, tracks: sg.map(function(a){ var t = a.tracks[0]; return { id: t.id, no: 0, title: a.title, duration: t.duration }; }) });
+  if (sg.length) al.push({ singles: true, id: '', title: label || '', artist: '', cover: false, items: sg, tracks: sg.map(function(a){ var t = a.tracks[0]; return { id: t.id, no: 0, title: a.title, duration: t.duration }; }) });
   return al;
 }
 /**
@@ -113,7 +113,7 @@ function playCmdWith(m, env, again){
   var i = Number(m.i), k = -1, gs = env.groups(), n;
   var retry = function(){ if (again) return 'none'; env.reload().then(function(){ playCmdWith(m, env, true); }); return 'reload'; };
   if (Array.isArray(m.queue)) {
-    var q = m.queue.map(Number).filter(function(x){ return x > 0; });
+    var q = m.queue.map(String).filter(function(x){ return /^\d+$/.test(x); });
     if (!(i >= 0 && i < q.length)) return 'skip';
     if (!q.every(function(id){ return env.has(id); })) return retry();
     for (n = 0; n < gs.length; n++) if (gs[n].singles) { k = n; break; }
@@ -122,7 +122,7 @@ function playCmdWith(m, env, again){
     env.focus();
     return 'queue';
   }
-  var id = Number(m.album);
+  var id = String(m.album == null ? '' : m.album);
   for (n = 0; n < gs.length; n++) if (!gs[n].singles && gs[n].id === id) { k = n; break; }
   if (k < 0) return retry();
   if (!(i >= 0 && i < gs[k].tracks.length)) return 'skip';
@@ -137,15 +137,15 @@ function cmdForMe(m, id){ return !m || m.to == null || m.to === id; }
  * 小遥控层要的「现在在播什么」（方案 v1.13 §三 / §九：顶栏图标下的遥控，BroadcastChannel「sgx-music」）。
  * on = 有一首在播或暂停着（没开播 / 放完停了是 false，遥控只显示入口）；title / artist 给遥控层画字。
  * 打磨 6.4：多带 album（正在放的那条记录 id，单曲 = 单曲记录）、i（在这一列里第几首）、queue（单曲列表模式）、cover（封面地址，coverOf），
- *   音乐页迷你播放条和曲目高亮用；没在放时 album 0、i -1。
- * @param {{ album: number, list: any[], i: number, queue?: any }} st 共用核的 state @param {boolean} playing @param {any[]} albums @param {any[]} [arts]
+ *   音乐页迷你播放条和曲目高亮用；没在放时 album ''、i -1（ID 是字符串）。
+ * @param {{ album: string, list: any[], i: number, queue?: any }} st 共用核的 state @param {boolean} playing @param {any[]} albums @param {any[]} [arts]
  */
 function remoteState(st, playing, albums, arts){
   var t = st && st.i >= 0 ? st.list[st.i] : null;
   var a = null;
   for (var k = 0; albums && k < albums.length; k++) if (albums[k].id === st.album) { a = albums[k]; break; }
   return { type: 'player-state', on: !!t, playing: !!t && !!playing, title: t ? String(t.title || '') : '', artist: t ? String((a && a.artist) || '') : '',
-    album: t ? st.album : 0, i: t ? st.i : -1, queue: !!(t && st.queue), cover: t ? CORE.coverOf(a, arts || []) : '' };
+    album: t ? st.album : '', i: t ? st.i : -1, queue: !!(t && st.queue), cover: t ? CORE.coverOf(a, arts || []) : '' };
 }
 /** 手机两页：拖动中的位置（0 = 播放页，1 = 歌词页；两头各多拖 8% 有阻力感） @param {number} p0 @param {number} dx @param {number} w */
 function dragP(p0, dx, w){ return Math.max(-0.08, Math.min(1.08, p0 - dx / Math.max(1, w))); }
@@ -164,14 +164,14 @@ function lyricDist(i, cur){ return Math.min(4, Math.abs(i - (cur < 0 ? -1 : cur)
  * ⋯ 的三行（Gray 2026-11-22）：专辑：<专辑名> → 音乐页 ?album=<id>；歌手：<歌手> → ?artist=<id>；回到曲库 → 音乐页。
  * 单曲没有专辑那行；歌手对不上歌手表（没 id）没有歌手那行。没有会员 / 购买 / 铃声 / 音质 / 投屏这类。
  * @param {any} a 正在播 / 显示着的那条记录 @param {any[]} arts 歌手表 @param {string} path 音乐页路径（/music/、/music/zh/）
- * @returns {Array<{kind: 'album'|'artist'|'library', id: number, name: string, href: string}>}
+ * @returns {Array<{kind: 'album'|'artist'|'library', id: string, name: string, href: string}>}
  */
 function moreRows(a, arts, path){
   var out = [], p = String(path || '/music/');
-  if (a && !CORE.isSingle(a) && a.id > 0) out.push({ kind: 'album', id: a.id, name: String(a.title || ''), href: p + '?album=' + a.id });
+  if (a && !CORE.isSingle(a) && a.id) out.push({ kind: 'album', id: a.id, name: String(a.title || ''), href: p + '?album=' + a.id });
   var id = a && a.artist_id;
-  if (a && a.artist && id > 0 && (arts || []).some(function(r){ return r.id === id; })) out.push({ kind: 'artist', id: id, name: String(a.artist), href: CORE.artistHref(p, id) });
-  out.push({ kind: 'library', id: 0, name: '', href: p });
+  if (a && a.artist && id && (arts || []).some(function(r){ return r.id === id; })) out.push({ kind: 'artist', id: id, name: String(a.artist), href: CORE.artistHref(p, id) });
+  out.push({ kind: 'library', id: '', name: '', href: p });
   return out;
 }
 /**
@@ -223,13 +223,13 @@ try { store = G.localStorage; } catch (e) { store = null; }
 
 /* all = 接口回的全部记录（专辑 + 单曲）；albums = 组（专辑 + 末尾的单曲组，groupsOf），cur 是停着的那一组、pend 是那组里没开播时点播放从哪首起 */
 var all = [], albums = [], cur = 0, pend = 0, speed = 1, lyr = { lines: [], line: -2 };
-/** 歌手表（M4，GET 回答的 artists） */
+/** 歌手表（M4，GET /music/api/artists） */
 var arts = [];
 var audio = $('#mp-audio');
 var viewOnly = de.getAttribute('data-sgx-lock-session') === 'locked';
 var P = CORE.createPlayer({
   audio: audio,
-  sign: function(albumId){ return req('POST', '/music/api/music-play', { album: albumId }); },
+  sign: function(albumId){ return req('POST', '/music/api/albums/' + encodeURIComponent(albumId) + '/play').then(function(j){ return j.data; }); },
   onTrack: paintTrack,
   onChange: syncState,
   onStop: function(){ paintNow(); syncState(); },
@@ -245,11 +245,25 @@ function req(method, url, body){
   }).then(function(r){
     return r.json().catch(function(){ return {}; }).then(function(j){
       if (r.status === 401) throw Object.assign(new Error('locked'), { sgxLocked: true, status: 401 });
-      if (!r.ok || !j.ok) throw Object.assign(new Error(j.error || ('HTTP ' + r.status)), { code: j.error, status: r.status });
+      var e = j && j.error && typeof j.error === 'object' ? j.error : {};
+      if (!r.ok || !j.ok) throw Object.assign(new Error(e.code || ('HTTP ' + r.status)), { code: e.code || '', detail: e.detail || null, status: r.status });
       return j;
     });
   });
 }
+/** list 接口跟着 cursor 拉完 → 全部 data（A4 music：GET /music/api/albums、/music/api/artists 分页） @param {string} path */
+function getAll(path){
+  var out = [];
+  function next(cursor){
+    return req('GET', '/music/api' + path + '?limit=200' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : '')).then(function(j){
+      out = out.concat(j.data || []);
+      return j.page && j.page.next_cursor ? next(j.page.next_cursor) : out;
+    });
+  }
+  return next('');
+}
+/** 歌单 + 歌手表 → {albums, artists} */
+function loadAll(){ return Promise.all([getAll('/albums'), getAll('/artists')]).then(function(r){ return { albums: r[0], artists: r[1] }; }); }
 function isDesk(){ return de.getAttribute('data-sgx-layout') === 'desktop'; }
 function group(){ return albums[cur] || null; }
 function albumById(id){ return all.filter(function(a){ return a.id === id; })[0] || null; }
@@ -291,7 +305,7 @@ function paintCover(box, a){
 /** 歌手名（M4）：对得上歌手表就是歌手页链接，点了交给主窗口（openLink） */
 function artistHtml(a){
   var name = a && a.artist || '', id = a && a.artist_id;
-  var ok = name && id > 0 && arts.some(function(r){ return r.id === id; });
+  var ok = name && id && arts.some(function(r){ return r.id === id; });
   return ok ? '<a class="mu-artist-a" href="' + esc(CORE.artistHref(MUSIC, id)) + '" data-artist="' + id + '">' + esc(name) + '</a>' : esc(name);
 }
 function paintNow(){
@@ -408,7 +422,7 @@ $('#mp-artist').addEventListener('click', function(e){
   var a = e.target.closest && e.target.closest('a[data-artist]');
   if (!a || !plainClick(e)) return;
   e.preventDefault();
-  openLink('artist', Number(a.getAttribute('data-artist')), a.getAttribute('href'));
+  openLink('artist', a.getAttribute('data-artist') || '', a.getAttribute('href'));
 });
 $('#mp-pick').addEventListener('click', function(e){
   if (!plainClick(e)) return;
@@ -601,7 +615,7 @@ $('#mp-m-list').addEventListener('click', function(e){
   var a = e.target.closest('a[data-more]');
   if (!a || !plainClick(e)) return;
   e.preventDefault();
-  var kind = a.getAttribute('data-more'), id = Number(a.getAttribute('data-id')) || 0, href = a.getAttribute('href');
+  var kind = a.getAttribute('data-more'), id = a.getAttribute('data-id') || '', href = a.getAttribute('href');
   /* 先在这次点击里问主窗口（退路要开新标签页，得在点击的激活期里），再收起卡片 */
   openLink(/** @type {any} */ (kind), id, href);
   sheetOf(mDlg).close();
@@ -719,9 +733,9 @@ function setList(j){
   if (cur >= albums.length) cur = 0;
 }
 function reload(){
-  return req('GET', '/music/api/music').then(function(j){ setList(j); paintNow(); }, function(){});
+  return loadAll().then(function(j){ setList(j); paintNow(); }, function(){});
 }
-req('GET', '/music/api/music').then(function(j){
+loadAll().then(function(j){
   setList(j);
   done();
   if (!albums.length) { var em = $('#mp-empty'); em.textContent = tr('empty'); em.classList.remove('hidden'); return; }

@@ -106,23 +106,24 @@ test('导入 POST /curio/api/links/import = root（v6 的「每次重验」= su 
   assert.deepEqual(b.audits.map((a) => a.command), ['import curio bookmarks']);
 });
 
-test('音乐：album.del = root（结构删除，留痕 rm-bulk）；album.add / track.* = music-manage；听歌 = music-use（alice 有、临时用户没有）', async () => {
+test('音乐（A4 music）：删专辑 = root（结构删除，留痕 rm-bulk）；建 / 改 = music-manage；听歌 = music-use（alice 有、临时用户没有）', async () => {
   const b = bench();
-  const add = await j(await call(b, '/music/api/music', { v6: 'styrigx', method: 'POST', body: { op: 'album.add', title: 'A' } }));
-  assert.equal(add.status, 200, JSON.stringify(add.json));
-  const id = add.json.id;
-  const del = (v6) => call(b, '/music/api/music', { v6, method: 'POST', body: { op: 'album.del', id } });
+  const add = await j(await call(b, '/music/api/albums', { v6: 'styrigx', method: 'POST', body: { title: 'A' } }));
+  assert.equal(add.status, 201, JSON.stringify(add.json));
+  const id = add.json.data.id;
+  const del = (v6) => call(b, '/music/api/albums/' + id, { v6, method: 'DELETE' });
   const no = await j(await del('styrigx'));
   assert.equal(no.status, 403, 'styrigx 删整张专辑要 su root');
-  assert.equal(no.json.error, 'forbidden');
-  assert.equal((await call(b, '/music/api/music', { v6: 'alice', method: 'POST', body: { op: 'album.add', title: 'B' } })).status, 403);
+  assert.equal(no.json.error.code, 'common.forbidden');
+  assert.equal((await call(b, '/music/api/albums', { v6: 'alice', method: 'POST', body: { title: 'B' } })).status, 403);
   assert.equal((await del('root')).status, 200);
   assert.deepEqual(b.audits.map((a) => a.command), ['rm-bulk curio album ' + id]);
   /* 听歌：music-use */
-  assert.notEqual((await call(b, '/music/api/music-play', { v6: 'alice', method: 'POST', body: { track: 1 } })).status, 401);
-  assert.notEqual((await call(b, '/music/api/music-play', { v6: 'alice', method: 'POST', body: { track: 1 } })).status, 403);
-  assert.equal((await call(b, '/music/api/music-play', { v6: 'temp', method: 'POST', body: { track: 1 } })).status, 403);
-  assert.equal((await call(b, '/music/api/music-upload', { v6: 'alice', method: 'POST', body: 'x' })).status, 403, '上传归 music-manage');
+  const play = (v6) => call(b, '/music/api/albums/1/play', { v6, method: 'POST' });
+  assert.notEqual((await play('alice')).status, 401);
+  assert.notEqual((await play('alice')).status, 403);
+  assert.equal((await play('temp')).status, 403);
+  assert.equal((await call(b, '/music/api/albums/1/tracks', { v6: 'alice', method: 'POST', body: 'x' })).status, 403, '上传归 music-manage');
 });
 
 test('公开读：私密行按 action private（= curio-use）、me 的 manage 按 action manage（= curio-manage）——styrigx / root 看得到，alice / 访客只拿公开的', async () => {
@@ -140,8 +141,8 @@ test('公开读：私密行按 action private（= curio-use）、me 的 manage �
     assert.deepEqual(await me(who), { use: false, manage: false }, String(who));
     assert.ok(!(await cats(who)).some((c) => JSON.stringify(c.name).includes('私密')), String(who));
   }
-  assert.equal((await (await call(b, '/music/api/music', { v6: 'styrigx' })).json()).canManage, true);
-  assert.equal((await (await call(b, '/music/api/music', { v6: 'alice' })).json()).canManage, false);
+  assert.deepEqual((await (await call(b, '/music/api/me', { v6: 'styrigx' })).json()).data, { use: true, manage: true });
+  assert.deepEqual((await (await call(b, '/music/api/me', { v6: 'alice' })).json()).data, { use: true, manage: false });
   /* 问的是 GET 路由的 action private 与 manage（公用 visibility，两档分开问） */
   const asked = b.calls.filter((c) => c.path === '/curio/api/me' && c.method === 'GET');
   assert.ok(asked.length > 0 && asked.every((c) => c.opts && (c.opts.action === 'private' || c.opts.action === 'manage')));
@@ -198,31 +199,32 @@ test('组权限 v1.1 模板 · 奇趣：访客 / alice 看不到私密行；view
   }
 });
 
-test('组权限 v1.1 模板 · 音乐（搬家第 1 步换档；第 4 步起只在 /music/api/*）：viewer（music-use）能听、canManage false、上传 / 管理 403；keeper（music-manage）能管；curio-manage 管不了音乐', async () => {
+test('组权限 v1.1 模板 · 音乐（A4 music 路径）：viewer（music-use）能听、manage false、上传 / 管理 403；keeper（music-manage）能管；curio-manage 管不了音乐', async () => {
   const b = bench();
-  const add = await j(await call(b, '/music/api/music', { v6: 'styrigx', method: 'POST', body: { op: 'album.add', title: 'A' } }));
-  assert.equal(add.status, 200, JSON.stringify(add.json));
+  const add = await j(await call(b, '/music/api/albums', { v6: 'styrigx', method: 'POST', body: { title: 'A' } }));
+  assert.equal(add.status, 201, JSON.stringify(add.json));
   for (const who of [undefined, 'alice', 'temp', 'viewer']) {
-    const r = (await j(await call(b, '/music/api/music', { v6: who }))).json;
-    assert.equal(r.canManage, false, String(who));
-    assert.equal(r.canWrite, undefined, '旧字段 canWrite 不留别名');
+    const r = (await j(await call(b, '/music/api/me', { v6: who }))).json;
+    assert.equal(r.data.manage, false, String(who));
+    const list = (await j(await call(b, '/music/api/albums', { v6: who }))).json;
+    assert.equal(list.canManage, undefined, 'A4 music：回答里不再有 canManage');
+    assert.equal(list.data[0].tracks.length, 0);
   }
-  assert.notEqual((await call(b, '/music/api/music-play', { v6: 'viewer', method: 'POST', body: { track: 1 } })).status, 403, 'viewer 能签播放令牌（music-use）');
-  assert.equal((await call(b, '/music/api/music', { v6: 'viewer', method: 'POST', body: { op: 'album.add', title: 'B' } })).status, 403, 'viewer 管不了');
-  assert.equal((await call(b, '/music/api/music-upload', { v6: 'viewer', method: 'POST', body: 'x' })).status, 403, 'viewer 传不了');
-  const keeper = (await j(await call(b, '/music/api/music', { v6: 'keeper' }))).json;
-  assert.equal(keeper.canManage, true, 'keeper（music-manage）');
-  assert.notEqual((await call(b, '/music/api/music-play', { v6: 'keeper', method: 'POST', body: { track: 1 } })).status, 403, 'music-manage 包含 music-use');
-  const k = await j(await call(b, '/music/api/music', { v6: 'keeper', method: 'POST', body: { op: 'album.add', title: 'K' } }));
-  assert.equal(k.status, 200);
-  assert.deepEqual([k.json.canManage, k.json.canWrite], [true, undefined]);
-  assert.equal((await call(b, '/music/api/music', { v6: 'keeper', method: 'POST', body: { op: 'album.del', id: k.json.id } })).status, 403, 'album.del 仍只属 root');
+  const play = (v6) => call(b, '/music/api/albums/' + add.json.data.id + '/play', { v6, method: 'POST' });
+  assert.notEqual((await play('viewer')).status, 403, 'viewer 能签播放令牌（music-use）');
+  assert.equal((await call(b, '/music/api/albums', { v6: 'viewer', method: 'POST', body: { title: 'B' } })).status, 403, 'viewer 管不了');
+  assert.equal((await call(b, '/music/api/albums/1/tracks', { v6: 'viewer', method: 'POST', body: 'x' })).status, 403, 'viewer 传不了');
+  assert.equal((await j(await call(b, '/music/api/me', { v6: 'keeper' }))).json.data.manage, true, 'keeper（music-manage）');
+  assert.notEqual((await play('keeper')).status, 403, 'music-manage 包含 music-use');
+  const k = await j(await call(b, '/music/api/albums', { v6: 'keeper', method: 'POST', body: { title: 'K' } }));
+  assert.equal(k.status, 201);
+  assert.equal((await call(b, '/music/api/albums/' + k.json.data.id, { v6: 'keeper', method: 'DELETE' })).status, 403, '删专辑仍只属 root');
   /* 只有 curio-manage 的身份：管得了奇趣、管不了音乐（音乐的写权限从 curio-write 拆出，v1.1 §三） */
   const only = { uid: 1000, name: 'styrigx', groups: ['curio-manage'], rescue: false };
   const AD = await import(REPO + '/space/workers/account/src/access/admit.js');
   const RA = await import(REPO + '/space/workers/account/src/access/route-access.js');
   assert.equal(AD.admitDecision(only, RA.levelOf('POST', '/curio/api/links'), {}), true);
-  assert.equal(AD.admitDecision(only, RA.levelOf('POST', '/music/api/music'), {}), false);
-  assert.equal(AD.admitDecision(only, RA.levelOf('POST', '/music/api/music-upload'), {}), false);
-  assert.equal(AD.admitDecision(only, RA.levelOf('POST', '/music/api/music-play'), {}), false);
+  assert.equal(AD.admitDecision(only, RA.levelOf('POST', '/music/api/albums'), {}), false);
+  assert.equal(AD.admitDecision(only, RA.levelOf('POST', '/music/api/albums/1/tracks'), {}), false);
+  assert.equal(AD.admitDecision(only, RA.levelOf('POST', '/music/api/albums/1/play'), {}), false);
 });

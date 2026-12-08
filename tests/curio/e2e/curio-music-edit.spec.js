@@ -1,14 +1,15 @@
 // 音乐 v1.18 M3「导入后编辑」（十二 M3 第 1–6 条、7.4 管理、7.6 封面规则）。接口用 page.route 假数据（照 M1 接口的口径做一个小内存后端），不碰线上。
-// - 曲目行 / 单曲行右侧「⋯」→ 编辑窗：歌名、歌手、所属专辑、歌词；单曲多一个封面（专辑里的曲目没有封面栏，7.6）；所有改动一个 track.edit
-// - 「所属专辑」下拉只列 kind=album，按名排序，顶上「移出变单曲」；停在原处不带 album_id；选别的专辑 → album_id:N；移出 → album_id:0
-// - 单曲改名 / 改年份也只发一个 track.edit（后端同一个 batch 写单曲记录，Gray 审 1、3）；单曲换封面 → music-upload kind=cover（单曲记录）；单曲选了划进专辑 → 封面栏、年份栏不可用、不传封面、不发年份
+// - 曲目行 / 单曲行右侧「⋯」→ 编辑窗：歌名、歌手、所属专辑、歌词；单曲多一个封面（专辑里的曲目没有封面栏，7.6）；所有改动一个 PATCH /tracks/:id
+// - 「所属专辑」下拉只列 kind=album，按名排序，顶上「移出变单曲」；停在原处不带 album_id；选别的专辑 → album_id:N；移出 → album_id: null
+// - 单曲改名 / 改年份也只发一个 PATCH /tracks/:id（后端同一个 batch 写单曲记录，Gray 审 1、3）；单曲换封面 → PUT /albums/:id/cover（单曲记录）；单曲选了划进专辑 → 封面栏、年份栏不可用、不传封面、不发年份
 // - 歌词预填读失败（框是空的）→ 保存不带 lrc（不清掉已有歌词，Gray 审 4）
-// - 专辑标题旁「编辑」：名、歌手、年份（album.edit 只带改了的）+ 封面（music-upload kind=cover）
-// - 编辑窗里「删除」、单曲行删除键 → 确认卡片（同一张悬浮卡片）→ track.del（music-manage，Gray 审 2）；单曲唯一一首删了，单曲从列表消失
-// - 多选 → 批量改：歌手、移专辑（专辑页有「移出变单曲」）；年份只在单曲区出现，跟歌手同一个 track.edit（不发 album.edit，后端写单曲记录）；每条一个请求，失败的列出来
+// - 专辑标题旁「编辑」：名、歌手、年份（PATCH /albums/:id 只带改了的）+ 封面（PUT /albums/:id/cover）
+// - 编辑窗里「删除」、单曲行删除键 → 确认卡片（同一张悬浮卡片）→ DELETE /tracks/:id（music-manage，Gray 审 2）；单曲唯一一首删了，单曲从列表消失
+// - 多选 → 批量改：歌手、移专辑（专辑页有「移出变单曲」）；年份只在单曲区出现，跟歌手同一个 PATCH /tracks/:id（不发 PATCH /albums/:id，后端写单曲记录）；每条一个请求，失败的列出来
 // - 没有写权限：不画「⋯」「编辑」「多选」
 // - M4 起歌手栏挂联想 <datalist id="mu-artist-list">（歌手页那份 spec 细测）
 const { test, expect } = require('@playwright/test');
+const { routeMusic } = require('./music-api.js');
 
 test.use({ locale: 'zh-CN' });
 
@@ -23,64 +24,61 @@ const DATA = () => [
 ];
 const LRC = '[00:01.00]I am on a lonely road';
 
-/** opts.canManage 默认 true；opts.fail(b) 返回错误码就让这条写请求失败 */
+/** opts.manage 默认 true；opts.fail(b) 返回错误码就让这条写请求失败 */
 async function mockMusic(page, opts = {}) {
-  const canManage = opts.canManage !== false;
+  const manage = opts.manage !== false;
   await page.route('**/avatar/**', (r) => r.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>' }));
   await page.route('**/api/lock-session-check', (r) => r.fulfill({ json: { ok: true } }));
-  await page.route('**/api/identity', (r) => { const b = r.request().postData() || ''; return canManage && b.includes('"whoami"') ? r.fulfill({ json: { ok: true, data: { user: { root: true } } } }) : r.fallback(); });
+  await page.route('**/api/identity', (r) => { const b = r.request().postData() || ''; return manage && b.includes('"whoami"') ? r.fulfill({ json: { ok: true, data: { user: { root: true } } } }) : r.fallback(); });
   const calls = [];
   let albums = DATA();
   let nextId = 100;
   const lrcs = { 11: LRC };
   const findTrack = (id) => { for (const a of albums) { const i = a.tracks.findIndex((x) => x.id === id); if (i >= 0) return { a, i, tr: a.tracks[i] }; } return null; };
-  await page.route('**/api/music-cover**', (r) => r.fulfill({ status: 200, contentType: 'image/png', body: PNG }));
-  await page.route('**/api/music', async (r) => {
-    const req = r.request();
-    if (req.method() === 'GET') return r.fulfill({ json: { ok: true, canManage, albums } });
-    const b = req.postDataJSON();
-    calls.push(b);
-    const bad = opts.fail && opts.fail(b);
-    if (bad) return r.fulfill({ status: bad === 'limit' ? 409 : 400, json: { ok: false, error: bad } });
-    let id;
-    if (b.op === 'track.edit') {
-      const f = findTrack(b.id);
-      if (b.year !== undefined && !(f.a.kind === 'single' && b.album_id === undefined)) return r.fulfill({ status: 400, json: { ok: false, error: 'year-not-single' } });
-      if (b.title !== undefined) { f.tr.title = b.title; if (f.a.kind === 'single' && b.album_id === undefined) f.a.title = b.title; }
-      if (b.year !== undefined) f.a.year = b.year;
-      if (b.artist !== undefined) { f.tr.artist = b.artist; if (f.a.kind === 'single') f.a.artist = b.artist; }
-      if (b.lrc !== undefined) { lrcs[b.id] = b.lrc; f.tr.lrc = !!b.lrc; }
-      if (b.album_id !== undefined) {
-        f.a.tracks.splice(f.i, 1);
-        if (b.album_id === 0) { id = nextId++; albums.push({ id, kind: 'single', title: f.tr.title, artist: f.tr.artist, year: f.a.year, cover: f.a.cover, tracks: [f.tr] }); }
-        else albums.find((x) => x.id === b.album_id).tracks.push(f.tr);
-        if (f.a.kind === 'single' && !f.a.tracks.length) albums = albums.filter((x) => x !== f.a);
+  await routeMusic(page, {
+    db: () => ({ albums, artists: [] }), manage,
+    write: (rec) => {
+      if (rec.op === 'PUT /albums/:id/cover') {
+        calls.push({ upload: 'cover', album: rec.id });
+        const a = albums.find((x) => x.id === rec.id);
+        if (a) a.cover = true;
+        return { data: { id: String(rec.id) } };
       }
-    }
-    if (b.op === 'album.edit') { const a = albums.find((x) => x.id === b.id); for (const k of ['title', 'artist', 'year']) if (b[k] !== undefined) a[k] = b[k]; }
-    if (b.op === 'track.del') { const f = findTrack(b.id); f.a.tracks.splice(f.i, 1); if (f.a.kind === 'single' && !f.a.tracks.length) albums = albums.filter((x) => x !== f.a); }
-    if (b.op === 'album.del') albums = albums.filter((x) => x.id !== b.id);
-    return r.fulfill({ json: { ok: true, canManage: true, id, albums } });
-  });
-  await page.route('**/api/music-upload**', async (r) => {
-    const u = new URL(r.request().url());
-    calls.push({ upload: u.searchParams.get('kind'), album: Number(u.searchParams.get('album')) });
-    const a = albums.find((x) => x.id === Number(u.searchParams.get('album')));
-    if (a) a.cover = true;
-    return r.fulfill({ json: { ok: true } });
-  });
-  await page.route('**/api/music-play', async (r) => {
-    const b = r.request().postDataJSON();
-    calls.push({ play: b.album });
-    if (opts.playFail) return r.fulfill({ status: 500, json: { ok: false, error: 'server' } });
-    const a = albums.find((x) => x.id === b.album);
-    return r.fulfill({ json: { ok: true, ttl: 600000, tracks: a.tracks.map((x) => ({ ...x, src: '/music/api/music-stream?t=' + 'A'.repeat(43) + '&id=' + x.id, lrc: lrcs[x.id] || '' })) } });
+      calls.push(rec);
+      const bad = opts.fail && opts.fail(rec);
+      if (bad) return bad === 'music.limit_reached' ? { status: 409, code: bad, detail: { limit: 'tracks' } } : { status: 400, code: bad };
+      if (rec.op === 'PATCH /tracks/:id') {
+        const f = findTrack(rec.id);
+        if (rec.year !== undefined && !(f.a.kind === 'single' && rec.album_id === undefined)) return { status: 400, code: 'common.bad_params', detail: { reason: 'year_not_single' } };
+        if (rec.title !== undefined) { f.tr.title = rec.title; if (f.a.kind === 'single' && rec.album_id === undefined) f.a.title = rec.title; }
+        if (rec.year !== undefined) f.a.year = rec.year;
+        if (rec.artist !== undefined) { f.tr.artist = rec.artist; if (f.a.kind === 'single') f.a.artist = rec.artist; }
+        if (rec.lrc !== undefined) { lrcs[rec.id] = rec.lrc; f.tr.lrc = !!rec.lrc; }
+        let to = f.a.id;
+        if (rec.album_id !== undefined) {
+          f.a.tracks.splice(f.i, 1);
+          if (rec.album_id === null) { to = nextId++; albums.push({ id: to, kind: 'single', title: f.tr.title, artist: f.tr.artist, year: f.a.year, cover: f.a.cover, tracks: [f.tr] }); }
+          else { to = Number(rec.album_id); albums.find((x) => x.id === to).tracks.push(f.tr); }
+          if (f.a.kind === 'single' && !f.a.tracks.length) albums = albums.filter((x) => x !== f.a);
+        }
+        return { data: { id: String(rec.id), album_id: String(to) } };
+      }
+      if (rec.op === 'PATCH /albums/:id') { const a = albums.find((x) => x.id === rec.id); for (const k of ['title', 'artist', 'year']) if (rec[k] !== undefined) a[k] = rec[k]; }
+      if (rec.op === 'DELETE /tracks/:id') { const f = findTrack(rec.id); f.a.tracks.splice(f.i, 1); if (f.a.kind === 'single' && !f.a.tracks.length) albums = albums.filter((x) => x !== f.a); }
+      if (rec.op === 'DELETE /albums/:id') albums = albums.filter((x) => x.id !== rec.id);
+      return { data: { id: String(rec.id) } };
+    },
+    play: (id) => {
+      calls.push({ play: id });
+      if (opts.playFail) return { status: 503, code: 'common.unavailable', detail: { reason: 'storage' } };
+    },
+    lrc: (tid) => lrcs[tid] || '',
   });
   return calls;
 }
-const writes = (calls) => calls.filter((c) => c.op && c.op !== 'album.add');
+const writes = (calls) => calls.filter((c) => c.op && c.op !== 'POST /albums');
 
-test('专辑页曲目「⋯」：编辑窗（歌名 · 歌手 · 所属专辑 · 歌词；没有封面栏）；下拉只列专辑、按名排序、顶上「移出变单曲」；歌词读出来；只发改了的字段、一个 track.edit', async ({ page }) => {
+test('专辑页曲目「⋯」：编辑窗（歌名 · 歌手 · 所属专辑 · 歌词；没有封面栏）；下拉只列专辑、按名排序、顶上「移出变单曲」；歌词读出来；只发改了的字段、一个 PATCH /tracks/:id', async ({ page }) => {
   const calls = await mockMusic(page);
   await page.goto('/music/zh/');
   await expect(page.locator('#mu-tracks .mu-more')).toHaveCount(3);
@@ -97,7 +95,7 @@ test('专辑页曲目「⋯」：编辑窗（歌名 · 歌手 · 所属专辑 ·
   /* 只列 kind=album（单曲不列），按名排序（不分大小写），顶上「移出变单曲」；停在本专辑 */
   await expect(page.locator('#mu-ed-album option')).toHaveText(['移出变单曲', 'ammonia avenue', 'Blue', 'Court and Spark']);
   await expect(page.locator('#mu-ed-album')).toHaveValue('1');
-  /* 歌词正文经 music-play 读出来填进去 */
+  /* 歌词正文经 POST /albums/:id/play 读出来填进去 */
   await expect(page.locator('#mu-ed-lrc')).toHaveValue(LRC);
   await expect(page.locator('#mu-ed-lrc')).toBeEnabled();
   /* 歌手栏：M3 只是文本框（十二 M3 第 5 条）；M4 起挂歌手联想 <datalist>（7.5，见 curio-music-artist.spec.js） */
@@ -106,7 +104,7 @@ test('专辑页曲目「⋯」：编辑窗（歌名 · 歌手 · 所属专辑 ·
   await page.locator('#mu-ed-lrc').fill('[00:02.00]new');
   await page.locator('#mu-ed-save').click();
   await expect(dlg).toHaveJSProperty('open', false);
-  expect(writes(calls)).toEqual([{ op: 'track.edit', id: 11, title: 'All I Want (2021 Remaster)', lrc: '[00:02.00]new' }]);
+  expect(writes(calls)).toEqual([{ op: 'PATCH /tracks/:id', id: 11, title: 'All I Want (2021 Remaster)', lrc: '[00:02.00]new' }]);
   await expect(page.locator('#mu-tracks .mu-track-title').first()).toHaveText('All I Want (2021 Remaster)');
   await expect(page.locator('#bk-toast')).toHaveText('已保存');
   /* 什么都不改直接保存：不发请求 */
@@ -117,7 +115,7 @@ test('专辑页曲目「⋯」：编辑窗（歌名 · 歌手 · 所属专辑 ·
   expect(writes(calls)).toHaveLength(1);
 });
 
-test('移专辑：选别的专辑 → album_id:N（曲目跟过去）；选「移出变单曲」→ album_id:0（单曲区多一首）；歌名不能空', async ({ page }) => {
+test('移专辑：选别的专辑 → album_id:N（曲目跟过去）；选「移出变单曲」→ album_id: null（单曲区多一首）；歌名不能空', async ({ page }) => {
   const calls = await mockMusic(page);
   await page.goto('/music/zh/');
   await page.locator('#mu-tracks [data-ed="1"]').click();
@@ -128,19 +126,19 @@ test('移专辑：选别的专辑 → album_id:N（曲目跟过去）；选「�
   await page.locator('#mu-ed-album').selectOption('2');
   await page.locator('#mu-ed-save').click();
   await expect(page.locator('#mu-ed-wrap')).toHaveJSProperty('open', false);
-  expect(writes(calls)).toEqual([{ op: 'track.edit', id: 12, album_id: 2 }]);
+  expect(writes(calls)).toEqual([{ op: 'PATCH /tracks/:id', id: 12, album_id: '2' }]);
   await expect(page.locator('#mu-tracks .mu-track-title')).toHaveText(['All I Want', 'Little Green']);
   await page.locator('#mu-tracks [data-ed="1"]').click();
   await page.locator('#mu-ed-album').selectOption('0');
   await page.locator('#mu-ed-save').click();
   await expect(page.locator('#mu-ed-wrap')).toHaveJSProperty('open', false);
-  expect(writes(calls)[1]).toEqual({ op: 'track.edit', id: 13, album_id: 0 });
+  expect(writes(calls)[1]).toEqual({ op: 'PATCH /tracks/:id', id: 13, album_id: null });
   await expect(page.locator('#mu-tracks .mu-track-title')).toHaveText(['All I Want']);
   await page.locator('#mu-seg [data-sec="single"]').click();
   await expect(page.locator('#mu-singles .mu-single-tx b')).toHaveText(['River', '那天下雨了 [mqms2]', 'Little Green']);
 });
 
-test('单曲「⋯」：多一个封面栏、一个年份栏；改名 / 改年份 = 一个 track.edit（后端连单曲记录一起改）；换封面 = music-upload kind=cover（单曲记录）；选了划进专辑 → 封面栏不可用、不传封面', async ({ page }) => {
+test('单曲「⋯」：多一个封面栏、一个年份栏；改名 / 改年份 = 一个 PATCH /tracks/:id（后端连单曲记录一起改）；换封面 = PUT /albums/:id/cover（单曲记录）；选了划进专辑 → 封面栏不可用、不传封面', async ({ page }) => {
   const calls = await mockMusic(page);
   await page.goto('/music/zh/');
   await page.locator('#mu-seg [data-sec="single"]').click();
@@ -167,11 +165,11 @@ test('单曲「⋯」：多一个封面栏、一个年份栏；改名 / 改年�
   await expect(page.locator('#mu-ed-cover-name')).toHaveText('rain.png');
   await page.locator('#mu-ed-save').click();
   await expect(page.locator('#mu-ed-wrap')).toHaveJSProperty('open', false, { timeout: 15000 });
-  expect(writes(calls)).toEqual([{ op: 'track.edit', id: 42, title: '那天下雨了', artist: '周杰伦', year: 2003 }]);
+  expect(writes(calls)).toEqual([{ op: 'PATCH /tracks/:id', id: 42, title: '那天下雨了', artist: '周杰伦', year: 2003 }]);
   expect(calls.filter((c) => c.upload)).toEqual([{ upload: 'cover', album: 32 }]);
   await expect(page.locator('#mu-singles .mu-single-tx b')).toHaveText(['River', '那天下雨了']);
   await expect(page.locator('#mu-singles .mu-single-tx i')).toHaveText(['Joni Mitchell', '周杰伦']);
-  /* 划进专辑：封面栏不可用（用专辑封面）、不传封面、不发 album.edit；空单曲记录没了 */
+  /* 划进专辑：封面栏不可用（用专辑封面）、不传封面、不发 PATCH /albums/:id；空单曲记录没了 */
   await page.locator('#mu-singles [data-ed="0"]').click();
   await expect(page.locator('#mu-ed-cover-name')).toHaveText('已有封面，选图换掉（可选）');
   await expect(page.locator('#mu-ed-year')).toHaveValue('1971');
@@ -183,12 +181,12 @@ test('单曲「⋯」：多一个封面栏、一个年份栏；改名 / 改年�
   await page.locator('#mu-ed-name').fill('River (album)');
   await page.locator('#mu-ed-save').click();
   await expect(page.locator('#mu-ed-wrap')).toHaveJSProperty('open', false);
-  expect(writes(calls).slice(1)).toEqual([{ op: 'track.edit', id: 41, title: 'River (album)', album_id: 1 }]);
+  expect(writes(calls).slice(1)).toEqual([{ op: 'PATCH /tracks/:id', id: 41, title: 'River (album)', album_id: '1' }]);
   expect(calls.filter((c) => c.upload)).toHaveLength(1);
   await expect(page.locator('#mu-singles .mu-single-tx b')).toHaveText(['那天下雨了']);
 });
 
-test('专辑页「编辑」（标题旁）：名、歌手、年份、封面；album.edit 只带改了的；封面走 music-upload kind=cover；年份校验', async ({ page }) => {
+test('专辑页「编辑」（标题旁）：名、歌手、年份、封面；PATCH /albums/:id 只带改了的；封面走 PUT /albums/:id/cover；年份校验', async ({ page }) => {
   const calls = await mockMusic(page);
   await page.goto('/music/zh/');
   await expect(page.locator('#mu-album-edit')).toBeVisible();
@@ -209,13 +207,13 @@ test('专辑页「编辑」（标题旁）：名、歌手、年份、封面；al
   await page.locator('#mu-ae-cover').setInputFiles([{ name: 'blue.png', mimeType: 'image/png', buffer: PNG }]);
   await page.locator('#mu-ae-save').click();
   await expect(dlg).toHaveJSProperty('open', false, { timeout: 15000 });
-  expect(writes(calls)).toEqual([{ op: 'album.edit', id: 1, title: 'Blue (Deluxe)', year: 1972 }]);
+  expect(writes(calls)).toEqual([{ op: 'PATCH /albums/:id', id: 1, title: 'Blue (Deluxe)', year: 1972 }]);
   expect(calls.filter((c) => c.upload)).toEqual([{ upload: 'cover', album: 1 }]);
   await expect(page.locator('#mu-album-title')).toHaveText('Blue (Deluxe)');
   await expect(page.locator('#mu-album-sub')).toHaveText('Joni Mitchell · 1972 · 3 首');
 });
 
-test('删曲目：编辑窗「删除」→ 悬浮确认卡片（同删除单曲那张）→ track.del；取消不删；单曲唯一一首删了 → 单曲从列表消失', async ({ page }) => {
+test('删曲目：编辑窗「删除」→ 悬浮确认卡片（同删除单曲那张）→ DELETE /tracks/:id；取消不删；单曲唯一一首删了 → 单曲从列表消失', async ({ page }) => {
   const calls = await mockMusic(page);
   await page.goto('/music/zh/');
   await page.locator('#mu-tracks [data-ed="2"]').click();
@@ -232,26 +230,26 @@ test('删曲目：编辑窗「删除」→ 悬浮确认卡片（同删除单曲�
   await page.locator('#mu-ed-del').click();
   await page.locator('#mu-del-ok').click();
   await expect(del).toHaveJSProperty('open', false);
-  expect(writes(calls)).toEqual([{ op: 'track.del', id: 13 }]);
+  expect(writes(calls)).toEqual([{ op: 'DELETE /tracks/:id', id: 13 }]);
   await expect(page.locator('#mu-tracks .mu-track-title')).toHaveText(['All I Want', 'My Old Man']);
   await expect(page.locator('#bk-toast')).toHaveText('已删除');
-  /* 单曲：同一张卡片，标题「删除单曲」；发的是 track.del（删曲目那一档），不是 album.del */
+  /* 单曲：同一张卡片，标题「删除单曲」；发的是 DELETE /tracks/:id（删曲目那一档），不是 DELETE /albums/:id */
   await page.locator('#mu-seg [data-sec="single"]').click();
   await page.locator('#mu-singles [data-ed="1"]').click();
   await page.locator('#mu-ed-del').click();
   await expect(page.locator('#mu-del-title')).toHaveText('删除单曲');
   await expect(page.locator('#mu-del-msg')).toHaveText('确定删除单曲「那天下雨了 [mqms2]」（连同音频文件）吗？单曲记录和它的封面也会一起删除。');
   await page.locator('#mu-del-ok').click();
-  expect(writes(calls)[1]).toEqual({ op: 'track.del', id: 42 });
+  expect(writes(calls)[1]).toEqual({ op: 'DELETE /tracks/:id', id: 42 });
   await expect(page.locator('#mu-singles .mu-single-tx b')).toHaveText(['River']);
-  /* 行上的删除键也走 track.del（Gray 审 2：music-manage 档，不走 album.del 的 root + 票）；文案说明单曲记录和封面一起删 */
+  /* 行上的删除键也走 DELETE /tracks/:id（Gray 审 2：music-manage 档，不走 DELETE /albums/:id 的 root + 票）；文案说明单曲记录和封面一起删 */
   await page.locator('#mu-singles [data-del="31"]').click();
   await expect(page.locator('#mu-del-title')).toHaveText('删除单曲');
   await expect(page.locator('#mu-del-msg')).toHaveText('确定删除单曲「River」（连同音频文件）吗？单曲记录和它的封面也会一起删除。');
   await page.locator('#mu-del-ok').click();
   await expect(page.locator('#mu-del-wrap')).toHaveJSProperty('open', false);
-  expect(writes(calls)[2]).toEqual({ op: 'track.del', id: 41 });
-  expect(writes(calls).filter((c) => c.op === 'album.del')).toEqual([]);
+  expect(writes(calls)[2]).toEqual({ op: 'DELETE /tracks/:id', id: 41 });
+  expect(writes(calls).filter((c) => c.op === 'DELETE /albums/:id')).toEqual([]);
 });
 
 test('歌词预填读失败（框是空的）：保存不带 lrc，已有歌词不被清掉；只发改了的歌名（Gray 审 4）', async ({ page }) => {
@@ -264,7 +262,7 @@ test('歌词预填读失败（框是空的）：保存不带 lrc，已有歌词�
   await page.locator('#mu-ed-name').fill('All I Want (Live)');
   await page.locator('#mu-ed-save').click();
   await expect(page.locator('#mu-ed-wrap')).toHaveJSProperty('open', false);
-  expect(writes(calls)).toEqual([{ op: 'track.edit', id: 11, title: 'All I Want (Live)' }]);
+  expect(writes(calls)).toEqual([{ op: 'PATCH /tracks/:id', id: 11, title: 'All I Want (Live)' }]);
   expect(writes(calls)[0]).not.toHaveProperty('lrc');
   /* 只填空白也不算改 */
   await page.locator('#mu-tracks [data-ed="0"]').click();
@@ -275,8 +273,8 @@ test('歌词预填读失败（框是空的）：保存不带 lrc，已有歌词�
   expect(writes(calls)).toHaveLength(1);
 });
 
-test('批量改（专辑页）：多选 → 点行选中（不播放、不画「⋯」）→ 批量改：歌手 + 移专辑（有「移出变单曲」，没有年份）；逐条一个 track.edit；失败的列出来', async ({ page }) => {
-  const calls = await mockMusic(page, { fail: (b) => (b.op === 'track.edit' && b.id === 12 ? 'limit' : '') });
+test('批量改（专辑页）：多选 → 点行选中（不播放、不画「⋯」）→ 批量改：歌手 + 移专辑（有「移出变单曲」，没有年份）；逐条一个 PATCH /tracks/:id；失败的列出来', async ({ page }) => {
+  const calls = await mockMusic(page, { fail: (b) => (b.op === 'PATCH /tracks/:id' && b.id === 12 ? 'music.limit_reached' : '') });
   await page.goto('/music/zh/');
   await expect(page.locator('#mu-sel')).toHaveText('多选');
   await page.locator('#mu-sel').click();
@@ -297,7 +295,7 @@ test('批量改（专辑页）：多选 → 点行选中（不播放、不画「
   await page.locator('#mu-be-album').selectOption('3');
   await page.locator('#mu-be-save').click();
   await expect(page.locator('#mu-be-msg')).toHaveText('1 条没改成：\nMy Old Man：到上限了。');
-  expect(writes(calls)).toEqual([{ op: 'track.edit', id: 11, artist: 'Joni', album_id: 3 }, { op: 'track.edit', id: 12, artist: 'Joni', album_id: 3 }]);
+  expect(writes(calls)).toEqual([{ op: 'PATCH /tracks/:id', id: 11, artist: 'Joni', album_id: '3' }, { op: 'PATCH /tracks/:id', id: 12, artist: 'Joni', album_id: '3' }]);
   await expect(page.locator('#mu-be-wrap')).toHaveJSProperty('open', true);
   await page.locator('#mu-be-x').click();
   await expect(page.locator('#mu-tracks .mu-track-title')).toHaveText(['My Old Man', 'Little Green']);
@@ -306,7 +304,7 @@ test('批量改（专辑页）：多选 → 点行选中（不播放、不画「
   await expect(page.locator('#mu-tracks .mu-more')).toHaveCount(2);
 });
 
-test('批量改（单曲区）：年份只在这里出现；歌手 + 年份每首一个 track.edit（不发 album.edit）；没有「移出变单曲」；全成功 → 关窗、退出多选、提示', async ({ page }) => {
+test('批量改（单曲区）：年份只在这里出现；歌手 + 年份每首一个 PATCH /tracks/:id（不发 PATCH /albums/:id）；没有「移出变单曲」；全成功 → 关窗、退出多选、提示', async ({ page }) => {
   const calls = await mockMusic(page);
   await page.goto('/music/zh/');
   await page.locator('#mu-seg [data-sec="single"]').click();
@@ -322,17 +320,17 @@ test('批量改（单曲区）：年份只在这里出现；歌手 + 年份每�
   await page.locator('#mu-be-save').click();
   await expect(page.locator('#mu-be-wrap')).toHaveJSProperty('open', false);
   expect(writes(calls)).toEqual([
-    { op: 'track.edit', id: 41, artist: '周杰伦', year: 2003 },
-    { op: 'track.edit', id: 42, artist: '周杰伦', year: 2003 },
+    { op: 'PATCH /tracks/:id', id: 41, artist: '周杰伦', year: 2003 },
+    { op: 'PATCH /tracks/:id', id: 42, artist: '周杰伦', year: 2003 },
   ]);
-  expect(calls.filter((c) => c.op === 'album.edit')).toEqual([]);
+  expect(calls.filter((c) => c.op === 'PATCH /albums/:id')).toEqual([]);
   await expect(page.locator('#bk-toast')).toHaveText('已改 2 条');
   await expect(page.locator('#mu-sel')).toBeVisible();
   await expect(page.locator('#mu-singles .mu-single-tx i')).toHaveText(['周杰伦', '周杰伦']);
 });
 
-test('没有管理权限（只有 music-use 或访客：接口回 canManage false，组权限 v1.1 §八）：不画「⋯」、专辑「编辑」、「多选」、上传', async ({ page }) => {
-  await mockMusic(page, { canManage: false });
+test('没有管理权限（只有 music-use 或访客：GET /me 回 manage false，组权限 v1.1 §八）：不画「⋯」、专辑「编辑」、「多选」、上传', async ({ page }) => {
+  await mockMusic(page, { manage: false });
   await page.goto('/music/zh/');
   await expect(page.locator('#mu-tracks .mu-track')).toHaveCount(3);
   await expect(page.locator('#mu-upload')).toBeHidden();

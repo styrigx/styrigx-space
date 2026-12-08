@@ -1,8 +1,8 @@
 // 音乐 M2 PR-a（音乐分层方案 v1.19 7.3 / 7.4 / 7.5 / 十二 M2）：上传预填 + 专辑选择。接口用 page.route 假数据，不碰线上；音频是真文件（tests/curio/fixtures/music-tags，ffmpeg 生成）。
 // - 单首：选了音频按标签预填歌名 / 歌手（没有标签按文件名清理 + 拆「 - 」）；用户亲手改过的栏不被覆盖；预填的歌手只差大小写时出近似名提示（M4 联想）
-// - 单首「所属专辑」：不划 = album.add kind=single；新建 = album.add kind=album（专辑封面）；已有专辑 = 接在最后、不传封面、年份不可填
+// - 单首「所属专辑」：不划 = POST /albums kind=single；新建 = POST /albums kind=album（专辑封面）；已有专辑 = 接在最后、不传封面、年份不可填
 // - 批量「这批划入哪个专辑」：不划 = 每首一条单曲（封面 / 歌词按文件名对上，内嵌封面兜底）；已有专辑；新建（歌手默认取多数）；右栏列出每首会传成什么、没对上的文件
-// - 每首传完一个 track.edit 写歌手（artist_id）/ 歌词；封面（选的、内嵌的）都裁方、≤ 1000、jpeg
+// - 每首传完一个 PATCH /tracks/:id 写歌手（artist_id）/ 歌词；封面（选的、内嵌的）都裁方、≤ 1000、jpeg
 // - 412 宽：上传窗开着时右下角 AI 浮钮藏起来（不压「上传」键），关窗回来
 // - Gray 2026-11-20 定 3 / 4：同一批里的重复也提醒（可勾跳过，不拦）；真在传的时候挂 beforeunload，传完 / 停下摘掉
 const { test, expect } = require('@playwright/test');
@@ -10,6 +10,7 @@ const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
 const { flushRequests } = require('../../space/e2e/helpers/helpers.js');
+const { routeMusic, albumOut } = require('./music-api.js');
 
 test.use({ locale: 'zh-CN' });
 
@@ -52,34 +53,34 @@ async function mockMusic(page, opts = {}) {
   const calls = [];
   const albums = opts.list ? opts.list() : LIST();
   let nextAlbum = 90, nextTrack = 900;
-  await page.route('**/api/music-cover**', (r) => r.fulfill({ status: 200, contentType: 'image/png', body: PNG1 }));
-  await page.route('**/api/music', async (r) => {
-    const req = r.request();
-    if (req.method() === 'GET') return r.fulfill({ json: { ok: true, canManage: true, albums, artists: ARTISTS } });
-    const b = req.postDataJSON();
-    calls.push(b);
-    if (b.op === 'track.edit' && opts.edit) { const o = await opts.edit(b); if (o) return r.fulfill({ status: o.status, json: o.json }); }
-    let id;
-    if (b.op === 'album.add') { id = nextAlbum++; albums.push({ id, kind: b.kind || 'album', title: b.title, artist: b.artist, artist_id: 0, year: b.year, cover: false, tracks: [] }); }
-    return r.fulfill({ json: { ok: true, canManage: true, id, albums, artists: ARTISTS } });
-  });
-  await page.route('**/api/music-upload**', async (r) => {
-    const req = r.request();
-    const u = new URL(req.url());
-    const kind = u.searchParams.get('kind'), album = Number(u.searchParams.get('album'));
-    const body = req.postDataBuffer() || Buffer.alloc(0);
-    if (kind === 'track') {
-      const info = { album, title: u.searchParams.get('title'), xhr: req.resourceType() === 'xhr' };
-      calls.push({ start: 'track', ...info });
-      if (opts.track) { const o = await opts.track(info); if (o) { calls.push({ fail: 'track', ...info }); return r.fulfill({ status: o.status, json: o.json }); } }
-      const a = albums.find((x) => x.id === album);
-      const tid = nextTrack++;
-      a.tracks.push(t(tid, Number(u.searchParams.get('no')), u.searchParams.get('title')));
-      calls.push({ upload: 'track', album, no: Number(u.searchParams.get('no')), title: u.searchParams.get('title'), id: tid, xhr: info.xhr });
-      return r.fulfill({ json: { ok: true, id: tid } });
-    }
-    calls.push({ upload: kind, album, type: req.headers()['content-type'], size: jpegSize(body) });
-    return r.fulfill({ json: { ok: true } });
+  await routeMusic(page, {
+    db: () => ({ albums, artists: ARTISTS }),
+    image: () => ({ status: 200, contentType: 'image/png', body: PNG1 }),
+    write: async (rec, req) => {
+      if (rec.op === 'POST /albums/:id/tracks') {
+        const album = rec.id;
+        const info = { album, title: rec.title, xhr: req.resourceType() === 'xhr' };
+        calls.push({ start: 'track', ...info });
+        if (opts.track) { const o = await opts.track(info); if (o) { calls.push({ fail: 'track', ...info }); return { raw: o }; } }
+        const a = albums.find((x) => x.id === album);
+        const tid = nextTrack++;
+        a.tracks.push(t(tid, rec.no, rec.title));
+        calls.push({ upload: 'track', album, no: rec.no, title: rec.title, id: tid, xhr: info.xhr });
+        return { status: 201, data: { id: String(tid), album_id: String(album) } };
+      }
+      if (rec.op === 'PUT /albums/:id/cover') {
+        calls.push({ upload: 'cover', album: rec.id, type: req.headers()['content-type'], size: jpegSize(req.postDataBuffer() || Buffer.alloc(0)) });
+        return { data: { id: String(rec.id) } };
+      }
+      calls.push(rec);
+      if (rec.op === 'PATCH /tracks/:id' && opts.edit) { const o = await opts.edit(rec); if (o) return { raw: o }; }
+      if (rec.op === 'POST /albums') {
+        const a = { id: nextAlbum++, kind: rec.kind || 'album', title: rec.title, artist: rec.artist, artist_id: 0, year: rec.year, cover: false, tracks: [] };
+        albums.push(a);
+        return { status: 201, data: albumOut(a, true) };
+      }
+      return { data: { id: String(rec.id) } };
+    },
   });
   return calls;
 }
@@ -125,7 +126,7 @@ test('单首预填：标签优先（ID3v2.3 UTF-16 + 内嵌封面）；没标签
   await expect(page.locator('#mu-artist-list option')).toHaveCount(3);
 });
 
-test('单首 · 不划入专辑：album.add kind=single（歌名 / 歌手 / 年份）→ 内嵌封面裁方 jpeg → 音频 → 一个 track.edit 写歌手；落在单曲分段', async ({ page }) => {
+test('单首 · 不划入专辑：POST /albums kind=single（歌名 / 歌手 / 年份）→ 内嵌封面裁方 jpeg → 音频 → 一个 PATCH /tracks/:id 写歌手；落在单曲分段', async ({ page }) => {
   const calls = await mockMusic(page);
   await open(page);
   await page.locator('#mu-up-audio').setInputFiles([audio('x.mp3', 'v23-cover.mp3')]);
@@ -133,15 +134,15 @@ test('单首 · 不划入专辑：album.add kind=single（歌名 / 歌手 / 年�
   await page.locator('#mu-up-year').fill('2016');
   await page.locator('#mu-up-go').click();
   await done(page);
-  expect(calls.filter((c) => c.op === 'album.add')).toEqual([{ op: 'album.add', kind: 'single', title: '那天下雨了', artist: '周杰伦', year: 2016 }]);
+  expect(calls.filter((c) => c.op === 'POST /albums')).toEqual([{ op: 'POST /albums', kind: 'single', title: '那天下雨了', artist: '周杰伦', year: 2016 }]);
   /* 夹具内嵌封面 40×24 → 中间 24×24 的 jpeg */
   expect(calls.filter((c) => c.upload === 'cover')).toEqual([{ upload: 'cover', album: 90, type: 'image/jpeg', size: { w: 24, h: 24 } }]);
   expect(calls.filter((c) => c.upload === 'track').map((c) => [c.album, c.no, c.title])).toEqual([[90, 1, '那天下雨了']]);
-  expect(calls.filter((c) => c.op === 'track.edit')).toEqual([{ op: 'track.edit', id: 900, artist: '周杰伦' }]);
+  expect(calls.filter((c) => c.op === 'PATCH /tracks/:id')).toEqual([{ op: 'PATCH /tracks/:id', id: 900, artist: '周杰伦' }]);
   await expect(page.locator('#mu-seg [data-sec="single"]')).toHaveAttribute('aria-selected', 'true');
 });
 
-test('单首 · 新建专辑：album.add kind=album（新专辑名、这首的歌手、年份）→ 选的封面裁成 ≤ 1000 的正方形 jpeg 当专辑封面 → 曲序 1', async ({ page }) => {
+test('单首 · 新建专辑：POST /albums kind=album（新专辑名、这首的歌手、年份）→ 选的封面裁成 ≤ 1000 的正方形 jpeg 当专辑封面 → 曲序 1', async ({ page }) => {
   const calls = await mockMusic(page);
   await open(page);
   await page.locator('#mu-up-audio').setInputFiles([audio('周杰伦 - 告白气球.mp3', 'notag.mp3')]);
@@ -153,7 +154,7 @@ test('单首 · 新建专辑：album.add kind=album（新专辑名、这首的�
   await page.locator('#mu-up-cover').setInputFiles([{ name: 'big.png', mimeType: 'image/png', buffer: png(2400, 1200) }]);
   await page.locator('#mu-up-go').click();
   await done(page);
-  expect(calls.filter((c) => c.op === 'album.add')).toEqual([{ op: 'album.add', kind: 'album', title: '周杰伦的床边故事', artist: '周杰伦', year: 0 }]);
+  expect(calls.filter((c) => c.op === 'POST /albums')).toEqual([{ op: 'POST /albums', kind: 'album', title: '周杰伦的床边故事', artist: '周杰伦', year: 0 }]);
   expect(calls.filter((c) => c.upload === 'cover')).toEqual([{ upload: 'cover', album: 90, type: 'image/jpeg', size: { w: 1000, h: 1000 } }]);
   expect(calls.filter((c) => c.upload === 'track').map((c) => [c.album, c.no, c.title])).toEqual([[90, 1, '告白气球']]);
   await expect(page.locator('#mu-album-title')).toHaveText('周杰伦的床边故事');
@@ -171,10 +172,10 @@ test('单首 · 已有专辑：接在最后（max(no)+1）、不建记录、不�
   await expect(page.locator('#mu-up-cover-img')).toBeHidden();
   await page.locator('#mu-up-go').click();
   await done(page);
-  expect(calls.filter((c) => c.op === 'album.add')).toEqual([]);
+  expect(calls.filter((c) => c.op === 'POST /albums')).toEqual([]);
   expect(calls.filter((c) => c.upload === 'cover')).toEqual([]);
   expect(calls.filter((c) => c.upload === 'track').map((c) => [c.album, c.no, c.title])).toEqual([[1, 3, '那天下雨了']]);
-  expect(calls.filter((c) => c.op === 'track.edit')).toEqual([{ op: 'track.edit', id: 900, artist: '周杰伦' }]);
+  expect(calls.filter((c) => c.op === 'PATCH /tracks/:id')).toEqual([{ op: 'PATCH /tracks/:id', id: 900, artist: '周杰伦' }]);
   await expect(page.locator('#mu-album-title')).toHaveText('叶惠美');
 });
 
@@ -202,7 +203,7 @@ test('批量 · 不划：右栏列出每首（标签 / 文件名预填，新歌�
   await expect(page.locator('#mu-up-list .mu-up-pair-name')).toHaveText('stray.lrc');
   await page.locator('#mu-up-go').click();
   await done(page);
-  expect(calls.filter((c) => c.op === 'album.add').map((c) => [c.kind, c.title, c.artist])).toEqual([
+  expect(calls.filter((c) => c.op === 'POST /albums').map((c) => [c.kind, c.title, c.artist])).toEqual([
     ['single', '那天下雨了', '周杰伦'], ['single', '稻香', '周杰伦'], ['single', '晴天', '周杰伦'], ['single', 'Rainy Day', 'Jay Chou'],
   ]);
   expect(calls.filter((c) => c.upload === 'cover')).toEqual([{ upload: 'cover', album: 91, type: 'image/jpeg', size: { w: 24, h: 24 } }]);
@@ -211,9 +212,9 @@ test('批量 · 不划：右栏列出每首（标签 / 文件名预填，新歌�
   expect(ups.map((c) => [c.album, c.no]).sort()).toEqual([[90, 1], [91, 1], [92, 1], [93, 1]]);
   expect(ups.every((c) => c.xhr)).toBe(true);
   const idOf = (alb) => ups.find((c) => c.album === alb).id;
-  expect(calls.filter((c) => c.op === 'track.edit').sort((a, b) => a.id - b.id)).toEqual([
-    { op: 'track.edit', id: idOf(90), artist: '周杰伦' }, { op: 'track.edit', id: idOf(91), artist: '周杰伦' },
-    { op: 'track.edit', id: idOf(92), artist: '周杰伦', lrc: '[00:01.00]晴' }, { op: 'track.edit', id: idOf(93), artist: 'Jay Chou' },
+  expect(calls.filter((c) => c.op === 'PATCH /tracks/:id').sort((a, b) => a.id - b.id)).toEqual([
+    { op: 'PATCH /tracks/:id', id: idOf(90), artist: '周杰伦' }, { op: 'PATCH /tracks/:id', id: idOf(91), artist: '周杰伦' },
+    { op: 'PATCH /tracks/:id', id: idOf(92), artist: '周杰伦', lrc: '[00:01.00]晴' }, { op: 'PATCH /tracks/:id', id: idOf(93), artist: 'Jay Chou' },
   ].sort((a, b) => a.id - b.id));
   await expect(page.locator('#bk-toast')).toHaveText('已上传');
 });
@@ -229,12 +230,12 @@ test('批量 · 已有专辑：接在最后、不建记录、不传封面；没�
   await expect(page.locator('#mu-up-list li').nth(1)).toContainText('新歌手');
   await page.locator('#mu-up-go').click();
   await done(page);
-  expect(calls.filter((c) => c.op === 'album.add')).toEqual([]);
+  expect(calls.filter((c) => c.op === 'POST /albums')).toEqual([]);
   expect(calls.filter((c) => c.upload === 'cover')).toEqual([]);
   const ups = calls.filter((c) => c.upload === 'track');
   expect(ups.map((c) => [c.album, c.no, c.title]).sort()).toEqual([[1, 3, 'b'], [1, 4, '新人']]);
   const idOf = (title) => ups.find((c) => c.title === title).id;
-  expect(calls.filter((c) => c.op === 'track.edit').sort((a, b) => a.id - b.id)).toEqual([{ op: 'track.edit', id: idOf('b'), artist: '周杰伦' }, { op: 'track.edit', id: idOf('新人'), artist: 'x' }].sort((a, b) => a.id - b.id));
+  expect(calls.filter((c) => c.op === 'PATCH /tracks/:id').sort((a, b) => a.id - b.id)).toEqual([{ op: 'PATCH /tracks/:id', id: idOf('b'), artist: '周杰伦' }, { op: 'PATCH /tracks/:id', id: idOf('新人'), artist: 'x' }].sort((a, b) => a.id - b.id));
 });
 
 test('批量 · 新建专辑：专辑歌手默认取多数（亲手改过就不动）；专辑封面用第一首的内嵌封面；曲序取文件名开头的数字', async ({ page }) => {
@@ -248,7 +249,7 @@ test('批量 · 新建专辑：专辑歌手默认取多数（亲手改过就不�
   await page.locator('#mu-up-aname').fill('合集');
   await page.locator('#mu-up-go').click();
   await done(page);
-  expect(calls.filter((c) => c.op === 'album.add')).toEqual([{ op: 'album.add', kind: 'album', title: '合集', artist: '周杰伦', year: 0 }]);
+  expect(calls.filter((c) => c.op === 'POST /albums')).toEqual([{ op: 'POST /albums', kind: 'album', title: '合集', artist: '周杰伦', year: 0 }]);
   expect(calls.filter((c) => c.upload === 'cover')).toEqual([{ upload: 'cover', album: 90, type: 'image/jpeg', size: { w: 24, h: 24 } }]);
   expect(calls.filter((c) => c.upload === 'track').map((c) => [c.no, c.title]).sort()).toEqual([[1, '那天下雨了'], [2, '稻香'], [3, '晴天'], [4, 'Rainy Day']]);
   /* 亲手改过专辑歌手：换一批文件不再覆盖 */
@@ -277,7 +278,7 @@ test('412 / 360 宽：上传窗开着时 AI 浮钮藏起来（不压底部「上
 
 /* ---------- PR-b：并发 2、每文件状态、只重试失败、XHR 进度、拖放、去重提醒、手动配对、传一半留下的空记录 ---------- */
 const deferred = () => { let res; const p = new Promise((r) => { res = r; }); return { p, res }; };
-const STORAGE = { status: 503, json: { ok: false, error: 'storage' } };
+const STORAGE = { status: 503, json: { ok: false, error: { code: 'common.unavailable', message: 'common.unavailable', detail: { reason: 'storage' } } } };
 
 test('PR-b 并发 2：同时只传两首，其余「等待」；传的那两首「上传中」带进度条；走 XHR', async ({ page }) => {
   const gates = [];
@@ -331,14 +332,14 @@ test('PR-b 只重试失败的：失败那首写原因、窗口留着；重试只
   await page.locator('#mu-up-go').click();
   await done(page);
   const again = calls.slice(before);
-  expect(again.filter((c) => c.op === 'album.add')).toEqual([]);
+  expect(again.filter((c) => c.op === 'POST /albums')).toEqual([]);
   expect(again.filter((c) => c.upload === 'track').map((c) => [c.album, c.title])).toEqual([[91, '稻香']]);
   expect(again.filter((c) => c.upload === 'cover')).toEqual([], '封面第一次已经传上');
-  expect(again.filter((c) => c.op === 'track.edit').map((c) => c.artist)).toEqual(['周杰伦']);
+  expect(again.filter((c) => c.op === 'PATCH /tracks/:id').map((c) => c.artist)).toEqual(['周杰伦']);
   await expect(page.locator('#bk-toast')).toHaveText('已上传');
 });
 
-test('PR-b 歌手 / 歌词没写上：只算这首失败；重试只补 track.edit，不重传音频', async ({ page }) => {
+test('PR-b 歌手 / 歌词没写上：只算这首失败；重试只补 PATCH /tracks/:id，不重传音频', async ({ page }) => {
   let n = 0;
   const calls = await mockMusic(page, { edit: () => (n++ === 0 ? STORAGE : null) });
   await open(page);
@@ -350,8 +351,8 @@ test('PR-b 歌手 / 歌词没写上：只算这首失败；重试只补 track.ed
   await page.locator('#mu-up-go').click();
   await done(page);
   const again = calls.slice(before);
-  expect(again.filter((c) => c.upload || c.op === 'album.add')).toEqual([]);
-  expect(again.filter((c) => c.op === 'track.edit')).toEqual([{ op: 'track.edit', id: 900, artist: '周杰伦' }]);
+  expect(again.filter((c) => c.upload || c.op === 'POST /albums')).toEqual([]);
+  expect(again.filter((c) => c.op === 'PATCH /tracks/:id')).toEqual([{ op: 'PATCH /tracks/:id', id: 900, artist: '周杰伦' }]);
 });
 
 test('PR-b 新建专辑全失败：重试不再建专辑；放弃剩下的 → 空专辑留着、提示一句', async ({ page }) => {
@@ -365,7 +366,7 @@ test('PR-b 新建专辑全失败：重试不再建专辑；放弃剩下的 → �
   await expect(page.locator('#mu-up-go')).toHaveText('重试失败的（2）');
   await page.locator('#mu-up-go').click();
   await expect(page.locator('#mu-up-go')).toHaveText('重试失败的（2）');
-  expect(calls.filter((c) => c.op === 'album.add').length).toBe(1);
+  expect(calls.filter((c) => c.op === 'POST /albums').length).toBe(1);
   expect(calls.filter((c) => c.start === 'track').length).toBe(4);
   await page.locator('#mu-up-abandon').click();
   await expect(page.locator('#mu-up-wrap')).toHaveJSProperty('open', false);
@@ -377,7 +378,7 @@ test('PR-b 新建专辑全失败：重试不再建专辑；放弃剩下的 → �
   await expect(page.locator('#mu-up-list')).toBeHidden();
 });
 
-test('PR-b 单曲传一半放弃：空单曲记录留着，下次传同名同歌手的单曲接着用它（不再 album.add）', async ({ page }) => {
+test('PR-b 单曲传一半放弃：空单曲记录留着，下次传同名同歌手的单曲接着用它（不再 POST /albums）', async ({ page }) => {
   let fail = true;
   const calls = await mockMusic(page, { track: () => (fail ? STORAGE : null) });
   await open(page);
@@ -386,13 +387,13 @@ test('PR-b 单曲传一半放弃：空单曲记录留着，下次传同名同歌
   await expect(page.locator('#mu-up-list li .mu-up-why')).toHaveText('存储出错了。');
   await page.locator('#mu-up-abandon').click();
   await expect(page.locator('#bk-toast')).toContainText('留下 1 条还没有音频的单曲记录');
-  expect(calls.filter((c) => c.op === 'album.add').length).toBe(1);
+  expect(calls.filter((c) => c.op === 'POST /albums').length).toBe(1);
   fail = false;
   await page.locator('#mu-upload').click();
   await page.locator('#mu-up-audio').setInputFiles([audio('周杰伦 - 告白气球.mp3', 'notag.mp3')]);
   await page.locator('#mu-up-go').click();
   await done(page);
-  expect(calls.filter((c) => c.op === 'album.add').length).toBe(1);
+  expect(calls.filter((c) => c.op === 'POST /albums').length).toBe(1);
   expect(calls.filter((c) => c.upload === 'track').map((c) => [c.album, c.title])).toEqual([[90, '告白气球']]);
 });
 
@@ -411,7 +412,7 @@ test('PR-b 去重提醒：歌名 + 大小和已有曲目一样就提醒；批量
   await page.locator('#mu-up-go').click();
   await done(page);
   expect(calls.filter((c) => c.upload === 'track').map((c) => c.title)).toEqual(['稻香']);
-  expect(calls.filter((c) => c.op === 'album.add').map((c) => c.title)).toEqual(['稻香']);
+  expect(calls.filter((c) => c.op === 'POST /albums').map((c) => c.title)).toEqual(['稻香']);
 });
 
 test('PR-b 手动配对：没按文件名对上的歌词 / 封面在右栏选配给哪首，上传时用上；配了就不再算没对上', async ({ page }) => {
@@ -430,8 +431,8 @@ test('PR-b 手动配对：没按文件名对上的歌词 / 封面在右栏选配
   await page.locator('#mu-up-go').click();
   await done(page);
   const ups = calls.filter((c) => c.upload === 'track');
-  const edit = calls.filter((c) => c.op === 'track.edit');
-  expect(edit).toEqual([{ op: 'track.edit', id: ups.find((c) => c.title === 'b').id, lrc: '[00:01.00]x' }]);
+  const edit = calls.filter((c) => c.op === 'PATCH /tracks/:id');
+  expect(edit).toEqual([{ op: 'PATCH /tracks/:id', id: ups.find((c) => c.title === 'b').id, lrc: '[00:01.00]x' }]);
   expect(calls.filter((c) => c.upload === 'cover')).toEqual([{ upload: 'cover', album: 90, type: 'image/jpeg', size: { w: 20, h: 20 } }]);
 });
 
@@ -479,7 +480,7 @@ test('Gray 定 3 同一批里的重复：两份一样的文件，后一份提醒
   await page.locator('#mu-up-go').click();
   await done(page);
   expect(calls.filter((c) => c.upload === 'track').map((c) => c.title).sort()).toEqual(['告白气球', '那天下雨了']);
-  expect(calls.filter((c) => c.op === 'album.add').length).toBe(2);
+  expect(calls.filter((c) => c.op === 'POST /albums').length).toBe(2);
 });
 
 test('Gray 定 3 同一批里的重复不拦：不勾照传两份；库里有的先报库里的', async ({ page }) => {

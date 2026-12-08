@@ -59,7 +59,7 @@ export function normalizeAdmit(r, action) {
 }
 
 /**
- * 这个请求的 v6 结论（给了 action 就按那个 action 的档：album.del、private …）。
+ * 这个请求的 v6 结论（给了 action 就按那个 action 的档：private、manage …）。
  * @param {{request: Request, env: Record<string, any>, data?: Record<string, any>}} context @param {string} [action]
  */
 export function v6Of(context, action) {

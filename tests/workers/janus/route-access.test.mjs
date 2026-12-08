@@ -80,7 +80,7 @@ test('精确匹配：多一段、换方法、编码 / 大小写都不是 public�
   assert.equal(accessOf('GET', '/api/find/'), 'public');
   for (const [m, p] of [['GET', '/api/geo/x'], ['GET', '/api/geo//'], ['POST', '/api/geo'], ['GET', '/api/geox'], ['GET', '/API/geo'], ['GET', '/api/%67eo'],
     ['GET', '/api/wellbeing'], ['GET', '/api/wellbeing/x'], ['POST', '/api/wellbeing'], ['POST', '/api/find'], ['HEAD', '/api/find'], ['GET', '/api/find/x'], ['GET', '/api/search'], ['GET', '/api/lock-entry/x'], ['POST', '/api/lock-entry'], ['GET', '/api/lock-password'],
-    ['GET', '/api/lock-session-check/../ai'], ['GET', '/api/unknown'], ['GET', '/curio/api/music'], ['GET', '/daymark/api/today'], ['GET', '/music/api/music'], ['POST', '/music/api/music-play']]) {
+    ['GET', '/api/lock-session-check/../ai'], ['GET', '/api/unknown'], ['GET', '/curio/api/music'], ['GET', '/daymark/api/today'], ['GET', '/music/api/albums'], ['POST', '/music/api/albums/1/play']]) {
     assert.equal(accessOf(m, p), 'entry', m + ' ' + p);
   }
   /* v6 P4：/s/<码> 是普通页面路径（public，Pages 回 404），不再是分享短链 */
@@ -92,7 +92,7 @@ test('精确匹配：多一段、换方法、编码 / 大小写都不是 public�
     assert.equal(accessOf('GET', p), 'public', p);
     assert.equal(isApiPath(p), false, p);
   }
-  for (const p of ['/api/x', '/blog/api/x', '/CURIO/api/x', '/%63urio/api/x', '//daymark//api', '/music/api/music', '/MUSIC/api/music-stream', '/music/api']) assert.equal(isApiPath(p), true, p);
+  for (const p of ['/api/x', '/blog/api/x', '/CURIO/api/x', '/%63urio/api/x', '//daymark//api', '/music/api/albums', '/MUSIC/api/tracks/1/audio', '/music/api']) assert.equal(isApiPath(p), true, p);
   /* music 搬家第 3 步：music 进了 SUBSITES 才认 /music/api/*；/zh/music/api 不是（第一段 zh 不是子站） */
   assert.equal(isApiPath('/zh/music/api/x'), false);
 });

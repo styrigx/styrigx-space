@@ -179,7 +179,7 @@ for (const site of ['blog', 'daymark', 'curio', 'music', 'book']) {
 }
 
 test('绕法：编码 / 大小写 / 多斜杠 / .. 拼出来的子站接口路径，没有会话一律 401（不回源）；页面路径照常公开', async () => {
-  for (const p of ['/%62log/api/x', '/BLOG/api/x', '//curio//api/links', '/css/..%2Fcurio/api/music-stream?t=x', '/%63urio/API/music', '/daymark%2Fapi/quotes', '/music/api/music-play', '/%6Dusic/API/music', '//music//api/music-stream?t=x',
+  for (const p of ['/%62log/api/x', '/BLOG/api/x', '//curio//api/links', '/css/..%2Fmusic/api/tracks/1/audio?t=x', '/%63urio/API/links', '/daymark%2Fapi/quotes', '/music/api/albums/1/play', '/%6Dusic/API/albums', '//music//api/tracks/1/audio?t=x',
     '/book/api/books/count', '/%62ook/API/books', '//book//api/uploads']) {
     const e = env();
     const res = await worker.fetch(req('https://styrigx.com' + p), e, CTX);

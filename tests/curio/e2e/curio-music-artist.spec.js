@@ -3,11 +3,12 @@
 // - 入口：专辑标题下的歌手名、单曲行的歌手名（不播放）；弹出播放器里的歌手名 → 主窗口切到歌手页，播放器不跳走（BroadcastChannel）。音乐页不出声（第 3 步），没有播放条里的歌手名了
 // - 歌手页头部：头像（没有用默认图标）、名字、专辑数 · 单曲数；有风格 / 简介才显示；专辑一区（点了回音乐页那张）、单曲一区（点了 = 交给播放器，这位歌手的单曲当播放列表）
 // - 单曲没封面：封面空 → 歌手头像 → 默认图（单曲列表、歌手页单曲区）
-// - 编辑（能写才有）：名字 / 风格 / 简介只发改了的、一个 artist.edit；头像 → music-upload kind=avatar（jpeg，裁方 ≤ 1000）；重名 409 提示用合并
-// - 合并（root）：选目标 → 确认卡片（确认键「合并」）→ artist.merge {id, into}（先问一次性票；root 身份直接发）→ 切到目标歌手页
-// - 删除（root）：名下有作品不能删（键灰 + 说明）；没作品 → 确认 → artist.del → 回音乐页
+// - 编辑（能写才有）：名字 / 风格 / 简介只发改了的、一个 PATCH /artists/:id；头像 → PUT /artists/:id/avatar（jpeg，裁方 ≤ 1000）；重名 409 提示用合并
+// - 合并（root）：选目标 → 确认卡片（确认键「合并」）→ POST /artists/:id/merge {id, into}（先问一次性票；root 身份直接发）→ 切到目标歌手页
+// - 删除（root）：名下有作品不能删（键灰 + 说明）；没作品 → 确认 → DELETE /artists/:id → 回音乐页
 // - 歌手栏联想：上传 / 编辑 / 批量改的歌手栏挂同一个 <datalist>；只差大小写 / 空格时提示，点一下换成已有的
 const { test, expect } = require('@playwright/test');
+const { routeMusic, artistOut } = require('./music-api.js');
 
 test.use({ locale: 'zh-CN' });
 
@@ -39,53 +40,49 @@ const DATA = () => ({
   ],
 });
 
-/** opts.canManage 默认 true；opts.fail(b) 返回错误码就让这条写请求失败；opts.edit(db) 改假数据 */
+/** opts.manage 默认 true；opts.fail(b) 返回错误码就让这条写请求失败；opts.edit(db) 改假数据 */
 async function mockMusic(page, opts = {}) {
   /* opts.ctx：装在 context 上（弹出的播放器窗口也吃得到） */
   if (opts.ctx) page = page.context();
-  const canManage = opts.canManage !== false;
+  const manage = opts.manage !== false;
   await page.route('**/avatar/**', (r) => r.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>' }));
   await page.route('**/api/lock-session-check', (r) => r.fulfill({ json: { ok: true } }));
-  await page.route('**/api/identity', (r) => { const b = r.request().postData() || ''; return canManage && b.includes('"whoami"') ? r.fulfill({ json: { ok: true, data: { user: { root: true } } } }) : r.fallback(); });
+  await page.route('**/api/identity', (r) => { const b = r.request().postData() || ''; return manage && b.includes('"whoami"') ? r.fulfill({ json: { ok: true, data: { user: { root: true } } } }) : r.fallback(); });
   const calls = [];
   const db = DATA();
   if (opts.edit) opts.edit(db);
-  await page.route('**/api/music-cover**', (r) => { calls.push({ cover: new URL(r.request().url()).search }); return r.fulfill({ status: 200, contentType: 'image/png', body: PNG }); });
-  await page.route('**/api/music', async (r) => {
-    const req = r.request();
-    if (req.method() === 'GET') return r.fulfill({ json: { ok: true, canManage, albums: db.albums, artists: db.artists } });
-    const b = req.postDataJSON();
-    calls.push({ ...b, ticket: req.headers()['x-sgx-sudo'] || '' });
-    const bad = opts.fail && opts.fail(b);
-    if (bad) return r.fulfill({ status: bad.startsWith('artist-') ? 409 : 400, json: { ok: false, error: bad } });
-    const ar = db.artists.find((x) => x.id === b.id);
-    if (b.op === 'artist.edit') {
-      for (const k of ['bio', 'style']) if (b[k] !== undefined) ar[k] = b[k];
-      if (b.name !== undefined) { ar.name = b.name; for (const a of db.albums) if (a.artist_id === ar.id) a.artist = b.name; }
-    }
-    if (b.op === 'artist.merge') {
-      const to = db.artists.find((x) => x.id === b.into);
-      for (const a of db.albums) { if (a.artist_id === b.id) { a.artist_id = to.id; a.artist = to.name; } for (const x of a.tracks) if (x.artist_id === b.id) { x.artist_id = to.id; x.artist = to.name; } }
-      db.artists = db.artists.filter((x) => x.id !== b.id);
-    }
-    if (b.op === 'artist.del') db.artists = db.artists.filter((x) => x.id !== b.id);
-    return r.fulfill({ json: { ok: true, canManage: true, albums: db.albums, artists: db.artists } });
+  await routeMusic(page, {
+    db: () => db, manage,
+    image: (rec) => { calls.push({ cover: rec.kind + ' ' + rec.id + rec.search }); },
+    write: (rec, req) => {
+      if (rec.op === 'PUT /artists/:id/avatar') {
+        calls.push({ upload: 'avatar', artist: rec.id, type: req.headers()['content-type'] });
+        const ar = db.artists.find((x) => x.id === rec.id);
+        if (ar) ar.avatar = true;
+        return { data: artistOut(ar) };
+      }
+      calls.push({ ...rec, ticket: req.headers()['x-sgx-sudo'] || '' });
+      const bad = opts.fail && opts.fail(rec);
+      if (bad) return { status: bad.startsWith('music.artist_') ? 409 : 400, code: bad };
+      const ar = db.artists.find((x) => x.id === rec.id);
+      if (rec.op === 'PATCH /artists/:id') {
+        for (const k of ['bio', 'style']) if (rec[k] !== undefined) ar[k] = rec[k];
+        if (rec.name !== undefined) { ar.name = rec.name; for (const a of db.albums) if (a.artist_id === ar.id) a.artist = rec.name; }
+        return { data: artistOut(ar) };
+      }
+      if (rec.op === 'POST /artists/:id/merge') {
+        const to = db.artists.find((x) => x.id === Number(rec.into));
+        for (const a of db.albums) { if (a.artist_id === rec.id) { a.artist_id = to.id; a.artist = to.name; } for (const x of a.tracks) if (x.artist_id === rec.id) { x.artist_id = to.id; x.artist = to.name; } }
+        db.artists = db.artists.filter((x) => x.id !== rec.id);
+        return { data: artistOut(to) };
+      }
+      if (rec.op === 'DELETE /artists/:id') db.artists = db.artists.filter((x) => x.id !== rec.id);
+      return { data: { id: String(rec.id) } };
+    },
+    play: (id) => { calls.push({ play: id }); },
+    /* 播放器真的放（第 3 步起点播放都在播放器里）：3 秒静音 WAV */
+    audio: (r) => r.fulfill({ status: 200, headers: { 'Content-Type': 'audio/wav', 'Accept-Ranges': 'bytes', 'Content-Length': String(WAV.length) }, body: WAV }),
   });
-  await page.route('**/api/music-upload**', async (r) => {
-    const u = new URL(r.request().url());
-    calls.push({ upload: u.searchParams.get('kind'), artist: Number(u.searchParams.get('artist')), type: r.request().headers()['content-type'] });
-    const ar = db.artists.find((x) => x.id === Number(u.searchParams.get('artist')));
-    if (ar) ar.avatar = true;
-    return r.fulfill({ json: { ok: true } });
-  });
-  await page.route('**/api/music-play', async (r) => {
-    const b = r.request().postDataJSON();
-    calls.push({ play: b.album });
-    const a = db.albums.find((x) => x.id === b.album);
-    return r.fulfill({ json: { ok: true, ttl: 600000, tracks: a.tracks.map((x) => ({ ...x, src: '/music/api/music-stream?t=' + 'A'.repeat(43) + '&id=' + x.id, lrc: '' })) } });
-  });
-  /* 播放器真的放（第 3 步起点播放都在播放器里）：3 秒静音 WAV */
-  await page.route('**/api/music-stream**', (r) => r.fulfill({ status: 200, headers: { 'Content-Type': 'audio/wav', 'Accept-Ranges': 'bytes', 'Content-Length': String(WAV.length) }, body: WAV }));
   return calls;
 }
 const writes = (calls) => calls.filter((c) => c.op);
@@ -106,7 +103,7 @@ test('入口：专辑标题下的歌手名 → 歌手页（页内换视图，不
   await expect(page.locator('#mu-ar-sub')).toHaveText('2 张专辑 · 1 首单曲');
   await expect(page.locator('#mu-ar-style')).toHaveText('民谣');
   await expect(page.locator('#mu-ar-bio')).toHaveText('加拿大创作歌手。\n民谣、爵士。');
-  await expect(page.locator('#mu-ar-img')).toHaveAttribute('src', '/music/api/music-cover?artist=2');
+  await expect(page.locator('#mu-ar-img')).toHaveAttribute('src', '/music/api/artists/2/avatar');
   await expect(page.locator('#mu-ar-albums .mu-single-tx b')).toHaveText(['Blue', 'Court and Spark']);
   await expect(page.locator('#mu-ar-singles .mu-single-tx b')).toHaveText(['River']);
   await page.goBack();
@@ -123,7 +120,7 @@ test('入口：专辑标题下的歌手名 → 歌手页（页内换视图，不
 });
 
 test('直接打开 ?artist=：没头像用默认图标、没风格 / 简介不显示；只有单曲的歌手没有专辑区；不在的歌手提示找不到；访客没有「编辑」', async ({ page }) => {
-  await mockMusic(page, { canManage: false });
+  await mockMusic(page, { manage: false });
   await page.goto('/music/zh/?artist=5');
   await expect(page.locator('#mu-ar-name')).toHaveText('周杰伦');
   await expect(page.locator('#mu-ar-sub')).toHaveText('0 张专辑 · 1 首单曲');
@@ -168,12 +165,12 @@ test('单曲没封面：封面空 → 歌手头像 → 默认图（单曲列表�
   await page.goto('/music/zh/');
   await page.locator('#mu-seg [data-sec="single"]').click();
   /* River 没封面、Joni 有头像 → 用头像；晴天没封面、周杰伦没头像 → 默认图 */
-  await expect(page.locator('#mu-singles [data-s="0"] .mu-single-im img')).toHaveAttribute('src', '/music/api/music-cover?artist=2');
+  await expect(page.locator('#mu-singles [data-s="0"] .mu-single-im img')).toHaveAttribute('src', '/music/api/artists/2/avatar');
   await expect(page.locator('#mu-singles [data-s="1"] .mu-single-im img')).toHaveCount(0);
   await expect(page.locator('#mu-singles [data-s="1"] .mu-single-im .mu-cover-ph svg')).toBeVisible();
 });
 
-test('编辑歌手：名字 / 风格 / 简介只发改了的、一个 artist.edit；头像 → music-upload kind=avatar（jpeg）；改名后专辑副标题跟着变', async ({ page }) => {
+test('编辑歌手：名字 / 风格 / 简介只发改了的、一个 PATCH /artists/:id；头像 → PUT /artists/:id/avatar（jpeg）；改名后专辑副标题跟着变', async ({ page }) => {
   const calls = await mockMusic(page);
   await page.goto('/music/zh/?artist=2');
   await page.locator('#mu-ar-edit').click();
@@ -194,7 +191,7 @@ test('编辑歌手：名字 / 风格 / 简介只发改了的、一个 artist.edi
   expect(await page.locator('#mu-ar-av-img').evaluate((i) => i.complete && i.naturalWidth > 0)).toBe(true);
   await page.locator('#mu-ar-save').click();
   await expect(dlg).toHaveJSProperty('open', false);
-  expect(writes(calls)).toEqual([{ op: 'artist.edit', id: 2, name: 'Joni', bio: '简介新', ticket: '' }]);
+  expect(writes(calls)).toEqual([{ op: 'PATCH /artists/:id', id: 2, name: 'Joni', bio: '简介新', ticket: '' }]);
   expect(calls.filter((c) => c.upload)).toEqual([{ upload: 'avatar', artist: 2, type: 'image/jpeg' }]);
   await expect(page.locator('#mu-ar-name')).toHaveText('Joni');
   await expect(page.locator('#bk-toast')).toHaveText('已保存');
@@ -209,7 +206,7 @@ test('编辑歌手：名字 / 风格 / 简介只发改了的、一个 artist.edi
 });
 
 test('编辑歌手：重名 409 artist-exists → 名字栏正下方提示用「合并」，不关窗；名字不能空（同一处）；一改名字提示就收', async ({ page }) => {
-  await mockMusic(page, { fail: (b) => (b.op === 'artist.edit' && b.name === '周杰伦' ? 'artist-exists' : '') });
+  await mockMusic(page, { fail: (b) => (b.op === 'PATCH /artists/:id' && b.name === '周杰伦' ? 'music.artist_exists' : '') });
   await page.goto('/music/zh/?artist=4');
   await page.locator('#mu-ar-edit').click();
   const nameIn = page.locator('#mu-ar-name-in'), err = page.locator('#mu-ar-name-err');
@@ -284,7 +281,7 @@ test('歌手名链接常驻一条淡下划线（手机上也看得出能点）�
   expect(await page.locator('#mu-ar-back').evaluate((a) => getComputedStyle(a).textDecorationLine)).toBe('none');
 });
 
-test('合并（root）：选目标 → 确认卡片（确认键「合并」）→ artist.merge {id, into} → 切到目标歌手页', async ({ page }) => {
+test('合并（root）：选目标 → 确认卡片（确认键「合并」）→ POST /artists/:id/merge {id, into} → 切到目标歌手页', async ({ page }) => {
   const calls = await mockMusic(page);
   await page.goto('/music/zh/?artist=6');
   await page.locator('#mu-ar-edit').click();
@@ -303,7 +300,7 @@ test('合并（root）：选目标 → 确认卡片（确认键「合并」）�
   await expect(page.locator('#mu-del-ok')).toHaveText('合并');
   await page.locator('#mu-del-ok').click();
   await expect(card).toHaveJSProperty('open', false);
-  expect(writes(calls)).toEqual([{ op: 'artist.merge', id: 6, into: 2, ticket: '' }]);
+  expect(writes(calls)).toEqual([{ op: 'POST /artists/:id/merge', id: 6, into: '2', ticket: '' }]);
   await expect(page).toHaveURL(/\?artist=2$/);
   await expect(page.locator('#mu-ar-name')).toHaveText('Joni Mitchell');
   await expect(page.locator('#bk-toast')).toHaveText('已合并');
@@ -314,7 +311,7 @@ test('合并（root）：选目标 → 确认卡片（确认键「合并」）�
   await expect(page.locator('#mu-del-ok')).toHaveText('删除');
 });
 
-test('删除歌手（root）：名下有作品 → 删除键灰、说明只能合并；没有作品 → 确认 → artist.del → 回音乐页', async ({ page }) => {
+test('删除歌手（root）：名下有作品 → 删除键灰、说明只能合并；没有作品 → 确认 → DELETE /artists/:id → 回音乐页', async ({ page }) => {
   const calls = await mockMusic(page);
   await page.goto('/music/zh/?artist=2');
   await page.locator('#mu-ar-edit').click();
@@ -328,7 +325,7 @@ test('删除歌手（root）：名下有作品 → 删除键灰、说明只能�
   await expect(page.locator('#mu-del-title')).toHaveText('删除歌手');
   await expect(page.locator('#mu-del-msg')).toHaveText('确定删除歌手「joni  mitchell」吗？名下没有专辑或曲目。');
   await page.locator('#mu-del-ok').click();
-  await expect.poll(() => writes(calls)).toEqual([{ op: 'artist.del', id: 6, ticket: '' }]);
+  await expect.poll(() => writes(calls)).toEqual([{ op: 'DELETE /artists/:id', id: 6, ticket: '' }]);
   await expect(page).toHaveURL(/\/music\/zh\/$/);
   await expect(page.locator('#mu-lib')).toBeVisible();
 });
@@ -374,5 +371,5 @@ test('弹出播放器：正在播的歌手名可点 → 主窗口（音乐页 /m
   await expect(pl.locator('#mp-title')).toHaveText('River');
   await pl.locator('#mp-toggle').click();
   await expect(pl.locator('#mp-toggle')).toHaveClass(/is-playing/);
-  await expect(pl.locator('#mp-cover img')).toHaveAttribute('src', '/music/api/music-cover?artist=2');
+  await expect(pl.locator('#mp-cover img')).toHaveAttribute('src', '/music/api/artists/2/avatar');
 });

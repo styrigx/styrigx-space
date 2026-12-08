@@ -112,7 +112,7 @@ async function tree(db, who) {
 }
 const meOf = async (db, who) => (await (await api('/me', { who, db })).json()).data;
 
-test('路由表与接口文件一一对应（奇趣表 = src/curio/api/，音乐表 = src/music/api/；两张表不重叠，音乐表只有 music*）', () => {
+test('路由表与接口文件一一对应（奇趣表 = src/curio/api/，音乐表 = src/music/api/；两张表不重叠，A4 music 起音乐表不再用产品名当前缀）', () => {
   /* 接口文件（含子目录，[名] ↔ :名；下划线开头的不是接口） */
   const walk = (d, pre = '') => readdirSync(d, { withFileTypes: true }).flatMap((e) => {
     if (e.name.startsWith('_')) return [];
@@ -121,8 +121,9 @@ test('路由表与接口文件一一对应（奇趣表 = src/curio/api/，音乐
   }).sort();
   assert.deepEqual([...API_ROUTES.keys()].sort(), walk(W + '/api'), '奇趣表 = src/curio/api/ 下的接口文件');
   assert.deepEqual([...MR.API_ROUTES.keys()].sort(), walk(REPO + '/space/workers/atlas/src/music/api'), '音乐表 = src/music/api/ 下的接口文件');
-  for (const k of MR.API_ROUTES.keys()) assert.equal(API_ROUTES.has(k), false, k + ' 不在奇趣表');
-  assert.ok([...MR.API_ROUTES.keys()].every((k) => /^\/api\/music(-|$)/.test(k)));
+  /* 两个前缀各查各的表；同名的只有单例 /api/me（各回各的产品，同日刻、书库） */
+  for (const k of MR.API_ROUTES.keys()) assert.equal(API_ROUTES.has(k), k === '/api/me', k);
+  assert.ok([...MR.API_ROUTES.keys()].every((k) => !/^\/api\/music/.test(k)), 'SGX-API-001 §3.4：不用产品名当资源前缀');
 });
 
 test('访问表快照（A4 curio）：一档一个守卫，方法 + 路径（参数段逐段比对，字面路径优先）；改表必须改这里', () => {
@@ -146,13 +147,25 @@ test('访问表快照（A4 curio）：一档一个守卫，方法 + 路径（参
   assert.ok(ROUTE_ACCESS.every((r) => r.product === 'curio'));
   /* 音乐的表（src/music/routes.js，公开地址 /music/api/*） */
   assert.deepEqual(MR.ROUTE_ACCESS.map((r) => r.method + ' ' + r.path + ' → ' + r.access), [
-    'GET /api/music → public',
-    'POST /api/music → music',
-    'GET /api/music-cover → public',
-    'POST /api/music-play → entry',
-    'GET /api/music-stream → entry',
-    'HEAD /api/music-stream → entry',
-    'POST /api/music-upload → music',
+    'GET /api/me → public',
+    'GET /api/albums → public',
+    'POST /api/albums → entry',
+    'PATCH /api/albums/:id → entry',
+    'DELETE /api/albums/:id → entry',
+    'GET /api/albums/:id/cover → public',
+    'PUT /api/albums/:id/cover → entry',
+    'POST /api/albums/:id/tracks → entry',
+    'POST /api/albums/:id/play → entry',
+    'PATCH /api/tracks/:id → entry',
+    'DELETE /api/tracks/:id → entry',
+    'GET /api/tracks/:id/audio → entry',
+    'HEAD /api/tracks/:id/audio → entry',
+    'GET /api/artists → public',
+    'PATCH /api/artists/:id → entry',
+    'DELETE /api/artists/:id → entry',
+    'GET /api/artists/:id/avatar → public',
+    'PUT /api/artists/:id/avatar → entry',
+    'POST /api/artists/:id/merge → entry',
   ]);
   /* 表里的每条都是路由表里真有的接口；每个接口的每个处理方法都在表里 */
   for (const T of [{ API_ROUTES, ROUTE_ACCESS }, MR]) {
@@ -175,9 +188,11 @@ test('访问表快照（A4 curio）：一档一个守卫，方法 + 路径（参
   assert.equal(matchRoute('/api/links/reorder').pattern, '/api/links/reorder');
   assert.deepEqual(matchRoute('/api/links/12'), { pattern: '/api/links/:id', params: { id: '12' } });
   for (const p of ['/api/icon', '/api/preview', '/api/export', '/api/import', '/api/music', '/api/items', '/api/movies', '/api/photo', '/api/nope']) assert.equal(accessOf('GET', p), 'entry', p);
-  assert.equal(MR.accessOf('GET', '/api/music'), 'public');
-  assert.equal(MR.accessOf('GET', '/api/music/x'), 'entry');
-  assert.deepEqual(Object.keys(GUARDS).sort(), ['entry', 'music', 'public']);
+  assert.equal(MR.accessOf('GET', '/api/albums'), 'public');
+  assert.equal(MR.accessOf('GET', '/api/albums/7/cover'), 'public');
+  assert.equal(MR.accessOf('GET', '/api/albums/7'), 'entry');
+  for (const p of ['/api/music', '/api/music-cover', '/api/music-play', '/api/music-stream', '/api/music-upload']) assert.equal(MR.accessOf('GET', p), 'entry', p + '（A4 music 删掉，不在表里）');
+  assert.deepEqual(Object.keys(GUARDS).sort(), ['entry', 'public']);
 });
 
 test('访客：public 的读 200、其余 401 common.unauthorized（信封），带运行标记；不存在的路径一律 401；网关挂了当没有 v6 → 401', async () => {
@@ -186,7 +201,7 @@ test('访客：public 的读 200、其余 401 common.unauthorized（信封），
     assert.equal(r.status, 200, p);
     assert.equal(r.headers.get('X-Curio-Runtime'), 'worker');
   }
-  for (const p of ['/curio/api/links/export', '/curio/api/links/1', '/music/api/music-stream?t=x&id=1', '/curio/api/nope', '/curio/api/icon?id=1', '/curio/api/preview?url=x', '/curio/api/items', '/curio/api/movies', '/curio/api/photo?kind=game&id=1']) {
+  for (const p of ['/curio/api/links/export', '/curio/api/links/1', '/music/api/tracks/1/audio?t=x', '/music/api/music', '/curio/api/nope', '/curio/api/icon?id=1', '/curio/api/preview?url=x', '/curio/api/items', '/curio/api/movies', '/curio/api/photo?kind=game&id=1']) {
     const r = await call(p);
     assert.equal(r.status, 401, p);
     assert.equal(r.headers.get('X-Curio-Runtime'), 'worker');

@@ -992,6 +992,10 @@ export const MUSIC_FEATURES = 'popup,width=420,height=720';
 export const MUSIC_PATH = /\/music\/(?:zh\/)?player\/?$/;
 /** 主窗口肯跳去的歌手页地址（M4）：只认音乐页（中英，music 搬家第 3 步起 /music/、/music/zh/）+ ?artist=<数字>，别的一律不跳 */
 export const ARTIST_URL = /^\/music\/(?:zh\/)?\?artist=\d{1,10}$/;
+/** 音乐的记录 / 歌手 id（API 契约 A4 music 起 ID 是字符串，SGX-API-001 §6.3；库里是正整数）：1–10 位数字的字符串 @param {any} v */
+export function musicIdOk(v) {
+  return typeof v === 'string' && /^[1-9]\d{0,9}$/.test(v);
+}
 /** 播放器 ⋯ 的专辑 / 曲库（打磨 6.4）：音乐页 ?album=<数字>，或音乐页本身；别的一律不跳 */
 export const ALBUM_URL = /^\/music\/(?:zh\/)?\?album=\d{1,10}$/;
 export const LIBRARY_URL = /^\/music\/(?:zh\/)?$/;
@@ -1001,15 +1005,15 @@ export const MUSIC_PAGE = /^\/music\/(?:zh\/)?$/;
  * artist-go 要本页去哪（M4 歌手；打磨 6.4 加 kind：album / library）：回 {kind, id, url}，不认的 null。
  * 不带 kind 的是 6.4 之前的播放器（只会发歌手），照旧当歌手。
  * @param {any} m
- * @returns {{kind: 'artist'|'album'|'library', id: number, url: string}|null}
+ * @returns {{kind: 'artist'|'album'|'library', id: string, url: string}|null}
  */
 export function linkOf(m) {
   if (!m || typeof m !== 'object') return null;
   const kind = m.kind == null ? 'artist' : m.kind;
   const u = typeof m.url === 'string' ? m.url : '';
-  if (kind === 'library') return { kind: 'library', id: 0, url: LIBRARY_URL.test(u) ? u : '' };
+  if (kind === 'library') return { kind: 'library', id: '', url: LIBRARY_URL.test(u) ? u : '' };
   if (kind !== 'artist' && kind !== 'album') return null;
-  if (!Number.isInteger(m.id) || m.id <= 0) return null;
+  if (!musicIdOk(m.id)) return null;
   const re = kind === 'artist' ? ARTIST_URL : ALBUM_URL;
   return { kind: kind, id: m.id, url: re.test(u) ? u : '' };
 }
@@ -1023,18 +1027,18 @@ export const HANDOFF_WAIT_MS = 300;
  */
 export function stateOf(m) {
   const num = function (/** @type {any} */ v, /** @type {number} */ d) { const n = Number(v); return isFinite(n) ? n : d; };
-  const cover = typeof m.cover === 'string' && /^\/music\/api\/music-cover\?(?:album|artist)=\d+(?:&v=\d+)?$/.test(m.cover) ? m.cover : '';
+  const cover = typeof m.cover === 'string' && /^\/music\/api\/(?:albums\/\d+\/cover|artists\/\d+\/avatar)(?:\?v=\d+)?$/.test(m.cover) ? m.cover : '';
   return {
     on: !!m.on, playing: !!m.playing, title: String(m.title || ''), artist: String(m.artist || ''),
-    album: Number.isInteger(m.album) ? m.album : 0, i: Number.isInteger(m.i) ? m.i : -1, queue: !!m.queue, cover: cover,
+    album: musicIdOk(m.album) ? m.album : '', i: Number.isInteger(m.i) ? m.i : -1, queue: !!m.queue, cover: cover,
     t: Math.max(0, num(m.t, 0)), d: Math.max(0, num(m.d, 0)), rate: num(m.rate, 1) || 1, at: num(m.at, 0),
   };
 }
 /** 音乐页交过来的 cmd 只认 play：{cmd:'play', i, album} 或 {cmd:'play', i, queue:[记录 id…]}；别的一律不发 @param {any} c */
 export function playCmdOk(c) {
   if (!c || typeof c !== 'object' || c.cmd !== 'play' || !Number.isInteger(c.i) || c.i < 0) return false;
-  if (Array.isArray(c.queue)) return c.queue.length > 0 && c.queue.length <= 1000 && c.queue.every(function (/** @type {any} */ x) { return Number.isInteger(x) && x > 0; });
-  return Number.isInteger(c.album) && c.album > 0;
+  if (Array.isArray(c.queue)) return c.queue.length > 0 && c.queue.length <= 1000 && c.queue.every(musicIdOk);
+  return musicIdOk(c.album);
 }
 
 /**

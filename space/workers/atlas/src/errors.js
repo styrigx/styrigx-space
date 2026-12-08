@@ -3,7 +3,7 @@
  * atlas 是五个产品域（book、curio、daymark、games、music）的宿主，一张表登记全部；业务码挂在各自的产品域下（`book.*`…），
  * 请求层公共的挂 `common.*`。src/common/http.js 的 fail() 按它查状态码，调用方不传状态码。
  * common.* 与其他模块的登记表逐条一致（space/scripts/check/check-error-codes.mjs 核对），这一组不许单独改。
- * API 契约 A4 按产品分批：book、curio、daymark 已登记；music / games 在各自那一批补进来。
+ * API 契约 A4 按产品分批：book、curio、daymark、music 已登记；games 在那一批补进来。
  * 新码先登记再用，GUI 文案表（space/web/data/common/frame/i18n/<语言>.yaml 的 errors 节）同 PR 补中英两份。
  * 叶子模块：不 import 任何东西。
  */
@@ -52,4 +52,12 @@ export const ERRORS = Object.freeze({
   'daymark.quote_private': 409,     // 私密句子不能设为今日
   'daymark.limit_reached': 409,     // 超出上限（句子 20000、专题 200）
   'daymark.order_mismatch': 409,    // reorder 的 ids 和现有专题对不上（多了、少了）
+
+  /* music（音乐，A4 music） */
+  'music.limit_reached': 409,       // 超出上限（detail.limit：albums 专辑 100、singles 单曲 500、tracks 一张专辑 200 首、single 单曲已有 1 首）
+  'music.single_has_tracks': 409,   // 专辑改成单曲时曲目多于 1 首
+  'music.artist_exists': 409,       // 改名撞上已有的歌手（同名只能合并）
+  'music.artist_has_works': 409,    // 歌手名下还有专辑或曲目，不能删（只能合并）
+  'music.token_invalid': 403,       // 播放令牌不对、过期，或曲目不属于令牌那张专辑（不分原因）
+  'music.length_required': 411,     // 上传音频没带 Content-Length
 });

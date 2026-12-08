@@ -692,3 +692,10 @@ errors:
     quote_private: "私密句子不能设为今日"
     limit_reached: "超出上限"
     order_mismatch: "顺序对不上，请刷新后再试"
+  music:
+    limit_reached: "超出上限"
+    single_has_tracks: "不止一首，不能改成单曲"
+    artist_exists: "已有同名歌手，用「合并」把两位并到一起"
+    artist_has_works: "名下还有专辑或曲目，只能合并"
+    token_invalid: "播放链接已失效，请重新播放"
+    length_required: "上传缺少文件大小，请重试"

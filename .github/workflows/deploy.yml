@@ -1656,8 +1656,10 @@ jobs:
           check "https://styrigx.com/daymark/api/quotes" 200 || ok=1
           check "https://styrigx.com/daymark/api/today" 200 || ok=1
           check "https://styrigx.com/daymark/api/no-such-endpoint" 401 || ok=1
-          check "https://styrigx.com/music/api/music" 200 || ok=1
-          check "https://styrigx.com/music/api/music-stream?t=smoke&id=1" 401 || ok=1
+          # A4 music：资源路径（歌单公开；取音频要进站）；旧 /music/api/music* 删掉、不留别名——表外路径（401）
+          check "https://styrigx.com/music/api/albums" 200 || ok=1
+          check "https://styrigx.com/music/api/tracks/1/audio?t=smoke" 401 || ok=1
+          check "https://styrigx.com/music/api/music" 401 || ok=1
           check "https://styrigx.com/music/api/links" 401 || ok=1
           # 奇趣重组 PR 1：游戏接口 /games/api/*（列表公开；奇趣接口不能从这个前缀走 = 表外路径 401）
           check "https://styrigx.com/games/api/games" 200 || ok=1

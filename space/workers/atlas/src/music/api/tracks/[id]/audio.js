@@ -1,25 +1,28 @@
-// space/workers/atlas/src/music/api/music-stream.js
-// GET / HEAD /api/music-stream?t=<令牌>&id=<曲目>   播放短链（<audio src>）：entry 档（v6 会话够账号路由表 music use 档，app.js 守卫；会话失效后下一个请求就 401）+ 令牌有效（_music.js trackForToken：
-//   存在、没过期、曲目属于令牌那张专辑）。令牌格式不对 / 不存在 / 过期 / 曲目不对 → 403 token（不分原因）。
-// 支持单段 Range（拖进度）：bytes=a-b / a- / -n → 206 + Content-Range；没有 Range → 200 整个文件；Range 不合法 → 416。
+// space/workers/atlas/src/music/api/tracks/[id]/audio.js
+// GET / HEAD /api/tracks/<id>/audio?t=<令牌>   播放短链（<audio src>，tracks/<id> 的单数子资源）：music-use（app.js 守卫；会话失效后下一个请求就 401）
+//   + 令牌有效（_store.js trackForToken：存在、没过期、曲目属于令牌那张专辑）。成功回音频、不套信封。
+//   出错（开始写 body 之前）回失败信封：令牌格式不对 / 不存在 / 过期 / 曲目不对 → 403 music.token_invalid（不分原因）；音频不在 R2 404 common.not_found；
+//   没绑 D1 / R2 503 common.unavailable。
+// 支持单段 Range（拖进度）：bytes=a-b / a- / -n → 206 + Content-Range；没有 Range → 200 整个文件；Range 不合法 → 416（空 body + Content-Range，不套信封，SGX-API-001 §4.3）。
 // 缓存头只在这里定（STREAM_HEADERS）：Cache-Control: private, no-store + CDN-Cache-Control: no-store（浏览器、边缘都不留，令牌过期 / 回锁后不能再放）；Accept-Ranges: bytes；类型按上传时的 Content-Type + nosniff。
-import { err, methodNotAllowed } from '../../curio/api/_lib.js';
-import { trackForToken, parseRange } from '../../curio/api/_music.js';
+import { fail, methodNotAllowed } from '../../../../common/http.js';
+import { dbMissing, idParam } from '../../_rest.js';
+import { trackForToken, parseRange } from '../../_store.js';
 
 /** 每个回答（200 / 206 / 416 / HEAD）都带的头：不缓存（浏览器和边缘）、按字节取、类型不猜 */
 const STREAM_HEADERS = Object.freeze({ 'Accept-Ranges': 'bytes', 'Cache-Control': 'private, no-store', 'CDN-Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
 
 async function serve(context, head) {
   const { request, env } = context;
-  if (!env || !env.D1_MUSIC || !env.R2_MUSIC) return err('server', 503);
-  const sp = new URL(request.url).searchParams;
-  const id = Number(sp.get('id') || '');
-  const t = Number.isInteger(id) && id > 0 ? await trackForToken(env.D1_MUSIC, sp.get('t') || '', id, Date.now()) : null;
-  if (!t || !t.key) return err('token', 403);
+  const missing = dbMissing(env, 'r2');
+  if (missing) return missing;
+  const id = idParam(context);
+  const t = id ? await trackForToken(env.D1_MUSIC, new URL(request.url).searchParams.get('t') || '', id, Date.now()) : null;
+  if (!t || !t.key) return fail('music.token_invalid');
   let size = Number(t.size) || 0;
   if (!size) {
     const h = await env.R2_MUSIC.head(t.key);
-    if (!h) return err('not-found', 404);
+    if (!h) return fail('common.not_found');
     size = h.size;
   }
   const base = { ...STREAM_HEADERS, 'Content-Type': t.type || 'application/octet-stream' };
@@ -27,7 +30,7 @@ async function serve(context, head) {
   if (range === 'invalid') return new Response(null, { status: 416, headers: { ...base, 'Content-Range': 'bytes */' + size } });
   if (head) return new Response(null, { status: range ? 206 : 200, headers: { ...base, 'Content-Length': String(range ? range.length : size), ...(range ? { 'Content-Range': `bytes ${range.offset}-${range.offset + range.length - 1}/${size}` } : {}) } });
   const obj = range ? await env.R2_MUSIC.get(t.key, { range: { offset: range.offset, length: range.length } }) : await env.R2_MUSIC.get(t.key);
-  if (!obj) return err('not-found', 404);
+  if (!obj) return fail('common.not_found');
   if (!range) return new Response(obj.body, { status: 200, headers: { ...base, 'Content-Length': String(size) } });
   return new Response(obj.body, {
     status: 206,

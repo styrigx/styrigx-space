@@ -74,11 +74,14 @@ test('离开页面先问一下（Gray 定 4）：beforeunload 只在 jobRun 真�
 test('失败原因 → 文案键', () => {
   assert.equal(MU.upReason({ sgxLocked: true }), 'whyLocked');
   assert.equal(MU.upReason({ code: 'network' }), 'whyNetwork');
-  assert.equal(MU.upReason({ code: 'too-large' }), 'whyTooLarge');
-  assert.equal(MU.upReason({ code: 'limit' }), 'errLimit');
-  assert.equal(MU.upReason({ code: 'single-full' }), 'singleFull');
-  assert.equal(MU.upReason({ code: 'not-found' }), 'whyAlbumGone');
-  assert.equal(MU.upReason({ code: 'forbidden' }), 'noPermission');
+  assert.equal(MU.upReason({ code: 'common.too_large' }), 'whyTooLarge');
+  assert.equal(MU.upReason({ code: 'common.unsupported_type' }), 'whyNotAudio');
+  assert.equal(MU.upReason({ code: 'music.limit_reached', detail: { limit: 'tracks' } }), 'errLimit');
+  assert.equal(MU.upReason({ code: 'music.limit_reached', detail: { limit: 'single' } }), 'singleFull');
+  assert.equal(MU.upReason({ code: 'common.not_found', detail: { field: 'id' } }), 'whyAlbumGone');
+  assert.equal(MU.upReason({ code: 'common.unavailable', detail: { reason: 'storage' } }), 'whyStorage');
+  assert.equal(MU.upReason({ code: 'common.forbidden' }), 'noPermission');
+  for (const old of ['too-large', 'limit', 'single-full', 'not-found', 'forbidden', 'storage']) assert.equal(MU.upReason({ code: old }), 'whyOther', '旧码 ' + old + ' 不再认');
   assert.equal(MU.upReason({ code: 'cover' }), 'whyCover');
   assert.equal(MU.upReason({ code: 'edit' }), 'whyEdit');
   assert.equal(MU.upReason({ code: 'internal' }), 'whyOther');

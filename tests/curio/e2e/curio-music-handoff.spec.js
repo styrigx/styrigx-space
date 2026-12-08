@@ -1,4 +1,4 @@
-// music 搬家第 3 步（搬家设计稿 v1.1 3.3）：音乐页不出声，点播放 / 点曲目 = 交给弹出播放器。接口用 page.route 假数据（装在 context 上，弹出的播放器窗口也吃得到），不碰线上。
+// music 搬家第 3 步（搬家设计稿 v1.1 3.3）：音乐页不出声，点播放 / 点曲目 = 交给弹出播放器。接口用假后端 music-api.js（A4 music 资源路径；装在 context 上，弹出的播放器窗口也吃得到），不碰线上。
 // - 没开播放器：同名单窗口 sgx-music-player 开 /music/player/?album=<id>&t=<i>（中文 /music/zh/player/…），播放器一打开就从那首放
 // - 开着（打磨 6.3 先握手）：顶栏 reach() 发 player-hello {req, from}，播放器答 player-state {id, req, mine}，再发 remote-cmd {cmd:'play', album, i, to: 那个播放器}
 //   （单曲 {queue, i}），播放器换到那张从第 i 首放；不开第二个窗口。手动开的播放器（没有 opener）也接得到
@@ -7,6 +7,7 @@
 // - 新开的窗口没有用户手势、浏览器拦了自动播放：停在那首、播放键亮着，点一下就放（不另想绕法）
 // - 打磨 6.4（Gray 2026-11-22，改掉 2026-11-21 14:17「不标正在播」）：专辑曲目标出正在播的那首，底部有迷你播放条（见 curio-music-player.spec.js）
 const { test, expect } = require('@playwright/test');
+const { routeMusic } = require('./music-api.js');
 const { openPages, musicHandshakes } = require('../../space/e2e/helpers/helpers.js');
 
 test.use({ locale: 'zh-CN' });
@@ -34,16 +35,14 @@ async function mockMusic(context, who = 'entered') {
   const calls = [];
   await context.route('**/avatar/**', (r) => r.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>' }));
   await context.route('**/api/lock-session-check', (r) => r.fulfill({ json: { ok: true } }));
-  await context.route('**/api/music-cover**', (r) => r.fulfill({ status: 200, contentType: 'image/png', body: PNG }));
-  await context.route('**/music/api/music', (r) => r.fulfill({ json: { ok: true, canManage: false, albums: ALBUMS, artists: [] } }));
-  await context.route('**/music/api/music-play', async (r) => {
-    if (who === 'visitor') { calls.push({ play401: true }); return r.fulfill({ status: 401, json: { ok: false, error: 'unauthorized' } }); }
-    const b = r.request().postDataJSON();
-    calls.push({ play: b.album });
-    const a = ALBUMS.find((x) => x.id === b.album);
-    return r.fulfill({ json: { ok: true, ttl: 600000, tracks: a.tracks.map((x) => ({ ...x, src: '/music/api/music-stream?t=' + 'A'.repeat(43) + '&id=' + x.id, lrc: '' })) } });
+  await routeMusic(context, {
+    db: () => ({ albums: ALBUMS, artists: [] }), manage: false,
+    play: (id) => {
+      if (who === 'visitor') { calls.push({ play401: true }); return { status: 401, code: 'common.unauthorized' }; }
+      calls.push({ play: id });
+    },
+    audio: (r) => r.fulfill({ status: 200, headers: { 'Content-Type': 'audio/wav', 'Accept-Ranges': 'bytes', 'Content-Length': String(WAV.length) }, body: WAV }),
   });
-  await context.route('**/music/api/music-stream**', (r) => r.fulfill({ status: 200, headers: { 'Content-Type': 'audio/wav', 'Accept-Ranges': 'bytes', 'Content-Length': String(WAV.length) }, body: WAV }));
   if (who === 'visitor') {
     await context.route((u) => /^\/music\/(zh\/)?$/.test(u.pathname), async (route) => {
       const res = await route.fetch();
@@ -130,8 +129,8 @@ test('播放器开着：点别的专辑 / 曲目握手后发 remote-cmd play（t
   await expect.poll(() => plays(calls)).toEqual([1, 2, 32]);
   const cmds = await page.evaluate(() => /** @type {any} */ (window).__cmds);
   expect(cmds).toEqual([
-    { type: 'remote-cmd', cmd: 'play', i: 1, album: 2, to: expect.any(String) },
-    { type: 'remote-cmd', cmd: 'play', i: 1, queue: [31, 32], to: expect.any(String) },
+    { type: 'remote-cmd', cmd: 'play', i: 1, album: '2', to: expect.any(String) },
+    { type: 'remote-cmd', cmd: 'play', i: 1, queue: ['31', '32'], to: expect.any(String) },
   ]);
   expect(cmds[0].to).toBe(cmds[1].to);
   /* 交接收尾：本页发过的握手都有播放器答了（没有到点开窗的计时器还挂着）；窗口数按 CDP 当场数（不等 page 事件） */
@@ -225,8 +224,8 @@ test('手动开的播放器（地址栏直接打开、没有 opener）：音乐�
   await expect.poll(() => plays(calls)).toEqual([1, 2]);
   const cmds = await page.evaluate(() => /** @type {any} */ (window).__cmds);
   expect(cmds).toEqual([
-    { type: 'remote-cmd', cmd: 'play', i: 2, album: 1, to: expect.any(String) },
-    { type: 'remote-cmd', cmd: 'play', i: 0, album: 2, to: expect.any(String) },
+    { type: 'remote-cmd', cmd: 'play', i: 2, album: '1', to: expect.any(String) },
+    { type: 'remote-cmd', cmd: 'play', i: 0, album: '2', to: expect.any(String) },
   ]);
   const states = await page.evaluate(() => /** @type {any} */ (window).__states);
   expect(states.length).toBeGreaterThanOrEqual(2);

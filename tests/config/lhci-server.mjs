@@ -1,11 +1,11 @@
 /**
  * Lighthouse CI 的本地服务（tests/config/lighthouserc.json 的 startServerCommand；2026-11-24 报告修复第 7 项，Gray 定）。
  * 代替 `http-server space/web/public -p 8931 -g`：静态文件照旧（有 .gz 且请求接受 gzip 就回 .gz，模拟线上 Cloudflare 压缩），
- * 另外三条接口回假数据，免得静态构建里没有 Worker、音乐 / 游戏页 404 进控制台（errors-in-console）：
+ * 另外几条接口回假数据，免得静态构建里没有 Worker、音乐 / 游戏页 404 进控制台（errors-in-console）：
  *   GET /api/status            → tests/fixtures/status-summary.cjs normal()
- *   GET /music/api/music       → tests/fixtures/lhci-api.cjs music()
+ *   GET /music/api/albums、/music/api/artists、/music/api/me → tests/fixtures/lhci-api.cjs musicAlbums() / musicArtists() / musicMe()（信封）
  *   GET /games/api/games       → tests/fixtures/lhci-api.cjs games()
- *   封面 /music/api/music-cover、/games/api/cover → 站内头像 avatar/192.webp（只为不 404）
+ *   封面 /music/api/albums/<id>/cover、头像 /music/api/artists/<id>/avatar、/games/api/cover → 站内头像 avatar/192.webp（只为不 404）
  * 只在测试里用，不进生产；阈值不因此改动。接口本身的正确性靠单测和 e2e。
  * 用法：node tests/config/lhci-server.mjs [根目录=space/web/public] [端口=8931]
  */
@@ -30,10 +30,12 @@ const TYPES = {
 
 const JSON_ROUTES = {
   '/api/status': () => status.normal(),
-  '/music/api/music': () => api.music(),
+  '/music/api/albums': () => api.musicAlbums(),
+  '/music/api/artists': () => api.musicArtists(),
+  '/music/api/me': () => api.musicMe(),
   '/games/api/games': () => api.games(),
 };
-const IMAGE_ROUTES = ['/music/api/music-cover', '/games/api/cover'];
+const IMAGE_ROUTES = [/^\/music\/api\/albums\/\d+\/cover$/, /^\/music\/api\/artists\/\d+\/avatar$/, /^\/games\/api\/cover$/];
 
 /** @param {import('node:http').ServerResponse} res */
 function json(res, body) {
@@ -68,7 +70,7 @@ const server = createServer((req, res) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); res.end(); return; }
   const route = JSON_ROUTES[pathname];
   if (route) { json(res, route()); return; }
-  if (IMAGE_ROUTES.includes(pathname)) { sendFile(req, res, join(ROOT, 'avatar', '192.webp')); return; }
+  if (IMAGE_ROUTES.some((re) => re.test(pathname))) { sendFile(req, res, join(ROOT, 'avatar', '192.webp')); return; }
   const file = fileFor(pathname);
   if (file) { sendFile(req, res, file); return; }
   const notFound = join(ROOT, '404.html');
