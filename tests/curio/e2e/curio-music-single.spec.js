@@ -1,12 +1,13 @@
-// 音乐 v1.13 ②：单曲 / 专辑分类（Gray 2026-11-14 17:33 定）。接口用 page.route 假数据，不碰线上。
-// - 上传窗（M2 起）：顶部分段「单首 | 批量」（默认单首）；单首不划入专辑 = album.add kind=single，曲名 = 歌名；仍是悬浮 <dialog class="sgx-qp sgx-up">（预填 / 专辑选择细节见 curio-music-upload.spec.js）
+// 音乐 v1.13 ②：单曲 / 专辑分类（Gray 2026-11-14 17:33 定）。接口用假后端 music-api.js（A4 music 资源路径），不碰线上。
+// - 上传窗（M2 起）：顶部分段「单首 | 批量」（默认单首）；单首不划入专辑 = POST /albums kind=single，曲名 = 歌名；仍是悬浮 <dialog class="sgx-qp sgx-up">（预填 / 专辑选择细节见 curio-music-upload.spec.js）
 // - 音乐页（方案 A；music 搬家第 3 步起 /music/，中文 /music/zh/，本页不出声）：两边都有才显示分段「专辑 · 单曲」；单曲 = 列表（小封面 · 歌名 · 歌手 · 时长），
 //   点一行 = 交给弹出播放器（没开就开 /music/zh/player/?album=<单曲 id>&t=0），播放器把单曲区当播放列表，放完接下一首（按需签下一首的令牌），到尾停
 // - 副标题：单曲只显示歌手（弹出播放器）；哪边为空只显示有的那边
 // - 弹出播放器：专辑列表末尾多一项「单曲」；?album=<单曲 id> 落在单曲组
-// - 删除单曲（Gray 2026-11-14 18:40）：能写才有每行删除键；先弹确认（悬浮 <dialog class="sgx-qp sgx-up mu-del">，不从底部升起），确认后 album.del、列表刷新，单曲删光分段隐藏
+// - 删除单曲（Gray 2026-11-14 18:40）：能写才有每行删除键；先弹确认（悬浮 <dialog class="sgx-qp sgx-up mu-del">，不从底部升起），确认后 DELETE /tracks/:id、列表刷新，单曲删光分段隐藏
 // - 播放器总时长：音频元数据到之前用曲目已知时长（列表里那个），到了换成真实 duration（夹具音频只有 1 秒，所以到了以后是 0:01）
 const { test, expect } = require('@playwright/test');
+const { routeMusic, albumOut } = require('./music-api.js');
 
 test.use({ locale: 'zh-CN' });
 
@@ -28,53 +29,46 @@ const SINGLES = [
   { id: 33, kind: 'single', title: 'Both Sides Now', artist: 'Joni Mitchell', year: 1969, cover: false, tracks: [t(43, 1, 'Both Sides Now', { duration: 271 })] },
 ];
 
-/** list：初始歌单；opts.canManage 默认 true（站长）。装在 context 上：弹出的播放器窗口也吃得到同一套假接口 */
+/** list：初始歌单；opts.manage 默认 true（站长）。装在 context 上：弹出的播放器窗口也吃得到同一套假接口 */
 async function mockMusic(page, list, opts = {}) {
+  audioGate = null;
   if (typeof page.context === 'function') page = page.context();
-  const canManage = opts.canManage !== false;
+  const manage = opts.manage !== false;
   await page.route('**/avatar/**', (r) => r.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>' }));
   await page.route('**/api/lock-session-check', (r) => r.fulfill({ json: { ok: true } }));
   /* D-3 a′：可写会话按 root 模拟（whoami 回 root），root 档操作不走领票；非 whoami 的身份请求放行给别的路由。 */
-  await page.route('**/api/identity', (r) => { const b = r.request().postData() || ''; return (canManage) && b.includes('"whoami"') ? r.fulfill({ json: { ok: true, data: { user: { root: true } } } }) : r.fallback(); });
+  await page.route('**/api/identity', (r) => { const b = r.request().postData() || ''; return (manage) && b.includes('"whoami"') ? r.fulfill({ json: { ok: true, data: { user: { root: true } } } }) : r.fallback(); });
   const calls = [];
   let albums = JSON.parse(JSON.stringify(list));
-  await page.route('**/api/music-cover**', (r) => r.fulfill({ status: 200, contentType: 'image/png', body: PNG }));
-  await page.route('**/api/music', async (r) => {
-    const req = r.request();
-    if (req.method() === 'GET') return r.fulfill({ json: { ok: true, canManage, albums } });
-    const b = req.postDataJSON();
-    calls.push(b);
-    let id;
-    if (b.op === 'album.add') { id = 90; albums.push({ id, kind: b.kind || 'album', title: b.title, artist: b.artist, year: b.year, cover: false, tracks: [] }); }
-    if (b.op === 'album.del') albums = albums.filter((x) => x.id !== b.id);
-    /* track.del（M3）：删的是单曲唯一一首 → 后端连单曲记录一起删 */
-    if (b.op === 'track.del') {
-      for (const a of albums) a.tracks = a.tracks.filter((x) => x.id !== b.id);
-      albums = albums.filter((x) => !(x.kind === 'single' && !x.tracks.length));
-    }
-    return r.fulfill({ json: { ok: true, canManage: true, id, albums } });
+  await routeMusic(page, {
+    db: () => ({ albums, artists: [] }), manage,
+    write: (rec) => {
+      if (rec.op === 'POST /albums/:id/tracks' || rec.op === 'PUT /albums/:id/cover') {
+        const track = rec.op === 'POST /albums/:id/tracks';
+        calls.push({ upload: track ? 'track' : 'cover', album: rec.id, no: rec.no || 0, title: track ? rec.title : null });
+        if (!track) return { data: { id: String(rec.id) } };
+        const a = albums.find((x) => x.id === rec.id);
+        const tid = 900 + a.tracks.length;
+        a.tracks.push(t(tid, rec.no, rec.title));
+        return { status: 201, data: { id: String(tid), album_id: String(rec.id) } };
+      }
+      calls.push(rec);
+      if (rec.op === 'POST /albums') { const a = { id: 90, kind: rec.kind || 'album', title: rec.title, artist: rec.artist, year: rec.year, cover: false, tracks: [] }; albums.push(a); return { status: 201, data: albumOut(a, true) }; }
+      if (rec.op === 'DELETE /albums/:id') albums = albums.filter((x) => x.id !== rec.id);
+      /* DELETE /tracks/:id（M3）：删的是单曲唯一一首 → 后端连单曲记录一起删 */
+      if (rec.op === 'DELETE /tracks/:id') {
+        for (const a of albums) a.tracks = a.tracks.filter((x) => x.id !== rec.id);
+        albums = albums.filter((x) => !(x.kind === 'single' && !x.tracks.length));
+      }
+      return { data: { id: String(rec.id) } };
+    },
+    play: (id) => { calls.push({ play: id }); },
+    audio: async (r) => { if (audioGate) await audioGate; return r.fulfill({ status: 200, headers: { 'Content-Type': 'audio/wav', 'Accept-Ranges': 'bytes', 'Content-Length': String(WAV.length) }, body: WAV }); },
   });
-  await page.route('**/api/music-upload**', async (r) => {
-    const req = r.request();
-    const u = new URL(req.url());
-    calls.push({ upload: u.searchParams.get('kind'), album: Number(u.searchParams.get('album')), no: Number(u.searchParams.get('no')), title: u.searchParams.get('title') });
-    if (u.searchParams.get('kind') === 'track') {
-      const a = albums.find((x) => x.id === Number(u.searchParams.get('album')));
-      const tid = 900 + a.tracks.length;
-      a.tracks.push(t(tid, Number(u.searchParams.get('no')), u.searchParams.get('title')));
-      return r.fulfill({ json: { ok: true, id: tid } });
-    }
-    return r.fulfill({ json: { ok: true } });
-  });
-  await page.route('**/api/music-play', async (r) => {
-    const b = r.request().postDataJSON();
-    calls.push({ play: b.album });
-    const a = albums.find((x) => x.id === b.album);
-    return r.fulfill({ json: { ok: true, ttl: 600000, tracks: a.tracks.map((x) => ({ ...x, src: '/music/api/music-stream?t=' + 'A'.repeat(43) + '&id=' + x.id, lrc: '' })) } });
-  });
-  await page.route('**/api/music-stream**', (r) => r.fulfill({ status: 200, headers: { 'Content-Type': 'audio/wav', 'Accept-Ranges': 'bytes', 'Content-Length': String(WAV.length) }, body: WAV }));
   return calls;
 }
+/** 扣住音频流（GET /music/api/tracks/:id/audio）：不为 null 就等它 resolve 再回 */
+let audioGate = null;
 const plays = (calls) => calls.filter((c) => c.play).map((c) => c.play);
 
 test('上传窗分段（M2）：「单首 | 批量」，默认单首；单首 = 歌名栏、音频 / 歌词单选、「所属专辑」；批量 = 多选、没有歌名栏、「这批划入哪个专辑」；重新打开回到单首；仍是悬浮 dialog（sgx-qp sgx-up）', async ({ page }) => {
@@ -127,7 +121,7 @@ test('上传窗分段（M2）：「单首 | 批量」，默认单首；单首 = 
   await expect(page.locator('#mu-up-album')).toHaveValue('0');
 });
 
-test('上传一首（不划入专辑）：album.add kind=single、曲序 1、曲名 = 填的歌名（先填了就不被文件名覆盖）；歌手 + 歌词一个 track.edit；传完落在单曲分段', async ({ page }) => {
+test('上传一首（不划入专辑）：POST /albums kind=single、曲序 1、曲名 = 填的歌名（先填了就不被文件名覆盖）；歌手 + 歌词一个 PATCH /tracks/:id；传完落在单曲分段', async ({ page }) => {
   const calls = await mockMusic(page, [ALBUM]);
   await page.goto('/music/zh/');
   await expect(page.locator('#mu-seg')).toBeHidden();
@@ -139,9 +133,9 @@ test('上传一首（不划入专辑）：album.add kind=single、曲序 1、曲
   await page.locator('#mu-up-lrc').setInputFiles([{ name: 'whatever.lrc', mimeType: 'text/plain', buffer: Buffer.from('[00:01.00]Just before our love got lost') }]);
   await page.locator('#mu-up-go').click();
   await expect(page.locator('#mu-up-wrap')).toHaveJSProperty('open', false, { timeout: 30000 });
-  expect(calls.find((c) => c.op === 'album.add')).toMatchObject({ kind: 'single', title: 'A Case of You', artist: 'Joni Mitchell' });
+  expect(calls.find((c) => c.op === 'POST /albums')).toMatchObject({ kind: 'single', title: 'A Case of You', artist: 'Joni Mitchell' });
   expect(calls.filter((c) => c.upload === 'track').map((u) => [u.album, u.no, u.title])).toEqual([[90, 1, 'A Case of You']]);
-  expect(calls.filter((c) => c.op === 'track.edit')).toEqual([{ op: 'track.edit', id: 900, artist: 'Joni Mitchell', lrc: '[00:01.00]Just before our love got lost' }]);
+  expect(calls.filter((c) => c.op === 'PATCH /tracks/:id')).toEqual([{ op: 'PATCH /tracks/:id', id: 900, artist: 'Joni Mitchell', lrc: '[00:01.00]Just before our love got lost' }]);
   await expect(page.locator('#mu-seg')).toBeVisible();
   await expect(page.locator('#mu-seg [data-sec="single"]')).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('#mu-singles .mu-single-tx b')).toHaveText(['A Case of You']);
@@ -235,7 +229,7 @@ test('弹出播放器（打磨 6.4）：没有专辑列表 / 曲目表；?album=
   await expect(page.locator('#mp-title')).toHaveText('晴天');
 });
 
-test('删除单曲：每行删除键（仅能写）；先弹悬浮确认卡片（不从底部升起），取消不删；确认 → track.del（删曲目那一档，M3 Gray 审 2；后端连单曲记录和封面一起删）、列表刷新、提示「已删除」；删除键不交给播放器；删光后分段隐藏回到专辑', async ({ page }) => {
+test('删除单曲：每行删除键（仅能写）；先弹悬浮确认卡片（不从底部升起），取消不删；确认 → DELETE /tracks/:id（删曲目那一档，M3 Gray 审 2；后端连单曲记录和封面一起删）、列表刷新、提示「已删除」；删除键不交给播放器；删光后分段隐藏回到专辑', async ({ page }) => {
   const calls = await mockMusic(page, [ALBUM, ...SINGLES]);
   await page.goto('/music/zh/');
   await page.locator('#mu-seg [data-sec="single"]').click();
@@ -262,13 +256,13 @@ test('删除单曲：每行删除键（仅能写）；先弹悬浮确认卡片�
   /* 取消：不删 */
   await page.locator('#mu-del-cancel').click();
   await expect(dlg).toHaveJSProperty('open', false);
-  expect(calls.filter((c) => c.op === 'album.del' || c.op === 'track.del')).toEqual([]);
+  expect(calls.filter((c) => c.op === 'DELETE /albums/:id' || c.op === 'DELETE /tracks/:id')).toEqual([]);
   await expect(page.locator('#mu-singles .mu-single-tx b')).toHaveText(['River', '晴天', 'Both Sides Now']);
   /* 确认：删晴天 */
   await page.locator('#mu-singles [data-del="32"]').click();
   await page.locator('#mu-del-ok').click();
   await expect(dlg).toHaveJSProperty('open', false);
-  expect(calls.filter((c) => c.op === 'album.del' || c.op === 'track.del')).toEqual([{ op: 'track.del', id: 42 }]);
+  expect(calls.filter((c) => c.op === 'DELETE /albums/:id' || c.op === 'DELETE /tracks/:id')).toEqual([{ op: 'DELETE /tracks/:id', id: 42 }]);
   await expect(page.locator('#mu-singles .mu-single-tx b')).toHaveText(['River', 'Both Sides Now']);
   await expect(page.locator('#bk-toast')).toHaveText('已删除');
   await page.locator('#mu-singles [data-del="31"]').click();
@@ -281,14 +275,14 @@ test('删除单曲：每行删除键（仅能写）；先弹悬浮确认卡片�
   await expect(page.locator('#mu-singles')).toBeHidden();
   await expect(page.locator('.mu-cover')).toHaveCount(1);
   await expect(page.locator('#mu-album-title')).toHaveText('Blue');
-  expect(calls.filter((c) => c.op === 'track.del').map((c) => c.id)).toEqual([42, 41, 43]);
-  expect(calls.filter((c) => c.op === 'album.del')).toEqual([], '不走 album.del（root + 票）');
+  expect(calls.filter((c) => c.op === 'DELETE /tracks/:id').map((c) => c.id)).toEqual([42, 41, 43]);
+  expect(calls.filter((c) => c.op === 'DELETE /albums/:id')).toEqual([], '不走 DELETE /albums/:id（root + 票）');
   expect(plays(calls)).toEqual([]);
   expect(popups).toBe(0);
 });
 
-test('删除单曲：没有写权限（canManage=false）不画删除键', async ({ page }) => {
-  await mockMusic(page, SINGLES, { canManage: false });
+test('删除单曲：没有写权限（GET /me manage=false）不画删除键', async ({ page }) => {
+  await mockMusic(page, SINGLES, { manage: false });
   await page.goto('/music/zh/');
   await expect(page.locator('#mu-singles .mu-single')).toHaveCount(3);
   await expect(page.locator('#mu-singles .mu-single-del')).toHaveCount(0);
@@ -300,9 +294,7 @@ test('播放器总时长：音频元数据到之前显示曲目已知时长（4:
   await expect(page.locator('#mu-dur, #mu-time, #mu-player')).toHaveCount(0);
   /* 先扣住音频流：元数据到不了 */
   let release;
-  const gate = new Promise((r) => { release = r; });
-  await page.context().unroute('**/api/music-stream**');
-  await page.context().route('**/api/music-stream**', async (r) => { await gate; await r.fulfill({ status: 200, headers: { 'Content-Type': 'audio/wav', 'Accept-Ranges': 'bytes', 'Content-Length': String(WAV.length) }, body: WAV }); });
+  audioGate = new Promise((r) => { release = r; });
   await page.goto('/music/zh/player/?album=32');
   await expect(page.locator('#mp-title')).toHaveText('晴天');
   await page.locator('#mp-toggle').click();

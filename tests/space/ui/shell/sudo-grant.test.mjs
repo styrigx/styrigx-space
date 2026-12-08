@@ -28,7 +28,7 @@ function layers() {
   return { v: { acct: {}, ident }, calls };
 }
 const LINE = 'sudo curio music rm 3';
-const GRANT = { method: 'POST', path: '/music/api/music', action: 'album.del' };
+const GRANT = { method: 'DELETE', path: '/music/api/albums/3' };
 function pend(w, extra) { const done = () => {}; w[SUDO_GRANT_KEY] = Object.assign({ line: LINE, grant: GRANT, done, at: 1000 }, extra || {}); return done; }
 
 test('takeSudoGrant：原样那一行才取走（前后空白不计），取走后键删掉；grant 规范成字符串', () => {
@@ -39,7 +39,7 @@ test('takeSudoGrant：原样那一行才取走（前后空白不计），取走�
   const r = takeSudoGrant('  ' + LINE + ' ', w, 2000);
   assert.ok(r);
   assert.equal(r.line, LINE);
-  assert.deepEqual(r.grant, GRANT);
+  assert.deepEqual(r.grant, { ...GRANT, action: undefined });
   assert.equal(r.done, done);
   assert.equal(w[SUDO_GRANT_KEY], undefined, '取走后删掉，只能用一次');
   assert.equal(takeSudoGrant(LINE, w, 2000), null, '第二次回车没有待办');
@@ -73,7 +73,7 @@ test('sudo 命令：预填行 → 身份层 sudoGrant（标签去掉 sudo）；�
     assert.equal(r.flow, true);
     const call = L.calls.find((c) => c[0] === 'sudoGrant');
     assert.ok(call, '调了 sudoGrant');
-    assert.deepEqual(call[1], GRANT);
+    assert.deepEqual(call[1], { ...GRANT, action: undefined });
     assert.equal(call[2], 'curio music rm 3');
     assert.equal(call[3], done);
     assert.equal(globalThis.window[SUDO_GRANT_KEY], undefined, '待办已取走');

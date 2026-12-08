@@ -3,7 +3,7 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-SPEC-004 |
-| 版本 | 1.6 |
+| 版本 | 1.7 |
 | 日期 | 2026-12-08 |
 | 状态 | 现行 |
 
@@ -17,7 +17,7 @@
 1. 档（`access/groups.js` `ACCESS_LEVELS`）：**public**（谁都行）/ **user**（任一已登录身份，含无组的临时用户）/ **组名**（`access/groups.js` `GROUPS`：特殊组 wheel、sudoers；use 组 music-use、curio-use、daymark-use、status-use、ai-use、games-use、book-use；manage 组 music-manage、curio-manage、daymark-manage、games-manage、book-manage；manage 包含 use，在 permits 一处实现）/ **webmaster**（站长 = styrigx 的 uid）/ **root**。判断全站只有一处：`access/groups.js` `permits()`，顺序固定：① 救援会话只放标了「救援可用」的路由 / action，其余一律拒、不往下走；② root 一律放行；③ 按档。
 8. 救援白名单：路由标「救援可用」；一条路由多个 action 的，只放列出的那几个（`rescueActions`，判断用 `rescueOf()`）。
 2. 未列入的接口一律拒绝（fail closed）；页面与静态文件（不在 `/api/`、`/<子站>/api/` 下）一律 public，不进表。
-3. 路径参数写 `:名`，每个参数精确一段：代理主机 `proxy.styrigx.com` 的 `/s/:token/:source`、`/:rules` 按主机单独认；主站上带参数的行（`/avatar/:file`、API 契约 A2 起的 `/api/devices/:id/revoke`、`/proxy/api/sources/:name…`、`/proxy/api/mappings/:word`，A4 book 起的 `/book/api/books/:id…`、`/book/api/uploads/:id…`，A4 daymark 起的 `/daymark/api/quotes/:id`、`/daymark/api/collections/:id`）逐段比对，字面路径优先。
+3. 路径参数写 `:名`，每个参数精确一段：代理主机 `proxy.styrigx.com` 的 `/s/:token/:source`、`/:rules` 按主机单独认；主站上带参数的行（`/avatar/:file`、API 契约 A2 起的 `/api/devices/:id/revoke`、`/proxy/api/sources/:name…`、`/proxy/api/mappings/:word`，A4 book 起的 `/book/api/books/:id…`、`/book/api/uploads/:id…`，A4 daymark 起的 `/daymark/api/quotes/:id`、`/daymark/api/collections/:id`，A4 music 起的 `/music/api/albums/:id…`、`/music/api/tracks/:id…`、`/music/api/artists/:id…`）逐段比对，字面路径优先。
 4. 一个接口多个 action 的，「档」是进接口的最低一档，「action 另定」列出更高的档，由接口读完 body 后按同一张表判断。网关 admit 只看路由这一档。
 5. 删除两级：**单条内容删除归 manage 组**；**批量 / 结构删除只属 root**。
 6. 需要再验证的操作一律 **root 档**：sudoers 经 `sudo` 每次输自己的凭据借 root 执行（atlas 的 root 档接口用一次性 sudo 票，`sudoTicket`）。
@@ -28,22 +28,22 @@
 
 | 档 | 路由数 |
 |---|---|
-| public | 29 |
+| public | 32 |
 | user | 1 |
 | ai-use | 2 |
 | status-use | 1 |
 | music-use | 3 |
-| music-manage | 2 |
+| music-manage | 8 |
 | curio-manage | 9 |
 | daymark-manage | 7 |
 | games-manage | 3 |
 | book-use | 2 |
 | book-manage | 9 |
 | webmaster | 5 |
-| root | 21 |
-| **合计** | **94**（另有 11 个只经服务绑定 / RPC 的入口） |
+| root | 24 |
+| **合计** | **106**（另有 11 个只经服务绑定 / RPC 的入口） |
 
-按 Worker：站点核心 6、账号 26、奇趣 15、音乐 7（奇趣、音乐、日刻、游戏都在 atlas）、日刻 13、游戏 5、书库 16、代理 6。有 action 另定档的接口 17 个（`POST /music/api/music`、identity；`private`：curio me / categories / links / links/:id/icon、music、daymark me / quotes / collections、games games / cover、book me / books / books/:id/file / books/:id/cover 的 GET，这些 GET 另有 `manage`；`POST /api/answers` 的 `private`）。
+按 Worker：站点核心 6、账号 26、奇趣 15、音乐 19（奇趣、音乐、日刻、游戏都在 atlas）、日刻 13、游戏 5、书库 16、代理 6。有 action 另定档的接口 17 个（identity；`private`：curio me / categories / links / links/:id/icon、music me / albums、daymark me / quotes / collections、games games / cover、book me / books / books/:id/file / books/:id/cover 的 GET，这些 GET 另有 `manage`；`POST /api/answers` 的 `private`）。
 
 ### 已定（Gray 2026-11-11）
 
@@ -130,17 +130,29 @@ user 档的硬要求（ADR-0006）：所有 user 档 handler 的 uid 只取服�
 | POST | `/curio/api/links/import` | **root** |  |  | 保留（A4 curio 改路径；原 `import`） | 批量导入书签（sudo 每次重验 = root） |  |
 | POST | `/curio/api/previews` | **curio-manage** |  |  | 保留（A4 curio 改路径与方法；原 `GET preview?url=`） | 添加收藏时抓标题 / 图标（算在管理里） |  |
 
-### 音乐接口 styrigx-atlas（styrigx.com/music/api/*，不经网关；路由表 space/workers/atlas/src/music/routes.js，handler 在 src/music/api/music*.js）
+### 音乐接口 styrigx-atlas（styrigx.com/music/api/*，不经网关；路由表 space/workers/atlas/src/music/routes.js，handler 在 src/music/api/；路径按 API 契约 A4 music，Gray 2026-12-08 定，权限不进路径）
 
 | 方法 | 路径 | 档 | action 另定 | 删除 | 去向 | 说明 | 已定 |
 |---|---|---|---|---|---|---|---|
-| GET | `/music/api/music` | **public** | `private` → music-use、`manage` → music-manage |  | 新增（搬家第 2 步） | 歌单（不含音频地址；canManage 提示给 music-manage） |  |
-| POST | `/music/api/music` | **music-manage** | `album.del`、`artist.merge`、`artist.del` → root | 单条 → manage 组 | 新增（搬家第 2 步） | album.add / edit、track.edit / del（单条）、artist.edit（改歌手信息）；album.del 连曲目一起删、artist.merge / artist.del（合并 / 删歌手）（音乐 v1.19 十二 M4 第 1 条）= 结构删除 |  |
-| GET | `/music/api/music-cover` | **public** |  |  | 新增（搬家第 2 步） | 专辑封面 / 歌手头像（?artist=，M4） |  |
-| POST | `/music/api/music-play` | **music-use** |  |  | 新增（搬家第 2 步） | 签播放令牌（听歌） |  |
-| GET | `/music/api/music-stream` | **music-use** |  |  | 新增（搬家第 2 步） | 取音频（令牌 + Range） |  |
-| HEAD | `/music/api/music-stream` | **music-use** |  |  | 新增（搬家第 2 步） | 同上 |  |
-| POST | `/music/api/music-upload` | **music-manage** |  |  | 新增（搬家第 2 步） | 上传音轨 / 封面 / 歌手头像（kind=avatar，M4） |  |
+| GET | `/music/api/me` | **public** | `private` → music-use、`manage` → music-manage |  | 新增（A4 music；代替歌单回答里的 `canManage`） | 这位访客在音乐能做什么：`{use, manage}` |  |
+| GET | `/music/api/albums` | **public** | `private` → music-use、`manage` → music-manage |  | 保留（A4 music 改路径；原 `GET /music/api/music`） | 歌单（分页；不含音频地址；size / type / has_lyrics 给 music-manage） |  |
+| POST | `/music/api/albums` | **music-manage** |  |  | 新增（A4 music；原 op `album.add`） | 新建专辑 / 单曲记录 |  |
+| PATCH | `/music/api/albums/:id` | **music-manage** |  |  | 新增（A4 music；原 op `album.edit`） | 改专辑 / 单曲记录 |  |
+| DELETE | `/music/api/albums/:id` | **root** |  | 批量 / 结构 → root | 新增（A4 music；原 op `album.del`） | 删专辑连曲目一起删 = 结构删除 |  |
+| GET | `/music/api/albums/:id/cover` | **public** |  |  | 保留（A4 music 改路径；原 `music-cover?album=`） | 专辑 / 单曲封面 |  |
+| PUT | `/music/api/albums/:id/cover` | **music-manage** |  |  | 新增（A4 music；原 `music-upload?kind=cover`） | 上传 / 换封面 |  |
+| POST | `/music/api/albums/:id/tracks` | **music-manage** |  |  | 新增（A4 music；原 `music-upload?kind=track`） | 上传一首音轨 |  |
+| POST | `/music/api/albums/:id/play` | **music-use** |  |  | 保留（A4 music 改路径；原 `music-play`） | 签播放令牌（听歌） |  |
+| PATCH | `/music/api/tracks/:id` | **music-manage** |  |  | 新增（A4 music；原 op `track.edit`） | 改曲目（名、曲序、歌词、歌手、移专辑、单曲年份） |  |
+| DELETE | `/music/api/tracks/:id` | **music-manage** |  | 单条 → manage 组 | 新增（A4 music；原 op `track.del`） | 删一首（单曲唯一一首连空记录） |  |
+| GET | `/music/api/tracks/:id/audio` | **music-use** |  |  | 保留（A4 music 改路径；原 `music-stream`） | 取音频（令牌 + Range） |  |
+| HEAD | `/music/api/tracks/:id/audio` | **music-use** |  |  | 保留（A4 music 改路径；原 `music-stream`） | 同上 |  |
+| GET | `/music/api/artists` | **public** |  |  | 新增（A4 music；原歌单回答里的 `artists`） | 歌手表（分页） |  |
+| PATCH | `/music/api/artists/:id` | **music-manage** |  |  | 新增（A4 music；原 op `artist.edit`） | 改歌手信息（名字、简介、风格） |  |
+| DELETE | `/music/api/artists/:id` | **root** |  | 批量 / 结构 → root | 新增（A4 music；原 op `artist.del`） | 删歌手（名下没有作品才能删）= 结构删除 |  |
+| GET | `/music/api/artists/:id/avatar` | **public** |  |  | 保留（A4 music 改路径；原 `music-cover?artist=`） | 歌手头像 |  |
+| PUT | `/music/api/artists/:id/avatar` | **music-manage** |  |  | 新增（A4 music；原 `music-upload?kind=avatar`） | 上传 / 换歌手头像 |  |
+| POST | `/music/api/artists/:id/merge` | **root** |  | 批量 / 结构 → root | 新增（A4 music；原 op `artist.merge`） | 把歌手并进另一位（原歌手删掉）= 结构删除 |  |
 
 ### 游戏接口 styrigx-atlas（styrigx.com/games/api/*，不经网关；路由表 space/workers/atlas/src/games/routes.js，handler 在 src/games/api/，复用 src/curio/api/_items.js、_items-post.js、_photo.js）
 

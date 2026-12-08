@@ -2,8 +2,8 @@
  *
  * music 搬家第 3 步（搬家设计稿 v1.1 3.3，2026-11-21）起只有播放器（唯一发声的页，/music/player/、music-player.js）createPlayer；
  * 音乐页（/music/，music/js/music-page.js）不再出声，只借这里的纯函数（isSingle / coverOf / fmtTime / artistHref / CHANNEL）。逻辑没改，只是少了一个调用方：
- *   - 签令牌：POST /music/api/music-play {album} 由调用方传 sign(albumId) 发（调用方自己的 req 管 401 / 只看模式），
- *     这里只记 album / list / expires；同一张专辑、离过期还有 30 秒以上不重签。
+ *   - 签令牌：POST /music/api/albums/<id>/play 由调用方传 sign(albumId) 发（调用方自己的 req 管 401 / 只看模式，交回信封的 data {expires_at, ttl_ms, tracks}），
+ *     这里只记 album / list / expires（按本地时钟 + ttl_ms 算，不拿服务端的 expires_at 比）；同一张专辑、离过期还有 30 秒以上不重签。
  *   - 切曲：start / playFrom / step（上一首 / 下一首）/ ended 接下一首、放完停。
  *   - 续签：放到一半令牌过期（<audio> 报错）续签一次，接着原来的位置放。
  *   - 倍速：换曲目也保持。
@@ -13,7 +13,7 @@
  *     列表循环（打磨 6.4 v2 稿，Gray 2026-11-22）：曲序同顺序，末首放完 / 末首点下一首绕回第一首，首首点上一首绕到最后一首（setMode('repeat')）。
  *     模式记在 localStorage「sgx-music-mode」（readMode / saveMode，'seq' / 'repeat' / 'shuffle'；nextMode 给模式键三档轮换），弹出播放器读写（搬家前奇趣音乐页也读写这一个）。
  *   - 单曲区当播放列表（音乐 v1.13 ②，Gray 2026-11-14 17:33）：playQueue(专辑 id 列表, i)——每首单曲是一条 kind=single 的记录，令牌仍按记录签；
- *     列表里每一首各记各的令牌和过期时间，切到哪首才按需签哪首（同一个 sign / POST /music/api/music-play）。顺序 / 随机、到尾停、续签都和专辑同一套。
+ *     列表里每一首各记各的令牌和过期时间，切到哪首才按需签哪首（同一个 sign / POST /music/api/albums/<id>/play）。顺序 / 随机、到尾停、续签都和专辑同一套。
  *     state.album 始终是正在放的那条记录（单曲时 = 这首单曲的记录 id），state.queue 不为空 = 单曲列表模式。
  * 只管声音和状态，不画界面：画什么由调用方的 onTrack / onChange / onStop 决定。
  * 歌手页（M4，音乐 v1.19 7.5 / 十二 M4）的两个共用小件：
@@ -63,7 +63,7 @@ function shuffleOrder(n, first, avoid, rand){
   else if (avoid >= 0 && n > 1 && a[0] === avoid) { var k = 1 + Math.floor(r() * (n - 1)); a[0] = a[k]; a[k] = avoid; }
   return a;
 }
-/** 记录是不是单曲（GET /music/api/music 每条带 kind，v1.13 ②） */
+/** 记录是不是单曲（GET /music/api/albums 每条带 kind，v1.13 ②） */
 function isSingle(a){ return !!a && a.kind === 'single'; }
 /**
  * 正在播的副标题（弹出播放器、顶栏遥控一个规矩；Gray 2026-11-14 17:33）：
@@ -72,15 +72,15 @@ function isSingle(a){ return !!a && a.kind === 'single'; }
 function nowSub(a){ if (!a) return ''; return isSingle(a) ? String(a.artist || '') : [a.title, a.artist].filter(Boolean).join(' · '); }
 /**
  * 封面地址（M4，十二 M4 第 4 条）：有封面 → 专辑 / 单曲自己的封面；单曲没封面、它的歌手有头像 → 歌手头像；都没有 ''（调用方画默认图）。
- * arts = 歌手表（GET /music/api/music 的 artists，[{id, avatar}]）；v 给了就加 &v= 防缓存。
+ * 地址是 albums/<id>/cover、artists/<id>/avatar（A4 music）。arts = 歌手表（GET /music/api/artists，[{id, avatar}]；ID 是字符串，没有歌手的 artist_id 是 null）；v 给了就加 ?v= 防缓存。
  * @param {any} a @param {any[]} arts @param {number} [v]
  */
 function coverOf(a, arts, v){
   if (!a) return '';
-  var q = v ? '&v=' + v : '';
-  if (a.cover) return '/music/api/music-cover?album=' + a.id + q;
-  if (!isSingle(a) || !(a.artist_id > 0)) return '';
-  for (var k = 0; arts && k < arts.length; k++) if (arts[k].id === a.artist_id) return arts[k].avatar ? '/music/api/music-cover?artist=' + a.artist_id + q : '';
+  var q = v ? '?v=' + v : '';
+  if (a.cover) return '/music/api/albums/' + encodeURIComponent(a.id) + '/cover' + q;
+  if (!isSingle(a) || !a.artist_id) return '';
+  for (var k = 0; arts && k < arts.length; k++) if (arts[k].id === a.artist_id) return arts[k].avatar ? '/music/api/artists/' + encodeURIComponent(a.artist_id) + '/avatar' + q : '';
   return '';
 }
 /** 主窗口打开歌手页的三步消息名（同一个频道 sgx-music）；打磨 6.4 起播放器 ⋯ 的专辑 / 曲库也走这三步（artist-go 带 kind：artist / album / library） */
@@ -145,7 +145,7 @@ function lrcIndex(lines, time){
  * 播放核。
  * @param {{
  *   audio: HTMLAudioElement,
- *   sign: function(number): Promise<{tracks: Array<any>, ttl?: number}>,
+ *   sign: function(string): Promise<{tracks: Array<any>, ttl_ms?: number}>,
  *   onTrack?: function(any, any): void,   // 开始放某一首（曲目对象，状态）
  *   onChange?: function(any): void,       // 播 / 停 / 换曲后（画高亮、播放键）
  *   onStop?: function(any): void,         // 放完 / 停下 / 重置
@@ -177,7 +177,7 @@ function createPlayer(o){
     if (!st.queue && st.album === albumId && st.list.length && now() < st.expires - RENEW_MS) return Promise.resolve();
     return o.sign(albumId).then(function(j){
       st.queue = null; st.exp = [];
-      st.album = albumId; st.list = (j && j.tracks) || []; st.expires = now() + ((j && j.ttl) || 600000);
+      st.album = albumId; st.list = (j && j.tracks) || []; st.expires = now() + ((j && j.ttl_ms) || 600000);
     });
   }
   /** 单曲列表模式：第 i 首的令牌还够用就不签，否则签它那条记录（单曲只有 1 首，取 tracks[0]） */
@@ -189,7 +189,7 @@ function createPlayer(o){
       var x = j && j.tracks && j.tracks[0];
       if (!x) throw Object.assign(new Error('empty'), { code: 'empty' });
       if (st.queue !== q) return;
-      st.list[i] = x; st.exp[i] = now() + ((j && j.ttl) || 600000);
+      st.list[i] = x; st.exp[i] = now() + ((j && j.ttl_ms) || 600000);
     });
   }
   /** 放第 i 首前确保令牌：专辑模式 = 整张专辑一枚；单曲列表 = 这一首自己的 */

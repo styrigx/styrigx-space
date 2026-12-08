@@ -131,10 +131,10 @@ test('音乐页不出声（搬家设计稿 v1.1 3.3）：不建播放器、不�
   const src = readFileSync(new URL('../../space/web/assets/music/js/music-page.js', import.meta.url), 'utf8');
   const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
   assert.doesNotMatch(code, /CORE\.createPlayer\(/, '本页不建播放器');
-  assert.doesNotMatch(code, /music-stream/, '本页不拉音频');
-  /* music-play 只剩一处：编辑歌词时读这张的歌词正文（歌词只在签令牌时给，管理用，不是播放） */
-  assert.equal((src.match(/'\/music\/api\/music-play'/g) || []).length, 1, 'music-play 只用来读歌词');
-  assert.match(code, /return fetch\('\/music\/api\/music-play'/);
+  assert.doesNotMatch(code, /\/audio/, '本页不拉音频');
+  /* 签令牌（POST /music/api/albums/<id>/play）只剩一处：编辑歌词时读这张的歌词正文（歌词只在签令牌时给，管理用，不是播放） */
+  assert.equal((code.match(/'\/play'/g) || []).length, 1, 'play 只用来读歌词');
+  assert.match(code, /return fetch\('\/music\/api\/albums\/' \+ albumId \+ '\/play'/);
   assert.doesNotMatch(code, /mu-audio|mu-player|mu-lyrics|#mu-seek|#mu-toggle|#mu-speed|#mu-shuffle/, '播放条 / audio / 歌词条的选择器都删了');
   assert.doesNotMatch(code, /\.play\(\)|playbackRate/, '本页不出声');
   assert.doesNotMatch(code, /postMessage|BroadcastChannel/, '本页不再自己发 remote-cmd（顶栏 reach() 握手后发，带 to）');
@@ -155,10 +155,10 @@ test('音乐页交接的纯函数：playerPathOf / playerUrl（?album=&t=，中�
   assert.equal(MU.playerUrl('/music/', 3, 2), '/music/player/?album=3&t=2');
   assert.equal(MU.playerUrl('/music/zh/', '12', '0'), '/music/zh/player/?album=12&t=0');
   for (const u of [MU.playerUrl('/music/', 3, 2), MU.playerUrl('/music/zh/', 9, 0)]) assert.ok(PLAYER_URL.test(u), u + ' 过顶栏白名单');
-  assert.deepEqual(MU.playCmd({ album: '7', i: 3 }), { cmd: 'play', i: 3, album: 7 });
+  assert.deepEqual(MU.playCmd({ album: 7, i: 3 }), { cmd: 'play', i: 3, album: '7' }, '记录 id 交出去是字符串（同接口）');
   const q = [11, 12, 13];
   const m = MU.playCmd({ queue: q, i: 1 });
-  assert.deepEqual(m, { cmd: 'play', i: 1, queue: [11, 12, 13] });
+  assert.deepEqual(m, { cmd: 'play', i: 1, queue: ['11', '12', '13'] });
   const { playCmdOk } = await import('../../space/web/assets/common/js/frame/topbar/panel.js');
   assert.ok(playCmdOk(MU.playCmd({ album: 7, i: 3 })) && playCmdOk(m), '过顶栏 cmd 白名单');
   assert.notEqual(m.queue, q, '复制一份，不和页面的数组共用');
@@ -174,23 +174,23 @@ test('播放器 ?t= 与 startOf（第 3 步）：专辑停在那张、t 在范�
   assert.equal(MP.trackOf('?album=3&t=12345'), -1, '最多 4 位');
   assert.equal(MP.trackOf(''), -1);
   const all = [
-    { id: 1, kind: 'album', title: 'A', tracks: [{ id: 10, title: 'a1' }, { id: 11, title: 'a2' }, { id: 12, title: 'a3' }] },
-    { id: 2, kind: 'single', title: 'S1', tracks: [{ id: 20, title: 'S1' }] },
-    { id: 4, kind: 'album', title: 'B', tracks: [{ id: 40, title: 'b1' }] },
-    { id: 3, kind: 'single', title: 'S2', tracks: [{ id: 30, title: 'S2' }] },
+    { id: '1', kind: 'album', title: 'A', tracks: [{ id: '10', title: 'a1' }, { id: '11', title: 'a2' }, { id: '12', title: 'a3' }] },
+    { id: '2', kind: 'single', title: 'S1', tracks: [{ id: '20', title: 'S1' }] },
+    { id: '4', kind: 'album', title: 'B', tracks: [{ id: '40', title: 'b1' }] },
+    { id: '3', kind: 'single', title: 'S2', tracks: [{ id: '30', title: 'S2' }] },
   ];
   const g = MP.groupsOf(all, 'Singles');
-  assert.deepEqual(g.map((x) => x.id), [1, 4, -1]);
-  assert.deepEqual(MP.startOf(g, all, 1, 2), { cur: 0, i: 2 });
-  assert.deepEqual(MP.startOf(g, all, 4, 0), { cur: 1, i: 0 });
-  assert.deepEqual(MP.startOf(g, all, 1, 3), { cur: 0, i: -1 }, 't 越界只显示不放');
-  assert.deepEqual(MP.startOf(g, all, 1, -1), { cur: 0, i: -1 }, '没 t（顶栏图标开的）只显示不放');
-  assert.deepEqual(MP.startOf(g, all, 3, 0), { cur: 2, i: 1 }, '单曲记录：单曲组里它那一首');
-  assert.deepEqual(MP.startOf(g, all, 2, 0), { cur: 2, i: 0 });
-  assert.deepEqual(MP.startOf(g, all, 3, 1), { cur: 2, i: -1 }, '单曲只认 t=0');
-  assert.deepEqual(MP.startOf(g, all, 99, 0), { cur: 0, i: -1 }, '没有这张（刚删）：第一张不放');
-  assert.deepEqual(MP.startOf(g, all, 0, -1), { cur: 0, i: -1 });
-  assert.deepEqual(MP.startOf([], [], 1, 0), { cur: 0, i: -1 });
+  assert.deepEqual(g.map((x) => x.id), ['1', '4', '']);
+  assert.deepEqual(MP.startOf(g, all, '1', 2), { cur: 0, i: 2 });
+  assert.deepEqual(MP.startOf(g, all, '4', 0), { cur: 1, i: 0 });
+  assert.deepEqual(MP.startOf(g, all, '1', 3), { cur: 0, i: -1 }, 't 越界只显示不放');
+  assert.deepEqual(MP.startOf(g, all, '1', -1), { cur: 0, i: -1 }, '没 t（顶栏图标开的）只显示不放');
+  assert.deepEqual(MP.startOf(g, all, '3', 0), { cur: 2, i: 1 }, '单曲记录：单曲组里它那一首');
+  assert.deepEqual(MP.startOf(g, all, '2', 0), { cur: 2, i: 0 });
+  assert.deepEqual(MP.startOf(g, all, '3', 1), { cur: 2, i: -1 }, '单曲只认 t=0');
+  assert.deepEqual(MP.startOf(g, all, '99', 0), { cur: 0, i: -1 }, '没有这张（刚删）：第一张不放');
+  assert.deepEqual(MP.startOf(g, all, '', -1), { cur: 0, i: -1 });
+  assert.deepEqual(MP.startOf([], [], '1', 0), { cur: 0, i: -1 });
 });
 
 test('播放器收 remote-cmd play（第 3 步）：消息接到纯函数 playCmdWith；?t= 开窗就从那首放', () => {
@@ -219,46 +219,46 @@ const settle = async (e) => { for (let n = 0; n < 5; n++) { await Promise.all(e.
 
 test('播放器 playCmdWith（打磨 6.3 保留）：歌单里没有这张 → 重取一次再找；重取后还没有就不动、不再重取', async () => {
   const MP = require('../../space/web/assets/common/js/music/music-player.js');
-  const A = { id: 1, title: 'A', tracks: [{ id: 10 }, { id: 11 }] };
-  const B = { id: 2, title: 'B', tracks: [{ id: 20 }] };
-  const S = { singles: true, id: -1, items: [{ id: 31 }, { id: 32 }], tracks: [{ id: 41 }, { id: 42 }] };
+  const A = { id: '1', title: 'A', tracks: [{ id: '10' }, { id: '11' }] };
+  const B = { id: '2', title: 'B', tracks: [{ id: '20' }] };
+  const S = { singles: true, id: '', items: [{ id: '31' }, { id: '32' }], tracks: [{ id: '41' }, { id: '42' }] };
   /* 认识的专辑：直接放，不重取 */
   let e = cmdEnv([A, S]);
-  assert.equal(MP.playCmdWith({ cmd: 'play', album: 1, i: 1 }, e, false), 'album');
+  assert.equal(MP.playCmdWith({ cmd: 'play', album: '1', i: 1 }, e, false), 'album');
   assert.deepEqual(e.did, ['select 0', 'album 1 @1', 'focus']);
   assert.equal(e.reloads, 0);
   /* 不认识的专辑，重取后有了：重取一次，放那张 */
   e = cmdEnv([A, S], [A, B, S]);
-  assert.equal(MP.playCmdWith({ cmd: 'play', album: 2, i: 0 }, e, false), 'reload');
+  assert.equal(MP.playCmdWith({ cmd: 'play', album: '2', i: 0 }, e, false), 'reload');
   await settle(e);
   assert.equal(e.reloads, 1);
   assert.deepEqual(e.did, ['select 1', 'album 2 @0', 'focus']);
   /* 不认识的专辑，重取后还是没有：只重取一次，然后不动 */
   e = cmdEnv([A, S]);
-  MP.playCmdWith({ cmd: 'play', album: 99, i: 0 }, e, false);
+  MP.playCmdWith({ cmd: 'play', album: '99', i: 0 }, e, false);
   await settle(e);
   assert.equal(e.reloads, 1, '只重取一次');
   assert.deepEqual(e.did, []);
   /* 单曲队列里有不认识的：同样只重取一次 */
   e = cmdEnv([A, S]);
-  MP.playCmdWith({ cmd: 'play', queue: [31, 77], i: 0 }, e, false);
+  MP.playCmdWith({ cmd: 'play', queue: ['31', '77'], i: 0 }, e, false);
   await settle(e);
   assert.equal(e.reloads, 1);
   assert.deepEqual(e.did, []);
-  e = cmdEnv([A, S], [A, { ...S, items: [{ id: 31 }, { id: 77 }] }]);
-  MP.playCmdWith({ cmd: 'play', queue: [31, 77], i: 1 }, e, false);
+  e = cmdEnv([A, S], [A, { ...S, items: [{ id: '31' }, { id: '77' }] }]);
+  MP.playCmdWith({ cmd: 'play', queue: ['31', '77'], i: 1 }, e, false);
   await settle(e);
   assert.deepEqual(e.did, ['select 1', 'queue 31,77 @1', 'focus']);
   /* 已经重取过（again）：直接不动 */
   e = cmdEnv([A]);
-  assert.equal(MP.playCmdWith({ cmd: 'play', album: 99, i: 0 }, e, true), 'none');
+  assert.equal(MP.playCmdWith({ cmd: 'play', album: '99', i: 0 }, e, true), 'none');
   assert.equal(e.reloads, 0);
   /* i 越界不动不重取；只看模式只提示 */
   e = cmdEnv([A]);
-  assert.equal(MP.playCmdWith({ cmd: 'play', album: 1, i: 5 }, e, false), 'skip');
+  assert.equal(MP.playCmdWith({ cmd: 'play', album: '1', i: 5 }, e, false), 'skip');
   assert.equal(e.reloads, 0);
   e = cmdEnv([A], null, true);
-  assert.equal(MP.playCmdWith({ cmd: 'play', album: 1, i: 0 }, e, false), 'locked');
+  assert.equal(MP.playCmdWith({ cmd: 'play', album: '1', i: 0 }, e, false), 'locked');
   assert.deepEqual(e.did, ['locked']);
 });
 
@@ -399,15 +399,15 @@ test('切回顺序：从正在播的这首按曲序往下，不跳回第一首�
 
 test('播放器页纯函数：?album= 取专辑；签令牌失败分 登录过期（401）/ 没权限（403）/ 出错；Media Session 封面只在有封面时给', () => {
   const MP = require('../../space/web/assets/common/js/music/music-player.js');
-  assert.equal(MP.albumOf('?album=12'), 12);
-  assert.equal(MP.albumOf('?x=1&album=3'), 3);
-  assert.equal(MP.albumOf('?album=abc'), 0);
-  assert.equal(MP.albumOf(''), 0);
+  assert.equal(MP.albumOf('?album=12'), '12', '记录 id 是字符串（SGX-API-001 §6.3）');
+  assert.equal(MP.albumOf('?x=1&album=3'), '3');
+  assert.equal(MP.albumOf('?album=abc'), '');
+  assert.equal(MP.albumOf(''), '');
   assert.equal(MP.failKind({ sgxLocked: true }), 'expired');
   assert.equal(MP.failKind({ status: 401 }), 'expired');
-  assert.equal(MP.failKind({ code: 'forbidden', status: 403 }), 'noPermission');
+  assert.equal(MP.failKind({ code: 'common.forbidden', status: 403 }), 'noPermission');
   assert.equal(MP.failKind(new Error('x')), 'failed');
-  assert.deepEqual(MP.artworkOf({ id: 4, cover: true }), [{ src: '/music/api/music-cover?album=4', sizes: '512x512' }]);
+  assert.deepEqual(MP.artworkOf({ id: '4', cover: true }), [{ src: '/music/api/albums/4/cover', sizes: '512x512' }]);
   assert.deepEqual(MP.artworkOf({ id: 4, cover: false }), []);
   assert.deepEqual(MP.artworkOf(null), []);
 });
@@ -420,10 +420,10 @@ test('播放器给小遥控层的状态：有一首 = on，歌名 + 本专辑歌
     { type: 'player-state', on: true, playing: true, title: 'B', artist: 'Singer', album: 3, i: 1, queue: false, cover: '' });
   assert.deepEqual(MP.remoteState({ album: 3, list: [{ title: 'A' }], i: 0 }, false, []),
     { type: 'player-state', on: true, playing: false, title: 'A', artist: '', album: 3, i: 0, queue: false, cover: '' });
-  assert.deepEqual(MP.remoteState({ album: 0, list: [], i: -1 }, true, albums),
-    { type: 'player-state', on: false, playing: false, title: '', artist: '', album: 0, i: -1, queue: false, cover: '' });
+  assert.deepEqual(MP.remoteState({ album: '', list: [], i: -1 }, true, albums),
+    { type: 'player-state', on: false, playing: false, title: '', artist: '', album: '', i: -1, queue: false, cover: '' });
   /* 有封面给封面地址；单曲列表 queue = true */
-  assert.equal(MP.remoteState({ album: 3, list: [{ title: 'A' }], i: 0 }, true, [{ id: 3, artist: 'S', cover: true }]).cover, '/music/api/music-cover?album=3');
+  assert.equal(MP.remoteState({ album: 3, list: [{ title: 'A' }], i: 0 }, true, [{ id: 3, artist: 'S', cover: true }]).cover, '/music/api/albums/3/cover');
   assert.equal(MP.remoteState({ album: 3, list: [{ title: 'A' }], i: 0, queue: [3] }, true, albums).queue, true);
 });
 
@@ -503,7 +503,7 @@ test('单曲 / 专辑分类的纯函数：nowSub（单曲只显示歌手）、sp
   assert.equal(MU.pickSection('single', 3, 0), 'album', '没单曲只显示专辑');
   assert.equal(MU.pickSection('single', 0, 0), 'album');
   const g = PL.groupsOf([s1, alb, s2], '单曲');
-  assert.deepEqual(g.map((x) => x.id), [1, -1]);
+  assert.deepEqual(g.map((x) => x.id), [1, ''], '单曲组 id 是空串');
   assert.equal(g[1].singles, true);
   assert.equal(g[1].title, '单曲');
   assert.deepEqual(g[1].items.map((x) => x.id), [2], '没有音频的单曲不进列表');
@@ -528,9 +528,11 @@ test('durText：元数据到了用真实 duration；没到 / NaN / Infinity / 0 
 /* ---------- M4（音乐 v1.19 7.5 / 十二 M4）：单曲封面回退、主窗口挑选 ---------- */
 test('M4 coverOf：有封面用自己的；单曲没封面 → 歌手头像；歌手没头像 / 专辑没封面 → 空（默认图）', () => {
   const arts = [{ id: 2, avatar: true }, { id: 5, avatar: false }];
-  assert.equal(CORE.coverOf({ id: 7, kind: 'album', cover: true, artist_id: 2 }, arts), '/music/api/music-cover?album=7');
-  assert.equal(CORE.coverOf({ id: 7, kind: 'single', cover: true, artist_id: 2 }, arts, 9), '/music/api/music-cover?album=7&v=9');
-  assert.equal(CORE.coverOf({ id: 8, kind: 'single', cover: false, artist_id: 2 }, arts), '/music/api/music-cover?artist=2');
+  assert.equal(CORE.coverOf({ id: 7, kind: 'album', cover: true, artist_id: 2 }, arts), '/music/api/albums/7/cover');
+  assert.equal(CORE.coverOf({ id: 7, kind: 'single', cover: true, artist_id: 2 }, arts, 9), '/music/api/albums/7/cover?v=9');
+  assert.equal(CORE.coverOf({ id: 8, kind: 'single', cover: false, artist_id: 2 }, arts), '/music/api/artists/2/avatar');
+  assert.equal(CORE.coverOf({ id: '8', kind: 'single', cover: false, artist_id: '2' }, [{ id: '2', avatar: true }]), '/music/api/artists/2/avatar', '接口的字符串 id');
+  assert.equal(CORE.coverOf({ id: '8', kind: 'single', cover: false, artist_id: null }, [{ id: '2', avatar: true }]), '', '没有歌手 = null');
   assert.equal(CORE.coverOf({ id: 8, kind: 'single', cover: false, artist_id: 5 }, arts), '');
   assert.equal(CORE.coverOf({ id: 8, kind: 'single', cover: false, artist_id: 0 }, arts), '');
   assert.equal(CORE.coverOf({ id: 8, kind: 'single', cover: false, artist_id: 99 }, arts), '', '对不上歌手表');
@@ -567,7 +569,7 @@ test('打磨 6.4 播放器纯函数：翻页（拖过 22% 或甩一下）、歌�
   assert.deepEqual(MP.moreRows(alb, arts, '/music/zh/'), [
     { kind: 'album', id: 1, name: 'Blue', href: '/music/zh/?album=1' },
     { kind: 'artist', id: 7, name: 'Joni', href: '/music/zh/?artist=7' },
-    { kind: 'library', id: 0, name: '', href: '/music/zh/' },
+    { kind: 'library', id: '', name: '', href: '/music/zh/' },
   ]);
   assert.deepEqual(MP.moreRows({ id: 9, kind: 'single', title: 'River', artist: 'Joni', artist_id: 7 }, arts, '/music/').map((r) => r.kind), ['artist', 'library'], '单曲没有专辑行');
   assert.deepEqual(MP.moreRows({ ...alb, artist_id: 0 }, arts, '/music/').map((r) => r.kind), ['album', 'library']);

@@ -3,8 +3,8 @@
  * /api/<路径> → src/curio/api/<路径>.js，由 src/curio/app.js 按前缀 /curio 选用本表。
  * 路径参数写 `:名`，对应的文件 / 目录名写 `[名]`（/api/links/:id/icon → api/links/[id]/icon.js）；字面路径优先（/api/links/export 不当成 :id）。
  * src/curio/api/ 新增或删除接口文件时这里要同步，tests/workers/atlas/curio.test.mjs 会检查两边一致。
- * 下划线开头的文件不是接口（_auth、_lib、_rest、_write、_store、_netscape、_preview、_items、_items-post、_photo、_image、_music）；
- * 其中 _items、_items-post、_photo 给游戏用（src/games/routes.js），_music 给音乐用（src/music/routes.js）。
+ * 下划线开头的文件不是接口（_auth、_lib、_rest、_write、_store、_netscape、_preview、_items、_items-post、_photo、_image）；
+ * 其中 _items、_items-post、_photo 给游戏用（src/games/routes.js）；_auth、_image、_lib 的 isSameOrigin 音乐也用（src/music/api/）。
  * 同一文件里的 ROUTE_ACCESS 是奇趣接口在本 Worker 的访问表（谁能调哪个接口；组名在账号 Worker 路由表按 product 推：curio-use / curio-manage）。
  * 权限不进路径（SGX-API-001 §3.3）：同一个资源只有一条路径，档位只看这张表和账号 Worker 的路由表。
  */

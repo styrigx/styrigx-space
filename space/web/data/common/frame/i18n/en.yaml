@@ -696,3 +696,10 @@ errors:
     quote_private: "A private line can't be today's line"
     limit_reached: "Limit reached"
     order_mismatch: "The order is out of date; refresh and try again"
+  music:
+    limit_reached: "Limit reached"
+    single_has_tracks: "It has more than one track, so it can't be a single"
+    artist_exists: "There's already an artist with that name. Use Merge to combine them"
+    artist_has_works: "This artist still has albums or tracks; merge it instead"
+    token_invalid: "This play link has expired; play again"
+    length_required: "The upload is missing its size; try again"

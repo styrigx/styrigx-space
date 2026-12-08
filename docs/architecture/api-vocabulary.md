@@ -3,7 +3,7 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-API-002 |
-| 版本 | 1.5 |
+| 版本 | 1.6 |
 | 日期 | 2026-12-08 |
 | 状态 | 现行（分批落地，进度见 SGX-API-001 第 11 节） |
 
@@ -63,6 +63,7 @@ atlas 本身不是域，它是五个产品域的宿主。
 | `run` | 跑一次定时任务 |
 | `backfill` | 补齐已有条目缺的字段（书库：按 R2 里已有的封面补 `cover_key`） |
 | `reorder` | 按给的 `ids` 重排一组条目（奇趣：全部分类、一个分类里的收藏；Gray 2026-12-08 定） |
+| `merge` | 把一个条目并进另一个（`{into}`，原条目删掉；音乐：歌手；Gray 2026-12-08 定） |
 
 ## 4. 资源
 
@@ -108,12 +109,12 @@ atlas 本身不是域，它是五个产品域的宿主。
 | `me` | daymark | `GET /daymark/api/me`（单例：这位访客在日刻能做什么 `{use, manage}`；A4 daymark 起，代替 quotes、collections 回答里的 `canManage`、`showPrivate`） | — | 已定（Gray 2026-12-08 定） |
 | `games` | games | `/games/api/games` | — | 已定 |
 | `covers` | games | `/games/api/cover` | — | 已定 |
-| `tracks` | music | `POST /music/api/music`（track.*） | — | 已定 |
-| `albums` | music | `/music/api/music`（album.*） | — | 已定 |
-| `artists` | music | `POST /music/api/music`（artist.*） | — | 已定 |
-| `covers` | music | `/music/api/music-cover` | — | 已定 |
-| `uploads` | music | `/music/api/music-upload` | — | 已定 |
-| `music-play`、`music-stream` | music | `/music/api/music-play`、`/music/api/music-stream` | — | 待定（A4 music） |
+| `albums` | music | `GET`、`POST /music/api/albums`（list：`?limit`、`?cursor`；专辑与单曲各带 `kind`，每条嵌自己的曲目；曲目的 `size`、`type`、`has_lyrics` 只给 music-manage）、`PATCH /music/api/albums/<id>`、`DELETE /music/api/albums/<id>`（连曲目一起删，root，非 root 带一次性 sudo 票）、`POST /music/api/albums/<id>/play`（动作 `play`：签播放令牌 → `{expires_at, ttl_ms, tracks}`，每首带 `src`；原 `music-play`）（A4 music 起；原 `GET /music/api/music` 与 `POST` 的 `album.*`；写接口只回这一条，删除回 `{id}`） | `pos`、`id` 升序 | 已定（Gray 2026-12-08 定） |
+| `tracks` | music | `POST /music/api/albums/<id>/tracks?no=&title=&duration=`（body 是音频，回新曲目）、`PATCH`、`DELETE /music/api/tracks/<id>`（PATCH 收 `title`、`no`、`lrc`、`artist`、`album_id`、`year`；`album_id` 为 `null` = 移出变单曲，回这一首和它新的 `album_id`）（A4 music 起；原 `track.*` 与 `music-upload?kind=track`） | 曲序 `no`、`id` 升序（嵌在专辑里） | 已定（Gray 2026-12-08 定） |
+| `artists` | music | `GET /music/api/artists`（list：`?limit`、`?cursor`）、`PATCH /music/api/artists/<id>`、`DELETE /music/api/artists/<id>`（root）、`POST /music/api/artists/<id>/merge`（`{into}`，root，回目标歌手）（A4 music 起；原歌单回答里的 `artists` 与 `artist.*`） | `name`、`id` 升序 | 已定（Gray 2026-12-08 定） |
+| `cover`、`avatar` | music | `GET`、`PUT /music/api/albums/<id>/cover`、`GET`、`PUT /music/api/artists/<id>/avatar`（`albums/<id>`、`artists/<id>` 的单数子资源，一个一张；GET 不套信封；PUT 的 body 是图片，回这一条专辑 / 歌手）（A4 music 起；原 `music-cover?album=`、`?artist=` 与 `music-upload?kind=cover`、`kind=avatar`） | — | 已定（Gray 2026-12-08 定） |
+| `audio` | music | `GET`、`HEAD /music/api/tracks/<id>/audio?t=<令牌>`（`tracks/<id>` 的单数子资源；不套信封，支持 Range，越界 416 空 body；A4 music 起，原 `music-stream?t=&id=`） | — | 已定（Gray 2026-12-08 定） |
+| `me` | music | `GET /music/api/me`（单例：这位访客在音乐能做什么 `{use, manage}`；A4 music 起，代替歌单回答里的 `canManage`） | — | 已定（Gray 2026-12-08 定） |
 
 书库的书单接口（`/book/api/shelf`、`/book/api/shelf/cover`，含 CORS 预检）A4 book 起删除，`shelf` 不登记（Gray 2026-12-08 定）；书目里的 `in_shelf` 字段照旧。
 

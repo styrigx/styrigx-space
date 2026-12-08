@@ -11,7 +11,7 @@
  *   3. 没有未过期的播放令牌（music_tokens.expires_at > now）。
  * 删哪些看开关 env.MUSIC_JANITOR（wrangler.toml 不写 = 线上默认 report）：
  *   - report（缺省 / 不认识的值）：只读、只打一行日志，什么都不删；
- *   - singles：只删空单曲（kind = single）。单曲删到 0 首时 track.del 本来就连记录一起删，空单曲只会是放弃上传 / 传一半失败留下的；
+ *   - singles：只删空单曲（kind = single）。单曲删到 0 首时删曲目（DELETE /music/api/tracks/<id>）本来就连记录一起删，空单曲只会是放弃上传 / 传一半失败留下的；
  *   - all：空单曲 + 空专辑（kind = album），连同各自的 R2 封面（安全规则同下）。专辑删空原本是故意保留的（方案十一 第 3 条），
  *     Gray 2026-11-22 09:23 定：空专辑也删，所以加回 all（a4b93d9 曾去掉）；仍要显式开，缺省 report 不删。
  * 只报不删：曲目行的音频不在 R2（r2_key 空，或 R2 music/ 前缀里列不到这个 key；只看建了 24 小时以上的曲目）——报数量和曲目 id，永远不删。

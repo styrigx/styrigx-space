@@ -1,11 +1,12 @@
 // 私人音乐（手机 + 桌面 1440；music 搬家第 3 步起是第四个子站 /music/，中文 /music/zh/）。接口用 page.route 假后端。
 // （原名 curio-movies-music.spec.js：奇趣重组 PR 3 删了电影子页 /curio/movies/，电影的用例随之删除，文件改名。）
 // - 音乐（v5 S3 三层；接口 /music/api/*）：歌单谁都能看（音乐是自己的子站 /music/；Gray 2026-11-22 起奇趣 tab 行不再有 music/）；访客（没进站）= 只看模式：「播放整张」是锁，点播放 / 曲目打开终端预填 su 、不开播放器；
-//   进站了能听，没账号 + music-manage 看不到上传 / 删除；有权限：封面横滑切专辑；上传专辑（album.add → 音频按文件名排序逐个直传、曲序 / 曲名取自文件名 → .lrc 按文件名对上 track.edit）。
+//   进站了能听，没账号 + music-manage 看不到上传 / 删除；有权限：封面横滑切专辑；上传专辑（POST /albums → 音频按文件名排序逐个直传、曲序 / 曲名取自文件名 → .lrc 按文件名对上 PATCH /tracks/:id）。
 //   第 3 步起音乐页不出声：点播放 = 交给弹出播放器（没开就开 /music/zh/player/?album=<id>&t=<i>，开着发 remote-cmd play），见 curio-music-handoff.spec.js；
 //   本文件下半是播放器本身（/music/zh/player/）。
 const { test, expect } = require('@playwright/test');
 const { openPages } = require('../../space/e2e/helpers/helpers.js');
+const { routeMusic, albumOut } = require('./music-api.js');
 
 /* 语言清理（2026-11-07）起奇趣 / 日刻也「跟随系统」每页都跳（四站同一份首帧跳转 lang-boot.js），Playwright 默认 en-US 会把 /<站>/zh/… 换到英文页。
    本文件的中文用例按中文浏览器跑（同 ui-cookie.spec.js）；要看英文页的地方先明确选英文（同源 localStorage sgx-lang=en），见 chooseLang。 */
@@ -50,55 +51,44 @@ const ALBUMS = [
   ] },
 ];
 
-/** page 也可以传 context（弹出的播放器窗口也要吃到假后端时）。who：owner（进站 + 账号 + music-manage）· entered（进站，没写权限）· visitor（没进站：签令牌 401）。路由只认新接口 /music/api/*（旧 /curio/api/music* 不接，页面还在调旧地址就会挂） */
+/** page 也可以传 context（弹出的播放器窗口也要吃到假后端时）。who：owner（进站 + 账号 + music-manage）· entered（进站，没写权限）· visitor（没进站：签令牌 401）。假后端 music-api.js 只认 A4 music 的资源路径（旧 /music/api/music* 回 401，页面还在调旧地址就会挂） */
 async function mockMusic(page, who) {
   const can = who === 'owner';
   await base(page, can);
   const calls = [];
   let albums = JSON.parse(JSON.stringify(ALBUMS));
-  const deny = (r) => r.fulfill({ status: 403, json: { ok: false, error: 'forbidden' } });
-  await page.route('**/music/api/music-cover**', (r) => r.fulfill({ status: 200, contentType: 'image/png', body: PNG }));
-  await page.route('**/music/api/music', async (r) => {
-    const req = r.request();
-    /* 歌单公开：只有元数据（访客也一样）；canManage 才多给 size / type / lrc */
-    if (req.method() === 'GET') return r.fulfill({ json: { ok: true, canManage: can, albums: can ? albums : albums.map((a) => ({ ...a, tracks: a.tracks.map(({ id, no, title, duration }) => ({ id, no, title, duration })) })) } });
-    if (!can) return deny(r);
-    const b = req.postDataJSON();
-    calls.push(b);
-    let id;
-    if (b.op === 'album.add') { id = 9; albums.push({ id, title: b.title, artist: b.artist, year: b.year, cover: false, tracks: [] }); }
-    if (b.op === 'album.del') albums = albums.filter((a) => a.id !== b.id);
-    return r.fulfill({ json: { ok: true, canManage: true, id, albums } });
-  });
-  await page.route('**/music/api/music-upload**', async (r) => {
-    if (!can) return deny(r);
-    const req = r.request();
-    const u = new URL(req.url());
-    const call = { upload: u.searchParams.get('kind'), no: Number(u.searchParams.get('no')), title: u.searchParams.get('title'), type: req.headers()['content-type'], size: (req.postDataBuffer() || Buffer.alloc(0)).length };
-    calls.push(call);
-    if (u.searchParams.get('kind') === 'track') {
-      const a = albums.find((x) => x.id === Number(u.searchParams.get('album')));
-      const tid = 900 + a.tracks.length;
-      call.id = tid;
-      a.tracks.push({ id: tid, no: Number(u.searchParams.get('no')), title: u.searchParams.get('title'), duration: Number(u.searchParams.get('duration')), lrc: false });
-      a.tracks.sort((x, y) => x.no - y.no); /* 同后端：曲目按曲序返回 */
-      return r.fulfill({ json: { ok: true, id: tid } });
-    }
-    return r.fulfill({ json: { ok: true } });
-  });
-  await page.route('**/music/api/music-play', async (r) => {
-    if (who === 'visitor') { calls.push({ play401: true }); return r.fulfill({ status: 401, json: { ok: false, error: 'unauthorized' } }); }
-    const b = r.request().postDataJSON();
-    calls.push({ play: b.album });
-    const a = albums.find((x) => x.id === b.album);
-    return r.fulfill({ json: { ok: true, ttl: 600000, expires: Date.now() + 600000, tracks: a.tracks.map((t) => ({ ...t, src: '/music/api/music-stream?t=' + 'A'.repeat(43) + '&id=' + t.id, lrc: t.id === 11 ? '[00:00.00]第一句\n[00:01.00]第二句\n[00:02.00]第三句' : '' })) } });
-  });
-  await page.route('**/music/api/music-stream**', async (r) => {
-    const range = r.request().headers().range;
-    const m = /bytes=(\d+)-(\d*)/.exec(range || '');
-    if (!m) return r.fulfill({ status: 200, headers: { 'Content-Type': 'audio/wav', 'Accept-Ranges': 'bytes', 'Content-Length': String(WAV.length) }, body: WAV });
-    const a = Number(m[1]), b = m[2] ? Math.min(Number(m[2]), WAV.length - 1) : WAV.length - 1;
-    return r.fulfill({ status: 206, headers: { 'Content-Type': 'audio/wav', 'Accept-Ranges': 'bytes', 'Content-Range': `bytes ${a}-${b}/${WAV.length}`, 'Content-Length': String(b - a + 1) }, body: WAV.subarray(a, b + 1) });
+  await routeMusic(page, {
+    db: () => ({ albums, artists: [] }), manage: can,
+    write: (rec, req) => {
+      if (!can) return { status: 403, code: 'common.forbidden' };
+      if (rec.op === 'POST /albums/:id/tracks' || rec.op === 'PUT /albums/:id/cover') {
+        const call = { upload: rec.op === 'PUT /albums/:id/cover' ? 'cover' : 'track', no: rec.no || 0, title: rec.title || null, type: req.headers()['content-type'], size: (req.postDataBuffer() || Buffer.alloc(0)).length };
+        calls.push(call);
+        if (call.upload === 'cover') return { data: { id: String(rec.id) } };
+        const a = albums.find((x) => x.id === rec.id);
+        const tid = 900 + a.tracks.length;
+        call.id = tid;
+        a.tracks.push({ id: tid, no: rec.no, title: rec.title, duration: rec.duration, lrc: false });
+        a.tracks.sort((x, y) => x.no - y.no); /* 同后端：曲目按曲序返回 */
+        return { status: 201, data: { id: String(tid), album_id: String(rec.id) } };
+      }
+      calls.push(rec);
+      if (rec.op === 'POST /albums') { const a = { id: 9, title: rec.title, artist: rec.artist, year: rec.year, cover: false, tracks: [] }; albums.push(a); return { status: 201, data: albumOut(a, true) }; }
+      if (rec.op === 'DELETE /albums/:id') albums = albums.filter((a) => a.id !== rec.id);
+      return { data: { id: String(rec.id) } };
+    },
+    play: (id) => {
+      if (who === 'visitor') { calls.push({ play401: true }); return { status: 401, code: 'common.unauthorized' }; }
+      calls.push({ play: id });
+    },
+    lrc: (tid) => (tid === 11 ? '[00:00.00]第一句\n[00:01.00]第二句\n[00:02.00]第三句' : ''),
+    audio: (r) => {
+      const range = r.request().headers().range;
+      const m = /bytes=(\d+)-(\d*)/.exec(range || '');
+      if (!m) return r.fulfill({ status: 200, headers: { 'Content-Type': 'audio/wav', 'Accept-Ranges': 'bytes', 'Content-Length': String(WAV.length) }, body: WAV });
+      const a = Number(m[1]), e = m[2] ? Math.min(Number(m[2]), WAV.length - 1) : WAV.length - 1;
+      return r.fulfill({ status: 206, headers: { 'Content-Type': 'audio/wav', 'Accept-Ranges': 'bytes', 'Content-Range': `bytes ${a}-${e}/${WAV.length}`, 'Content-Length': String(e - a + 1) }, body: WAV.subarray(a, e + 1) });
+    },
   });
   return calls;
 }
@@ -171,7 +161,7 @@ test('音乐（有权限）：奇趣首页没有 music/ tab，直接开 /music/z
   await expect(page.locator('#mu-player, #mu-audio')).toHaveCount(0);
 });
 
-test('音乐（有权限）：批量上传到新建专辑（M2）——音频按文件名排序逐个直传（曲序 / 曲名取自文件名），.lrc 按文件名对上；每首一个 track.edit 写歌手（没歌手的用专辑歌手）', async ({ page }) => {
+test('音乐（有权限）：批量上传到新建专辑（M2）——音频按文件名排序逐个直传（曲序 / 曲名取自文件名），.lrc 按文件名对上；每首一个 PATCH /tracks/:id 写歌手（没歌手的用专辑歌手）', async ({ page }) => {
   const calls = await mockMusic(page, 'owner');
   await page.goto('/music/zh/');
   await page.locator('#mu-upload').click();
@@ -197,16 +187,16 @@ test('音乐（有权限）：批量上传到新建专辑（M2）——音频按
   await page.locator('#mu-up-go').click();
   await expect(page.locator('#mu-up-wrap')).toHaveJSProperty('open', false, { timeout: 30000 });
   await expect(page.locator('#bk-toast')).toHaveText('已上传');
-  expect(calls.find((c) => c.op === 'album.add')).toMatchObject({ title: 'Court and Spark', artist: 'Joni Mitchell', year: 1974 });
+  expect(calls.find((c) => c.op === 'POST /albums')).toMatchObject({ title: 'Court and Spark', artist: 'Joni Mitchell', year: 1974 });
   const ups = calls.filter((c) => c.upload === 'track');
   /* 并发 2 直传（PR-b）：到达顺序不定，按曲序比、曲目 id 按歌名对 */
   expect(ups.map((u) => [u.no, u.title]).sort((a, b) => a[0] - b[0])).toEqual([[1, 'Court and Spark'], [2, 'Help Me'], [10, 'Twisted']]);
   expect(ups.every((u) => u.type === 'audio/wav' && u.size === WAV.length)).toBe(true);
   const idOf = (t) => ups.find((u) => u.title === t).id;
-  expect(calls.filter((c) => c.op === 'track.edit').sort((a, b) => a.id - b.id)).toEqual([
-    { op: 'track.edit', id: idOf('Court and Spark'), artist: 'Joni Mitchell' },
-    { op: 'track.edit', id: idOf('Help Me'), artist: 'Joni Mitchell', lrc: '[00:01.00]Help me' },
-    { op: 'track.edit', id: idOf('Twisted'), artist: 'Joni Mitchell' },
+  expect(calls.filter((c) => c.op === 'PATCH /tracks/:id').sort((a, b) => a.id - b.id)).toEqual([
+    { op: 'PATCH /tracks/:id', id: idOf('Court and Spark'), artist: 'Joni Mitchell' },
+    { op: 'PATCH /tracks/:id', id: idOf('Help Me'), artist: 'Joni Mitchell', lrc: '[00:01.00]Help me' },
+    { op: 'PATCH /tracks/:id', id: idOf('Twisted'), artist: 'Joni Mitchell' },
   ].sort((a, b) => a.id - b.id));
   /* 新专辑成了当前专辑 */
   await expect(page.locator('#mu-album-title')).toHaveText('Court and Spark');
@@ -273,7 +263,7 @@ test('播放器（有权限，打磨 6.4）：没有曲目 / 专辑列表，停�
   await expect(page.locator('#mp-toggle')).toHaveClass(/is-playing/);
   await expect(page.locator('#mp-title')).toHaveText('All I Want');
   await expect(page.locator('#mp-artist')).toHaveText('Joni Mitchell');
-  expect(await page.locator('#mp-audio').evaluate((a) => a.src)).toMatch(/\/music\/api\/music-stream\?t=A{43}&id=11$/);
+  expect(await page.locator('#mp-audio').evaluate((a) => a.src)).toMatch(/\/music\/api\/tracks\/11\/audio\?t=A{43}$/);
   await expect(page).toHaveTitle(/^All I Want \| /);
   /* 模式（顺序 → 列表循环 → 随机 → 顺序，打磨 6.4 v2 稿）：按下、记到本地 */
   await page.locator('#mp-shuffle').click();

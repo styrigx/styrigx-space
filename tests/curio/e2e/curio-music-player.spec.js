@@ -1,9 +1,10 @@
-// 打磨 6.4（v2 稿，Gray 2026-11-22）：播放器两页 / 两栏、队列 / ⋯ 悬浮卡片、⋯ 的三个链接、音乐页迷你播放条。接口用 context.route 假数据（弹出的播放器窗口也吃得到），不碰线上。
+// 打磨 6.4（v2 稿，Gray 2026-11-22）：播放器两页 / 两栏、队列 / ⋯ 悬浮卡片、⋯ 的三个链接、音乐页迷你播放条。接口用假后端 music-api.js 装在 context 上（A4 music 资源路径；弹出的播放器窗口也吃得到），不碰线上。
 // - 手机：两页左右滑（拖过 22% 或甩一下翻页；拖进度条不翻页），页点切页；队列 / ⋯ 是居中的悬浮卡片（不是底部抽屉），关闭键 / Esc / 系统返回 / 点遮罩关
 // - ⋯ 只有三行：专辑 → /music/?album=、歌手 → /music/?artist=、回到曲库 → /music/（单曲没有专辑行）；开着音乐页就在它那里页内换，播放器不跳走；没有就开新标签页
 // - 音乐页：有播放器在放时底部迷你播放条（封面、歌名 – 歌手、播放 / 暂停、队列），点它回到播放器；AI 浮钮不压住它；播放器关了就收起
 // - 桌面：左播放右歌词（1440 / 1024），队列是右侧抽屉、⋯ 是按钮下的小浮层
 const { test, expect } = require('@playwright/test');
+const { routeMusic } = require('./music-api.js');
 const { nextFrames, armNavProbe, openPages, musicHandshakes } = require('../../space/e2e/helpers/helpers.js');
 
 test.use({ locale: 'zh-CN' });
@@ -32,15 +33,12 @@ async function mockMusic(context) {
   const calls = [];
   await context.route('**/avatar/**', (r) => r.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>' }));
   await context.route('**/api/lock-session-check', (r) => r.fulfill({ json: { ok: true } }));
-  await context.route('**/api/music-cover**', (r) => r.fulfill({ status: 200, contentType: 'image/png', body: PNG }));
-  await context.route('**/music/api/music', (r) => r.fulfill({ json: { ok: true, canManage: false, albums: ALBUMS, artists: ARTISTS } }));
-  await context.route('**/music/api/music-play', async (r) => {
-    const b = r.request().postDataJSON();
-    calls.push({ play: b.album });
-    const a = ALBUMS.find((x) => x.id === b.album);
-    return r.fulfill({ json: { ok: true, ttl: 600000, tracks: a.tracks.map((x) => ({ ...x, src: '/music/api/music-stream?t=' + 'A'.repeat(43) + '&id=' + x.id, lrc: x.id === 11 ? LRC : '' })) } });
+  await routeMusic(context, {
+    db: () => ({ albums: ALBUMS, artists: ARTISTS }), manage: false,
+    play: (id) => { calls.push({ play: id }); },
+    lrc: (tid) => (tid === 11 ? LRC : ''),
+    audio: (r) => r.fulfill({ status: 200, headers: { 'Content-Type': 'audio/wav', 'Accept-Ranges': 'bytes', 'Content-Length': String(WAV.length) }, body: WAV }),
   });
-  await context.route('**/music/api/music-stream**', (r) => r.fulfill({ status: 200, headers: { 'Content-Type': 'audio/wav', 'Accept-Ranges': 'bytes', 'Content-Length': String(WAV.length) }, body: WAV }));
   return calls;
 }
 const isDesk = (info) => info.project.name.startsWith('desktop');
@@ -285,7 +283,7 @@ test('音乐页迷你播放条：播放器在放才出现（封面、歌名 – 
   await expect(dock).toBeVisible();
   await expect(page.locator('#mu-dock-title')).toHaveText('My Old Man');
   await expect(page.locator('#mu-dock-artist')).toHaveText(' – Joni Mitchell');
-  await expect(page.locator('#mu-dock-img')).toHaveAttribute('src', '/music/api/music-cover?album=1');
+  await expect(page.locator('#mu-dock-img')).toHaveAttribute('src', '/music/api/albums/1/cover');
   await expect(page.locator('#mu-tracks [data-t="1"]')).toHaveAttribute('aria-current', 'true');
   await expect(page.locator('#mu-tracks .mu-track.on')).toHaveCount(1);
   /* 贴底：在视口底部；手机布局 AI 浮钮抬到它上面（不重叠） */

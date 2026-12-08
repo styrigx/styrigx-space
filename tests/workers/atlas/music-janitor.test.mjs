@@ -15,7 +15,7 @@ import { DatabaseSync } from 'node:sqlite';
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const A = REPO + '/space/workers/atlas/src';
 const J = await import(A + '/music/janitor.js');
-const M = await import(A + '/curio/api/_music.js');
+const M = await import(A + '/music/api/_store.js');
 const worker = (await import(A + '/curio/app.js')).default;
 
 /** D1 形状的假库：run / batch 回 {results, meta: {changes, last_row_id}}；hook(sql) 给失败注入 */

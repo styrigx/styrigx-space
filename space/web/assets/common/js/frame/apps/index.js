@@ -1,7 +1,7 @@
 /**
  * @fileoverview 主页（/，中文 /zh/）六节和首屏里要运行时取数的部分（2026-11 对齐 PR-B，设计稿 tb4.html；2026-11-21 重排 博客 / 日刻 / 音乐 / 奇趣；奇趣重组 PR 2 加 [05] 游戏；[06] 书库接在最后）：
  * - [02] 日刻 今日一句（apps/daymark-today.js，/daymark/api/today 公开只读）
- * - [03] 音乐 最新 4 张专辑（/music/api/music，只有元数据；封面 /music/api/music-cover 公开）
+ * - [03] 音乐 最新 4 张专辑（/music/api/albums 跟着 cursor 拉完，信封，只有元数据；封面 /music/api/albums/<id>/cover 公开）
  * - [04] 奇趣 最新 4 条收藏（/curio/api/categories、/curio/api/links 跟着 cursor 拉完，信封；私密的服务端不给）
  * - [05] 游戏 最新 4 个游戏（/games/api/games，同上；封面 /games/api/cover?id= 公开）
  * - [06] 书库 最新 4 本书（/book/api/books?limit=4，信封、新的在前，私密的服务端不给；封面 /book/api/books/<id>/cover 公开）
@@ -123,26 +123,26 @@ export function bookLatest(j, readHref, n) {
 /** 主页 [03] 音乐放几张 */
 export const MUSIC_LATEST_N = 4;
 /**
- * 最新几张专辑（纯函数，单测看它）：/music/api/music 的结果 → 按记录 id 从新到旧的前 n 张专辑（kind 不是 single；单曲不进这一行）。
- * 链接 = 音乐页直达这张专辑（?album=<专辑记录 id>，2026-11-21 起；之前链歌手页 ?artist=）；封面有才给 /music/api/music-cover?album=<id>。
- * @param {any} j GET /music/api/music 的回答（{ok, albums:[{id, kind, title, artist, artist_id, cover}]}）或 null
+ * 最新几张专辑（纯函数，单测看它）：GET /music/api/albums 全部页的 data → 按记录 id 从新到旧的前 n 张专辑（kind 不是 single；单曲不进这一行）。
+ * 链接 = 音乐页直达这张专辑（?album=<专辑记录 id>）；封面有才给 /music/api/albums/<id>/cover。
+ * @param {any[]|null} albums 全部专辑（[{id: 字符串, kind, title, artist, artist_id, cover}]）；拿不到 null
  * @param {string} musicHref 当前语言的音乐页地址（/music/、/music/zh/）
  * @param {number} [n]
- * @returns {Array<{id:number, title:string, artist:string, cover:string, href:string}>|null} 拿不到（不是 ok / 没列表）给 null
+ * @returns {Array<{id:string, title:string, artist:string, cover:string, href:string}>|null} 拿不到给 null
  */
-export function musicLatest(j, musicHref, n) {
-  if (!j || !j.ok || !Array.isArray(j.albums)) return null;
+export function musicLatest(albums, musicHref, n) {
+  if (!Array.isArray(albums)) return null;
   const base = String(musicHref || '/music/');
-  return j.albums
+  return albums
     .filter(function (/** @type {any} */ a) { return a && a.kind !== 'single' && Number(a.id) > 0; })
     .sort(function (/** @type {any} */ a, /** @type {any} */ b) { return Number(b.id) - Number(a.id); })
     .slice(0, n || MUSIC_LATEST_N)
     .map(function (/** @type {any} */ a) {
       return {
-        id: Number(a.id),
+        id: String(Number(a.id)),
         title: String(a.title || ''),
         artist: String(a.artist || ''),
-        cover: a.cover ? '/music/api/music-cover?album=' + Number(a.id) : '',
+        cover: a.cover ? '/music/api/albums/' + Number(a.id) + '/cover' : '',
         href: base + '?album=' + Number(a.id),
       };
     });
@@ -255,9 +255,9 @@ export function mountHome(o) {
   const muWait = /** @type {HTMLElement|null} */ (document.querySelector('[data-mu-wait]'));
   const noMuApi = typeof SGX_TEST_NO_WB !== 'undefined' && SGX_TEST_NO_WB && !(/** @type {any} */ (window).__sgxMusicApi);
   if (mu && !noMuApi && typeof fetch === 'function') {
-    getJSON('/music/api/music').then(function (j) {
+    getAllData('/music/api/albums').then(function (albums) {
       if (muWait) muWait.hidden = true;
-      const list = musicLatest(j, mu.getAttribute('data-music-href') || '/music/');
+      const list = musicLatest(albums, mu.getAttribute('data-music-href') || '/music/');
       if (!list || !list.length) return;
       const slots = Array.from(mu.querySelectorAll('[data-mu-slot]'));
       slots.forEach(function (el, i) {

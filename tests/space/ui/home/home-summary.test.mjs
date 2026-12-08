@@ -112,29 +112,28 @@ test('statusSummary：up / n、有数格子的平均延迟（四舍五入）、�
   assert.deepEqual(statusSummary(/** @type {any} */ (null)), { up: 0, n: 0, avg: null, at: '' });
 });
 
-test('musicLatest：只要专辑（单曲不进）、按 id 从新到旧取前 4 张；有封面才给封面地址；链接 = 音乐页直达专辑 ?album=<专辑 id>（有没有歌手都一样）', () => {
+test('musicLatest：GET /music/api/albums 拉完的全部记录 → 只要专辑（单曲不进）、按 id 从新到旧取前 4 张；有封面才给封面地址；链接 = 音乐页直达专辑 ?album=<专辑 id>（有没有歌手都一样）', () => {
   assert.equal(MUSIC_LATEST_N, 4);
-  const j = { ok: true, albums: [
-    { id: 1, kind: 'album', title: 'Blue', artist: 'Joni Mitchell', artist_id: 2, cover: true },
-    { id: 7, kind: 'album', title: 'Court and Spark', artist: 'Joni Mitchell', artist_id: 2, cover: false },
-    { id: 3, kind: 'album', title: 'Ammonia Avenue', artist: 'APP', artist_id: 4, cover: true },
-    { id: 41, kind: 'single', title: 'River', artist: 'Joni Mitchell', artist_id: 2, cover: true },
-    { id: 5, kind: 'album', title: '无名', artist: '', artist_id: 0, cover: false },
-    { id: 2, kind: 'album', title: 'Old', artist: 'X', artist_id: 9, cover: false },
+  const albums = [
+    { id: '1', kind: 'album', title: 'Blue', artist: 'Joni Mitchell', artist_id: '2', cover: true },
+    { id: '7', kind: 'album', title: 'Court and Spark', artist: 'Joni Mitchell', artist_id: '2', cover: false },
+    { id: '3', kind: 'album', title: 'Ammonia Avenue', artist: 'APP', artist_id: '4', cover: true },
+    { id: '41', kind: 'single', title: 'River', artist: 'Joni Mitchell', artist_id: '2', cover: true },
+    { id: '5', kind: 'album', title: '无名', artist: '', artist_id: null, cover: false },
+    { id: '2', kind: 'album', title: 'Old', artist: 'X', artist_id: '9', cover: false },
     null,
-  ] };
-  const r = musicLatest(j, '/music/zh/');
-  assert.deepEqual(r.map((x) => x.id), [7, 5, 3, 2], '单曲 41 不进；最旧的 1 挤掉');
-  assert.deepEqual(r[0], { id: 7, title: 'Court and Spark', artist: 'Joni Mitchell', cover: '', href: '/music/zh/?album=7' });
-  assert.deepEqual(r[1], { id: 5, title: '无名', artist: '', cover: '', href: '/music/zh/?album=5' }, '没歌手也直达专辑');
-  assert.equal(r[2].cover, '/music/api/music-cover?album=3');
-  assert.deepEqual(musicLatest(j, '/music/', 2).map((x) => x.href), ['/music/?album=7', '/music/?album=5']);
+  ];
+  const r = musicLatest(albums, '/music/zh/');
+  assert.deepEqual(r.map((x) => x.id), ['7', '5', '3', '2'], '单曲 41 不进；最旧的 1 挤掉；按数值比（不是字符串序）');
+  assert.deepEqual(r[0], { id: '7', title: 'Court and Spark', artist: 'Joni Mitchell', cover: '', href: '/music/zh/?album=7' });
+  assert.deepEqual(r[1], { id: '5', title: '无名', artist: '', cover: '', href: '/music/zh/?album=5' }, '没歌手也直达专辑');
+  assert.equal(r[2].cover, '/music/api/albums/3/cover');
+  assert.deepEqual(musicLatest(albums, '/music/', 2).map((x) => x.href), ['/music/?album=7', '/music/?album=5']);
 });
 
-test('musicLatest：取不到 / ok:false / 没有列表 → null；空列表 → []', () => {
+test('musicLatest：取不到（null / 不是数组）→ null；空列表 → []', () => {
   assert.equal(musicLatest(null, '/music/'), null);
-  assert.equal(musicLatest({ ok: false }, '/music/'), null);
-  assert.equal(musicLatest({ ok: true }, '/music/'), null);
-  assert.deepEqual(musicLatest({ ok: true, albums: [] }, '/music/'), []);
-  assert.deepEqual(musicLatest({ ok: true, albums: [{ id: 1, kind: 'single', title: 'S' }] }, '/music/'), [], '只有单曲 = 空');
+  assert.equal(musicLatest(/** @type {any} */ ({ ok: true, data: [] }), '/music/'), null, '收的是 data 数组，不是整个信封');
+  assert.deepEqual(musicLatest([], '/music/'), []);
+  assert.deepEqual(musicLatest([{ id: '1', kind: 'single', title: 'S' }], '/music/'), [], '只有单曲 = 空');
 });

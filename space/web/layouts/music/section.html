@@ -1,15 +1,15 @@
 {{ define "main" }}
 {{ $lang := .Lang }}{{ $tr := partialCached "common/tr.html" (dict "lang" $lang "ns" "music") (printf "music-%s" $lang) }}
 {{/* 音乐（/music/，中文 /music/zh/；music 搬家第 3 步起是第四个子站，原奇趣 › 音乐 /curio/music/）：数字专辑，music-page.js 画。
-   三层（v5 S3；接口档在 space/workers/atlas/src/curio/routes.js ROUTE_ACCESS）：歌单 / 封面谁都能看（GET /music/api/music 不带任何音频地址）；
+   三层（v5 S3；接口档在 space/workers/atlas/src/music/routes.js ROUTE_ACCESS）：歌单 / 封面谁都能看（GET /music/api/albums、/music/api/artists 不带任何音频地址）；
    听要进站（没进站 = 只看模式：播放键是锁，点播放发 sgx:sudo，顶栏终端预填 su ，不开播放器）；
-   上传 / 删除要 music-manage（接口回 canManage 才显示）。公开页，不带 noindex（R-23）；站点地图 /music/sitemap.xml 只列本页中英两版。
+   上传 / 删除要 music-manage（GET /music/api/me 回 manage 才显示）。公开页，不带 noindex（R-23）；站点地图 /music/sitemap.xml 只列本页中英两版。
    本页不出声（搬家设计稿 v1.1 3.3，Gray 2026-11-21 02:02–02:09「发声只归 player」）：没有播放条、<audio>、同步歌词；
    点「播放整张」/ 点曲目 = 交给弹出播放器 /music/player/（开着就经 BroadcastChannel 发 remote-cmd play，没开就开 ?album=&t=）。
    上传：「上传专辑」弹层，分段「单首 | 批量」（M2）：歌名 / 歌手按音频标签、没有再按文件名预填；可选封面 + 可选 .lrc 歌词，浏览器直传（单个音频 ≤ 95 MB）。 */}}
 <main id="cu-main" class="cu-wrap mu-wrap" data-cu-page="music">
 {{/* 页头（打磨 6.1，搬家设计稿 v1.1 §六，Gray 2026-11-21 15:42）：音乐自己的页头——共享外壳 sgx-ph「ls music/」· 音乐_ · 本站一句话（data/music/i18n site），
-   不再借奇趣的页头（没有奇趣的 tab 行 finds/ devices/ games/ movies/ music/，没有 grep）；下面一行命令链只有「上传专辑」（能写才显示，music-page.js 按 canManage 开） */}}
+   不再借奇趣的页头（没有奇趣的 tab 行 finds/ devices/ games/ movies/ music/，没有 grep）；下面一行命令链只有「上传专辑」（能写才显示，music-page.js 按 GET /music/api/me 的 manage 开） */}}
 {{ partial "common/frame/page-head.html" (dict "cmd" "ls music/" "title" $tr.site.name "desc" $tr.site.description "path" .File.Path) }}
 <div class="sgx-cmds" id="cu-cmds">
   <button type="button" class="sgx-cmd hidden" id="mu-upload"><span class="sgx-cmd-k" translate="no">cp *.flac music/ +</span><i>{{ $tr.cmd.upload }}</i></button>
@@ -146,7 +146,7 @@
 </dialog>
 
 {{/* ===== 删除单曲确认（v1.13 ②，Gray 2026-11-14 18:40）：同上传窗的悬浮卡片 <dialog class="sgx-qp sgx-up mu-del">，不要底部升起；
-   内容照共用确认框（一句话 + 取消 / 删除，删除用错误色）。只有能写（canManage）时列表才画删除键；接口复用 album.del（单曲 = kind=single 的专辑记录）。 ===== */}}
+   内容照共用确认框（一句话 + 取消 / 删除，删除用错误色）。只有能写（canManage）时列表才画删除键；删的是它那一首（DELETE /music/api/tracks/<id>；单曲 = kind=single 的专辑记录）。 ===== */}}
 <dialog id="mu-del-wrap" class="sgx-qp sgx-up mu-del" role="alertdialog" aria-labelledby="mu-del-title" aria-describedby="mu-del-msg">
   <div class="sgx-qp-sheet" tabindex="-1">
     <div class="mu-up-head">
@@ -162,7 +162,7 @@
 </dialog>
 
 {{/* ===== 导入后编辑（M3，音乐 v1.18 十二 M3 / 7.4 / 7.6）：三个悬浮卡片，同上传窗 <dialog class="sgx-qp sgx-up">（共享 modalSheet）。
-   曲目 / 单曲（行右侧「⋯」）：歌名、歌手、所属专辑（只列 kind=album，按名排序，顶上「移出变单曲」）、歌词；单曲多一个封面（专辑里的曲目不设封面，7.6）；左下删除（确认沿用删除单曲的卡片，track.del）。
+   曲目 / 单曲（行右侧「⋯」）：歌名、歌手、所属专辑（只列 kind=album，按名排序，顶上「移出变单曲」）、歌词；单曲多一个封面（专辑里的曲目不设封面，7.6）；左下删除（确认沿用删除单曲的卡片，DELETE /music/api/tracks/<id>）。
    专辑（标题旁「编辑」）：名、歌手、年份、封面。批量改（多选后）：歌手、移专辑；年份只对单曲。歌手栏 M4 起挂联想（#mu-artist-list）+ 近似名提示。 ===== */}}
 <dialog id="mu-ed-wrap" class="sgx-qp sgx-up mu-ed" aria-labelledby="mu-ed-title">
   <div class="sgx-qp-sheet" tabindex="-1">

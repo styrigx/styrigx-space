@@ -1,8 +1,8 @@
 // space/workers/atlas/src/curio/api/_auth.js
 // 接口鉴权（v6 P4，定稿 v5.3 §十二）：本 Worker 不持任何钥匙，只认 v6 会话（sgx-session）。
 // 经网关 JanusVerifier.admit 问账号 Worker「这个会话能不能走这条路由」（路由表 ROUTE_ACCESS + permits 只在账号 Worker），本文件只认结论：
-//   - 三档守卫（v5 S3，GUARDS；app.js 按 routes.js ROUTE_ACCESS 套用，每个请求只套一次）：
-//     publicRead（不拒绝）· requireEntry · requireMusic（都按路由表的档问 admit）
+//   - 两档守卫（v5 S3，GUARDS；app.js 按 routes.js ROUTE_ACCESS 套用，每个请求只套一次；奇趣、音乐用 app.js 里回信封的那一套）：
+//     publicRead（不拒绝）· requireEntry（按路由表的档问 admit）
 //   - 读私密 / manage 提示：不在这里——公用 visibility()（common/visibility.js，组权限 v1.1 §八），经本文件 v6Of 问 action private / manage
 // 错误码：没有 v6 身份 401 unauthorized；有身份但档不够 403 forbidden；非同源 403 origin（_write.js / 各接口自己查）。
 // 旧的进站 / 账号结论（JanusVerifier.conclusion）随应用授权删除（定稿 v5.3 §十二）。
@@ -20,7 +20,7 @@ export async function requireScope(context) {
   return { response: v.signedIn ? err('forbidden', 403) : err('unauthorized', 401) };
 }
 
-/* ---------- 三档守卫（v5 S3；routes.js ROUTE_ACCESS 的 public / entry / music，app.js handle 套用） ---------- */
+/* ---------- 两档守卫（v5 S3；routes.js ROUTE_ACCESS 的 public / entry，app.js handle 套用） ---------- */
 
 /** public：谁都能调，不拒绝、不问网关（要私密行 / manage 的 handler 调公用 visibility / canSeePrivate） @returns {Promise<null>} */
 export async function publicRead() {
@@ -32,13 +32,8 @@ export async function requireEntry(context) {
   return (await requireScope(context)).response;
 }
 
-/** music：音乐的上传 / 管理（music-manage，同 requireEntry） @param {any} context */
-export async function requireMusic(context) {
-  return (await requireScope(context)).response;
-}
-
 /** 档名 → 守卫 */
-export const GUARDS = Object.freeze({ public: publicRead, entry: requireEntry, music: requireMusic });
+export const GUARDS = Object.freeze({ public: publicRead, entry: requireEntry });
 
 /* ---------- v6 会话（ADR-0006） ----------
  * 浏览器带了 sgx-session 时，经网关 JanusVerifier.admit 问账号 Worker「这个新会话能不能走这条路由」
@@ -65,7 +60,7 @@ export function normalizeAdmit(r, action) {
 }
 
 /**
- * 这个请求的 v6 结论（给了 action 就按那个 action 的档：album.del、private …）。
+ * 这个请求的 v6 结论（给了 action 就按那个 action 的档：private、manage）。
  * @param {{request: Request, env: Record<string, any>, data?: Record<string, any>}} context @param {string} [action]
  */
 export function v6Of(context, action) {
@@ -100,36 +95,13 @@ async function askV6(request, env, action) {
 }
 
 /* ---------- D-3 a′：一次性 sudo 票（偏离稿 v3.12 第 9 节） ----------
- * root 档的接口（导出 / 导入 / 删专辑 / 删专题），sudoers 先在账号 Worker 验自己的凭据领票（POST /api/identity sudo-grant），
+ * root 档的接口（导出 / 导入 / 删专辑 / 合并、删歌手），sudoers 先在账号 Worker 验自己的凭据领票（POST /api/identity sudo-grant），
  * 再带 X-Sgx-Sudo: <票> 发这一次真请求；这里经网关 JanusVerifier.admitSudoTickets 交账号 Worker 核销（绑会话 + 方法 + 路径 + action，只能用一次）。
  * 本 Worker 不见凭据；票不进日志（出错只记错误名）。 */
 
 /** 票的请求头 */
 export const SUDO_HEADER = 'X-Sgx-Sudo';
 const SUDO_TICKET_RE = /^[A-Za-z0-9_-]{43}$/;
-
-/** 票绑的 action 在 body 里的接口（先卡大小再解析；同 _write.js MAX_BODY）：POST /music/api/music 的 op（album.del；M4 起还有 artist.merge / artist.del）；
- *  music 搬家第 4 步删掉了旧路径 POST /curio/api/music */
-const SUDO_BODY_ACTION = Object.freeze({ 'POST /music/api/music': 'op' });
-const SUDO_BODY_MAX = 65536;
-
-/** @param {Request} request @param {string} key */
-async function sudoActionOf(request, key) {
-  const field = SUDO_BODY_ACTION[key];
-  if (!field) return '';
-  const len = Number(request.headers.get('Content-Length') || '0');
-  if (len > SUDO_BODY_MAX) return null;
-  let raw = '';
-  try { raw = await request.clone().text(); } catch (e) { return null; }
-  if (raw.length > SUDO_BODY_MAX) return null;
-  try {
-    const b = JSON.parse(raw);
-    const a = b && typeof b === 'object' && typeof b[field] === 'string' ? b[field] : '';
-    return V6_ACTION_RE.test(a) ? a : null;
-  } catch (e) {
-    return null;
-  }
-}
 
 /**
  * 核销这张票 → { v: 结论, action: 票绑的 action, denied: 别的 action 的结论 }。票对得上 → root（uid 0，sudo）；否则拒
@@ -145,8 +117,8 @@ async function askSudo(request, env) {
   if (!signed || !SUDO_TICKET_RE.test(ticket)) return fail('');
   const path = new URL(request.url).pathname;
   const method = String(request.method || 'GET').toUpperCase();
-  const action = await sudoActionOf(request, method + ' ' + path);
-  if (action === null) return fail('');
+  /* 票只绑方法 + 路径（奇趣导出 / 导入、音乐删专辑 / 合并 / 删歌手都是各自一条路径，A4 music 起没有 body 里的 action） */
+  const action = '';
   const g = env && env.JANUS;
   if (!g || typeof g.admitSudoTickets !== 'function') return fail(action);
   try {

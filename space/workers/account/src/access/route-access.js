@@ -173,16 +173,29 @@ export const ROUTE_ACCESS = Object.freeze([
   R({ method: 'GET', path: '/curio/api/links/export', product: 'curio', level: 'root', worker: 'atlas', sudoTicket: true, why: '导出全部收藏（含私密）', decided: 'Gray 2026-11-11 定 root：导出全部收藏含私密' }),
   R({ method: 'POST', path: '/curio/api/links/import', product: 'curio', level: 'root', worker: 'atlas', sudoTicket: true, why: '批量导入书签（sudo 每次重验 = root）' }),
   R({ method: 'POST', path: '/curio/api/previews', product: 'curio', kind: 'manage', worker: 'atlas', why: '添加收藏时抓标题 / 图标（算在管理里）' }),
-  /* 音乐（组权限 v1.1 §六；music 搬家设计稿 v1.1）：styrigx.com/music/api/*，同一个 Worker（atlas）；product 'music'。
-     搬家第 2 步加这 7 行，第 4 步删掉旧路径 /curio/api/music* 的 7 行（不留别名：旧路径不在表里 = 网关当不在表里拒） */
-  R({ method: 'GET', path: '/music/api/music', product: 'music', kind: 'read', worker: 'atlas', why: '歌单（不含音频地址；canManage 提示给 music-manage）' }),
-  R({ method: 'POST', path: '/music/api/music', product: 'music', kind: 'manage', worker: 'atlas', sudoTicket: true, why: 'album.add / edit、track.edit / del（单条）、artist.edit（改歌手信息）；album.del 连曲目一起删、artist.merge / artist.del（合并 / 删歌手，音乐 v1.19 十二 M4 第 1 条）= 结构删除',
-    actions: { 'album.add': 'music-manage', 'album.edit': 'music-manage', 'track.edit': 'music-manage', 'track.del': 'music-manage', 'album.del': 'root', 'artist.edit': 'music-manage', 'artist.merge': 'root', 'artist.del': 'root' }, del: 'item' }),
-  R({ method: 'GET', path: '/music/api/music-cover', product: 'music', level: 'public', worker: 'atlas', why: '专辑封面 / 歌手头像（?artist=，M4）' }),
-  R({ method: 'POST', path: '/music/api/music-play', product: 'music', kind: 'use', worker: 'atlas', why: '签播放令牌（听歌）' }),
-  R({ method: 'GET', path: '/music/api/music-stream', product: 'music', kind: 'use', worker: 'atlas', why: '取音频（令牌 + Range）' }),
-  R({ method: 'HEAD', path: '/music/api/music-stream', product: 'music', kind: 'use', worker: 'atlas', why: '同上' }),
-  R({ method: 'POST', path: '/music/api/music-upload', product: 'music', kind: 'manage', worker: 'atlas', why: '上传音轨 / 封面 / 歌手头像（kind=avatar，M4）' }),
+  /* 音乐（组权限 v1.1 §六；music 搬家设计稿 v1.1；路径按 API 契约 A4 music，Gray 2026-12-08 定）：styrigx.com/music/api/*，同一个 Worker（atlas；
+     space/workers/atlas/src/music/routes.js）；product 'music'（组 music-use / music-manage 由 product 推出）。
+     权限不进路径（SGX-API-001 §3.3）：歌单、歌手表、封面、头像公开（不含音频地址；size / type / has_lyrics 给 music-manage）；me 公开，按 private / manage 两档回能力；
+     听（签播放令牌、取音频）= music-use；增改、上传、删一首 = music-manage；删专辑连曲目、合并 / 删歌手 = 结构删除 = root（音乐 v1.19 十二 M4 第 1 条） */
+  R({ method: 'GET', path: '/music/api/me', product: 'music', kind: 'read', worker: 'atlas', why: '这位访客在音乐能做什么：{use, manage}（按 action private / manage 问）' }),
+  R({ method: 'GET', path: '/music/api/albums', product: 'music', kind: 'read', worker: 'atlas', why: '歌单（分页；不含音频地址；size / type / has_lyrics 给 music-manage）' }),
+  R({ method: 'POST', path: '/music/api/albums', product: 'music', kind: 'manage', worker: 'atlas', why: '新建专辑 / 单曲记录' }),
+  R({ method: 'PATCH', path: '/music/api/albums/:id', product: 'music', kind: 'manage', worker: 'atlas', why: '改专辑 / 单曲记录' }),
+  R({ method: 'DELETE', path: '/music/api/albums/:id', product: 'music', level: 'root', worker: 'atlas', sudoTicket: true, why: '删专辑连曲目一起删 = 结构删除', del: 'bulk' }),
+  R({ method: 'GET', path: '/music/api/albums/:id/cover', product: 'music', level: 'public', worker: 'atlas', why: '专辑 / 单曲封面' }),
+  R({ method: 'PUT', path: '/music/api/albums/:id/cover', product: 'music', kind: 'manage', worker: 'atlas', why: '上传 / 换封面' }),
+  R({ method: 'POST', path: '/music/api/albums/:id/tracks', product: 'music', kind: 'manage', worker: 'atlas', why: '上传一首音轨' }),
+  R({ method: 'POST', path: '/music/api/albums/:id/play', product: 'music', kind: 'use', worker: 'atlas', why: '签播放令牌（听歌）' }),
+  R({ method: 'PATCH', path: '/music/api/tracks/:id', product: 'music', kind: 'manage', worker: 'atlas', why: '改曲目（名、曲序、歌词、歌手、移专辑、单曲年份）' }),
+  R({ method: 'DELETE', path: '/music/api/tracks/:id', product: 'music', kind: 'manage', worker: 'atlas', why: '删一首（单曲唯一一首连空记录）', del: 'item' }),
+  R({ method: 'GET', path: '/music/api/tracks/:id/audio', product: 'music', kind: 'use', worker: 'atlas', why: '取音频（令牌 + Range）' }),
+  R({ method: 'HEAD', path: '/music/api/tracks/:id/audio', product: 'music', kind: 'use', worker: 'atlas', why: '同上' }),
+  R({ method: 'GET', path: '/music/api/artists', product: 'music', level: 'public', worker: 'atlas', why: '歌手表（分页）' }),
+  R({ method: 'PATCH', path: '/music/api/artists/:id', product: 'music', kind: 'manage', worker: 'atlas', why: '改歌手信息（名字、简介、风格）' }),
+  R({ method: 'DELETE', path: '/music/api/artists/:id', product: 'music', level: 'root', worker: 'atlas', sudoTicket: true, why: '删歌手（名下没有作品才能删）= 结构删除', del: 'bulk' }),
+  R({ method: 'GET', path: '/music/api/artists/:id/avatar', product: 'music', level: 'public', worker: 'atlas', why: '歌手头像' }),
+  R({ method: 'PUT', path: '/music/api/artists/:id/avatar', product: 'music', kind: 'manage', worker: 'atlas', why: '上传 / 换歌手头像' }),
+  R({ method: 'POST', path: '/music/api/artists/:id/merge', product: 'music', level: 'root', worker: 'atlas', sudoTicket: true, why: '把歌手并进另一位（原歌手删掉）= 结构删除', del: 'bulk' }),
 
   /* 游戏（奇趣重组设计稿 v1.0 第三节 PR 1）：styrigx.com/games/api/*，同一个 Worker（atlas；space/workers/atlas/src/games/routes.js）；product 'games'
      （组 games-use / games-manage 由 product 推出）。奇趣重组 PR 3 删掉了旧行 /curio/api/items（设备 + 游戏）、/curio/api/photo（照片）和电影 /curio/api/movies 共 7 行

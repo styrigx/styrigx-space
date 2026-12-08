@@ -1,7 +1,7 @@
 // D-3 a′「先验后发票」（偏离稿 v3.12 第 9 节）：atlas 与 janus 这一侧。
 // - 带 X-Sgx-Sudo 的请求只按票判：经 JANUS.admitSudoTickets 核销（每个请求只一次），对得上 → root（sudo），对不上 → 403（有会话）/ 401（没会话），
 //   不退回会话本身的档
-// - POST /music/api/music：票绑 body 里的 op（先卡大小再解析）；别的 action 拿不到票的结论
+// - 音乐（A4 music）：删专辑、合并 / 删歌手各是一条路径，票只绑方法 + 路径（不再读 body 里的 op）
 // - 本 Worker、janus 都不把票打进日志
 // - janus JanusVerifier.admitSudoTickets 原样转账号 Worker，只认 allowed + root + sudo + uid 0 + 同一个 action
 // 运行：node --test tests/workers/atlas/sudo-ticket.test.mjs
@@ -62,25 +62,14 @@ test('票对不上 → 403（有会话）/ 401（没会话）；不退回会话�
   assert.equal((await CA.requireScope(bad)).response.status, 403, '票格式不对不转发');
 });
 
-test('音乐：票绑 body 里的 op（album.del）；别的 action 拿不到票的结论；超大 body 不解析', async () => {
-  const S = space(true);
-  const c = ctx('POST', '/music/api/music', { JANUS: S }, { body: JSON.stringify({ op: 'album.del', id: 3 }) });
-  assert.equal((await CA.requireMusic(c)), null);
-  assert.equal((await CA.v6Of(c, 'album.del')).allowed, true);
-  assert.equal((await CA.v6Of(c, 'album.add')).allowed, false);
-  assert.deepEqual(S.calls, [['admitSudoTickets', TICKET, 'POST', '/music/api/music', 'album.del']]);
-  assert.equal((await c.request.json()).op, 'album.del', '处理函数照样能读 body');
-  const big = ctx('POST', '/music/api/music', { JANUS: space(true) }, { body: JSON.stringify({ op: 'album.del', pad: 'x'.repeat(70000) }) });
-  assert.equal((await CA.requireMusic(big)).status, 403);
-});
-
-test('音乐搬家第 2 步：新路径 POST /music/api/music 的票同样绑 body 里的 op', async () => {
-  const S = space(true);
-  const c = ctx('POST', '/music/api/music', { JANUS: S }, { body: JSON.stringify({ op: 'artist.merge', from: 2, to: 1 }) });
-  assert.equal((await CA.requireMusic(c)), null);
-  assert.equal((await CA.v6Of(c, 'artist.merge')).allowed, true);
-  assert.equal((await CA.v6Of(c, 'album.del')).allowed, false);
-  assert.deepEqual(S.calls, [['admitSudoTickets', TICKET, 'POST', '/music/api/music', 'artist.merge']]);
+test('音乐（A4 music）：删专辑、合并 / 删歌手各是一条路径，票只绑方法 + 路径，不绑 action、不读 body', async () => {
+  for (const [method, path] of [['DELETE', '/music/api/albums/3'], ['POST', '/music/api/artists/2/merge'], ['DELETE', '/music/api/artists/2']]) {
+    const S = space(true);
+    const c = ctx(method, path, { JANUS: S }, method === 'POST' ? { body: JSON.stringify({ into: '1' }) } : {});
+    assert.equal((await CA.requireScope(c)).response, null, path);
+    assert.deepEqual(S.calls, [['admitSudoTickets', TICKET, method, path, '']], path);
+    if (method === 'POST') assert.equal((await c.request.json()).into, '1', '处理函数照样能读 body');
+  }
 });
 
 test('日刻删专题：票不绑 action', async () => {

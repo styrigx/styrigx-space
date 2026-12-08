@@ -240,10 +240,10 @@ export async function rebuildSearchIndex(env, now = Date.now(), opts = {}) {
   }
 }
 
-/* 改内容的接口：收藏、导入、音乐（专辑 / 曲目增删改、上传曲目）、游戏（/games/api/games，奇趣重组 PR 1）。
-   游戏封面（/games/api/cover）不进索引，换封面不用重建。/api/items、/api/movies 奇趣重组 PR 3 删了 */
+/* 改内容的接口：收藏、导入、音乐（专辑 / 曲目增删改、上传曲目、改 / 合并 / 删歌手；A4 music 路径）、游戏（/games/api/games，奇趣重组 PR 1）。
+   封面、头像（游戏 /games/api/cover、音乐 albums/<id>/cover、artists/<id>/avatar）不进索引，换图不用重建。/api/items、/api/movies 奇趣重组 PR 3 删了 */
 const CONTENT_ROUTES = ['/api/categories', '/api/categories/:id', '/api/categories/reorder', '/api/links', '/api/links/:id', '/api/links/reorder', '/api/links/import',
-  '/api/music', '/api/music-upload', '/api/games'];
+  '/api/albums', '/api/albums/:id', '/api/albums/:id/tracks', '/api/tracks/:id', '/api/artists/:id', '/api/artists/:id/merge', '/api/games'];
 const MUTATING = ['POST', 'PUT', 'DELETE', 'PATCH'];
 
 /** 这次请求成功改了要进索引的内容吗（内容接口 + 写方法 + 2xx）；key 是 routeKey 后的路径 */

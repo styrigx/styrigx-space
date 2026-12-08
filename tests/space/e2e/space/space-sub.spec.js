@@ -86,35 +86,40 @@ test('home (mobile, 对齐 PR-B; 2026-11-12 no wild; 2026-11-21 reorder; 奇趣�
   await expect(pg.locator('#sg-display, #sg-theme, #sg-wellbeing, #sg-about, #set-cat-nav, .set-col-r')).toHaveCount(0);
 });
 
-/* [03] 音乐（2026-11-21）：取 /music/api/music（测试构建要先设 window.__sgxMusicApi），最新 4 张专辑（不含单曲，id 从新到旧）填进占位；
-   有封面画 /music/api/music-cover?album=，链接 = 音乐页直达专辑 ?album=<id>；只有 2 张时多的占位删掉；接口失败保持「—」 */
-test('home [03] music: latest albums from /music/api/music fill the row; fewer albums drop slots; API failure keeps —', async ({ page: pg }) => {
+/* [03] 音乐（2026-11-21；A4 music 起分页信封）：取 /music/api/albums 跟着 cursor 拉完（测试构建要先设 window.__sgxMusicApi），最新 4 张专辑（不含单曲，id 从新到旧）填进占位；
+   有封面画 /music/api/albums/<id>/cover，链接 = 音乐页直达专辑 ?album=<id>；只有 2 张时多的占位删掉；接口失败保持「—」 */
+test('home [03] music: latest albums from /music/api/albums (all pages) fill the row; fewer albums drop slots; API failure keeps —', async ({ page: pg }) => {
   await pinLang(pg, 'zh');
   await pg.addInitScript(() => { window.__sgxMusicApi = true; });
   const albums = [
-    { id: 1, kind: 'album', title: 'Blue', artist: 'Joni Mitchell', artist_id: 2, cover: true },
-    { id: 2, kind: 'album', title: 'Court and Spark', artist: 'Joni Mitchell', artist_id: 2, cover: false },
-    { id: 3, kind: 'album', title: 'Ammonia Avenue', artist: 'APP', artist_id: 4, cover: true },
-    { id: 41, kind: 'single', title: 'River', artist: 'Joni Mitchell', artist_id: 2, cover: true },
-    { id: 5, kind: 'album', title: 'Hejira', artist: 'Joni Mitchell', artist_id: 2, cover: false },
-    { id: 6, kind: 'album', title: 'Mingus', artist: '', artist_id: 0, cover: false },
+    { id: '1', kind: 'album', title: 'Blue', artist: 'Joni Mitchell', artist_id: '2', cover: true },
+    { id: '2', kind: 'album', title: 'Court and Spark', artist: 'Joni Mitchell', artist_id: '2', cover: false },
+    { id: '3', kind: 'album', title: 'Ammonia Avenue', artist: 'APP', artist_id: '4', cover: true },
+    { id: '41', kind: 'single', title: 'River', artist: 'Joni Mitchell', artist_id: '2', cover: true },
+    { id: '5', kind: 'album', title: 'Hejira', artist: 'Joni Mitchell', artist_id: '2', cover: false },
+    { id: '6', kind: 'album', title: 'Mingus', artist: '', artist_id: null, cover: false },
   ];
-  let reply = { ok: true, albums };
+  /* 每页 3 条：要跟着 next_cursor 拉第二页才看得到 5、6 */
+  let reply = albums;
+  const pageOf = (url) => {
+    const from = Number(new URL(url).searchParams.get('cursor') || 0);
+    return { ok: true, data: reply.slice(from, from + 3), page: { next_cursor: from + 3 < reply.length ? String(from + 3) : null } };
+  };
   /* 先挂兜底（后挂的路由先匹配），再挂假接口 */
   await blockExternalRequests(pg);
-  await pg.route(/\/music\/api\/music(\?|$)/, (r) => r.fulfill(reply ? { json: reply } : { status: 500, json: { ok: false } }));
-  await pg.route(/\/music\/api\/music-cover/, (r) => r.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>' }));
+  await pg.route(/\/music\/api\/albums(\?|$)/, (r) => r.fulfill(reply ? { json: pageOf(r.request().url()) } : { status: 503, json: { ok: false, error: { code: 'common.unavailable', message: 'common.unavailable' } } }));
+  await pg.route(/\/music\/api\/albums\/\d+\/cover/, (r) => r.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>' }));
   await pg.goto('/zh/', { waitUntil: 'domcontentloaded' });
   const t = pg.locator('#music .home-alb-t');
   await expect(t).toHaveText(['Mingus', 'Hejira', 'Ammonia Avenue', 'Court and Spark']);
   await expect(pg.locator('#music [data-mu-wait]')).toBeHidden();
   expect(await pg.locator('#music a.home-alb').evaluateAll((els) => els.map((a) => a.getAttribute('href')))).toEqual(['/music/zh/?album=6', '/music/zh/?album=5', '/music/zh/?album=3', '/music/zh/?album=2']);
   await expect(pg.locator('#music .home-alb img')).toHaveCount(1);
-  await expect(pg.locator('#music .home-alb').nth(2).locator('img')).toHaveAttribute('src', '/music/api/music-cover?album=3');
+  await expect(pg.locator('#music .home-alb').nth(2).locator('img')).toHaveAttribute('src', '/music/api/albums/3/cover');
   const row = await pg.locator('#music .home-albs').evaluate((ul) => ({ cols: getComputedStyle(ul).gridTemplateColumns.split(' ').length, sw: document.scrollingElement.scrollWidth, vw: innerWidth }));
   expect(row.cols).toBe(4);
   expect(row.sw).toBeLessThanOrEqual(row.vw);
-  reply = { ok: true, albums: albums.slice(0, 2) };
+  reply = albums.slice(0, 2);
   await pg.reload();
   await expect(t).toHaveText(['Court and Spark', 'Blue']);
   reply = null;

@@ -94,7 +94,7 @@ test('构建产物：中英主页六节 [01] 博客 [02] 日刻 [03] 音乐 [04]
     const ks = [...html.matchAll(/home-sec-k"? aria-hidden="?true"? translate="?no"?>([^<]+)</g)].map((m) => m[1]);
     assert.deepEqual(ks, ['[01] // BLOG', '[02] // DAYMARK', '[03] // MUSIC', '[04] // CURIO', '[05] // GAMES', '[06] // BOOK'], lang + '：六节顺序');
     assert.deepEqual([...html.matchAll(/<section class="?home-sec"? id="?(\w+)"?/g)].map((m) => m[1]), ['blog', 'daymark', 'music', 'curio', 'games', 'book'], lang + '：分节 id 同序');
-    /* [03] 音乐：cd music/ → 当前语言的音乐页；4 个「—」占位（运行时由 /music/api/music 填）；等待提示 › fetching music… */
+    /* [03] 音乐：cd music/ → 当前语言的音乐页；4 个「—」占位（运行时由 /music/api/albums 填）；等待提示 › fetching music… */
     const mu = lang === 'zh' ? '/music/zh/' : '/music/';
     assert.match(html, new RegExp(`class="?home-sec-more"? href="?${mu}"? translate="?no"?>cd music/ →`), `${lang}：cd music/ →`);
     assert.match(html, /\$<\/span> ls music\//, `${lang}：$ ls music/`);

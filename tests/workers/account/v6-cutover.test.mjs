@@ -108,13 +108,12 @@ test('AccountVerifier.admit 带 action：按 action 的档、回答带回 action
   const ali = 'sgx-session=' + (await login(env, 'alice'));
   const rt = 'sgx-session=' + (await rootToken(env));
   const a = (ck, m, p, act) => checkAdmit(env, ck, m, p, act === undefined ? undefined : { action: act });
-  /* album.del = root */
-  let r = await a(sty, 'POST', '/music/api/music', 'album.del');
-  assert.equal(r.allowed, false); assert.equal(r.reason, 'need-root'); assert.equal(r.action, 'album.del'); assert.equal(r.uid, 1000);
-  r = await a(rt, 'POST', '/music/api/music', 'album.del');
-  assert.equal(r.allowed, true); assert.equal(r.root, true); assert.equal(r.action, 'album.del');
-  assert.equal((await a(sty, 'POST', '/music/api/music', 'album.add')).allowed, true);
-  assert.equal((await a(ali, 'POST', '/music/api/music', 'album.add')).allowed, false);
+  /* 管理提示：action manage = manage 组（A4 music 起删专辑是自己的 root 路由，见下面路由档） */
+  let r = await a(sty, 'GET', '/music/api/albums', 'manage');
+  assert.equal(r.allowed, true); assert.equal(r.action, 'manage'); assert.equal(r.uid, 1000);
+  r = await a(ali, 'GET', '/music/api/albums', 'manage');
+  assert.equal(r.allowed, false); assert.equal(r.action, 'manage');
+  assert.equal((await a(ali, 'GET', '/music/api/albums', 'private')).allowed, true, 'music-use');
   /* 私密行：action private = 写组 */
   assert.equal((await a(sty, 'GET', '/curio/api/links', 'private')).allowed, true);
   assert.equal((await a(ali, 'GET', '/curio/api/links', 'private')).allowed, false);
@@ -136,7 +135,12 @@ test('AccountVerifier.admit 带 action：按 action 的档、回答带回 action
   assert.equal((await a(rt, 'POST', '/api/share')).reason, 'not-listed', '分享短链 v6 P4 删除：表里没有这条');
   assert.equal((await a(sty, 'GET', '/api/audits')).allowed, false);
   assert.equal((await a(rt, 'GET', '/api/audits')).allowed, true);
-  assert.equal((await a(ali, 'POST', '/music/api/music-play')).allowed, true, 'music-use');
+  assert.equal((await a(ali, 'POST', '/music/api/albums/1/play')).allowed, true, 'music-use');
+  r = await a(sty, 'DELETE', '/music/api/albums/1');
+  assert.equal(r.allowed, false); assert.equal(r.reason, 'need-root');
+  assert.equal((await a(rt, 'DELETE', '/music/api/albums/1')).root, true);
+  assert.equal((await a(sty, 'POST', '/music/api/albums')).allowed, true);
+  assert.equal((await a(ali, 'POST', '/music/api/albums')).allowed, false);
   assert.equal(r.sessionId, undefined, '会话行 id 不出账号 Worker');
 });
 
@@ -145,7 +149,7 @@ test('路由表：action private 挂在奇趣 / 日刻 / 音乐公开 GET 上（
   assert.deepEqual(withPrivate.map((r) => r.method + ' ' + r.path).sort(), [
     'GET /book/api/books', 'GET /book/api/books/:id/cover', 'GET /book/api/books/:id/file', 'GET /book/api/me',
     'GET /curio/api/categories', 'GET /curio/api/links', 'GET /curio/api/links/:id/icon', 'GET /curio/api/me',
-    'GET /daymark/api/collections', 'GET /daymark/api/me', 'GET /daymark/api/quotes', 'GET /games/api/cover', 'GET /games/api/games', 'GET /music/api/music', 'POST /api/answers',
+    'GET /daymark/api/collections', 'GET /daymark/api/me', 'GET /daymark/api/quotes', 'GET /games/api/cover', 'GET /games/api/games', 'GET /music/api/albums', 'GET /music/api/me', 'POST /api/answers',
   ]);
   for (const r of withPrivate) {
     if (r.path === '/api/answers') {

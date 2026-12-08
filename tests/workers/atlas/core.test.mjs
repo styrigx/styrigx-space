@@ -97,7 +97,7 @@ const req = (p, init = {}) => new Request('https://styrigx.com' + p, init);
 test('分流：前缀定产品；奇趣、日刻读在同一个库上照常工作，运行标记各自不变，另加 X-Atlas-Runtime', async () => {
   assert.equal(app.productOf('/curio/api/links'), 'curio');
   assert.equal(app.productOf('/daymark/api/today'), 'daymark');
-  assert.equal(app.productOf('/music/api/music'), 'music');
+  assert.equal(app.productOf('/music/api/albums'), 'music');
   assert.equal(app.productOf('/games/api/games'), 'games', '奇趣重组 PR 1');
   assert.equal(app.productOf('/book/api/books'), 'book', '书库');
   for (const p of ['/', '/curio', '/curio/api', '/daymark/x', '/blog/api/x', '/atlas/api/x', '/book', '/book/api', '/book/read/']) assert.equal(app.productOf(p), '', p);
@@ -113,8 +113,9 @@ test('分流：前缀定产品；奇趣、日刻读在同一个库上照常工�
     assert.equal(d.headers.get('X-Daymark-Runtime'), 'worker', p);
     assert.equal(d.headers.get('X-Atlas-Runtime'), 'worker', p);
   }
-  const m = await worker.fetch(req('/music/api/music'), env, CTX);
+  const m = await worker.fetch(req('/music/api/albums'), env, CTX);
   assert.equal(m.status, 200);
+  assert.deepEqual(await m.json(), { ok: true, data: [], page: { next_cursor: null } }, 'A4 music：信封 + 分页');
   const g = await worker.fetch(req('/games/api/games'), env, CTX);
   assert.equal(g.status, 200, '奇趣重组 PR 1：/games/api/games 交给 curio/app.js');
   assert.equal(g.headers.get('X-Atlas-Runtime'), 'worker');

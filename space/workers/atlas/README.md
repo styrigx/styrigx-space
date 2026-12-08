@@ -8,12 +8,12 @@
 
 内容层的接口：奇趣（收藏）、音乐、游戏、日刻（句子）、书库五个产品的 `/<产品>/api/*`。门问站点核心（服务绑定 `JANUS` → `JanusVerifier`），权限按各产品 `routes.js` 的访问表（product 推组名 `<产品>-use` / `<产品>-manage`）；公开读的私密过滤只经 `src/common/visibility.js`。所有响应带 `X-Atlas-Runtime: worker`。
 
-接口契约（SGX-API-001）按产品分批落地，进度见它的第 11 节：书库已是信封、`book.*` 错误码、游标分页、ISO 时间；奇趣、日刻、音乐、游戏照代码现状运行。
+接口契约（SGX-API-001）按产品分批落地，进度见它的第 11 节：书库、奇趣、日刻、音乐已是信封、产品域错误码、游标分页（音乐另用字符串 id）；游戏照代码现状运行。
 
 | 目录 | 产品 |
 |---|---|
 | `src/curio/` | 奇趣：`app.js`（也分发音乐、游戏）、`routes.js`、`api/`、`search-index.js`、`photo-sweep.js`、`reader.js` |
-| `src/music/` | 音乐：`routes.js`、`api/music*.js`、`janitor.js` |
+| `src/music/` | 音乐：`routes.js`、`api/`（资源路径 `albums`、`tracks`、`artists`、`me`；`_store.js` 数据层、`_rest.js` 公用件）、`janitor.js` |
 | `src/games/` | 游戏：`routes.js`、`api/`（复用 `src/curio/api/_items.js`、`_items-post.js`、`_photo.js`） |
 | `src/daymark/` | 日刻：`index.js`、`routes.js`、`api/`、`search-index.js` |
 | `src/book/` | 书库：`app.js`、`routes.js`、`api/` |
@@ -37,7 +37,7 @@
 `src/common/freeze.js`，命名设计稿 0c 把 D1 与 R2 从 `styrigx-atlas` 搬到 `styrigx-atlas` 时用：窗口里旧库和旧桶不能再有写入。
 
 - **开关** `ATLAS_WRITE_FREEZE`（Worker secret，`wrangler secret put`，`wrangler.toml` 不写）：值不为空 = 冻结；没设或为空 = 不冻结，行为与没有这个开关时一样。
-- **冻结时**：Atlas 接口除 GET / HEAD 外一律 503，带 `Retry-After: 900`，不进产品（书库、奇趣、日刻回信封 `common.unavailable`，`detail.reason` 为 `write_freeze`；其余产品 `{ok:false, error:'frozen'}`）；每小时任务（`HourlyJob.run`、`scheduled`）整轮跳过、照报成功；两个会顺手写的读接口改成只读：今日一句（`GET /daymark/api/today`、`DaymarkReader`）不回写 `daily_pick`，图标（`GET /curio/api/links/:id/icon`）照抓照回、不写 R2 缓存也不记 miss。
+- **冻结时**：Atlas 接口除 GET / HEAD 外一律 503，带 `Retry-After: 900`，不进产品（书库、奇趣、日刻、音乐回信封 `common.unavailable`，`detail.reason` 为 `write_freeze`；游戏 `{ok:false, error:'frozen'}`）；每小时任务（`HourlyJob.run`、`scheduled`）整轮跳过、照报成功；两个会顺手写的读接口改成只读：今日一句（`GET /daymark/api/today`、`DaymarkReader`）不回写 `daily_pick`，图标（`GET /curio/api/links/:id/icon`）照抓照回、不写 R2 缓存也不记 miss。
 - 窗口结束删掉 secret 即恢复。单测 `tests/workers/atlas/write-freeze.test.mjs`。
 
 ## 入口

@@ -72,8 +72,9 @@ export const CORE_WORKERS = [
       /* 日刻接口（路径按 API 契约 A4 daymark） */
       '/daymark/api/me', '/daymark/api/quotes?limit=50', '/daymark/api/quotes/abc123abc123', '/daymark/api/today', '/daymark/api/today?x=1',
       '/daymark/api/collections', '/daymark/api/collections/abc123abc123', '/daymark/api/collections/reorder', '/daymark/api/days?from=2026-12-01&to=2026-12-08',
-      /* 音乐接口只在 /music/api/*（music 搬家第 4 步删掉旧 /curio/api/music*，那些地址落在 /curio/api/* 上、由 atlas 当表外路径回 401） */
-      '/music/api/music', '/music/api/music-upload?album=1&kind=track', '/music/api/music-play', '/music/api/music-stream?t=x&id=1', '/music/api/music-cover?album=1',
+      /* 音乐接口（路径按 API 契约 A4 music；只在 /music/api/*） */
+      '/music/api/me', '/music/api/albums?limit=50', '/music/api/albums/1', '/music/api/albums/1/cover', '/music/api/albums/1/tracks?no=1&title=x', '/music/api/albums/1/play',
+      '/music/api/tracks/1', '/music/api/tracks/1/audio?t=x', '/music/api/artists', '/music/api/artists/1', '/music/api/artists/1/avatar', '/music/api/artists/1/merge',
       /* 游戏接口（奇趣重组设计稿 v1.0 第三节 PR 1） */
       '/games/api/games', '/games/api/cover?id=1',
       /* 书库接口（设计稿 space-tasks「2026-11-28 书库并入 space 设计稿-v1.0」；路径按 API 契约 A4 book） */

@@ -1,9 +1,10 @@
-// 音乐页 ?album=<专辑 id> 直达（2026-11-21，主页 [03] 音乐的专辑格子链过来）。接口用 page.route 假数据，不碰线上。
+// 音乐页 ?album=<专辑 id> 直达（2026-11-21，主页 [03] 音乐的专辑格子链过来）。接口用假后端 music-api.js（A4 music 资源路径），不碰线上。
 // - 打开 /music/zh/?album=<id>：横滑选中那张专辑、详情显示（同点了那张封面），不自动播放、不改地址
 // - 之后点别的封面：不改地址、不加历史（同原来）
 // - 对不上（没有这张 / 是单曲 / 编号不对）：照常默认视图（第一张），不报错
 // - 同时带 ?artist= ：歌手页优先
 const { test, expect } = require('@playwright/test');
+const { routeMusic } = require('./music-api.js');
 
 test.use({ locale: 'zh-CN' });
 
@@ -23,13 +24,12 @@ async function mockMusic(page) {
   const calls = [];
   const db = DATA();
   await page.route('**/api/lock-session-check', (r) => r.fulfill({ json: { ok: true } }));
-  await page.route('**/api/music-cover**', (r) => r.fulfill({ status: 404, body: '' }));
-  await page.route('**/api/music', (r) => {
-    if (r.request().method() === 'GET') return r.fulfill({ json: { ok: true, canManage: false, albums: db.albums, artists: db.artists } });
-    calls.push(r.request().postDataJSON());
-    return r.fulfill({ json: { ok: true, canManage: false, albums: db.albums, artists: db.artists } });
+  await routeMusic(page, {
+    db: () => db, manage: false,
+    image: (r) => r.fulfill({ status: 404, body: '' }),
+    write: (rec) => { calls.push(rec); },
+    play: (id) => { calls.push({ play: id }); return { status: 403, code: 'common.forbidden' }; },
   });
-  await page.route('**/api/music-play', (r) => { calls.push({ play: r.request().postDataJSON().album }); return r.fulfill({ json: { ok: false } }); });
   return calls;
 }
 /** 封面横滑的滚动 / 滚动结束按先后编号记下（打开页面前装：?album= 选中时就 smooth 滚过去） */
