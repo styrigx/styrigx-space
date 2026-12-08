@@ -55,7 +55,7 @@ async function mockMusic(page, opts = {}) {
   let nextAlbum = 90, nextTrack = 900;
   await routeMusic(page, {
     db: () => ({ albums, artists: ARTISTS }),
-    image: (r) => r.fulfill({ status: 200, contentType: 'image/png', body: PNG1 }),
+    image: () => ({ status: 200, contentType: 'image/png', body: PNG1 }),
     write: async (rec, req) => {
       if (rec.op === 'POST /albums/:id/tracks') {
         const album = rec.id;

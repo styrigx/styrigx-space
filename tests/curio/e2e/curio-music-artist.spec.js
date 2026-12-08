@@ -53,7 +53,7 @@ async function mockMusic(page, opts = {}) {
   if (opts.edit) opts.edit(db);
   await routeMusic(page, {
     db: () => db, manage,
-    image: (r, rec) => { calls.push({ cover: rec.kind + ' ' + rec.id + rec.search }); },
+    image: (rec) => { calls.push({ cover: rec.kind + ' ' + rec.id + rec.search }); },
     write: (rec, req) => {
       if (rec.op === 'PUT /artists/:id/avatar') {
         calls.push({ upload: 'avatar', artist: rec.id, type: req.headers()['content-type'] });

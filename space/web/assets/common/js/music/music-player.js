@@ -229,7 +229,7 @@ var audio = $('#mp-audio');
 var viewOnly = de.getAttribute('data-sgx-lock-session') === 'locked';
 var P = CORE.createPlayer({
   audio: audio,
-  sign: function(albumId){ return req('POST', '/music/api/albums/' + encodeURIComponent(albumId) + '/play'); },
+  sign: function(albumId){ return req('POST', '/music/api/albums/' + encodeURIComponent(albumId) + '/play').then(function(j){ return j.data; }); },
   onTrack: paintTrack,
   onChange: syncState,
   onStop: function(){ paintNow(); syncState(); },

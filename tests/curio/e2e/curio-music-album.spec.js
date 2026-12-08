@@ -26,7 +26,7 @@ async function mockMusic(page) {
   await page.route('**/api/lock-session-check', (r) => r.fulfill({ json: { ok: true } }));
   await routeMusic(page, {
     db: () => db, manage: false,
-    image: (r) => r.fulfill({ status: 404, body: '' }),
+    image: () => ({ status: 404, body: '' }),
     write: (rec) => { calls.push(rec); },
     play: (id) => { calls.push({ play: id }); return { status: 403, code: 'common.forbidden' }; },
   });

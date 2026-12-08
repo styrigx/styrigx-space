@@ -342,7 +342,7 @@ test('播放器 ?album=<id>&t=<i>（第 3 步）：打开就从那张的第 i �
   await page.goto('/music/zh/player/?album=1&t=1');
   await expect(page.locator('#mp-title')).toHaveText('My Old Man');
   await expect.poll(() => calls.filter((c) => c.play === 1).length).toBe(1);
-  expect(await page.locator('#mp-audio').evaluate((a) => a.src)).toMatch(/&id=12$/);
+  expect(await page.locator('#mp-audio').evaluate((a) => a.src)).toMatch(/\/music\/api\/tracks\/12\/audio\?t=A{43}$/);
   await page.goto('/music/zh/player/?album=1&t=9');
   await expect(page.locator('#mp-app')).toBeVisible();
   await expect(page.locator('#mp-title')).toHaveText('All I Want');

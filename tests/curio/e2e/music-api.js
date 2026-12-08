@@ -48,7 +48,7 @@ const fail = (status, code, detail) => ({ status, json: { ok: false, error: { co
  *   play?: (id: number, rec: any) => any,
  *   lrc?: (trackId: number) => string,
  *   audio?: (route: import('@playwright/test').Route, id: number) => any,
- *   image?: (route: import('@playwright/test').Route, rec: {kind: 'cover'|'avatar', id: number, search: string}) => any,
+ *   image?: (rec: {kind: 'cover'|'avatar', id: number, search: string}) => any,   // 回 route.fulfill 的参数；不回 = 1×1 PNG
  *   list?: (what: 'albums'|'artists') => any,
  *   pageSize?: number,
  * }} o
@@ -76,8 +76,8 @@ async function routeMusic(target, o) {
     }
     if (method === 'GET' && (pattern === '/albums/:id/cover' || pattern === '/artists/:id/avatar')) {
       const rec = { kind: pattern.endsWith('cover') ? 'cover' : 'avatar', id, search: url.search };
-      if (o.image) { const r = await o.image(route, rec); if (r !== undefined) return r; }
-      return route.fulfill({ status: 200, contentType: 'image/png', body: PNG });
+      const r = o.image ? await o.image(rec) : undefined;
+      return route.fulfill(r || { status: 200, contentType: 'image/png', body: PNG });
     }
     if ((method === 'GET' || method === 'HEAD') && pattern === '/tracks/:id/audio') {
       if (o.audio) return o.audio(route, id);
