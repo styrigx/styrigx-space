@@ -129,8 +129,8 @@ test('播放器开着：点别的专辑 / 曲目握手后发 remote-cmd play（t
   await expect.poll(() => plays(calls)).toEqual([1, 2, 32]);
   const cmds = await page.evaluate(() => /** @type {any} */ (window).__cmds);
   expect(cmds).toEqual([
-    { type: 'remote-cmd', cmd: 'play', i: 1, album: 2, to: expect.any(String) },
-    { type: 'remote-cmd', cmd: 'play', i: 1, queue: [31, 32], to: expect.any(String) },
+    { type: 'remote-cmd', cmd: 'play', i: 1, album: '2', to: expect.any(String) },
+    { type: 'remote-cmd', cmd: 'play', i: 1, queue: ['31', '32'], to: expect.any(String) },
   ]);
   expect(cmds[0].to).toBe(cmds[1].to);
   /* 交接收尾：本页发过的握手都有播放器答了（没有到点开窗的计时器还挂着）；窗口数按 CDP 当场数（不等 page 事件） */
@@ -224,8 +224,8 @@ test('手动开的播放器（地址栏直接打开、没有 opener）：音乐�
   await expect.poll(() => plays(calls)).toEqual([1, 2]);
   const cmds = await page.evaluate(() => /** @type {any} */ (window).__cmds);
   expect(cmds).toEqual([
-    { type: 'remote-cmd', cmd: 'play', i: 2, album: 1, to: expect.any(String) },
-    { type: 'remote-cmd', cmd: 'play', i: 0, album: 2, to: expect.any(String) },
+    { type: 'remote-cmd', cmd: 'play', i: 2, album: '1', to: expect.any(String) },
+    { type: 'remote-cmd', cmd: 'play', i: 0, album: '2', to: expect.any(String) },
   ]);
   const states = await page.evaluate(() => /** @type {any} */ (window).__states);
   expect(states.length).toBeGreaterThanOrEqual(2);
