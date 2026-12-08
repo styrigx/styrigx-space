@@ -2,7 +2,7 @@
  * 割接（v6 cutover）：奇趣接口 Worker 认 v6 会话（旧进站 / 账号结论随应用授权删除，定稿 v5.3 §十二）。
  * 判断经网关 JanusVerifier.admit 问账号 Worker（这里的替身 ../_v6admit.mjs 用真的 ROUTE_ACCESS + permits）：
  * - 每条新接上的路由：v6 身份在对的档放行、访客 / 档不够被拒（401 / 403 forbidden）
- * - export / import / album.del = root（styrigx 也被拒，要 su root）；root 的这些操作经 createAudits 留痕
+ * - export / import = root（styrigx 也被拒，要 su root）；root 的这些操作经 createAudits 留痕
  * - 公开读的私密行与 canManage（组权限 v1.1 §八：action private = curio-use、manage = curio-manage，两档分开问）
  * - 没带 sgx-session 不问 admit；网关出错 / 旧版本不认 action → 当没有 v6（fail closed）
  * 运行：node --test tests/workers/atlas/curio-v6-cutover.test.mjs
@@ -157,8 +157,8 @@ test('没带 sgx-session 不问 admit；网关出错 / 回答里 action 对不�
   const down = await call(b, '/curio/api/categories', { v6: 'styrigx', method: 'POST', body: { name: 'z' }, throws: true });
   assert.equal(down.status, 401);
   /* 旧版本账号 Worker：不认 action，回路由档（没有 action 字段）→ 不当 action 的结论 */
-  assert.equal(A.normalizeAdmit({ allowed: true, uid: 1000, root: false }, 'album.del').allowed, false);
-  assert.equal(A.normalizeAdmit({ allowed: true, uid: 1000, root: false, action: 'album.del' }, 'album.del').allowed, true);
+  assert.equal(A.normalizeAdmit({ allowed: true, uid: 1000, root: false }, 'manage').allowed, false);
+  assert.equal(A.normalizeAdmit({ allowed: true, uid: 1000, root: false, action: 'manage' }, 'manage').allowed, true);
   assert.equal(A.normalizeAdmit({ allowed: true, uid: null }).allowed, false, '没有 uid（public 档的访客）不算 v6 放行');
   assert.equal(A.normalizeAdmit({ allowed: true, uid: 0, root: true, rescue: true }).root, false, '救援不算 root（审计）');
   assert.equal(A.normalizeAdmit('junk').allowed, false);
