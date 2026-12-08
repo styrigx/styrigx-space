@@ -46,7 +46,7 @@ var CORE = typeof module !== 'undefined' && module.exports ? require('../../comm
 /* 上传预填（读标签、清理文件名，M2）在 music-tags.js */
 var TAGS = typeof module !== 'undefined' && module.exports ? require('./music-tags.js') : G.SgxMusicTags;
 var fmtTime = CORE.fmtTime;
-/** 单个音频上限（同 space/workers/atlas/src/curio/api/_music.js MUSIC_LIMITS.trackBytes） */
+/** 单个音频上限（同 space/workers/atlas/src/music/api/_store.js MUSIC_LIMITS.trackBytes） */
 var TRACK_MAX = 95 * 1024 * 1024;
 var EXT_TYPES = { mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', flac: 'audio/flac', ogg: 'audio/ogg', opus: 'audio/opus', wav: 'audio/wav', webm: 'audio/webm' };
 
