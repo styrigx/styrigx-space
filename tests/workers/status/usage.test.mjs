@@ -134,7 +134,7 @@ test('Secrets Store 绑定：await get() 取 token；get() 抛错 → secret-mis
   assert.deepEqual(await readUsage(boom, missing), { usage: null, usage_reason: 'secret-missing' });
   if (sqlite) {
     const s = await summary(d1(), NOW, missing);
-    assert.equal(s.ok, true);
+    assert.equal('ok' in s, false);
     assert.equal(s.sites.length, TARGETS.length);
     assert.deepEqual([s.usage, s.usage_reason], [null, 'secret-missing']);
     let wrote = 0;
@@ -260,7 +260,7 @@ test('写库：成功覆盖快照；之后失败 → 旧快照留着、stale + l
 test('/summary：带 usage + usage_reason；用量读挂了不影响站点数据', { skip: !sqlite }, async () => {
   const db = d1();
   let s = await summary(db, NOW, {});
-  assert.equal(s.ok, true);
+  assert.equal('ok' in s, false);
   assert.equal(s.usage, null);
   assert.equal(s.usage_reason, 'not-configured');
   assert.equal(s.sites.length, TARGETS.length);
@@ -271,14 +271,15 @@ test('/summary：带 usage + usage_reason；用量读挂了不影响站点数据
   /* usage 迁移没跑：站点照常，usage = null / db */
   const old = d1(without('status_usage', 'status_quota'));
   s = await summary(old, NOW, { ...ENV, D1_CLOUDFLARE_USAGE: old });
-  assert.equal(s.ok, true);
+  assert.equal('ok' in s, false);
   assert.equal(s.sites.length, TARGETS.length);
   assert.deepEqual([s.usage, s.usage_reason], [null, 'db']);
   /* 入口：GET /summary 200 带 usage */
   const res = await worker.fetch(new Request('https://styrigx-status/summary'), { D1_UPTIME_MONITOR: db, D1_CLOUDFLARE_USAGE: db, ...ENV });
   assert.equal(res.status, 200);
   const j = await res.json();
-  assert.equal(j.usage.workers.requests, 73456);
+  assert.equal(j.ok, true);
+  assert.equal(j.data.usage.workers.requests, 73456);
 });
 
 test('Cron 分流：41 * * * * 只收用量（没配 → 不碰网络、不写库）', async () => {

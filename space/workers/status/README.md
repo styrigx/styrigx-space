@@ -1,8 +1,8 @@
 # space/workers/status/：站点监测 Worker styrigx-status
 
 > 范围：本 Worker 现在的职责、入口、路由、绑定、钥匙、数据与部署；监测页前端见 `space/`，骨架见 `../README.md`。
-> 依据：`wrangler.toml`；`src/index.js`、`src/monitor.js`、`src/targets.js`、`src/usage.js`、`src/quota.js`、`src/hourly.js`、`src/daily.js`、`src/alert.js`；deploy.yml 的 deploy-status-worker。
-> 对账：2026-11-30（#533）
+> 依据：`wrangler.toml`；`src/index.js`、`src/errors.js`、`src/lib/http.js`、`src/monitor.js`、`src/targets.js`、`src/usage.js`、`src/quota.js`、`src/hourly.js`、`src/daily.js`、`src/alert.js`；deploy.yml 的 deploy-status-worker。
+> 对账：2026-12-10（A6）
 
 ## 职责
 
@@ -12,7 +12,7 @@
 
 | 导出 | 文件 | 做什么 | 调用方 |
 |---|---|---|---|
-| `default.fetch` | `src/index.js` | 只接 `GET /summary`：站点状态 + 用量 + 额度；库不可用 503 `{ ok:false, error:'db' }`；其他路径 404、方法不对 405 | styrigx-janus 的服务绑定 `STATUS`（`/api/status`） |
+| `default.fetch` | `src/index.js` | 只接 `GET /summary`（资源词 `summary`，单例）：站点状态 + 用量 + 额度，回信封 `{ ok:true, data }`；库不可用 503 `common.unavailable`、其他路径 404 `common.not_found`、方法不对 405 `common.method_not_allowed`（`Allow: GET`）、入口兜底 500 `common.internal`（SGX-API-001 §4；`src/lib/http.js`，码登记在 `src/errors.js`，只有 `common.*`） | styrigx-janus 的服务绑定 `STATUS`（`/api/status`） |
 | `default.scheduled` | `src/index.js` | `* * * * *` → `monitor.js runOnce`；`41 * * * *` → `usage.js runUsage`、`hourly.js runHourlyJobs`、`daily.js runDailyJobs`（只在 03:41 CST 那一轮）、`monitor.js aggregate` | Cloudflare Cron |
 
 ## 路由
@@ -28,8 +28,8 @@
 | 服务 | `AI_SERVICE` | styrigx-ai（巡检测它的 `/healthz`） |
 | 服务 | `JOB_ATLAS` | styrigx-atlas / `HourlyJob`（每小时任务、巡检 `ping`） |
 | 服务 | `JOB_AI` | styrigx-ai / `HourlyJob`（每小时任务） |
-| 服务 | `JOB_ACCOUNT` | styrigx-account / `AccountJanitor`（每日到期用户清理、巡检 `ping`） |
-| 服务 | `ALERT` | styrigx-account / `AccountAlert`（邮件提醒，`src/alert.js`） |
+| 服务 | `JOB_ACCOUNT` | styrigx-account / `AccountJanitor`（每日 `deleteExpiredUsers`、巡检 `ping`） |
+| 服务 | `ALERT` | styrigx-account / `AccountAlert`（邮件提醒 `notify`、每日 `notifySummary`，`src/alert.js`） |
 | Secrets Store | `SGX_CF_USAGE_TOKEN` | 只读 API token（见「钥匙」） |
 | Cron | `* * * * *`、`41 * * * *` | 见「入口」 |
 

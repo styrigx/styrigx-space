@@ -304,7 +304,6 @@ export async function summary(db, now, env) {
   });
   const u = await readUsage(env && env.D1_CLOUDFLARE_USAGE, env); /* status_usage 表是另一套数据：单独一条查询，不进上面的 batch */
   return {
-    ok: true,
     now,
     today,
     all_up: sites.every((s) => s.up !== false),

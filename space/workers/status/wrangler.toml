@@ -59,13 +59,13 @@ binding = "JOB_AI"
 service = "styrigx-ai"
 entrypoint = "HourlyJob"
 
-# 每日任务（src/daily.js）：账号 Worker 的命名入口 AccountJanitor，purgeExpiredUsers(at)（到期满 30 天的用户自动删除）；同时给巡检 ping。
+# 每日任务（src/daily.js）：账号 Worker 的命名入口 AccountJanitor，deleteExpiredUsers(at)（到期满 30 天的用户自动删除）；同时给巡检 ping。
 [[services]]
 binding = "JOB_ACCOUNT"
 service = "styrigx-account"
 entrypoint = "AccountJanitor"
 
-# 邮件提醒（src/alert.js）：账号 Worker 的命名入口 AccountAlert。故障开 / 关、任务失败交给 notify()，每日一轮调 summary()；
+# 邮件提醒（src/alert.js）：账号 Worker 的命名入口 AccountAlert。故障开 / 关、任务失败交给 notify()，每日一轮调 notifySummary()；
 # 去重、上限、模板、发信都在账号 Worker。
 [[services]]
 binding = "ALERT"

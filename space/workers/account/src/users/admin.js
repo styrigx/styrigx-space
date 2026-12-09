@@ -21,7 +21,7 @@ import { onDb } from '../lib/db.js';
 import { ROOT_UID, STYRIGX_UID, FIRST_USER_UID, USER_NAME_RE, GROUPS, SPECIAL_GROUPS, canJoinGroup } from '../access/groups.js';
 import { expiryFromDate, getUser, getGroups, addToGroup, removeFromGroup, credentialsChanged, deleteUserRows } from './users.js';
 import { oneTimePassword, savePasswordFor, ONE_TIME_TTL_MS } from '../identity/auth.js';
-import { purgeExpiredUsers } from './expiry.js';
+import { deleteExpiredUsers } from './expiry.js';
 
 /** -rG 能删的旧组名的写法（不在 GROUPS 里的历史组名，如 listen、curio-write） */
 const STALE_GROUP_RE = /^[a-z][a-z0-9-]{0,31}$/;
@@ -55,7 +55,7 @@ export async function useradd(env, q, now) {
     if (!c.ok) return { ok: false, error: c.reason === 'temporary' || c.reason === 'action' ? c.reason : 'group', group: g };
   }
   /* 到期满宽限期的用户顺手删掉（users/expiry.js；每日一轮之外的懒清理），同名的过期用户不挡 useradd */
-  try { await purgeExpiredUsers(env, t); } catch (e) {}
+  try { await deleteExpiredUsers(env, t); } catch (e) {}
   if (await userByName(env, name)) return { ok: false, error: 'exists' };
   const password = oneTimePassword();
   const uid = await onDb(env, async (d) => {

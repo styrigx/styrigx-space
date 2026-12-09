@@ -270,7 +270,7 @@ export const SERVICE_ONLY = Object.freeze([
   { worker: 'account', entry: 'AccountService.fetch', caller: 'janus FORWARDING（ACCOUNT）', why: '上表 /api/devices*、/proxy/api/*、/api/avatar*、/api/profile、/api/prefs、/api/identity、/avatar/*' },
   { worker: 'account', entry: 'AccountVerifier.admit / createAudits / admitSudoTickets', caller: 'janus（ACCOUNT_VERIFIER）', why: 'v6 会话判定（只读）/ root 特权操作留痕（v6 P4 起 authorize 删除）/ D-3 a′ 一次性 sudo 票核销' },
   { worker: 'janus', entry: 'JanusVerifier.admit / createAudits / admitSudoTickets', caller: 'atlas（JANUS）', why: 'admit / createAudits / admitSudoTickets 原样转给账号 Worker（v6 P4 起 session、ShareJanitor、conclusion 删除）' },
-  { worker: 'account', entry: 'AccountJanitor.purgeExpiredUsers', caller: 'styrigx-status 每日一轮（JOB_ACCOUNT）', why: '到期满 30 天的用户自动删除（v6 P2c）' },
+  { worker: 'account', entry: 'AccountJanitor.deleteExpiredUsers', caller: 'styrigx-status 每日一轮（JOB_ACCOUNT）', why: '到期满 30 天的用户自动删除（v6 P2c）' },
   { worker: 'account', entry: 'AccountAlert.notify / summary', caller: 'styrigx-status 巡检与定时任务（ALERT）', why: '邮件提醒：种类、字段白名单，模板在账号 Worker 内拼' },
   { worker: 'proxy', entry: 'ProxyAdmin.*', caller: 'account /proxy/api/*（PROXY）', why: '代理订阅管理（root 档在调用方）' },
   { worker: 'atlas / ai', entry: 'HourlyJob.run', caller: 'styrigx-status 每小时一轮', why: '搜索索引 / 照片清理等定时任务' },

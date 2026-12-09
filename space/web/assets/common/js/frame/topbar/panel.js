@@ -1473,7 +1473,7 @@ export function mountClock(d) {
 
 /**
  * 服务状态（2026-11 UI 重设计对齐 PR-A，设计稿 nav-v2 STATUS + foot-v1「● 6/6」）：NAVIGATE 的 STATUS 五格（P4 R-07 前为六格） [data-nav-status] 和 tmux 页脚 [data-sgx-status-count]。
- * 数据 = GET /api/status（同源网关 → styrigx-status 的 /summary，要进门会话；监测项见 space/workers/status/src/targets.js）：
+ * 数据 = GET /api/status 信封里的 data（同源网关 → styrigx-status 的 /summary，要进门会话；监测项见 space/workers/status/src/targets.js）：
  *   P4 R-07 起五格：space（Pages + 网关）、atlas（atlas）、account、proxy（规则集）、gray-ai，口径同 frame/status/view.js UNITS；
  *   auth = 网关本身（这一问能回 200 就是在线，延迟 = 这一问的往返）。延迟取各项最近一次检查的 last.ms。
  * 页面加载后空闲时取一次；结果在 sessionStorage 存 2 分钟（翻页不重复问）；打开 NAVIGATE 时过期了再取。
@@ -1530,8 +1530,8 @@ export function mountStatus(d) {
   const ownPage = !!doc.getElementById('st-root');
   if (ownPage) {
     doc.addEventListener('sgx:status', function (/** @type {any} */ e) {
-      const j = e && e.detail;
-      if (!j || j.ok === false) return;
+      const j = e && e.detail; /* = /api/status 信封里的 data（apps/space-status.js 发） */
+      if (!j) return;
       const v = { t: Date.now(), cells: cellsOf(j, null) };
       try { sessionStorage.setItem(KEY, JSON.stringify(v)); } catch (err) {}
       paint(v);
@@ -1547,8 +1547,8 @@ export function mountStatus(d) {
     fetch('/api/status', { credentials: 'same-origin', cache: 'no-store' })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (j) {
-        if (!j || j.ok === false) return;
-        const v = { t: Date.now(), cells: cellsOf(j, Date.now() - t0) };
+        if (!j || j.ok !== true || !j.data) return;
+        const v = { t: Date.now(), cells: cellsOf(j.data, Date.now() - t0) };
         try { sessionStorage.setItem(KEY, JSON.stringify(v)); } catch (e) {}
         paint(v);
       })

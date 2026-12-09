@@ -7,7 +7,7 @@
  *   失败 fail(code, detail, headers)         → { ok: false, error: { code, detail? } }，状态码按 src/errors.js 查，调用方不传
  * 429 和 503 必带 Retry-After：detail.retry_after_ms 有就按它（向上取整到秒），否则 RETRY_AFTER_DEFAULT 秒；调用方自己给的头不动。
  * 转发 / 透传上游的响应（账号转发、/api/answers 的 SSE、/api/models、/api/find 与 /api/status 的上游回答）原样回，
- * 由上游自己套信封（A2 account、A3 ai 已套；A6 status）。
+ * 由上游自己套信封（A2 account、A3 ai、A6 status 已套）。
  */
 import { ERRORS } from '../errors.js';
 

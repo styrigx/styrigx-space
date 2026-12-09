@@ -41,7 +41,7 @@ export const CACHE_MAX_MS = 24 * 3600 * 1000;
 export function readCache(now) {
   try {
     const c = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
-    if (!c || typeof c.at !== 'number' || !c.data || c.data.ok !== true || !Array.isArray(c.data.sites)) return null;
+    if (!c || typeof c.at !== 'number' || !c.data || !Array.isArray(c.data.sites)) return null;
     if (c.at > now + 60 * 1000 || now - c.at > CACHE_MAX_MS || isEmptySummary(c.data)) return null;
     return c;
   } catch (e) {
@@ -159,14 +159,15 @@ function init() {
       const r = await fetch(STATUS_API, { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } });
       status = r.status;
       const j = r.ok ? await r.json() : null;
-      if (!j || j.ok !== true || !Array.isArray(j.sites)) throw new Error('bad');
-      data = j;
+      /* A6 起是信封 { ok: true, data: { now, today, all_up, sites, … } }（SGX-API-001 §4.1） */
+      if (!j || j.ok !== true || !j.data || !Array.isArray(j.data.sites)) throw new Error('bad');
+      data = j.data;
       gotAt = Date.now();
       rtt = gotAt - t0;
-      writeCache(j, gotAt);
-      /* 外壳（NAVIGATE STATUS 六格 / tmux 页脚）在本页不另取，用这一份 */
-      try { document.dispatchEvent(new CustomEvent('sgx:status', { detail: j })); } catch (e) { /* 老浏览器没有 CustomEvent 构造：外壳维持缓存 / 灰 */ }
-      if (isEmptySummary(j)) setState('empty');
+      writeCache(data, gotAt);
+      /* 外壳（NAVIGATE STATUS 六格 / tmux 页脚）在本页不另取，用这一份（信封里的 data） */
+      try { document.dispatchEvent(new CustomEvent('sgx:status', { detail: data })); } catch (e) { /* 老浏览器没有 CustomEvent 构造：外壳维持缓存 / 灰 */ }
+      if (isEmptySummary(data)) setState('empty');
       else {
         setState('ready');
         render();

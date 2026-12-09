@@ -61,7 +61,7 @@ test.describe('触屏：从终端窗起划滚页面', () => {
   test('状态页终端窗（2026-11-12 起；原旷野 status 窗）：在窗里上划，页面 scrollY 增加', async ({ page }) => {
     /* 只剩 status 一窗后，状态没数据时页面不够一屏多：/api/status 用 fixture（同 space-status / visual），窗里有 unit 和可用率条，页面能滚 */
     await go(page, '/status/', () => page.route('**/api/status', (route) => route.fulfill({ status: 200, contentType: 'application/json',
-      body: JSON.stringify(fxStatus.withUsage(fxStatus.normal(), fxStatus.usage())) })));
+      body: JSON.stringify(fxStatus.envelope(fxStatus.withUsage(fxStatus.normal(), fxStatus.usage()))) })));
     await expect(page.locator('#st-units > li').first()).toBeVisible();
     const sel = '.trm-win .sgx-term-body';
     const n = await page.locator(sel).count();
