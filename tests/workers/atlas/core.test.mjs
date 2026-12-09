@@ -98,7 +98,7 @@ test('分流：前缀定产品；奇趣、日刻读在同一个库上照常工�
   assert.equal(app.productOf('/curio/api/links'), 'curio');
   assert.equal(app.productOf('/daymark/api/today'), 'daymark');
   assert.equal(app.productOf('/music/api/albums'), 'music');
-  assert.equal(app.productOf('/games/api/games'), 'games', '奇趣重组 PR 1');
+  assert.equal(app.productOf('/games/api/games'), 'games');
   assert.equal(app.productOf('/book/api/books'), 'book', '书库');
   for (const p of ['/', '/curio', '/curio/api', '/daymark/x', '/blog/api/x', '/atlas/api/x', '/book', '/book/api', '/book/read/']) assert.equal(app.productOf(p), '', p);
 
@@ -117,9 +117,9 @@ test('分流：前缀定产品；奇趣、日刻读在同一个库上照常工�
   assert.equal(m.status, 200);
   assert.deepEqual(await m.json(), { ok: true, data: [], page: { next_cursor: null } }, 'A4 music：信封 + 分页');
   const g = await worker.fetch(req('/games/api/games'), env, CTX);
-  assert.equal(g.status, 200, '奇趣重组 PR 1：/games/api/games 交给 curio/app.js');
+  assert.equal(g.status, 200, '/games/api/games 交给 curio/app.js');
   assert.equal(g.headers.get('X-Atlas-Runtime'), 'worker');
-  assert.deepEqual(Object.keys(await g.json()).sort(), ['canManage', 'games', 'ok', 'showPrivate'], '只回游戏，不回设备');
+  assert.deepEqual(await g.json(), { ok: true, data: [], page: { next_cursor: null } }, 'A4 games：信封 + 分页');
   const b = await worker.fetch(req('/book/api/books'), env, CTX);
   assert.equal(b.status, 200, '书库：/book/api/books 交给 book/app.js，和别的产品同一个库');
   assert.equal(b.headers.get('X-Book-Runtime'), 'worker');

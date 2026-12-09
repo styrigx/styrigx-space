@@ -42,7 +42,7 @@ function ctx(method, p, env, o = {}) {
 test('导出：票对得上 → root（sudo），整个请求只核销一次；不问会话本身的档', async () => {
   const S = space(true);
   const c = ctx('GET', '/curio/api/links/export', { JANUS: S });
-  assert.equal((await CA.requireScope(c)).response, null);
+  assert.equal((await CA.requireEntry(c)), null);
   const v = await CA.v6Of(c);
   assert.equal(v.root, true);
   assert.equal(v.sudo, true);
@@ -54,19 +54,19 @@ test('导出：票对得上 → root（sudo），整个请求只核销一次；�
 test('票对不上 → 403（有会话）/ 401（没会话）；不退回会话本身的档', async () => {
   const S = space(false);
   const c = ctx('POST', '/curio/api/links/import', { JANUS: S });
-  assert.equal((await CA.requireScope(c)).response.status, 403);
+  assert.equal((await CA.requireEntry(c)).status, 403);
   assert.ok(!S.calls.some((x) => x[0] === 'admit'), '带票的请求不问 admit');
   const n = ctx('POST', '/curio/api/links/import', { JANUS: space(true) }, { cookie: '' });
-  assert.equal((await CA.requireScope(n)).response.status, 401);
+  assert.equal((await CA.requireEntry(n)).status, 401);
   const bad = ctx('POST', '/curio/api/links/import', { JANUS: space(true) }, { ticket: 'short' });
-  assert.equal((await CA.requireScope(bad)).response.status, 403, '票格式不对不转发');
+  assert.equal((await CA.requireEntry(bad)).status, 403, '票格式不对不转发');
 });
 
 test('音乐（A4 music）：删专辑、合并 / 删歌手各是一条路径，票只绑方法 + 路径，不绑 action、不读 body', async () => {
   for (const [method, path] of [['DELETE', '/music/api/albums/3'], ['POST', '/music/api/artists/2/merge'], ['DELETE', '/music/api/artists/2']]) {
     const S = space(true);
     const c = ctx(method, path, { JANUS: S }, method === 'POST' ? { body: JSON.stringify({ into: '1' }) } : {});
-    assert.equal((await CA.requireScope(c)).response, null, path);
+    assert.equal((await CA.requireEntry(c)), null, path);
     assert.deepEqual(S.calls, [['admitSudoTickets', TICKET, method, path, 0]], path);
     if (method === 'POST') assert.equal((await c.request.json()).into, '1', '处理函数照样能读 body');
   }
@@ -85,7 +85,7 @@ test('出错时不把票打进日志（atlas）', async () => {
   console.error = (...a) => logs.push(a.join(' '));
   try {
     const c = ctx('GET', '/curio/api/links/export', { JANUS: space(true, { throws: true }) });
-    assert.equal((await CA.requireScope(c)).response.status, 403);
+    assert.equal((await CA.requireEntry(c)).status, 403);
   } finally { console.error = orig; }
   assert.ok(logs.length > 0);
   assert.ok(logs.every((l) => !l.includes(TICKET)));

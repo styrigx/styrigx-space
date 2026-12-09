@@ -48,29 +48,29 @@ test('curioLatest：任一张取不到 → null；空 → []', () => {
   assert.deepEqual(curioLatest([{ id: '1' }], [], '/curio/', 'en'), []);
 });
 
-test('gamesLatest：不分状态、按 id 从新到旧取前 4 个；有封面才给 /games/api/cover?id=；链接 = 游戏页直达 ?game=<id>；状态只认四种', () => {
+test('gamesLatest：GET /games/api/games 全部页的 data；不分状态、按 id 从新到旧取前 4 个；有封面才给 /games/api/games/<id>/cover；链接 = 游戏页直达 ?game=<id>；状态只认四种', () => {
   assert.equal(GAMES_LATEST_N, 4);
-  const j = { ok: true, games: [
-    { id: 1, title: 'Zelda', status: 'done', cover: true },
-    { id: 8, title: 'Hades II', status: 'playing', cover: true },
-    { id: 4, title: 'Balatro', status: 'shelved', cover: false },
-    { id: 6, title: '', status: 'weird', cover: false },
-    { id: 2, title: 'Celeste', status: 'want', cover: false },
+  const games = [
+    { id: '1', title: 'Zelda', status: 'done', cover: true },
+    { id: '8', title: 'Hades II', status: 'playing', cover: true },
+    { id: '4', title: 'Balatro', status: 'shelved', cover: false },
+    { id: '6', title: '', status: 'weird', cover: false },
+    { id: '2', title: 'Celeste', status: 'want', cover: false },
     null,
-    { id: 0, title: 'bad', status: 'want' },
-  ] };
-  const r = gamesLatest(j, '/games/zh/');
-  assert.deepEqual(r.map((x) => x.id), [8, 6, 4, 2], '最旧的 1 挤掉；id 0 不进');
-  assert.deepEqual(r[0], { id: 8, title: 'Hades II', status: 'playing', cover: '/games/api/cover?id=8', href: '/games/zh/?game=8' });
-  assert.deepEqual(r[1], { id: 6, title: '', status: '', cover: '', href: '/games/zh/?game=6' }, '不认识的状态给空串');
-  assert.deepEqual(gamesLatest(j, '/games/', 2).map((x) => x.href), ['/games/?game=8', '/games/?game=6']);
+    { id: '0', title: 'bad', status: 'want' },
+  ];
+  const r = gamesLatest(games, '/games/zh/');
+  assert.deepEqual(r.map((x) => x.id), ['8', '6', '4', '2'], '最旧的 1 挤掉；id 0 不进；id 是字符串');
+  assert.deepEqual(r[0], { id: '8', title: 'Hades II', status: 'playing', cover: '/games/api/games/8/cover', href: '/games/zh/?game=8' });
+  assert.deepEqual(r[1], { id: '6', title: '', status: '', cover: '', href: '/games/zh/?game=6' }, '不认识的状态给空串');
+  assert.deepEqual(gamesLatest(games, '/games/', 2).map((x) => x.href), ['/games/?game=8', '/games/?game=6']);
+  assert.deepEqual(gamesLatest(games.concat({ id: '10', title: 'Tunic', status: 'done', cover: false }), '/games/').map((x) => x.id), ['10', '8', '6', '4'], '按数值比，不按字符串比');
 });
 
-test('gamesLatest：取不到 / ok:false / 没有列表 → null；空列表 → []', () => {
+test('gamesLatest：拿不到（null）→ null；空列表 → []', () => {
   assert.equal(gamesLatest(null, '/games/'), null);
-  assert.equal(gamesLatest({ ok: false }, '/games/'), null);
-  assert.equal(gamesLatest({ ok: true }, '/games/'), null);
-  assert.deepEqual(gamesLatest({ ok: true, games: [] }, '/games/'), []);
+  assert.equal(gamesLatest(/** @type {any} */ ({ ok: true, data: [] }), '/games/'), null, '要的是拉完的数组，不是信封');
+  assert.deepEqual(gamesLatest([], '/games/'), []);
 });
 
 test('bookLatest：信封 data → 按添加时间（ISO）从新到旧取前 4 本；有封面才给 /book/api/books/<id>/cover（带 ?v=updated_at）；链接 = 阅读器 ?id=<id>', () => {

@@ -46,7 +46,6 @@ const OLD = NOW - 2 * 3600e3;
 const FRESH = NOW - 10 * 60e3;
 
 async function seed(db) {
-  const IT = await import(W + '/api/_items.js');
   db.raw.prepare("INSERT INTO games (title, cover) VALUES ('Zelda', 'photos/game/1-200.webp')").run();
   db.raw.prepare("INSERT INTO games (title, cover) VALUES ('NoCover', '')").run();
 }

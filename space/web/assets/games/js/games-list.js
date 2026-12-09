@@ -1,7 +1,7 @@
 /* assets/games/js/games-list.js —— 游戏列表的排序 + 分页（奇趣重组 PR 2，2026-11-22；浏览器 IIFE；node 测试时导出纯函数）。
  * 从奇趣的 curio/js/curio-list.js 搬来游戏页用得到的那部分（规则一字不改），不带 tab 计数、grep（游戏子站的页头没有 tab 行和 grep，同 /music/）：
  * - 排序：分页条右侧「排序 … ▾」（[data-gm-sort]，第一个选项「最近添加」是默认），按卡片上的 data-s-<键> 重排（order / name 升序，其余降序）。
- *   键：recent（游戏 id，越新越大）/ order（我的顺序 = 接口给的顺序，game.order 定）/ rating / name。
+ *   键：recent（游戏 id，越新越大）/ order（我的顺序 = 接口给的顺序，POST /games/api/games/reorder 定）/ rating / name。
  * - 分页：先显示一页（桌面 12 / 手机 8），分页条滚进视口（或点它）再加一页；左边「-- 已显示 / 共 --」（文案 js.gamesPage.count）。
  * 只动 games-page.js 画好的卡片（[data-gm-grid] 里的 .sgx-cc），不碰数据；卡片重画（innerHTML）时 MutationObserver 接着套用当前的排序 / 已加载页数。
  * 条目页（?game=）时列表整块藏着，这里不用管。

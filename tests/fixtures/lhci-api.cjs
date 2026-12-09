@@ -3,7 +3,7 @@
  * 静态测试构建里没有 Worker，音乐 / 游戏页取接口会 404 进控制台（errors-in-console）；这里按线上接口的字段形状给几条数据。
  * 形状对齐：
  *   musicAlbums() / musicArtists() / musicMe() = GET /music/api/albums、/music/api/artists、/music/api/me（space/workers/atlas/src/music，API 契约 A4 music：信封 {ok, data, page}、字符串 id）
- *   games()  = GET /games/api/games（space/workers/atlas 游戏接口：ok / showPrivate / canManage / games[]）
+ *   games() / gamesMe() = GET /games/api/games、/games/api/me（space/workers/atlas/src/games，API 契约 A4 games：信封 {ok, data, page}、字符串 id）
  *   状态    = tests/fixtures/status-summary.cjs normal()（/api/status，lhci-server 直接引用）
  * 接口本身对不对靠单测和 e2e 验，不靠 lhci。
  */
@@ -45,14 +45,17 @@ function musicMe() {
 function games() {
   return {
     ok: true,
-    showPrivate: false,
-    canManage: false,
-    games: [
-      { id: 1, title: '测试游戏一', platform: 'Switch', device_id: 0, edition: '', status: 'done', rating: 5, review: '', cover: true, private: false },
-      { id: 2, title: '测试游戏二', platform: 'PC', device_id: 0, edition: '', status: 'playing', rating: 4, review: '', cover: true, private: false },
-      { id: 3, title: '测试游戏三', platform: 'PS5', device_id: 0, edition: '', status: 'want', rating: 0, review: '', cover: false, private: false },
+    data: [
+      { id: '1', title: '测试游戏一', platform: 'Switch', edition: '', status: 'done', rating: 5, review: '', cover: true, private: false },
+      { id: '2', title: '测试游戏二', platform: 'PC', edition: '', status: 'playing', rating: 4, review: '', cover: true, private: false },
+      { id: '3', title: '测试游戏三', platform: 'PS5', edition: '', status: 'want', rating: 0, review: '', cover: false, private: false },
     ],
+    page: { next_cursor: null },
   };
 }
 
-module.exports = { musicAlbums, musicArtists, musicMe, games };
+function gamesMe() {
+  return { ok: true, data: { use: false, manage: false } };
+}
+
+module.exports = { musicAlbums, musicArtists, musicMe, games, gamesMe };

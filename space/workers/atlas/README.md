@@ -8,13 +8,13 @@
 
 内容层的接口：奇趣（收藏）、音乐、游戏、日刻（句子）、书库五个产品的 `/<产品>/api/*`。门问站点核心（服务绑定 `JANUS` → `JanusVerifier`），权限按各产品 `routes.js` 的访问表（product 推组名 `<产品>-use` / `<产品>-manage`）；公开读的私密过滤只经 `src/common/visibility.js`。所有响应带 `X-Atlas-Runtime: worker`。
 
-接口契约（SGX-API-001）按产品分批落地，进度见它的第 11 节：书库、奇趣、日刻、音乐已是信封、产品域错误码、游标分页（音乐另用字符串 id）；游戏照代码现状运行。
+接口契约（SGX-API-001）按产品分批落地，进度见它的第 11 节：五个产品都已是信封、产品域错误码、游标分页（音乐、游戏另用字符串 id）。
 
 | 目录 | 产品 |
 |---|---|
 | `src/curio/` | 奇趣：`app.js`（也分发音乐、游戏）、`routes.js`、`api/`、`search-index.js`、`photo-sweep.js`、`reader.js` |
 | `src/music/` | 音乐：`routes.js`、`api/`（资源路径 `albums`、`tracks`、`artists`、`me`；`_store.js` 数据层、`_rest.js` 公用件）、`janitor.js` |
-| `src/games/` | 游戏：`routes.js`、`api/`（复用 `src/curio/api/_items.js`、`_items-post.js`、`_photo.js`） |
+| `src/games/` | 游戏：`routes.js`、`api/`（资源路径 `games`、`games/:id/cover`、`me`；`_store.js` 数据层、`_rest.js` 公用件） |
 | `src/daymark/` | 日刻：`index.js`、`routes.js`、`api/`、`search-index.js` |
 | `src/book/` | 书库：`app.js`、`routes.js`、`api/` |
 | `src/common/` | `visibility.js`、`freeze.js`；API 契约的公用件 `http.js`（信封 `ok` / `fail`）、`page.js`（`limit` / `cursor`）、`time.js`（ISO 输出）、`route-path.js`（`:名` 路径参数匹配） |
@@ -37,7 +37,7 @@
 `src/common/freeze.js`，命名设计稿 0c 把 D1 与 R2 从 `styrigx-atlas` 搬到 `styrigx-atlas` 时用：窗口里旧库和旧桶不能再有写入。
 
 - **开关** `ATLAS_WRITE_FREEZE`（Worker secret，`wrangler secret put`，`wrangler.toml` 不写）：值不为空 = 冻结；没设或为空 = 不冻结，行为与没有这个开关时一样。
-- **冻结时**：Atlas 接口除 GET / HEAD 外一律 503，带 `Retry-After: 900`，不进产品（书库、奇趣、日刻、音乐回信封 `common.unavailable`，`detail.reason` 为 `write_freeze`；游戏 `{ok:false, error:'frozen'}`）；每小时任务（`HourlyJob.run`、`scheduled`）整轮跳过、照报成功；两个会顺手写的读接口改成只读：今日一句（`GET /daymark/api/today`、`DaymarkReader`）不回写 `daily_pick`，图标（`GET /curio/api/links/:id/icon`）照抓照回、不写 R2 缓存也不记 miss。
+- **冻结时**：Atlas 接口除 GET / HEAD 外一律 503，带 `Retry-After: 900`，不进产品（五个产品都回信封 `common.unavailable`，`detail.reason` 为 `write_freeze`）；每小时任务（`HourlyJob.run`、`scheduled`）整轮跳过、照报成功；两个会顺手写的读接口改成只读：今日一句（`GET /daymark/api/today`、`DaymarkReader`）不回写 `daily_pick`，图标（`GET /curio/api/links/:id/icon`）照抓照回、不写 R2 缓存也不记 miss。
 - 窗口结束删掉 secret 即恢复。单测 `tests/workers/atlas/write-freeze.test.mjs`。
 
 ## 入口
@@ -80,6 +80,20 @@
 | GET | `/curio/api/links/export` | `links` | `root` |
 | POST | `/curio/api/links/import` | `links` | `root` |
 | POST | `/curio/api/previews` | `previews` | `curio-manage` |
+
+游戏接口（`src/games/routes.js`）。档位取自账号 Worker 访问表 `ROUTE_ACCESS` 里 `/games/api/*` 的行，资源词登记在 `docs/architecture/api-vocabulary.md`。
+
+| 方法 | 路径 | 资源 | 档位 |
+|---|---|---|---|
+| GET | `/games/api/me` | `me` | `public` |
+| GET | `/games/api/games` | `games` | `public` |
+| POST | `/games/api/games` | `games` | `games-manage` |
+| POST | `/games/api/games/reorder` | `games` | `games-manage` |
+| PATCH | `/games/api/games/:id` | `games` | `games-manage` |
+| DELETE | `/games/api/games/:id` | `games` | `games-manage` |
+| GET | `/games/api/games/:id/cover` | `games` | `public` |
+| PUT | `/games/api/games/:id/cover` | `games` | `games-manage` |
+| DELETE | `/games/api/games/:id/cover` | `games` | `games-manage` |
 
 书库接口（`src/book/routes.js`）。档位取自账号 Worker 访问表 `ROUTE_ACCESS` 里 `/book/api/*` 的行，资源词登记在 `docs/architecture/api-vocabulary.md`。
 
@@ -129,7 +143,7 @@ D1 `styrigx-atlas`；表只由迁移建，代码不建表。迁移账本在 `mig
 | `cats` | 奇趣收藏分类 |
 | `links` | 奇趣收藏 |
 | `imports` | 奇趣书签导入记录（原始文件在 R2 `imports/`） |
-| `games` | 游戏（`device_id` 列无读写，接口固定回 0） |
+| `games` | 游戏（`device_id` 列无读写，接口里没有这个字段） |
 | `music_albums` | 音乐专辑 / 单曲 |
 | `music_tracks` | 音乐曲目 |
 | `music_artists` | 歌手 |

@@ -3,7 +3,7 @@
  * atlas 是五个产品域（book、curio、daymark、games、music）的宿主，一张表登记全部；业务码挂在各自的产品域下（`book.*`…），
  * 请求层公共的挂 `common.*`。src/common/http.js 的 fail() 按它查状态码，调用方不传状态码。
  * common.* 与其他模块的登记表逐条一致（space/scripts/check/check-error-codes.mjs 核对），这一组不许单独改。
- * API 契约 A4 按产品分批：book、curio、daymark、music 已登记；games 在那一批补进来。
+ * API 契约 A4 按产品分批：book、curio、daymark、music、games 都已登记。
  * 新码先登记再用，GUI 文案表（space/web/data/common/frame/i18n/<语言>.yaml 的 errors 节）同 PR 补中英两份。
  * 叶子模块：不 import 任何东西。
  */
@@ -60,4 +60,8 @@ export const ERRORS = Object.freeze({
   'music.artist_has_works': 409,    // 歌手名下还有专辑或曲目，不能删（只能合并）
   'music.token_invalid': 403,       // 播放令牌不对、过期，或曲目不属于令牌那张专辑（不分原因）
   'music.length_required': 411,     // 上传音频没带 Content-Length
+
+  /* games（游戏，A4 games） */
+  'games.limit_reached': 409,       // 超出上限（游戏 2000 个；detail.limit）
+  'games.order_mismatch': 409,      // reorder 的 ids 和现有游戏对不上（多了、少了）
 });

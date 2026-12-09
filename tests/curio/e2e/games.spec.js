@@ -1,14 +1,17 @@
 // 游戏子站 /games/（中文 /games/zh/；奇趣重组设计稿 v1.0 PR 2，原奇趣 › 游戏 /curio/games/）手机 e2e：接口用 page.route 假数据，不碰线上。
-// 从 curio.spec.js 搬来的游戏用例，接口换成 /games/api/games、封面 /games/api/cover?id=；条目页 ?game=<id>；「在哪台设备上」去掉了。
-// - 账号没登录（canManage=false）：只读，没有「touch games/ +」；状态 chips 筛选；默认按最近（编号大的在前）
-// - 能编辑：添加游戏（状态、评分、平台联想）；封面「移动和缩放」3:4，保存才上传到 /games/api/cover
+// 接口照 API 契约 A4 games（/games/api/me、/games/api/games 分页、games/<id>、games/reorder、封面 games/<id>/cover；信封、字符串 id）；条目页 ?game=<id>。
+// - 账号没登录（/me 的 manage = false）：只读，没有「touch games/ +」；状态 chips 筛选；默认按最近（编号大的在前）
+// - 能编辑：添加游戏（状态、评分、平台联想）；封面「移动和缩放」3:4，保存才 PUT 到 /games/api/games/<id>/cover
 const { test, expect } = require('@playwright/test');
 
 test.use({ locale: 'zh-CN' });
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 
-/** signedIn = true：canManage / showPrivate 都是 true（games-manage）；false：都是 false */
+/** 接口里的一条游戏（字符串 id；假数据里用数字 id 好写） */
+const out = (g) => ({ id: String(g.id), title: g.title, platform: g.platform || '', edition: g.edition || '', status: g.status || 'want', rating: g.rating || 0, review: g.review || '', cover: !!g.cover, private: !!g.private });
+
+/** signedIn = true：/me 的 use / manage 都是 true（games-manage）；false：都是 false。接口照 A4 games：信封、分页、写只回这一条 */
 async function mock(page, signedIn) {
   const manage = signedIn === true;
   const calls = [];
@@ -16,28 +19,38 @@ async function mock(page, signedIn) {
   await page.route('**/api/lock-session-check', (r) => r.fulfill({ json: { ok: true } }));
   await page.route('**/api/identity', (r) => { const b = r.request().postData() || ''; return manage && b.includes('"whoami"') ? r.fulfill({ json: { ok: true, data: { user: { root: true } } } }) : r.fallback(); });
   let games = [
-    { id: 7, title: '塞尔达传说 王国之泪', platform: 'Switch', device_id: 0, edition: '实体版', status: 'done', rating: 5, review: '神作', cover: false, private: false },
-    { id: 8, title: 'Hades II', platform: 'PC', device_id: 0, edition: '', status: 'playing', rating: 0, review: '', cover: false, private: false },
+    { id: 7, title: '塞尔达传说 王国之泪', platform: 'Switch', edition: '实体版', status: 'done', rating: 5, review: '神作', cover: false, private: false },
+    { id: 8, title: 'Hades II', platform: 'PC', edition: '', status: 'playing', rating: 0, review: '', cover: false, private: false },
   ];
   let nextId = 100;
-  await page.route('**/games/api/cover**', async (r) => {
+  await page.route((u) => u.pathname.startsWith('/games/api/'), async (r) => {
     const req = r.request();
-    if (req.method() === 'GET') return r.fulfill({ status: 200, contentType: 'image/png', body: PNG });
-    calls.push({ photo: req.method(), url: req.url(), type: req.headers()['content-type'], size: (req.postDataBuffer() || Buffer.alloc(0)).length });
-    const id = Number(new URL(req.url()).searchParams.get('id'));
-    games = games.map((g) => (g.id === id ? { ...g, cover: req.method() === 'POST' } : g));
-    return r.fulfill({ json: { ok: true } });
-  });
-  await page.route('**/games/api/games**', async (r) => {
-    const req = r.request();
-    if (req.method() === 'GET') return r.fulfill({ json: { ok: true, canManage: manage, showPrivate: manage, games } });
+    const url = new URL(req.url());
+    const p = url.pathname.slice('/games/api'.length);
+    const m = req.method();
+    if (m === 'GET' && p === '/me') return r.fulfill({ json: { ok: true, data: { use: manage, manage } } });
+    if (m === 'GET' && p === '/games') {
+      const size = Number(url.searchParams.get('limit')) || 50;
+      const from = Number(url.searchParams.get('cursor') || 0) || 0;
+      const all = games.map(out);
+      return r.fulfill({ json: { ok: true, data: all.slice(from, from + size), page: { next_cursor: from + size < all.length ? String(from + size) : null } } });
+    }
+    const cov = /^\/games\/(\d+)\/cover$/.exec(p);
+    if (cov) {
+      if (m === 'GET') return r.fulfill({ status: 200, contentType: 'image/png', body: PNG });
+      const id = Number(cov[1]);
+      calls.push({ photo: m, url: req.url(), type: req.headers()['content-type'], size: (req.postDataBuffer() || Buffer.alloc(0)).length });
+      games = games.map((g) => (g.id === id ? { ...g, cover: m === 'PUT' } : g));
+      return r.fulfill({ json: { ok: true, data: out(games.find((g) => g.id === id)) } });
+    }
     const body = req.postDataJSON();
-    calls.push(body);
-    let id;
-    if (body.op === 'game.add') { id = nextId++; games.push({ cover: false, device_id: 0, ...body, id, op: undefined }); }
-    if (body.op === 'game.edit') games = games.map((g) => (g.id === body.id ? { ...g, ...body, op: undefined } : g));
-    if (body.op === 'game.del') games = games.filter((g) => g.id !== body.id);
-    return r.fulfill({ json: { ok: true, canManage: true, showPrivate: true, id, games } });
+    calls.push({ op: m + ' ' + p.replace(/\/\d+$/, '/:id'), ...(body || {}) });
+    if (m === 'POST' && p === '/games') { const g = { cover: false, ...body, id: nextId++ }; games.push(g); return r.fulfill({ status: 201, json: { ok: true, data: out(g) } }); }
+    if (m === 'POST' && p === '/games/reorder') { games = body.ids.map((id) => games.find((g) => String(g.id) === id)); return r.fulfill({ json: { ok: true, data: { ids: body.ids } } }); }
+    const one = /^\/games\/(\d+)$/.exec(p);
+    if (one && m === 'PATCH') { const id = Number(one[1]); games = games.map((g) => (g.id === id ? { ...g, ...body } : g)); return r.fulfill({ json: { ok: true, data: out(games.find((g) => g.id === id)) } }); }
+    if (one && m === 'DELETE') { games = games.filter((g) => g.id !== Number(one[1])); return r.fulfill({ json: { ok: true, data: { id: one[1] } } }); }
+    return r.fulfill({ status: 401, json: { ok: false, error: { code: 'common.unauthorized' } } });
   });
   return calls;
 }
@@ -104,7 +117,7 @@ test('账号已登录（可写）：添加游戏（状态、评分、平台联�
   await page.locator('#gm-review').fill('上头');
   await page.locator('#gm-save').click();
   await expect(page.locator('#gm-edit-wrap')).not.toHaveClass(/open/);
-  expect(calls.find((c) => c.op === 'game.add')).toMatchObject({ title: '绝区零', status: 'playing', rating: 3, platform: 'Android', review: '上头', private: false });
+  expect(calls.find((c) => c.op === 'POST /games')).toMatchObject({ title: '绝区零', status: 'playing', rating: 3, platform: 'Android', review: '上头', private: false });
   expect(calls.some((c) => c.photo)).toBe(false);
   const card = page.locator('#gm-list .it-cc').filter({ hasText: '绝区零' });
   await expect(card).toHaveCount(1);
@@ -119,7 +132,7 @@ async function halves(page, w, h) {
 }
 const frameBox = (page) => page.locator('.cu-crop-frame').boundingBox();
 
-test('账号已登录（可写）：游戏封面「移动和缩放」——框是卡片的 3:4；拖动换位置；取消不改；Esc 只关裁剪；保存才传 /games/api/cover', async ({ page }) => {
+test('账号已登录（可写）：游戏封面「移动和缩放」——框是卡片的 3:4；拖动换位置；取消不改；Esc 只关裁剪；保存才 PUT /games/api/games/<id>/cover', async ({ page }) => {
   const calls = await mock(page, true);
   await page.goto('/games/zh/');
   await page.locator('#gm-list [data-game="8"]').click();
@@ -157,8 +170,9 @@ test('账号已登录（可写）：游戏封面「移动和缩放」——框�
   expect(await page.locator('#gm-photo-prev img').getAttribute('src')).toBe(before);
   expect(calls.some((c) => c.photo)).toBe(false);
   await page.locator('#gm-save').click();
-  await expect.poll(() => calls.find((c) => c.photo === 'POST')).toBeTruthy();
-  expect(calls.find((c) => c.photo === 'POST').url).toMatch(/\/games\/api\/cover\?id=8(&|$)/);
+  await expect.poll(() => calls.find((c) => c.photo === 'PUT')).toBeTruthy();
+  expect(calls.find((c) => c.photo === 'PUT').url).toMatch(/\/games\/api\/games\/8\/cover$/);
+  expect(calls.some((c) => c.op === 'PATCH /games/:id')).toBe(true);
   await expect(page.locator('#gm-list [data-game="8"] .sgx-cc-im img')).toHaveCount(1);
   await expect(page.locator('#cu-item .sgx-item-im img')).toHaveCount(1);
   await page.locator('#cu-item [data-item-edit]').click();

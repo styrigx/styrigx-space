@@ -3,8 +3,8 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-API-002 |
-| 版本 | 1.6 |
-| 日期 | 2026-12-08 |
+| 版本 | 1.7 |
+| 日期 | 2026-12-09 |
 | 状态 | 现行（分批落地，进度见 SGX-API-001 第 11 节） |
 
 > 规则在 [`api-contract.md`](api-contract.md)（SGX-API-001），决定在 [ADR-0009](../decisions/ADR-0009-api-contract.md)。本页是**登记处**：域、动作、资源、CLI 保留命令族。
@@ -107,8 +107,9 @@ atlas 本身不是域，它是五个产品域的宿主。
 | `days` | daymark | `GET /daymark/api/days?from=&to=`（list：`?limit`、`?cursor`；最多 31 天，一般一页；每项 `{picked_on, quote}`）。「一天」按北京时间（Asia/Shanghai，UTC+8，没有夏令时）切，`today`、`days` 同一个时区 | 新的在前（`picked_on` 降序） | 已定（Gray 2026-12-08 定） |
 | `today` | daymark | `GET`、`PUT /daymark/api/today`（单例：今天这一句 `{picked_on, quote}`；PUT body `{quote_id}` 设为今日，私密句子 409 `daymark.quote_private`；A4 daymark 起删 `?d=` 与 CORS、`OPTIONS`、`HEAD`，原 PUT body `{id}`）、RPC `DaymarkReader.today`（不改名） | — | 已定（Gray 2026-12-08 定） |
 | `me` | daymark | `GET /daymark/api/me`（单例：这位访客在日刻能做什么 `{use, manage}`；A4 daymark 起，代替 quotes、collections 回答里的 `canManage`、`showPrivate`） | — | 已定（Gray 2026-12-08 定） |
-| `games` | games | `/games/api/games` | — | 已定 |
-| `covers` | games | `/games/api/cover` | — | 已定 |
+| `games` | games | `GET`、`POST /games/api/games`（list：`?limit`、`?cursor`；私密游戏只给 games-use）、`PATCH`、`DELETE /games/api/games/<id>`（删一款连封面，games-manage，不走 sudo 票）、`POST /games/api/games/reorder`（`{ids}`，全部游戏的新顺序）（A4 games 起；原 `POST /games/api/games` 的 op `game.add / edit / del / order`；写接口只回这一条：新建 201，删除回 `{id}`，重排回 `{ids}`） | `pos`、`id` 升序 | 已定（Gray 2026-12-09 定） |
+| `cover` | games | `GET`、`PUT`、`DELETE /games/api/games/<id>/cover`（`games/<id>` 的单数子资源，一款一张；GET 不套信封；PUT 的 body 是图片，PUT、DELETE 都回这一条游戏）（A4 games 起；原 `cover?id=` 的 `GET`、`POST`、`DELETE`） | — | 已定（Gray 2026-12-09 定） |
+| `me` | games | `GET /games/api/me`（单例：这位访客在游戏能做什么 `{use, manage}`；A4 games 起，代替列表与写回答里的 `canManage`、`showPrivate`） | — | 已定（Gray 2026-12-09 定） |
 | `albums` | music | `GET`、`POST /music/api/albums`（list：`?limit`、`?cursor`；专辑与单曲各带 `kind`，每条嵌自己的曲目；曲目的 `size`、`type`、`has_lyrics` 只给 music-manage）、`PATCH /music/api/albums/<id>`、`DELETE /music/api/albums/<id>`（连曲目一起删，root，非 root 带一次性 sudo 票）、`POST /music/api/albums/<id>/play`（动作 `play`：签播放令牌 → `{expires_at, ttl_ms, tracks}`，每首带 `src`；原 `music-play`）（A4 music 起；原 `GET /music/api/music` 与 `POST` 的 `album.*`；写接口只回这一条，删除回 `{id}`） | `pos`、`id` 升序 | 已定（Gray 2026-12-08 定） |
 | `tracks` | music | `POST /music/api/albums/<id>/tracks?no=&title=&duration=`（body 是音频，回新曲目）、`PATCH`、`DELETE /music/api/tracks/<id>`（PATCH 收 `title`、`no`、`lrc`、`artist`、`album_id`、`year`；`album_id` 为 `null` = 移出变单曲，回这一首和它新的 `album_id`）（A4 music 起；原 `track.*` 与 `music-upload?kind=track`） | 曲序 `no`、`id` 升序（嵌在专辑里） | 已定（Gray 2026-12-08 定） |
 | `artists` | music | `GET /music/api/artists`（list：`?limit`、`?cursor`）、`PATCH /music/api/artists/<id>`、`DELETE /music/api/artists/<id>`（root）、`POST /music/api/artists/<id>/merge`（`{into}`，root，回目标歌手）（A4 music 起；原歌单回答里的 `artists` 与 `artist.*`） | `name`、`id` 升序 | 已定（Gray 2026-12-08 定） |

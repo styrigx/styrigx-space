@@ -1,9 +1,9 @@
 {{ define "main" }}
 {{ $lang := .Lang }}{{ $tr := partialCached "common/tr.html" (dict "lang" $lang "ns" "games") (printf "games-%s" $lang) }}
-{{/* 游戏（/games/，中文 /games/zh/；奇趣重组 PR 2 起是第五个子站，原奇趣 › 游戏 /curio/games/）：games-page.js 画，数据走 /games/api/games、封面 /games/api/cover?id=。
+{{/* 游戏（/games/，中文 /games/zh/；奇趣重组 PR 2 起是第五个子站，原奇趣 › 游戏 /curio/games/）：games-page.js 画，数据走 /games/api/me、/games/api/games（A4 games）、封面 /games/api/games/<id>/cover。
    列表：状态 chips（全部 / 想玩 / 在玩 / 通关 / 搁置）+ 封面卡（封面、「games · 平台」、名字、状态 · 评分）+ 分页条（排序：最近添加 / 我的顺序 / 评分 / 名字；games-list.js）。
    条目页 = 本页 ?game=<id>（同 music 的 ?album=；直接打开 / 刷新也行，旧 ?id= 也认）：面包屑 cat ~/games/<名字> → 大图 │ spec 表 + 评价 → 底部两卡。
-   能编辑（接口回 canManage：games-manage）：命令链「touch games/ +」新建、「sort games/」调整顺序（game.order）；条目页里「vim …」编辑。
+   能编辑（/games/api/me 的 manage：games-manage）：命令链「touch games/ +」新建、「sort games/」调整顺序（POST /games/api/games/reorder）；条目页里「vim …」编辑。
    不能编辑时命令链空着，不放 su 提示（同 /music/）。「在哪台设备上」（关联设备）去掉了（设计稿 v1.0 PR 2）。 */}}
 <main id="cu-main" class="cu-wrap gm-wrap" data-cu-page="games">
 {{/* 页头（同 /music/）：共享外壳 sgx-ph「ls games/」· 游戏_ · 本站一句话；没有奇趣的 tab 行、grep；下面一行命令链（能写才显示，games-page.js 按 canManage 开） */}}
@@ -73,7 +73,7 @@
 
 {{/* ===== 调整顺序（canManage，命令链「sort games/」）：居中悬浮卡片 <dialog class="sgx-qp gm-dlg">（同音乐上传窗 .sgx-up 那种，不是底部抽屉；
    共享外壳 .sgx-qp：顶栏下方铺满、dialog 本身是遮罩；共享 modalSheet：系统返回 / Esc / 点遮罩关）。外观在 games/css/input.css .gm-dlg / .gm-ord。
-   全部游戏一行一个：拖左边的把手、或点上移 / 下移；保存 = POST /games/api/games {op:'game.order', ids}（全部 id 的新顺序；中途列表变了接口回 409 mismatch） ===== */}}
+   全部游戏一行一个：拖左边的把手、或点上移 / 下移；保存 = POST /games/api/games/reorder {ids}（全部 id 的新顺序；中途列表变了接口回 409 games.order_mismatch） ===== */}}
 <dialog id="gm-order-wrap" class="sgx-qp gm-dlg gm-order" aria-labelledby="gm-order-title">
   <div class="sgx-qp-sheet" tabindex="-1">
     <div class="gm-dlg-head">

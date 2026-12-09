@@ -1,17 +1,18 @@
 /* assets/games/js/games-page.js —— 游戏子站 /games/（中文 /games/zh/）的页面逻辑（奇趣重组 PR 2，2026-11-22；浏览器 IIFE；node 测试时导出纯函数）。
  *
- * 从奇趣的 curio/js/curio-items.js（奇趣重组 PR 3 删了）搬来游戏那一半（规则不变），接口全部换成游戏子站自己的 /games/api/*（PR 1 #503）：
- *   读 GET /games/api/games → {ok, canManage, showPrivate, games:[…]}（按「我的顺序」pos 排好）；
- *   写 POST /games/api/games {op: game.add | game.edit | game.del | game.order} → {ok, games, id?}；
- *   封面 /games/api/cover?id=<n>（GET 图、POST 传、DELETE 删）。写请求回 401 = 没进站 → 发 sgx:sudo（顶栏终端预填 su ）。
+ * 接口是游戏子站的 /games/api/*（API 契约 A4 games：信封 {ok, data, page?} / {ok:false, error:{code, detail?}}，id 一律字符串）：
+ *   读 GET /games/api/me → {use, manage}；GET /games/api/games?limit=200 跟着 cursor 拉完（按「我的顺序」pos、id 排好；最多 2000 个）；
+ *   写 POST /games/api/games（201 新游戏）、PATCH / DELETE /games/api/games/<id>（改后的这一条 / {id}）、POST /games/api/games/reorder {ids}；
+ *   写接口只回这一条，本页就地更新列表；封面 /games/api/games/<id>/cover（GET 图、PUT 传、DELETE 删，回这一条游戏）。
+ *   写请求回 401 = 没进站 → 发 sgx:sudo（顶栏终端预填 su ）。
  * 列表：状态 chips（全部 / 想玩 / 在玩 / 通关 / 搁置）+ 封面卡（封面、「games · 平台」、名字、状态 · 评分）；排序 / 分页在 games-list.js（只动画好的卡片）。
  * 条目页 = 本页 ?game=<id>（旧 ?id= 也认；路由、画法在 games-ui.js）：spec 表（状态、评分、平台、版本），评价当短评；
  *   底部两卡：‹ cd ../prev（第一个时 cd .. 回列表）│ 相关文章 ›（博客里标题 / 标签提到它的那篇，relatedPost；没有就 cd ../next）。
- * 能编辑（canManage：games-manage）：命令链「touch games/ +」新建、「sort games/」调整顺序；条目页里「vim games/<名字>」编辑；编辑弹层里删除（要确认）。
- *   不能编辑时命令链空着（同 /music/，不放 su 提示）。编辑弹层去掉了「在哪台设备上」（关联设备，设计稿 v1.0 PR 2）：保存时不发 device_id，库里原值不动（PR 3 起接口不读写、固定回 0，线上值由 docs/ops 的 SQL 清零）。
+ * 能编辑（/me 的 manage：games-manage）：命令链「touch games/ +」新建、「sort games/」调整顺序；条目页里「vim games/<名字>」编辑；编辑弹层里删除（要确认）。
+ *   不能编辑时命令链空着（同 /music/，不放 su 提示）。私密小锁只在 /me 的 use（games-use）时画。
  * 封面：选图 → 全屏「移动和缩放」（3:4 取景框，同奇趣；样式 .cu-crop 在奇趣 main.css）→ 长边 ≤1200、webp（不支持就 jpeg），保存后再传。
- * 调整顺序：居中悬浮卡片 <dialog class="sgx-qp gm-dlg">（共享 modalSheet，同音乐上传窗），拖把手或上移 / 下移，保存 = game.order {ids}（全部游戏）；
- *   409 mismatch（中途有人加 / 删了游戏）→ 提示刷新后再试。
+ * 调整顺序：居中悬浮卡片 <dialog class="sgx-qp gm-dlg">（共享 modalSheet，同音乐上传窗），拖把手或上移 / 下移，保存 = POST /games/api/games/reorder {ids}（全部游戏）；
+ *   409 games.order_mismatch（中途有人加 / 删了游戏）→ 提示刷新后再试。
  * 确认框、提示条、弹层开关、条目页路由借 games-ui.js（window.SgxGamesUI）。界面文案 #sgx-i18n-gamesPage（data/games/i18n 的 js.gamesPage）。
  */
 (function(){
@@ -60,13 +61,13 @@ function relatedPost(name, posts){
   });
   return best;
 }
-/** 列表里前一个 / 后一个（按当前顺序；越界 null） */
+/** 列表里前一个 / 后一个（按当前顺序；越界 null；id 按字符串比） */
 function neighbors(list, id){
   var i = -1;
-  (list || []).forEach(function(x, j){ if (x.id === id) i = j; });
+  (list || []).forEach(function(x, j){ if (String(x.id) === String(id)) i = j; });
   return { prev: i > 0 ? list[i - 1] : null, next: i >= 0 && i < list.length - 1 ? list[i + 1] : null };
 }
-/** 把 ids 里下标 from 的那个挪到下标 to（拖动 / 上移下移都走这个）；越界或没动返回 null @param {number[]} ids @param {number} from @param {number} to */
+/** 把 ids 里下标 from 的那个挪到下标 to（拖动 / 上移下移都走这个）；越界或没动返回 null @param {string[]} ids @param {number} from @param {number} to */
 function moveIndex(ids, from, to){
   var n = (ids || []).length;
   if (!(from >= 0 && from < n && to >= 0 && to < n) || from === to) return null;
@@ -81,19 +82,19 @@ function sameOrder(a, b){
   for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
   return true;
 }
-/** 接口错误码 → 文案键 @param {string} code */
-function errKey(code){
+/** 接口错误码（信封的 error.code，字段错带 detail.field）→ 文案键 @param {string} code @param {string} [field] */
+function errKey(code, field){
   var c = String(code || '');
-  if (c === 'bad-title' || c === 'bad-name') return 'needName';
-  if (c === 'not-image') return 'notImage';
-  if (c === 'too-large') return 'tooLarge';
-  if (c === 'forbidden') return 'noPermission';
-  if (c === 'mismatch') return 'orderStale';
-  if (c === 'not-found') return 'notFound';
+  if (c === 'common.bad_params' && field === 'title') return 'needName';
+  if (c === 'common.unsupported_type') return 'notImage';
+  if (c === 'common.too_large') return 'tooLarge';
+  if (c === 'common.forbidden') return 'noPermission';
+  if (c === 'games.order_mismatch') return 'orderStale';
+  if (c === 'common.not_found') return 'notFound';
   return 'failed';
 }
-/** 封面地址（换过封面的带 ?v= 破缓存） @param {number} id @param {number} [v] */
-function coverUrl(id, v){ return '/games/api/cover?id=' + id + (v ? '&v=' + v : ''); }
+/** 封面地址（换过封面的带 ?v= 破缓存） @param {string} id @param {number} [v] */
+function coverUrl(id, v){ return '/games/api/games/' + encodeURIComponent(String(id)) + '/cover' + (v ? '?v=' + v : ''); }
 
 /* ---- 裁剪的几何（同原 curio-items.js，奇趣重组 PR 3 删了：照片在舞台上左上角 (tx,ty)、缩放 k；取景框 f = {l,t,w,h}，舞台坐标） ---- */
 /** 游戏封面卡的比例（宽 / 高），和奇趣 CSS 的 .it-media--cover（3/4）一致 */
@@ -180,7 +181,7 @@ var UP = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="cu
 var DOWN = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
 var GRIP = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>';
 
-var games = [], canManage = false, showPrivate = false, loaded = false;
+var games = [], canManage = false, showPrivate = false, loaded = false; /* canManage / showPrivate = GET /me 的 manage / use */
 var gmFilter = 'all';
 var ver = {}; /* 封面缓存破坏：换过封面的游戏带 ?v= */
 
@@ -188,26 +189,52 @@ function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(
 function toast(m){ if (UI) UI.toast(m); }
 function open(id){ if (UI) UI.openOverlay(id); }
 function close(id){ if (UI) UI.closeOverlay(id); }
-function getJSON(url){
-  return fetch(url, { credentials: 'same-origin', cache: 'no-store' }).then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+var API = '/games/api';
+/** 失败信封 → 带 code、detail 的错误 @param {any} j @param {number} status */
+function apiError(j, status){
+  var e = j && j.error && typeof j.error === 'object' ? j.error : {};
+  return Object.assign(new Error(e.code || ('HTTP ' + status)), { code: e.code || '', detail: e.detail || null, status: status });
 }
-function send(method, url, body, type){
-  return fetch(url, {
+/** GET 一个接口 → 信封 */
+function getJSON(url){
+  return fetch(url, { credentials: 'same-origin', cache: 'no-store' }).then(function(r){
+    return r.json().catch(function(){ return {}; }).then(function(j){ if (!r.ok || !j.ok) throw apiError(j, r.status); return j; });
+  });
+}
+/** 游戏列表跟着 cursor 拉完（limit=200，最多 2000 个 = 10 页）→ 全部 data */
+function getAll(){
+  var out = [];
+  function next(cursor){
+    return getJSON(API + '/games?limit=200' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : '')).then(function(j){
+      out = out.concat(j.data || []);
+      return j.page && j.page.next_cursor ? next(j.page.next_cursor) : out;
+    });
+  }
+  return next('');
+}
+/** 写请求 → 信封的 data；401（没进门）→ 请人进站 */
+function send(method, path, body, type){
+  return fetch(API + path, {
     method: method, credentials: 'same-origin',
     headers: body === undefined ? {} : { 'Content-Type': type || 'application/json' },
     body: body === undefined ? undefined : type ? body : JSON.stringify(body),
   }).then(function(r){
     return r.json().catch(function(){ return {}; }).then(function(j){
-      /* 401（没进门）→ 请人进站（同原 curio-items.js） */
       if (r.status === 401) { if (UI && UI.sudo) UI.sudo(); throw Object.assign(new Error('locked'), { sgxLocked: true }); }
-      if (!r.ok || !j.ok) throw Object.assign(new Error(j.error || ('HTTP ' + r.status)), { code: j.error });
-      return j;
+      if (!r.ok || !j.ok) throw apiError(j, r.status);
+      return j.data;
     });
   });
 }
-function op(body){ return send('POST', '/games/api/games', body).then(function(j){ games = j.games || []; render(); return j; }); }
-function errText(e){ var k = errKey(e && e.code); return T[k] || T.failed; }
-function findGame(id){ return games.filter(function(g){ return g.id === id; })[0] || null; }
+/** 写接口只回这一条：就地换掉列表里的那一条（新的接在最后 = 「我的顺序」的末尾） @param {any} g */
+function putGame(g){
+  if (!g || g.id == null) return;
+  var i = indexOfGame(g.id);
+  if (i >= 0) games[i] = g; else games.push(g);
+}
+function indexOfGame(id){ for (var i = 0; i < games.length; i++) if (String(games[i].id) === String(id)) return i; return -1; }
+function errText(e){ var k = errKey(e && e.code, e && e.detail && e.detail.field); return T[k] || T.failed; }
+function findGame(id){ var i = indexOfGame(id); return i >= 0 ? games[i] : null; }
 
 /* ---------- 画 ---------- */
 var POSTS = (function(){ try { var e = doc.getElementById('cu-posts'); return e ? JSON.parse(e.textContent) || [] : []; } catch (x) { return []; } })();
@@ -255,7 +282,7 @@ function viewGame(g){
   if (g.rating) spec.push([T.rating, '<span class="cy">' + stars(g.rating) + '</span>']);
   if (g.platform) spec.push([T.platform, txt(g.platform)]);
   if (g.edition) spec.push([T.edition, txt(g.edition)]);
-  var list = filterGames(games, gmFilter).some(function(x){ return x.id === g.id; }) ? filterGames(games, gmFilter) : games;
+  var list = filterGames(games, gmFilter).some(function(x){ return String(x.id) === String(g.id); }) ? filterGames(games, gmFilter) : games;
   var nx = nxCards(list, g);
   UI.showItem({ name: g.title, meta: ['games', T.status[g.status], g.platform].filter(Boolean).join(' · '), spec: spec, prose: g.review,
     img: g.cover ? '<img src="' + coverUrl(g.id, ver[g.id]) + '" alt="">' : '<span class="it-media-ic">' + icon(56) + '</span>',
@@ -279,7 +306,7 @@ function encode(c){
   return new Promise(function(resolve, reject){
     c.toBlob(function(b){
       if (b && b.type === 'image/webp') return resolve(b);
-      c.toBlob(function(j){ j ? resolve(j) : reject(Object.assign(new Error('encode'), { code: 'not-image' })); }, 'image/jpeg', 0.85);
+      c.toBlob(function(j){ j ? resolve(j) : reject(Object.assign(new Error('encode'), { code: 'common.unsupported_type' })); }, 'image/jpeg', 0.85);
     }, 'image/webp', 0.85);
   });
 }
@@ -425,15 +452,14 @@ var cover = (function(){
     reset: function(g){ st.pending = null; st.file = null; st.src = null; st.drop = false; st.had = !!(g && g.cover); show(st.had ? coverUrl(g.id, ver[g.id]) : ''); },
     /** 保存后跑：有新图就传，有「去掉」就删；返回 Promise<是否出错> */
     commit: function(id){
-      var p = st.pending ? send('POST', coverUrl(id), st.pending, st.pending.type)
-        : st.drop ? send('DELETE', coverUrl(id)) : null;
+      var path = '/games/' + encodeURIComponent(String(id)) + '/cover';
+      var p = st.pending ? send('PUT', path, st.pending, st.pending.type)
+        : st.drop ? send('DELETE', path) : null;
       if (!p) return Promise.resolve(false);
-      var has = !!st.pending;
-      return p.then(function(){
+      return p.then(function(g){
         ver[id] = Date.now();
-        /* 本地列表跟上：第一次传图 / 去掉封面后卡片立刻换（列表是保存时 op 回的，那时封面还没传） */
-        var g = findGame(id);
-        if (g) g.cover = has;
+        /* 本地列表跟上：PUT / DELETE 回的就是这一条（cover 已经是新的） */
+        putGame(g);
         return false;
       }, function(e){ if (e.sgxLocked) throw e; return true; });
     }
@@ -475,22 +501,21 @@ $('#gm-fab').addEventListener('click', function(){ if (canManage) openGameEdit(n
 $('#gm-save').addEventListener('click', function(){
   var title = $('#gm-title').value.trim();
   if (!title) { gmErr(T.needName); return; }
-  /* 不发 device_id：add 时取缺省 0，edit 时库里原值不动（关联设备 PR 2 去掉界面、PR 3 起不读写，edit 只带 device_id 回 400 nothing） */
   var body = {
     title: title, status: gmStatus, rating: gmRating, platform: $('#gm-platform').value,
     edition: $('#gm-edition').value, review: $('#gm-review').value, private: $('#gm-private').checked,
   };
-  if (gmEditing) { body.op = 'game.edit'; body.id = gmEditing.id; } else body.op = 'game.add';
   var btn = $('#gm-save'); btn.disabled = true;
-  op(body).then(function(j){
-    var id = gmEditing ? gmEditing.id : j.id;
+  (gmEditing ? send('PATCH', '/games/' + encodeURIComponent(String(gmEditing.id)), body) : send('POST', '/games', body)).then(function(g){
+    putGame(g); render();
+    var id = g.id;
     return cover.commit(id).then(function(bad){ if (!bad) return; toast(T.photoFail); throw { quiet: true }; }).then(function(){ render(); close('gm-edit-wrap'); toast(T.saved); });
   }).catch(function(e){ if (e && e.quiet) { render(); close('gm-edit-wrap'); return; } if (!e.sgxLocked) gmErr(errText(e)); }).then(function(){ btn.disabled = false; });
 });
 $('#gm-del').addEventListener('click', function(){
   if (!gmEditing || !UI) return;
   var id = gmEditing.id;
-  UI.ask(T.delGame, T.del, function(){ op({ op: 'game.del', id: id }).then(function(){ close('gm-edit-wrap'); toast(T.deleted); if (UI.itemId()) UI.goItem(0, true); }).catch(function(e){ if (!e.sgxLocked) toast(errText(e)); }); });
+  UI.ask(T.delGame, T.del, function(){ send('DELETE', '/games/' + encodeURIComponent(String(id))).then(function(){ var i = indexOfGame(id); if (i >= 0) games.splice(i, 1); render(); close('gm-edit-wrap'); toast(T.deleted); if (UI.itemId()) UI.goItem(0, true); }).catch(function(e){ if (!e.sgxLocked) toast(errText(e)); }); });
 });
 
 /* ---------- 调整顺序（sort games/）：居中悬浮卡片 <dialog class="sgx-qp gm-dlg">（共享 modalSheet，同音乐上传窗） ---------- */
@@ -523,8 +548,8 @@ function renderOrder(focusId, focusAct){
 }
 function openOrder(){
   if (!canManage || !ordSheet) return;
-  /* 接口给的就是「我的顺序」（pos, id），canManage 时私密的也在里面 = 全部游戏 */
-  ordBase = games.map(function(g){ return g.id; });
+  /* 接口给的就是「我的顺序」（pos, id），能管的人私密的也在里面 = 全部游戏 */
+  ordBase = games.map(function(g){ return String(g.id); });
   ordIds = ordBase.slice();
   ordErr('');
   renderOrder();
@@ -548,7 +573,7 @@ if (ordDlg) {
 ordList.addEventListener('click', function(e){
   var b = e.target.closest('[data-act]');
   if (!b || b.disabled) return;
-  var id = Number(b.closest('[data-id]').getAttribute('data-id'));
+  var id = b.closest('[data-id]').getAttribute('data-id');
   var i = ordIds.indexOf(id), next = moveIndex(ordIds, i, i + (b.dataset.act === 'up' ? -1 : 1));
   if (!next) return;
   ordIds = next;
@@ -568,7 +593,7 @@ ordList.addEventListener('click', function(e){
     if (!grip || (e.pointerType === 'mouse' && e.button !== 0)) return;
     var row = grip.closest('.gm-ord-row');
     e.preventDefault();
-    drag = { id: Number(row.getAttribute('data-id')), pid: e.pointerId };
+    drag = { id: row.getAttribute('data-id'), pid: e.pointerId };
     try { grip.setPointerCapture(e.pointerId); } catch (x) {}
     row.classList.add('is-drag');
     ordList.classList.add('is-dragging');
@@ -605,7 +630,11 @@ $('#gm-order-save').addEventListener('click', function(){
   var btn = this;
   if (sameOrder(ordIds, ordBase)) { ordSheet.close(); return; }
   btn.disabled = true; ordErr('');
-  op({ op: 'game.order', ids: ordIds }).then(function(){
+  send('POST', '/games/reorder', { ids: ordIds }).then(function(d){
+    var by = {};
+    games.forEach(function(g){ by[String(g.id)] = g; });
+    games = (d && d.ids || ordIds).map(function(id){ return by[id]; }).filter(Boolean);
+    render();
     ordSheet.close();
     if (G.SgxGamesList) G.SgxGamesList.sortBy('order');
     toast(T.orderSaved);
@@ -617,8 +646,9 @@ $('#gm-order-save').addEventListener('click', function(){
 });
 
 /* ---------- 启动 ---------- */
-getJSON('/games/api/games').then(function(j){
-  canManage = !!j.canManage; showPrivate = !!j.showPrivate; games = j.games || []; loaded = true;
+Promise.all([getJSON(API + '/me'), getAll()]).then(function(r){
+  var me = r[0].data || {};
+  canManage = !!me.manage; showPrivate = !!me.use; games = r[1]; loaded = true;
   /* 命令链：只有 canManage 时显示「touch games/ +」「sort games/」；不能编辑时空着（同 /music/） */
   $('#gm-fab').classList.toggle('hidden', !canManage);
   $('#gm-order-open').classList.toggle('hidden', !canManage);

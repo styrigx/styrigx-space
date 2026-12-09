@@ -3,7 +3,7 @@
  * - [02] 日刻 今日一句（apps/daymark-today.js，/daymark/api/today 公开只读）
  * - [03] 音乐 最新 4 张专辑（/music/api/albums 跟着 cursor 拉完，信封，只有元数据；封面 /music/api/albums/<id>/cover 公开）
  * - [04] 奇趣 最新 4 条收藏（/curio/api/categories、/curio/api/links 跟着 cursor 拉完，信封；私密的服务端不给）
- * - [05] 游戏 最新 4 个游戏（/games/api/games，同上；封面 /games/api/cover?id= 公开）
+ * - [05] 游戏 最新 4 个游戏（/games/api/games 跟着 cursor 拉完，信封；私密的服务端不给；封面 /games/api/games/<id>/cover 公开）
  * - [06] 书库 最新 4 本书（/book/api/books?limit=4，信封、新的在前，私密的服务端不给；封面 /book/api/books/<id>/cover 公开）
  * - 首屏状态胶囊：接外壳 topbar/panel.js mountStatus 发的 sgx:status-cells（同一份 /api/status，不另取）
  * - hero：$ 行标语打字轮播（apps/home-typer.js）；# 行签名 motto 空值时整行隐藏（跟 sgx-profile-changed）
@@ -65,26 +65,26 @@ export const GAMES_LATEST_N = 4;
 /** 游戏状态（同 /games/ 的 chips；文案在 js.space.gameWant / gamePlaying / gameDone / gameShelved） */
 export const GAME_STATUS = Object.freeze(['want', 'playing', 'done', 'shelved']);
 /**
- * 最新几个游戏（纯函数，单测看它）：/games/api/games 的结果 → 按记录 id 从新到旧的前 n 个（不分状态）。
- * 链接 = 游戏页直达这一款（?game=<id>，游戏子站的条目页）；封面有才给 /games/api/cover?id=<id>。状态只认四种，别的给空串。
- * @param {any} j GET /games/api/games 的回答（{ok, games:[{id, title, status, cover}]}）或 null
+ * 最新几个游戏（纯函数，单测看它）：GET /games/api/games 全部页的 data → 按记录 id 从新到旧的前 n 个（不分状态）。
+ * 链接 = 游戏页直达这一款（?game=<id>，游戏子站的条目页）；封面有才给 /games/api/games/<id>/cover。状态只认四种，别的给空串。
+ * @param {any[]|null} games 全部游戏（[{id: 字符串, title, status, cover}]）；拿不到 null
  * @param {string} gamesHref 当前语言的游戏页地址（/games/、/games/zh/）
  * @param {number} [n]
- * @returns {Array<{id:number, title:string, status:string, cover:string, href:string}>|null} 拿不到（不是 ok / 没列表）给 null
+ * @returns {Array<{id:string, title:string, status:string, cover:string, href:string}>|null} 拿不到给 null
  */
-export function gamesLatest(j, gamesHref, n) {
-  if (!j || !j.ok || !Array.isArray(j.games)) return null;
+export function gamesLatest(games, gamesHref, n) {
+  if (!Array.isArray(games)) return null;
   const base = String(gamesHref || '/games/');
-  return j.games
+  return games
     .filter(function (/** @type {any} */ g) { return g && Number(g.id) > 0; })
     .sort(function (/** @type {any} */ a, /** @type {any} */ b) { return Number(b.id) - Number(a.id); })
     .slice(0, n || GAMES_LATEST_N)
     .map(function (/** @type {any} */ g) {
       return {
-        id: Number(g.id),
+        id: String(Number(g.id)),
         title: String(g.title || ''),
         status: GAME_STATUS.indexOf(g.status) >= 0 ? String(g.status) : '',
-        cover: g.cover ? '/games/api/cover?id=' + Number(g.id) : '',
+        cover: g.cover ? '/games/api/games/' + Number(g.id) + '/cover' : '',
         href: base + '?game=' + Number(g.id),
       };
     });
@@ -310,9 +310,9 @@ export function mountHome(o) {
   const gmWait = /** @type {HTMLElement|null} */ (document.querySelector('[data-gm-wait]'));
   const noGmApi = typeof SGX_TEST_NO_WB !== 'undefined' && SGX_TEST_NO_WB && !(/** @type {any} */ (window).__sgxGamesApi);
   if (gm && !noGmApi && typeof fetch === 'function') {
-    getJSON('/games/api/games').then(function (j) {
+    getAllData('/games/api/games').then(function (games) {
       if (gmWait) gmWait.hidden = true;
-      const list = gamesLatest(j, gm.getAttribute('data-games-href') || '/games/');
+      const list = gamesLatest(games, gm.getAttribute('data-games-href') || '/games/');
       if (!list || !list.length) return;
       Array.from(gm.querySelectorAll('[data-gm-slot]')).forEach(function (el, i) {
         const a = /** @type {HTMLAnchorElement} */ (el);

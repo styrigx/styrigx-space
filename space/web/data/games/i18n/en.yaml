@@ -24,7 +24,7 @@ games:
   delete: Delete
   save: Save
   cancel: Cancel
-  # 排序弹层（命令链「sort games/」，game.order：全部游戏的新顺序）
+  # 排序弹层（命令链「sort games/」，POST /games/api/games/reorder：全部游戏的新顺序）
   orderTitle: Reorder games
   orderNote: This is the order of "my order". Private games are included.
   moveUp: Move up

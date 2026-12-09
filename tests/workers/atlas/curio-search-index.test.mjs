@@ -1,7 +1,7 @@
 // 奇趣的全站搜索索引（space/workers/atlas/src/curio/search-index.js，2026-11-14 合并进 atlas，KV styrigx-search 的 site:curio）：
 // - 条目映射：收藏 / 游戏各出 zh + en 两条；标题、副标题（页签 · 分类 / 平台 · 状态）、text、url 深链（设备、电影奇趣重组 PR 3 删了，不进索引）
 // - 私密：分类或收藏任一私密 → private:true；私密游戏同样；公开的不带 private
-// - 改内容的写接口（links / import / 游戏 /games/api/games）成功后 ctx.waitUntil 重建并 put；读接口、失败的写、封面接口不重建
+// - 改内容的写接口（links / import / 游戏 games、games/:id、games/reorder）成功后 ctx.waitUntil 重建并 put；读接口、失败的写、封面接口不重建
 // - Cron scheduled 重建；KV / D1 出错、绑定缺失都只打日志不抛，接口照常回答
 // SQL 用 node:sqlite 真跑（CI 用 Node 22）。运行：node --test tests/workers/atlas/curio-search-index.test.mjs
 import { migratedDb } from './_atlas-d1.mjs';
@@ -183,24 +183,29 @@ test('改收藏成功后 waitUntil 重建并 put site:curio；读接口、失败
   assert.deepEqual(JSON.parse(env.KV_SEARCH_INDEX.m.get('site:curio')).items.map((it) => it.title), ['改过', '改过']);
 });
 
-test('改游戏（/games/api/games）成功后也重建；封面接口、删掉的旧接口不重建', async () => {
+test('改游戏（/games/api/games、games/:id、games/reorder）成功后也重建；封面接口、删掉的旧接口不重建', async () => {
   const db = makeD1();
   const env = { D1_FINDS: db, D1_GAMES: db, KV_SEARCH_INDEX: makeKV(), R2_PHOTOS: makeR2() };
   assert.equal((await call(env, '/curio/api/items', { method: 'POST', body: { op: 'game.add', title: 'x' } })).res.status, 401, '旧接口删了');
   assert.equal(env.KV_SEARCH_INDEX.puts, 0);
-  const r = await call(env, '/games/api/games', { method: 'POST', body: { op: 'game.add', title: '空洞骑士', platform: 'PC', status: 'playing' } });
-  assert.equal(r.res.status, 200, await r.res.clone().text());
+  const r = await call(env, '/games/api/games', { method: 'POST', body: { title: '空洞骑士', platform: 'PC', status: 'playing' } });
+  assert.equal(r.res.status, 201, await r.res.clone().text());
   assert.equal(env.KV_SEARCH_INDEX.puts, 1);
   const ix = JSON.parse(env.KV_SEARCH_INDEX.m.get('site:curio'));
   assert.equal(ix.items[0].subtitle, '游戏 · PC · 在玩');
-  assert.equal(SI.isContentMutation('/api/cover', 'POST', 200), false);
-  assert.equal(SI.isContentMutation('/api/cover', 'DELETE', 200), false);
+  const id = (await r.res.json()).data.id;
+  assert.equal((await call(env, '/games/api/games/' + id, { method: 'PATCH', body: { status: 'done' } })).res.status, 200);
+  assert.equal(env.KV_SEARCH_INDEX.puts, 2);
+  assert.equal(JSON.parse(env.KV_SEARCH_INDEX.m.get('site:curio')).items[0].subtitle, '游戏 · PC · 通关');
+  for (const k of ['/api/games/:id', '/api/games/reorder']) assert.equal(SI.isContentMutation(k, k.endsWith('reorder') ? 'POST' : 'DELETE', 200), true, k);
+  assert.equal(SI.isContentMutation('/api/games/:id/cover', 'PUT', 200), false);
+  assert.equal(SI.isContentMutation('/api/games/:id/cover', 'DELETE', 200), false);
   assert.equal(SI.isContentMutation('/api/links/import', 'POST', 200), true);
   assert.equal(SI.isContentMutation('/api/links/:id/icon', 'GET', 200), false);
   assert.equal(SI.isContentMutation('/api/previews', 'POST', 200), false);
   assert.equal(SI.isContentMutation('/api/games', 'GET', 200), false);
   assert.equal(SI.isContentMutation('/api/games', 'POST', 409), false);
-  for (const gone of ['/api/items', '/api/movies', '/api/photo', '/api/import']) assert.equal(SI.isContentMutation(gone, 'POST', 200), false, gone);
+  for (const gone of ['/api/items', '/api/movies', '/api/photo', '/api/import', '/api/cover']) assert.equal(SI.isContentMutation(gone, 'POST', 200), false, gone);
 });
 
 test('Cron scheduled：重建并 put', async () => {
@@ -252,8 +257,8 @@ test('Cron 兜底：内容和 KV 里那份一样就不写；内容变了、旧�
   assert.equal(env.KV_SEARCH_INDEX.puts, 1);
   assert.equal(env.KV_SEARCH_INDEX.reads, 3);
   /* 写接口改了内容：照常写（不先读） */
-  const r = await call(env, '/games/api/games', { method: 'POST', body: { op: 'game.add', title: '空洞骑士', platform: 'PC', status: 'playing' } });
-  assert.equal(r.res.status, 200);
+  const r = await call(env, '/games/api/games', { method: 'POST', body: { title: '空洞骑士', platform: 'PC', status: 'playing' } });
+  assert.equal(r.res.status, 201);
   assert.equal(env.KV_SEARCH_INDEX.puts, 2);
   assert.equal(env.KV_SEARCH_INDEX.reads, 3);
   await cron();

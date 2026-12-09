@@ -1661,8 +1661,9 @@ jobs:
           check "https://styrigx.com/music/api/tracks/1/audio?t=smoke" 401 || ok=1
           check "https://styrigx.com/music/api/music" 401 || ok=1
           check "https://styrigx.com/music/api/links" 401 || ok=1
-          # 奇趣重组 PR 1：游戏接口 /games/api/*（列表公开；奇趣接口不能从这个前缀走 = 表外路径 401）
+          # A4 games：游戏接口 /games/api/*（列表公开；旧 /games/api/cover 删掉、不留别名，奇趣接口不能从这个前缀走——表外路径 401）
           check "https://styrigx.com/games/api/games" 200 || ok=1
+          check "https://styrigx.com/games/api/cover?id=1" 401 || ok=1
           check "https://styrigx.com/games/api/links" 401 || ok=1
           # 奇趣重组 PR 3：旧 /curio/api/items（设备 + 游戏）、/curio/api/movies、/curio/api/photo 删掉、不留别名——表外路径（401，不再 200）
           check "https://styrigx.com/curio/api/items" 401 || ok=1

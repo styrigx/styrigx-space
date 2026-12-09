@@ -1,24 +1,14 @@
 // space/workers/atlas/src/curio/api/_auth.js
 // 接口鉴权（v6 P4，定稿 v5.3 §十二）：本 Worker 不持任何钥匙，只认 v6 会话（sgx-session）。
 // 经网关 JanusVerifier.admit 问账号 Worker「这个会话能不能走这条路由」（路由表 ROUTE_ACCESS + permits 只在账号 Worker），本文件只认结论：
-//   - 两档守卫（v5 S3，GUARDS；app.js 按 routes.js ROUTE_ACCESS 套用，每个请求只套一次；奇趣、音乐用 app.js 里回信封的那一套）：
-//     publicRead（不拒绝）· requireEntry（按路由表的档问 admit）
+//   - 两档守卫（v5 S3，GUARDS；app.js 按奇趣、音乐、游戏各自 routes.js 的 ROUTE_ACCESS 套用，每个请求只套一次）：
+//     publicRead（不拒绝）· requireEntry（按路由表的档问 admit，回信封）
 //   - 读私密 / manage 提示：不在这里——公用 visibility()（common/visibility.js，组权限 v1.1 §八），经本文件 v6Of 问 action private / manage
-// 错误码：没有 v6 身份 401 unauthorized；有身份但档不够 403 forbidden；非同源 403 origin（_write.js / 各接口自己查）。
+// 错误码（信封，atlas 公用 common/http.js）：没有 v6 身份 401 common.unauthorized；有身份但档不够 403 common.forbidden；
+// 非同源 403 common.origin_denied（各产品 _rest.js 查）。
 // 旧的进站 / 账号结论（JanusVerifier.conclusion）随应用授权删除（定稿 v5.3 §十二）。
 // fail closed：绑定没有 admit / 出错 → 当没有 v6 身份。
-import { err } from './_lib.js';
-
-/**
- * 要求这条路由的档（写接口：本产品的 manage 组；导入 / 导出：root，见账号 Worker 路由表）：通过 → { response: null }；否则 { response: 错误 }。
- * 没有 v6 身份 401 unauthorized；有身份但档不够 403 forbidden。
- * @param {any} context
- */
-export async function requireScope(context) {
-  const v = await v6Of(context);
-  if (v.allowed) { context.data.via = 'v6'; return { response: null }; }
-  return { response: v.signedIn ? err('forbidden', 403) : err('unauthorized', 401) };
-}
+import { fail } from '../../common/http.js';
 
 /* ---------- 两档守卫（v5 S3；routes.js ROUTE_ACCESS 的 public / entry，app.js handle 套用） ---------- */
 
@@ -27,9 +17,15 @@ export async function publicRead() {
   return null;
 }
 
-/** entry：按路由表的档问 v6（没有身份 401 unauthorized，档不够 403 forbidden） @param {any} context */
+/**
+ * entry：按路由表的档问 v6（写接口：本产品的 manage 组；导入 / 导出、结构删除：root，见账号 Worker 路由表）。
+ * 放行 → null；没有身份 401 common.unauthorized；档不够 403 common.forbidden。
+ * @param {any} context @returns {Promise<Response|null>}
+ */
 export async function requireEntry(context) {
-  return (await requireScope(context)).response;
+  const v = await v6Of(context);
+  if (v.allowed) { context.data.via = 'v6'; return null; }
+  return fail(v.signedIn ? 'common.forbidden' : 'common.unauthorized');
 }
 
 /** 档名 → 守卫 */
@@ -131,7 +127,7 @@ async function askSudo(request, env) {
   }
 }
 
-/** 这次请求是经 v6 新会话放进来的吗（requireEntry / requireScope 放行时记下） @param {any} context */
+/** 这次请求是经 v6 新会话放进来的吗（requireEntry 放行时记下） @param {any} context */
 export function viaV6(context) {
   return !!(context && context.data && context.data.via === 'v6');
 }
