@@ -75,7 +75,7 @@ async function refreshOne(env, row, key, pubkey, now, owner, ua, fetchFn, noFetc
 }
 
 /**
- * 刷新一个源（ProxyRefresher.refreshSource 调，或协调者在本次调用里直接调）。锁必须还在 owner 手里，否则什么都不做。
+ * 刷新一个源（ProxyRefresher.refreshSources 调，或协调者在本次调用里直接调）。锁必须还在 owner 手里，否则什么都不做。
  * @param {any} env @param {string} id @param {string} owner @param {number} now @param {string} ua @param {typeof fetch} [fetchFn]
  */
 export async function refreshSourceById(env, id, owner, now, ua, fetchFn = fetch, noFetch = false) {
@@ -107,9 +107,9 @@ export async function runRefresh(env, opts = {}) {
     const noFetch = !!opts.noFetch;
     const rows = (await listSourcesFull(env)).filter((r) => Number(r.enabled) === 1 && (!opts.ids || opts.ids.indexOf(r.id) >= 0) && (!opts.airports || r.type === 'airport'));
     const ua = !noFetch && rows.some((r) => r.type === 'airport') ? await userAgent(env, now, fetchFn) : '';
-    const self = env.SELF && typeof env.SELF.refreshSource === 'function' ? env.SELF : null;
+    const self = env.SELF && typeof env.SELF.refreshSources === 'function' ? env.SELF : null;
     const settled = await Promise.allSettled(rows.map((r) => (self
-      ? self.refreshSource(r.id, owner, now, ua, noFetch)
+      ? self.refreshSources(r.id, owner, now, ua, noFetch)
       : refreshOne(env, r, key, pubkey, now, owner, ua, fetchFn, noFetch))));
     const sources = settled.map((s, i) => (s.status === 'fulfilled' ? s.value : { name: rows[i].name, ok: false, error: ERR.config, nodes: 0 }));
     return { ok: true, sources };

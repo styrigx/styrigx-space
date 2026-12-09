@@ -82,14 +82,8 @@ function checkMap(a) {
 const okWord = function (w) { const v = String(w || '').trim().toLowerCase(); return !!v && v.length <= WORD_MAX && v !== 'rm' && v !== 'ls'; };
 
 /** @param {any} C */
-/** 登记过的码 → proxy.err.<原因> 文案键里的原因词（API 契约 A2：ProxyAdmin 的业务拒绝是 proxy.rejected + detail.reason） */
-const REASON_OF = Object.freeze({ 'common.busy': 'busy', 'common.unavailable': 'config', 'common.internal': 'internal', 'common.not_found': 'not-found', 'proxy.conflict': 'exists' });
-/** 失败的回答 → 原因词（proxy.err.<原因>） @param {any} j @returns {string} */
-export function reasonOf(j) {
-  const c = j && typeof j.error === 'string' ? j.error : '';
-  if (c === 'proxy.rejected') return typeof j.reason === 'string' ? j.reason : '';
-  return Object.prototype.hasOwnProperty.call(REASON_OF, c) ? REASON_OF[/** @type {keyof typeof REASON_OF} */ (c)] : c;
-}
+/** common.bad_params 的 detail.field → 终端的提示键（account.proxy.*）；没列的用通用文案 */
+const FIELD_HINT = Object.freeze({ name: 'proxy.badName', url: 'proxy.badUrl', word: 'proxy.badWord', code: 'proxy.badCode', value: 'proxy.badFp' });
 
 export function mountProxy(C) {
   const t = C.t;
@@ -102,11 +96,18 @@ export function mountProxy(C) {
   /** 服务端说没会话 / 档不够 / 票过期 @param {any} res @returns {boolean} */
   const authErr = function (res) { return C.authErr(res); };
 
-  /** 错误类别 → 文案（没有就交给通用的） @param {any} res */
+  /**
+   * 失败的回答 → 文案：错误码查全站文案表（errors.<码>）；参数不对按 detail.field 给终端提示；
+   * 上传解析不过（proxy.file_invalid）按 detail.reason 给原因词（proxy.err.*）；都没有就交给通用的
+   * @param {any} res
+   */
   function errOut(res) {
-    const code = reasonOf(res && res.j);
-    const k = 'proxy.err.' + code;
-    if (code && t(k)) { C.err(t(k)); return; }
+    const j = (res && res.j) || {};
+    const code = typeof j.error === 'string' ? j.error : '';
+    if (code === 'common.bad_params' && FIELD_HINT[j.field]) { C.err(t(FIELD_HINT[j.field])); return; }
+    if (code === 'proxy.file_invalid' && t('proxy.err.' + j.reason)) { C.err(t('proxy.err.' + j.reason)); return; }
+    if (code === 'proxy.limit_reached' && C.te(code)) { C.err(C.te(code) + (j.limit ? ' · ' + j.limit : '')); return; }
+    if (code && C.te(code)) { C.err(C.te(code)); return; }
     C.apiErr(res);
   }
   /** 一行：灰色的 # 注释 @param {string} s */
@@ -122,7 +123,7 @@ export function mountProxy(C) {
       if (res.j && res.j.ok) { ok(res.j); C.toCmd(); return; }
       if (authErr(res)) { C.toCmd(); return; }
       if (failed && res.j && failed(res.j)) { C.toCmd(); return; }
-      if (res.j && res.j.kept) C.err(tf('proxy.kept', { e: t('proxy.err.' + reasonOf(res.j)) || reasonOf(res.j) }));
+      if (res.j && res.j.kept) C.err(tf('proxy.kept', { e: t('proxy.err.' + res.j.reason) || String(res.j.reason || '') }));
       else errOut(res);
       C.toCmd();
     }, function () { C.netErr(); C.toCmd(); });
@@ -149,7 +150,7 @@ export function mountProxy(C) {
   /** 先拿状态再做 @param {(s: any) => void} fn */
   function withStatus(fn) {
     C.setMode('busy');
-    P.status().then(function (/** @type {any} */ res) {
+    P.listSources().then(function (/** @type {any} */ res) {
       if (!(res.j && res.j.ok)) { if (!authErr(res)) errOut(res); C.toCmd(); return; }
       rememberSources(res.j.sources);
       C.toCmd();
@@ -184,10 +185,10 @@ export function mountProxy(C) {
     const go = function () {
       C.ask('pkname', function (/** @type {string} */ v) {
         const k = v.trim();
-        if (k.indexOf('age1pq1') === 0) { C.err(t('proxy.err.pq-unsupported')); C.toCmd(); return; }
-        if (!AGE_RE.test(k)) { C.err(t('proxy.err.pubkey')); C.toCmd(); return; }
+        if (k.indexOf('age1pq1') === 0) { C.err(C.te('proxy.key_unsupported')); C.toCmd(); return; }
+        if (!AGE_RE.test(k)) { C.err(C.te('proxy.key_invalid')); C.toCmd(); return; }
         const send = function () {
-          call(function () { return P.key(k); }, function (j) { C.ok('✓ ' + tf('proxy.keySaved', { k: j.pubkey || '' })); printRefresh(j.refresh); }, send);
+          call(function () { return P.updateKey(k); }, function (j) { C.ok('✓ ' + tf('proxy.keySaved', { k: j.pubkey || '' })); printRefresh(j.refresh); }, send);
         };
         send();
       }, { ps: t('proxy.keyPs'), hint: t('proxy.keyHint'), aria: t('proxy.keyPs') });
@@ -215,8 +216,8 @@ export function mountProxy(C) {
   function cmdShow(name) {
     withStatus(function (s) {
       if (name && !find(s, name)) { C.err(tf('proxy.notFound', { v: name })); return; }
-      if (s.token !== 'sealed') { C.err(t(s.token === 'hash-only' ? 'proxy.err.token-unsealed' : 'proxy.err.no-token')); return; }
-      const send = function () { call(function () { return P.show(); }, function (j) { printUrls(j, s.sources || [], name); }, send); };
+      if (s.token !== 'sealed') { C.err(C.te(s.token === 'hash-only' ? 'proxy.token_unsealed' : 'proxy.token_missing')); return; }
+      const send = function () { call(function () { return P.getToken(); }, function (j) { printUrls(j, s.sources || [], name); }, send); };
       send();
     });
   }
@@ -226,7 +227,7 @@ export function mountProxy(C) {
     withStatus(function (s) {
       const make = function () {
         const send = function () {
-          call(function () { return P.rotate(); }, function (j) {
+          call(function () { return P.rotateToken(); }, function (j) {
             C.out('<span class="sgx-at-y">' + esc(tf('proxy.tokenNew', { x: 'sub show' })) + '</span>', 'warn');
             printUrls(j, s.sources || []);
           }, send);
@@ -245,15 +246,15 @@ export function mountProxy(C) {
   function cmdAdd(name) {
     withStatus(function (s) {
       const old = find(s, name);
-      if (old && old.type !== 'airport') { C.err(t('proxy.err.type')); return; }
+      if (old && old.type !== 'airport') { C.err(t('proxy.badType')); return; }
       C.ask('suburl', function (/** @type {string} */ v) {
         const url = v.trim();
         let host = '';
         try { const u = new URL(url); if (u.protocol === 'https:' && !u.username && !u.password) host = u.hostname; } catch (e) {}
-        if (!host) { C.err(t('proxy.err.url')); C.toCmd(); return; }
+        if (!host) { C.err(t('proxy.badUrl')); C.toCmd(); return; }
         const send = function () {
           dim(t('proxy.refreshing'));
-          call(function () { return P.add(name, url); }, function (j) {
+          call(function () { return P.createSources(name, url); }, function (j) {
             C.ok('✓ ' + (j.updated ? tf('proxy.changed', { v: name, a: j.oldHost || '', b: j.host || host }) : tf('proxy.added', { v: name, h: j.host || host })));
             printRefresh(j.refresh);
           });
@@ -293,7 +294,7 @@ export function mountProxy(C) {
       rd.onerror = function () { C.err(t('proxy.err.format')); C.toCmd(); };
       rd.onload = function () {
         paint(50);
-        call(function () { return P.upload(name, String(rd.result || '')); }, function (j) {
+        call(function () { return P.uploadSources(name, String(rd.result || '')); }, function (j) {
           paint(100);
           C.ok('✓ ' + tf('proxy.uploaded', { v: name, n: j.nodes || 0 }));
           printRefresh(j.refresh);
@@ -313,9 +314,9 @@ export function mountProxy(C) {
     const path = function (/** @type {string} */ n) { return '/s/••••/' + n; };
     withStatus(function (s) {
       if (!find(s, a)) { C.err(tf('proxy.notFound', { v: a })); return; }
-      if (find(s, b)) { C.err(t('proxy.err.exists')); return; }
+      if (find(s, b)) { C.err(C.te('proxy.conflict')); return; }
       askYN(tf('proxy.mvAsk', { a: path(a), b: path(b) }), function () {
-        call(function () { return P.mv(a, b); }, function () { C.ok('✓ ' + tf('proxy.moved', { a: a, b: b })); });
+        call(function () { return P.updateSources(a, { name: b }); }, function () { C.ok('✓ ' + tf('proxy.moved', { a: a, b: b })); });
       });
     });
   }
@@ -323,7 +324,7 @@ export function mountProxy(C) {
   /** sub on / sub off <名称> @param {string} name @param {boolean} on */
   function cmdToggle(name, on) {
     dim(t('proxy.refreshing'));
-    call(function () { return P.toggle(name, on); }, function (j) {
+    call(function () { return P.updateSources(name, { enabled: !!on }); }, function (j) {
       C.ok('✓ ' + tf('proxy.switched', { v: name, s: t(on ? 'proxy.enabled' : 'proxy.disabled') }));
       printRefresh(j.refresh);
     });
@@ -332,7 +333,7 @@ export function mountProxy(C) {
   /** sub update <名称>：立即拉这一个机场源 @param {string} name */
   function cmdUpdate(name) {
     dim(t('proxy.refreshing'));
-    call(function () { return P.update(name); }, function (j) {
+    call(function () { return P.refreshSources(name); }, function (j) {
       C.ok('✓ ' + tf('proxy.updated', { v: name }));
       printRefresh(j.refresh);
     });
@@ -354,7 +355,7 @@ export function mountProxy(C) {
   function cmdMap(a) {
     const head = (a[0] || '').toLowerCase();
     if (!a.length) {
-      call(function () { return P.map(); }, function (j) {
+      call(function () { return P.listMaps(); }, function (j) {
         const flags = j.flags || [];
         const drop = j.drop || [];
         if (!flags.length && !drop.length) { dim(t('proxy.mapEmpty')); return; }
@@ -365,7 +366,7 @@ export function mountProxy(C) {
     }
     if (head === 'ls') {
       const name = a[1];
-      call(function () { return P.mapLs(name); }, function (j) {
+      call(function () { return P.listNodes(name); }, function (j) {
         const names = j.names || [];
         if (!names.length) { dim(tf('proxy.lsNone', { v: name })); return; }
         for (const n of names) C.out('<span translate="no">' + esc(n) + '</span>');
@@ -374,12 +375,12 @@ export function mountProxy(C) {
     }
     if (head === 'rm') {
       const w = a[1].trim().toLowerCase();
-      call(function () { return P.mapRm(w); }, function (j) { C.ok('✓ ' + tf('proxy.mapRemoved', { w: w })); printRefresh(j.refresh); }, undefined, mapFailed(w));
+      call(function () { return P.deleteMaps(w); }, function (j) { C.ok('✓ ' + tf('proxy.mapRemoved', { w: w })); printRefresh(j.refresh); }, undefined, mapFailed(w));
       return;
     }
     const w = a[0].trim().toLowerCase();
     const code = a[1];
-    call(function () { return P.mapSet(w, code); }, function (j) {
+    call(function () { return P.createMaps(w, code); }, function (j) {
       if (j.drop) C.ok('✓ ' + tf('proxy.dropAdded', { w: w, n: j.dropped || 0 }));
       else C.ok('✓ ' + tf(j.changed ? 'proxy.mapChanged' : 'proxy.mapAdded', { w: w, f: j.flag || '', c: j.code || '' }));
       printRefresh(j.refresh);
@@ -388,9 +389,9 @@ export function mountProxy(C) {
 
   /** sub fp [值]：看 / 改指纹 @param {string} [v] */
   function cmdFp(v) {
-    if (!v) { call(function () { return P.fp(); }, function (j) { C.out(esc(tf('proxy.fpNow', { v: j.fp }))); }); return; }
+    if (!v) { call(function () { return P.getFp(); }, function (j) { C.out(esc(tf('proxy.fpNow', { v: j.fp }))); }); return; }
     const val = v.toLowerCase();
-    call(function () { return P.fp(val); }, function (j) { C.ok('✓ ' + tf('proxy.fpSet', { v: j.fp })); printRefresh(j.refresh); });
+    call(function () { return P.updateFp(val); }, function (j) { C.ok('✓ ' + tf('proxy.fpSet', { v: j.fp })); printRefresh(j.refresh); });
   }
 
   /** sub rm <名称>（y/N） @param {string} name */
@@ -398,7 +399,7 @@ export function mountProxy(C) {
     withStatus(function (s) {
       if (!find(s, name)) { C.err(tf('proxy.notFound', { v: name })); return; }
       askYN(tf('proxy.rmAsk', { v: name }), function () {
-        call(function () { return P.rm(name); }, function (j) { C.ok('✓ ' + tf('proxy.removed', { v: name })); printRefresh(j.refresh); });
+        call(function () { return P.deleteSources(name); }, function (j) { C.ok('✓ ' + tf('proxy.removed', { v: name })); printRefresh(j.refresh); });
       });
     });
   }
@@ -429,7 +430,7 @@ export function mountProxy(C) {
     if (!p) return;
     const bad = checkSub(p);
     if (bad) {
-      C.err('usage' in bad ? tf('proxy.usage', { x: bad.usage }) : 'badWord' in bad ? t('proxy.err.word') : 'badCode' in bad ? t('proxy.err.bad-code') : t('proxy.badName'));
+      C.err('usage' in bad ? tf('proxy.usage', { x: bad.usage }) : 'badWord' in bad ? t('proxy.badWord') : 'badCode' in bad ? t('proxy.badCode') : t('proxy.badName'));
       return;
     }
     RUN[p.sub](p.args);

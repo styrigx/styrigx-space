@@ -8,7 +8,7 @@
  *  2. 登记表：每个模块一份 space/workers/<模块>/src/errors.js，导出 `ERRORS = { '<ns>.<码>': <状态> }`。
  *  3. 报告（--strict 时任一条非空即 exit 1）：
  *     - 未带命名空间的码（不是 `<ns>.<snake_case>`，ns 取 api-vocabulary.md 的域或 common）；
- *     - 代码里用到、登记表里没有的码；登记表里有、代码里用不到的码；
+ *     - 代码里用到、登记表里没有的码；登记表里有、代码里用不到的码（转发的码除外：登记在转发方、由命名空间同名的模块产生，如 account 转 proxy.*）；
  *     - 一个码对多个 HTTP 状态；动态码；
  *     - 各模块登记表的 common.* 不一致；
  *     - GUI 文案表（space/web/data/common/frame/i18n/<语言>.yaml 的 errors 节）缺码、多码，中英两份不一致。
@@ -185,6 +185,10 @@ export function report(data, vocab, copy) {
   let commonRef = null;
   let commonRefMod = '';
   const registered = new Set();
+  /* 转发的码（A5：account 的 /proxy/api/* 原样转 ProxyAdmin 回的 proxy.*）：登记在转发方、由同名模块产生，算用得到 */
+  /** @type {Map<string, Set<string>>} */
+  const usedBy = new Map(Object.entries(data.modules).map(([mod, m]) => [mod, new Set(m.uses.map((u) => u.code))]));
+  const forwarded = (mod, c) => { const mm = CODE_RE.exec(c); return !!mm && mm[1] !== mod && usedBy.has(mm[1]) && usedBy.get(mm[1]).has(c); };
   for (const [mod, m] of Object.entries(data.modules)) {
     const used = new Set();
     for (const u of m.uses) {
@@ -202,7 +206,7 @@ export function report(data, vocab, copy) {
     else {
       for (const [c, s] of Object.entries(m.registry)) {
         registered.add(c);
-        if (!used.has(c) && !c.startsWith('common.')) r.unused.push(mod + '：' + c);
+        if (!used.has(c) && !c.startsWith('common.') && !forwarded(mod, c)) r.unused.push(mod + '：' + c);
         if (!CODE_RE.test(c) || !ns.has(CODE_RE.exec(c)[1])) r.unnamespaced.push(mod + '（登记表）：' + c);
         if (!Number.isInteger(s)) r.multiStatus.push(mod + '（登记表）：' + c + ' 的状态不是单个整数');
       }

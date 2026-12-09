@@ -19,6 +19,7 @@ const OWN = (f) => !relative(SRC, f).startsWith('lib/vendor/');
 
 test('文件清单：入口、路由、接口、命名入口、业务、通用件各在各的位置', () => {
   assert.deepEqual(walk(SRC).map((f) => relative(SRC, f)).sort(), [
+    'errors.js',
     'handler.js',
     'http/healthz.js',
     'http/rules.js',
@@ -64,7 +65,7 @@ test('index.js 只再导出 handler.js 的默认 handler 和命名入口 ProxyAd
   assert.equal(typeof mod.ProxyRefresher, 'function');
 });
 
-test('依赖方向：只许相对 import（外加 cloudflare:workers、node:crypto）；lib/ 只 import lib/，sources/、sub/ 不 import http / rpc / router / handler', () => {
+test('依赖方向：只许相对 import（外加 cloudflare:workers、node:crypto）；lib/ 只 import lib/ 和叶子 errors.js，sources/、sub/ 不 import http / rpc / router / handler', () => {
   for (const f of walk(SRC).filter(OWN)) {
     const rel = relative(SRC, f);
     for (const spec of imports(f)) {
@@ -72,7 +73,8 @@ test('依赖方向：只许相对 import（外加 cloudflare:workers、node:cryp
       if (spec === 'node:crypto') { assert.equal(rel, 'lib/age.js'); continue; }
       assert.ok(spec.startsWith('.'), `${rel}: 只许相对 import（${spec}）`);
       const target = relative(SRC, join(f, '..', spec));
-      if (rel.startsWith('lib/')) assert.ok(target.startsWith('lib/'), `${rel} → ${target}`);
+      if (rel.startsWith('lib/')) assert.ok(target.startsWith('lib/') || target === 'errors.js', `${rel} → ${target}`);
+      if (rel === 'errors.js') assert.fail('errors.js 是叶子模块，不 import');
       if (rel.startsWith('sources/') || rel.startsWith('sub/')) assert.ok(target.startsWith('sources/') || target.startsWith('sub/') || target.startsWith('lib/') || target === 'secrets.js', `${rel} → ${target}`);
       if (rel.startsWith('http/')) assert.ok(!['router.js', 'handler.js', 'index.js'].includes(target) && !target.startsWith('rpc/'), `${rel} → ${target}`);
     }

@@ -58,11 +58,11 @@ test('account/api.js setSudo：这一条命令里的账号接口改走 POST /api
     accountApi.setSudo(() => Promise.resolve({ password: 'pw' }));
     assert.equal(accountApi.sudoOn(), true);
     await accountApi.devices.revoke(3);
-    await accountApi.proxy.rm('Foo');
-    await accountApi.proxy.toggle('机场 A', true);
+    await accountApi.proxy.deleteSources('Foo');
+    await accountApi.proxy.updateSources('机场 A', { enabled: true });
     accountApi.setSudo(null);
     await accountApi.devices.list();
-    await accountApi.proxy.mv('A', 'B');
+    await accountApi.proxy.updateSources('A', { name: 'B' });
     /* API 契约 A2：资源路径；sudo 时 command 带方法与路径（没有 body 的不带），路径参数按一段编码 */
     assert.deepEqual(sent, [
       ['/api/identity', 'POST', { action: 'sudo', password: 'pw', command: { method: 'POST', path: '/api/devices/3/revoke' } }],

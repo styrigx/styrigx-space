@@ -4,11 +4,17 @@
 import { route } from './router.js';
 import { runRefresh } from './sub/pipeline.js';
 import { dbReady } from './sub/store.js';
+import { text, fail, isSubPath } from './lib/http.js';
 
-/** 入口兜底（报告修复 PR 5，2026-11-23）：handler 抛错只记错误名，回 500 JSON，不泄栈 */
-const internal = () => new Response(JSON.stringify({ ok: false, error: 'internal' }), {
-  status: 500, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
-});
+/**
+ * 入口兜底：handler 抛错只记错误名，回 500，不泄栈。/s/ 下回信封 common.internal，其余（规则集、/、/healthz）纯文本。
+ * @param {Request} request
+ */
+function internal(request) {
+  let path = '';
+  try { path = new URL(request.url).pathname; } catch (e) { /* 坏 URL 走纯文本 */ }
+  return isSubPath(path) ? fail('common.internal') : text('Internal Server Error', 500);
+}
 
 export default {
   async fetch(request, env, ctx) {
@@ -16,7 +22,7 @@ export default {
       return await route(request, env, ctx);
     } catch (e) {
       console.error('[proxy] fetch failed', e && /** @type {any} */ (e).name);
-      return internal();
+      return internal(request);
     }
   },
   async scheduled(controller, env, ctx) {

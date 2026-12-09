@@ -3,7 +3,7 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-API-002 |
-| 版本 | 1.7 |
+| 版本 | 1.8 |
 | 日期 | 2026-12-09 |
 | 状态 | 现行（分批落地，进度见 SGX-API-001 第 11 节） |
 
@@ -57,7 +57,7 @@ atlas 本身不是域，它是五个产品域的宿主。
 | `play` | 签播放令牌 |
 | `revoke` | 吊销 |
 | `rotate` | 轮换 |
-| `refresh` | 刷新 |
+| `refresh` | 刷新（代理订阅：终端 `sub update` = `POST /proxy/api/sources/<name>/refresh` = `ProxyAdmin.refreshSources`；`update` 只指改字段，A5 起） |
 | `admit` | 准入判定 |
 | `notify` | 发通知 |
 | `run` | 跑一次定时任务 |
@@ -83,13 +83,13 @@ atlas 本身不是域，它是五个产品域的宿主。
 | `sudo-tickets` | janus | RPC `JanusVerifier.admitSudoTickets`（A2 起；原 `sudoAdmit`，原样转 `AccountVerifier.admitSudoTickets`） | — | 已定 |
 | `find`、`geo` | janus | `GET /api/find`、`GET /api/geo` | — | 已定（保留现名：`find` 与 CLI 命令 `find` 同词；Gray 2026-12-03 定） |
 | `status` | status | `GET /api/status`（网关转 `STATUS` 的 `/summary`） | — | 已定（保留现名；Gray 2026-12-03 定。访问表里这一行的 product 是 `status`，所以挂在 status 域） |
-| `sources` | proxy | `GET`、`POST /proxy/api/sources`；`PATCH`、`DELETE /proxy/api/sources/<name>`；`POST …/<name>/upload`、`POST …/<name>/refresh`（A2 起；原 `POST /api/account/proxy` 的 action，account 做门卫转 `ProxyAdmin`） | — | 已定（Gray 2026-12-04 定挂 `/proxy/api/`） |
-| `nodes` | proxy | `GET /proxy/api/sources/<name>/nodes`（`sources/<name>` 的子资源：没加上国旗的节点原名） | — | 已定 |
-| `mappings` | proxy | `GET`、`POST /proxy/api/mappings`；`DELETE /proxy/api/mappings/<word>` | — | 已定 |
-| `subscriptions` | proxy | `GET /proxy/api/subscriptions`、`POST /proxy/api/subscriptions/rotate` | — | 已定 |
-| `keys` | proxy | `POST /proxy/api/keys`（age 公钥） | — | 已定 |
-| `fingerprints` | proxy | `GET`、`POST /proxy/api/fingerprints` | — | 已定 |
-| `proxy` | proxy | `/s/:token/:source`、`/:rules`、`/healthz`（proxy.styrigx.com）；RPC `ProxyAdmin.*` | — | 待定（A5） |
+| `sources` | proxy | `GET`、`POST /proxy/api/sources`；`PATCH`、`DELETE /proxy/api/sources/<name>`；`POST …/<name>/upload`、`POST …/<name>/refresh`（A2 起；原 `POST /api/account/proxy` 的 action，account 做门卫转 `ProxyAdmin`）；RPC `ProxyAdmin.listSources`、`createSources`、`updateSources`、`deleteSources`、`uploadSources`、`refreshSources`（A5 起；原 `status`、`addAirport`、`rename` / `setEnabled`、`remove`、`upload`、`update`），`ProxyRefresher.refreshSources`（原 `refreshSource`）；终端 `sub`、`sub add`、`sub mv` / `on` / `off`、`sub rm`、`sub upload`、`sub update` | — | 已定（Gray 2026-12-04 定挂 `/proxy/api/`；方法名 Gray 2026-12-09 定） |
+| `nodes` | proxy | `GET /proxy/api/sources/<name>/nodes`（`sources/<name>` 的子资源：没加上国旗的节点原名）；RPC `ProxyAdmin.listNodes`（A5 起；原 `mapLs`）；终端 `sub map ls` | — | 已定 |
+| `maps` | proxy | `GET`、`POST /proxy/api/maps`；`DELETE /proxy/api/maps/<word>`（映射词与丢弃词两张表共用；A5 起，原 `mappings`）；RPC `ProxyAdmin.listMaps`、`createMaps`、`deleteMaps`（原 `map`、`mapSet`、`mapRm`）；终端 `sub map`、`sub map <源词> [目标词]`、`sub map rm` | 映射词按 `pos`，丢弃词按 `pos` | 已定（资源词取终端 `sub map`，Gray 2026-12-09 定） |
+| `token` | proxy | `GET /proxy/api/token`、`POST /proxy/api/token/rotate`（单例：下载令牌，所有来源共用；A5 起，原 `subscriptions`）；RPC `ProxyAdmin.getToken`、`rotateToken`（原 `showToken`）；终端 `sub show`、`sub token reset` | — | 已定（单例，单数；Gray 2026-12-09 定） |
+| `key` | proxy | `PUT /proxy/api/key`（单例：age 公钥；A5 起，原 `POST /proxy/api/keys`）；RPC `ProxyAdmin.updateKey`（原 `setKey`）；终端 `sub key` | — | 已定（单例，单数；Gray 2026-12-09 定） |
+| `fp` | proxy | `GET`、`PUT /proxy/api/fp`（单例：TLS 指纹；A5 起，原 `GET`、`POST /proxy/api/fingerprints`）；RPC `ProxyAdmin.getFp`、`updateFp`（原 `fp()`）；终端 `sub fp`、`sub fp <值>` | — | 已定（单例，单数；资源词取终端 `sub fp`，Gray 2026-12-09 定） |
+| `proxy` | proxy | `/s/:token/:source`（成功是 age 密文；出错套信封：404 `common.not_found` 不区分原因、429 `common.rate_limited`、405 `common.method_not_allowed`、500 `common.internal`）、`/:rules`（规则集是文件命名空间，出错是上游原样透传的纯文本，不套信封）、`/healthz`（proxy.styrigx.com） | — | 已定（A5，Gray 2026-12-09 定） |
 | `summaries` | status | `GET /summary`（服务绑定） | — | 待定（A6） |
 | `books` | book | `GET /book/api/books`（list：`?limit`、`?cursor`；私密书与阅读进度 `percent`、`progress_updated_at` 只给 book-use）、`GET /book/api/books/count`（`{count, bytes}`）、`PATCH`、`DELETE /book/api/books/<id>`（A4 book 起；原 `books`、`private/books`、`admin/books`、`admin/book?id=`） | 新的在前（`created_at` 降序，同一毫秒按 `id` 降序） | 已定 |
 | `file`、`cover` | book | `GET /book/api/books/<id>/file`、`GET /book/api/books/<id>/cover`（`books/<id>` 的单数子资源，一本一个；不套信封，支持 Range；A4 book 起，原 `file?id=`、`private/file?id=`、`cover?key=`、`private/cover?key=`、`shelf/cover?id=`） | — | 已定（Gray 2026-12-08 定） |

@@ -28,9 +28,9 @@ const PW = { root: 'root-pass-01', styrigx: 'sty-pass-01', alice: 'alice-pass-01
 function fakeProxy() {
   const calls = [];
   const rec = (name, ret) => async (...args) => { calls.push([name, ...args]); return ret; };
-  return { calls, status: rec('status', { ok: true, sources: [] }), showToken: rec('showToken', { ok: true, token: 'S'.repeat(43) }), rotateToken: rec('rotateToken', { ok: true }),
-    setKey: rec('setKey', { ok: true }), addAirport: rec('addAirport', { ok: true }), upload: rec('upload', { ok: true }), setEnabled: rec('setEnabled', { ok: true }),
-    remove: rec('remove', { ok: true }), rename: rec('rename', { ok: true }) };
+  return { calls, listSources: rec('listSources', { ok: true, sources: [] }), getToken: rec('getToken', { ok: true, token: 'S'.repeat(43) }), rotateToken: rec('rotateToken', { ok: true }),
+    updateKey: rec('updateKey', { ok: true }), createSources: rec('createSources', { ok: true }), uploadSources: rec('uploadSources', { ok: true }),
+    updateSources: rec('updateSources', { ok: true }), deleteSources: rec('deleteSources', { ok: true }) };
 }
 
 async function setup() {
@@ -81,12 +81,12 @@ test('proxy（root 档）：su root 后 status / show / rm 直接到 ProxyAdmin�
   assert.equal(env.PROXY.calls.length, 0);
   const rt = await rootToken(env);
   assert.equal((await call(env, 'GET', '/proxy/api/sources', { cookie: rt })).status, 200);
-  const show = await call(env, 'GET', '/proxy/api/subscriptions', { cookie: rt });
+  const show = await call(env, 'GET', '/proxy/api/token', { cookie: rt });
   assert.equal(show.status, 200);
   assert.equal(show.json.base, 'https://proxy.styrigx.com/s/');
   assert.equal((await call(env, 'POST', '/proxy/api/sources', { cookie: rt, body: { name: 'jc', url: 'https://sub.example.com/x?token=SECRET' } })).status, 200);
   assert.equal((await call(env, 'DELETE', '/proxy/api/sources/jc', { cookie: rt })).status, 200);
-  assert.deepEqual(env.PROXY.calls.map((c) => c[0]), ['status', 'showToken', 'addAirport', 'remove']);
+  assert.deepEqual(env.PROXY.calls.map((c) => c[0]), ['listSources', 'getToken', 'createSources', 'deleteSources']);
   const au = rows(env, "SELECT uid, command FROM account_user_audit WHERE command LIKE 'sub %' ORDER BY ts").map((a) => a.command);
   assert.deepEqual(au, ['sub show', 'sub add jc', 'sub rm jc']);
   for (const c of au) assert.ok(!c.includes('SECRET') && !c.includes('S'.repeat(10)));

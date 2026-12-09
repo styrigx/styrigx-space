@@ -848,7 +848,7 @@ export function mountTopbar(o) {
         isShown: function () { return !!(termSheet && termSheet.isShown()); },
         pmUser: o.pmUser || '',
         layers: function (/** @type {any} */ line) {
-          const acctTerm = o.accountTerm && who ? o.accountTerm({ S: trSec('account'), line: line, who: who, term: termLink, replace: replace, reload: o.reload }) : null;
+          const acctTerm = o.accountTerm && who ? o.accountTerm({ S: trSec('account'), E: trSec('errors'), line: line, who: who, term: termLink, replace: replace, reload: o.reload }) : null;
           const ident = o.identityTerm && who ? o.identityTerm({ S: trSec('identity'), line: line, who: who }) : null;
           return { acct: acctTerm, ident: ident };
         },
