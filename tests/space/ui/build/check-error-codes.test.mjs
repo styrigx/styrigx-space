@@ -64,6 +64,16 @@ test('报告：未登记、一码多状态、无命名空间、common 不一致�
   assert.deepEqual(findings.copyLangMismatch, []);
 });
 
+test('转发的码（A5）：登记在转发方、由命名空间同名的模块产生，不算用不到；同名模块也没产生就算', () => {
+  const data = { modules: {
+    account: { uses: [], dynamic: [], registry: { 'book.upload_expired': 410, 'book.exists': 409 } },
+    book: { uses: [{ code: 'book.upload_expired', status: 410 }], dynamic: [], registry: { 'book.upload_expired': 410 } },
+  } };
+  const t = flattenCopy({ book: { upload_expired: 'x', exists: 'y' } });
+  const { findings } = report(data, VOCAB, { zh: t, en: t });
+  assert.deepEqual(findings.unused, ['account：book.exists']);
+});
+
 test('全部对齐时报告为空', () => {
   const data = { modules: { book: { uses: [{ code: 'book.upload_expired', status: 410 }], dynamic: [], registry: { 'book.upload_expired': 410 } } } };
   const t = flattenCopy({ book: { upload_expired: 'x' } });

@@ -135,9 +135,9 @@ test('action：源码里出现的 action / op 都在表里；没写 action 用�
   assert.equal(RA.ruleOf('POST', '/api/account/proxy'), null, 'A2 拆掉');
   /* 代理订阅管理：/proxy/api/* 全部 root（Gray 2026-11-11），带参数的逐段比对 */
   for (const [m, p] of [['GET', '/proxy/api/sources'], ['POST', '/proxy/api/sources'], ['PATCH', '/proxy/api/sources/jc'], ['DELETE', '/proxy/api/sources/jc'],
-    ['POST', '/proxy/api/sources/jc/upload'], ['POST', '/proxy/api/sources/jc/refresh'], ['GET', '/proxy/api/sources/jc/nodes'], ['GET', '/proxy/api/mappings'],
-    ['POST', '/proxy/api/mappings'], ['DELETE', '/proxy/api/mappings/%E9%A6%99%E6%B8%AF'], ['GET', '/proxy/api/subscriptions'], ['POST', '/proxy/api/subscriptions/rotate'],
-    ['POST', '/proxy/api/keys'], ['GET', '/proxy/api/fingerprints'], ['POST', '/proxy/api/fingerprints']]) assert.equal(RA.levelOf(m, p), 'root', m + ' ' + p);
+    ['POST', '/proxy/api/sources/jc/upload'], ['POST', '/proxy/api/sources/jc/refresh'], ['GET', '/proxy/api/sources/jc/nodes'], ['GET', '/proxy/api/maps'],
+    ['POST', '/proxy/api/maps'], ['DELETE', '/proxy/api/maps/%E9%A6%99%E6%B8%AF'], ['GET', '/proxy/api/token'], ['POST', '/proxy/api/token/rotate'],
+    ['PUT', '/proxy/api/key'], ['GET', '/proxy/api/fp'], ['PUT', '/proxy/api/fp']]) assert.equal(RA.levelOf(m, p), 'root', m + ' ' + p);
   assert.deepEqual(RA.paramsOf('/proxy/api/sources/:name/nodes', '/proxy/api/sources/jc/nodes/'), { name: 'jc' });
   assert.equal(RA.paramsOf('/proxy/api/sources/:name', '/proxy/api/sources'), null);
 });

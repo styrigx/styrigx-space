@@ -4,7 +4,7 @@
  * 管站点账号的全部身份和数据：
  * - 设备会话（http/devices.js）：GET /api/devices、POST /api/devices/:id/revoke、POST /api/devices/revoke（API 契约 A2 起的资源路径，
  *   原 POST /api/account/devices { action }）。
- * - 代理订阅管理（http/proxy.js）：/proxy/api/{sources,mappings,subscriptions,keys,fingerprints}（经服务绑定 PROXY 转给 styrigx-proxy 的
+ * - 代理订阅管理（http/proxy.js）：/proxy/api/{sources,maps,token,key,fp}（经服务绑定 PROXY 转给 styrigx-proxy 的
  *   ProxyAdmin；原 POST /api/account/proxy { action }）。
  * - 头像：GET /avatar/<尺寸>.webp（公开）、PUT / DELETE /api/avatar（v6 会话，档见 access/route-access.js）→ KV_PROFILE
  * - 个人资料（2026-11-07）：GET /api/profile（公开）、PUT /api/profile（v6 会话，webmaster 档）→ KV_PROFILE 的 profile 键
@@ -39,17 +39,17 @@ export const API_ROUTES = new Map([
   ['/api/devices', { onRequestGet: devices.list }],
   ['/api/devices/revoke', { onRequestPost: devices.revokeAll }],
   ['/api/devices/:id/revoke', { onRequestPost: devices.revoke }],
-  ['/proxy/api/sources', { onRequestGet: proxy.status, onRequestPost: proxy.addSource }],
-  ['/proxy/api/sources/:name', { onRequestPatch: proxy.updateSource, onRequestDelete: proxy.deleteSource }],
-  ['/proxy/api/sources/:name/upload', { onRequestPost: proxy.uploadSource }],
-  ['/proxy/api/sources/:name/refresh', { onRequestPost: proxy.refreshSource }],
-  ['/proxy/api/sources/:name/nodes', { onRequestGet: proxy.sourceNodes }],
-  ['/proxy/api/mappings', { onRequestGet: proxy.mappings, onRequestPost: proxy.setMapping }],
-  ['/proxy/api/mappings/:word', { onRequestDelete: proxy.deleteMapping }],
-  ['/proxy/api/subscriptions', { onRequestGet: proxy.subscription }],
-  ['/proxy/api/subscriptions/rotate', { onRequestPost: proxy.rotateSubscription }],
-  ['/proxy/api/keys', { onRequestPost: proxy.setKey }],
-  ['/proxy/api/fingerprints', { onRequestGet: proxy.fingerprint, onRequestPost: proxy.setFingerprint }],
+  ['/proxy/api/sources', { onRequestGet: proxy.listSources, onRequestPost: proxy.createSources }],
+  ['/proxy/api/sources/:name', { onRequestPatch: proxy.updateSources, onRequestDelete: proxy.deleteSources }],
+  ['/proxy/api/sources/:name/upload', { onRequestPost: proxy.uploadSources }],
+  ['/proxy/api/sources/:name/refresh', { onRequestPost: proxy.refreshSources }],
+  ['/proxy/api/sources/:name/nodes', { onRequestGet: proxy.listNodes }],
+  ['/proxy/api/maps', { onRequestGet: proxy.listMaps, onRequestPost: proxy.createMaps }],
+  ['/proxy/api/maps/:word', { onRequestDelete: proxy.deleteMaps }],
+  ['/proxy/api/token', { onRequestGet: proxy.getToken }],
+  ['/proxy/api/token/rotate', { onRequestPost: proxy.rotateToken }],
+  ['/proxy/api/key', { onRequestPut: proxy.updateKey }],
+  ['/proxy/api/fp', { onRequestGet: proxy.getFp, onRequestPut: proxy.updateFp }],
   ['/api/avatar', avatar],
   ['/api/prefs', prefs],
   ['/api/profile', profile],

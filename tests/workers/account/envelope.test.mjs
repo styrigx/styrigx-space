@@ -17,6 +17,7 @@ const SRC = REPO + 'space/workers/account/src/';
 const H = await import(SRC + 'lib/http.js');
 const { ERRORS } = await import(SRC + 'errors.js');
 const JANUS = await import(REPO + 'space/workers/janus/src/errors.js');
+const PROXY = await import(REPO + 'space/workers/proxy/src/errors.js');
 
 test('ok / fail：信封形状；状态码按登记表；429 / 503 带 Retry-After（detail.retry_after_ms 优先）；没登记的码 → common.internal', async () => {
   let r = H.ok({ a: 1 });
@@ -38,7 +39,7 @@ test('ok / fail：信封形状；状态码按登记表；429 / 503 带 Retry-Aft
   assert.deepEqual([r.status, (await r.json()).error.code], [500, 'common.internal']);
 });
 
-test('登记表：码都写作 <ns>.<snake_case>、一码一状态；common.* 与 janus 一致；源码里用到的码都登记了', () => {
+test('登记表：码都写作 <ns>.<snake_case>、一码一状态；common.* 与 janus 一致；proxy.* 与 styrigx-proxy 一致；源码里用到的码都登记了', () => {
   for (const [c, s] of Object.entries(ERRORS)) {
     assert.match(c, /^(common|account|proxy)\.[a-z][a-z0-9_]*$/, c);
     assert.equal(typeof s, 'number', c);
@@ -60,7 +61,10 @@ test('登记表：码都写作 <ns>.<snake_case>、一码一状态；common.* �
   };
   walk(SRC);
   for (const c of used) assert.ok(Object.prototype.hasOwnProperty.call(ERRORS, c), '没登记：' + c);
-  for (const c of Object.keys(ERRORS)) if (!c.startsWith('common.')) assert.ok(used.has(c), '登记了没用到：' + c);
+  for (const c of Object.keys(ERRORS)) if (!c.startsWith('common.') && !c.startsWith('proxy.')) assert.ok(used.has(c), '登记了没用到：' + c);
+  /* proxy.* 是 ProxyAdmin 回的码，http/proxy.js 原样转：和 styrigx-proxy 的登记表同一组、同一状态（API 契约 A5） */
+  const only = (t) => Object.fromEntries(Object.entries(t).filter(([c]) => c.startsWith('proxy.')));
+  assert.deepEqual(only(ERRORS), only(PROXY.ERRORS));
 });
 
 test('经 AccountService：没会话 401、表里没有的路径 401（fail closed）、头像文件不套信封；都是 no-store 的信封', async () => {

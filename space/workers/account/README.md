@@ -31,13 +31,13 @@
 |---|---|
 | `POST /api/identity` | `http/identity.js`：身份命令（whoami、su、sudo、exit、idle、lock、passwd、passkey-*、groups、who、useradd、userdel、usermod、passwd-user、rescue 等） |
 | `GET /api/devices`、`POST /api/devices/:id/revoke`、`POST /api/devices/revoke` | `http/devices.js`：设备会话列表、踢出第 n 台、踢出自己的其他会话 |
-| `/proxy/api/sources[/:name[/upload\|refresh\|nodes]]`、`/proxy/api/mappings[/:word]`、`/proxy/api/subscriptions[/rotate]`、`/proxy/api/keys`、`/proxy/api/fingerprints` | `http/proxy.js`：代理订阅管理（终端 `sub`），本 Worker 做门卫（root），转 `PROXY` |
+| `/proxy/api/sources[/:name[/upload\|refresh\|nodes]]`、`/proxy/api/maps[/:word]`、`/proxy/api/token[/rotate]`、`/proxy/api/key`、`/proxy/api/fp` | `http/proxy.js`：代理订阅管理（终端 `sub`），本 Worker 做门卫（root），转 `PROXY` |
 | `PUT`、`DELETE /api/avatar` | `http/avatar.js`：上传 / 删除头像 |
 | `GET`、`PUT /api/profile` | `http/profile.js`：站点名片（GET 公开） |
 | `GET`、`PUT /api/prefs` | `http/prefs.js`：设置云同步 |
 | `/avatar/<尺寸>.webp` | `http/avatar-file.js`：头像文件（公开） |
 
-响应外形（SGX-API-001 §4，API 契约 A2）：JSON 一律套信封——成功 `{ ok: true, data }`，失败 `{ ok: false, error: { code, detail? } }`，经 `src/lib/http.js` 的 `ok` / `fail` 写；错误码登记在 `src/errors.js`（`common.*` 与 janus 一致，业务码 `account.*`，代理订阅管理的 `proxy.*`），`fail` 按它查状态码，429 / 503 带 `Retry-After`。ProxyAdmin 的业务拒绝统一回 `proxy.rejected`，原因词在 `detail.reason`（A5 再逐条登记）。头像文件不套信封。
+响应外形（SGX-API-001 §4，API 契约 A2）：JSON 一律套信封——成功 `{ ok: true, data }`，失败 `{ ok: false, error: { code, detail? } }`，经 `src/lib/http.js` 的 `ok` / `fail` 写；错误码登记在 `src/errors.js`（`common.*` 与 janus 一致，业务码 `account.*`，代理订阅管理的 `proxy.*`），`fail` 按它查状态码，429 / 503 带 `Retry-After`。ProxyAdmin 回的 `error` 就是登记码（`proxy.*` / `common.*`，与 styrigx-proxy 的 `src/errors.js` 同一组），其余字段原样进 `detail`。头像文件不套信封。
 
 ## 绑定
 

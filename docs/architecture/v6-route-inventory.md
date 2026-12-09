@@ -3,7 +3,7 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-SPEC-004 |
-| 版本 | 1.8 |
+| 版本 | 1.9 |
 | 日期 | 2026-12-09 |
 | 状态 | 现行 |
 
@@ -17,7 +17,7 @@
 1. 档（`access/groups.js` `ACCESS_LEVELS`）：**public**（谁都行）/ **user**（任一已登录身份，含无组的临时用户）/ **组名**（`access/groups.js` `GROUPS`：特殊组 wheel、sudoers；use 组 music-use、curio-use、daymark-use、status-use、ai-use、games-use、book-use；manage 组 music-manage、curio-manage、daymark-manage、games-manage、book-manage；manage 包含 use，在 permits 一处实现）/ **webmaster**（站长 = styrigx 的 uid）/ **root**。判断全站只有一处：`access/groups.js` `permits()`，顺序固定：① 救援会话只放标了「救援可用」的路由 / action，其余一律拒、不往下走；② root 一律放行；③ 按档。
 8. 救援白名单：路由标「救援可用」；一条路由多个 action 的，只放列出的那几个（`rescueActions`，判断用 `rescueOf()`）。
 2. 未列入的接口一律拒绝（fail closed）；页面与静态文件（不在 `/api/`、`/<子站>/api/` 下）一律 public，不进表。
-3. 路径参数写 `:名`，每个参数精确一段：代理主机 `proxy.styrigx.com` 的 `/s/:token/:source`、`/:rules` 按主机单独认；主站上带参数的行（`/avatar/:file`、API 契约 A2 起的 `/api/devices/:id/revoke`、`/proxy/api/sources/:name…`、`/proxy/api/mappings/:word`，A4 book 起的 `/book/api/books/:id…`、`/book/api/uploads/:id…`，A4 daymark 起的 `/daymark/api/quotes/:id`、`/daymark/api/collections/:id`，A4 music 起的 `/music/api/albums/:id…`、`/music/api/tracks/:id…`、`/music/api/artists/:id…`，A4 games 起的 `/games/api/games/:id…`）逐段比对，字面路径优先。
+3. 路径参数写 `:名`，每个参数精确一段：代理主机 `proxy.styrigx.com` 的 `/s/:token/:source`、`/:rules` 按主机单独认；主站上带参数的行（`/avatar/:file`、API 契约 A2 起的 `/api/devices/:id/revoke`、`/proxy/api/sources/:name…`、`/proxy/api/maps/:word`，A4 book 起的 `/book/api/books/:id…`、`/book/api/uploads/:id…`，A4 daymark 起的 `/daymark/api/quotes/:id`、`/daymark/api/collections/:id`，A4 music 起的 `/music/api/albums/:id…`、`/music/api/tracks/:id…`、`/music/api/artists/:id…`，A4 games 起的 `/games/api/games/:id…`）逐段比对，字面路径优先。
 4. 一个接口多个 action 的，「档」是进接口的最低一档，「action 另定」列出更高的档，由接口读完 body 后按同一张表判断。网关 admit 只看路由这一档。
 5. 删除两级：**单条内容删除归 manage 组**；**批量 / 结构删除只属 root**。
 6. 需要再验证的操作一律 **root 档**：sudoers 经 `sudo` 每次输自己的凭据借 root 执行（atlas 的 root 档接口用一次性 sudo 票，`sudoTicket`）。
@@ -87,21 +87,21 @@ user 档的硬要求（ADR-0006）：所有 user 档 handler 的 uid 只取服�
 | GET | `/api/devices` | **webmaster** |  |  | 保留（A2 拆出） | 设备会话列表（全站视图：列出全站会话，2g 按 sgx-device 合并同一台设备） | 定稿 v5.5 §五：列表与踢出属后台控制，root 档（站长 sudo），列表为全站视图；§七：站长打开账号页时设备卡列表直接可读 → 列表 webmaster、踢出 root |
 | POST | `/api/devices/:id/revoke` | **root** |  |  | 保留（A2 拆出） | 踢出第 n 台设备（它的全部会话） | 定稿 v5.5 §五：同上 |
 | POST | `/api/devices/revoke` | **root** |  |  | 保留（A2 拆出） | 踢出自己（本会话栈底用户）的其他全部会话 | 定稿 v5.5 §五：同上；范围同 main（Gray 2026-11-11 22:35） |
-| GET | `/proxy/api/sources` | **root** |  |  | 保留（A2 拆出） | 代理订阅管理：状态：公钥头尾、令牌状态、各源（sub status） | Gray 2026-11-11 定 root，不加新组 |
+| GET | `/proxy/api/sources` | **root** |  |  | 保留（A2 拆出） | 代理订阅管理：状态：公钥头尾、令牌状态、各源（sub） | Gray 2026-11-11 定 root，不加新组 |
 | POST | `/proxy/api/sources` | **root** |  |  | 保留（A2 拆出） | 代理订阅管理：加机场 / 同名改链接（sub add） | Gray 2026-11-11 定 root，不加新组 |
 | PATCH | `/proxy/api/sources/:name` | **root** |  |  | 保留（A2 拆出） | 代理订阅管理：改名 / 开关（sub mv、sub on、sub off） | Gray 2026-11-11 定 root，不加新组 |
 | DELETE | `/proxy/api/sources/:name` | **root** |  |  | 保留（A2 拆出） | 代理订阅管理：删源（sub rm） | Gray 2026-11-11 定 root，不加新组 |
 | POST | `/proxy/api/sources/:name/upload` | **root** |  |  | 保留（A2 拆出） | 代理订阅管理：上传文件 / 同名覆盖（sub upload） | Gray 2026-11-11 定 root，不加新组 |
 | POST | `/proxy/api/sources/:name/refresh` | **root** |  |  | 保留（A2 拆出） | 代理订阅管理：立即拉这一个机场源（sub update） | Gray 2026-11-11 定 root，不加新组 |
 | GET | `/proxy/api/sources/:name/nodes` | **root** |  |  | 保留（A2 拆出） | 代理订阅管理：该源没加上国旗的节点原名（sub map ls） | Gray 2026-11-11 定 root，不加新组 |
-| GET | `/proxy/api/mappings` | **root** |  |  | 保留（A2 拆出） | 代理订阅管理：映射词与丢弃词（sub map） | Gray 2026-11-11 定 root，不加新组 |
-| POST | `/proxy/api/mappings` | **root** |  |  | 保留（A2 拆出） | 代理订阅管理：加丢弃词 / 加改映射（sub map set） | Gray 2026-11-11 定 root，不加新组 |
-| DELETE | `/proxy/api/mappings/:word` | **root** |  |  | 保留（A2 拆出） | 代理订阅管理：删映射词 / 丢弃词（sub map rm） | Gray 2026-11-11 定 root，不加新组 |
-| GET | `/proxy/api/subscriptions` | **root** |  |  | 保留（A2 拆出） | 代理订阅管理：令牌原文 + base（sub show） | Gray 2026-11-11 定 root，不加新组 |
-| POST | `/proxy/api/subscriptions/rotate` | **root** |  |  | 保留（A2 拆出） | 代理订阅管理：换新令牌，旧链接全部失效（sub token） | Gray 2026-11-11 定 root，不加新组 |
-| POST | `/proxy/api/keys` | **root** |  |  | 保留（A2 拆出） | 代理订阅管理：换 age 公钥并重加密（sub key） | Gray 2026-11-11 定 root，不加新组 |
-| GET | `/proxy/api/fingerprints` | **root** |  |  | 保留（A2 拆出） | 代理订阅管理：看指纹（sub fp） | Gray 2026-11-11 定 root，不加新组 |
-| POST | `/proxy/api/fingerprints` | **root** |  |  | 保留（A2 拆出） | 代理订阅管理：改指纹（sub fp <值>） | Gray 2026-11-11 定 root，不加新组 |
+| GET | `/proxy/api/maps` | **root** |  |  | 保留（A5 改名，原 mappings） | 代理订阅管理：映射词与丢弃词（sub map） | Gray 2026-11-11 定 root，不加新组 |
+| POST | `/proxy/api/maps` | **root** |  |  | 保留（A5 改名，原 mappings） | 代理订阅管理：加丢弃词 / 加改映射（sub map <源词> [目标词]） | Gray 2026-11-11 定 root，不加新组 |
+| DELETE | `/proxy/api/maps/:word` | **root** |  |  | 保留（A5 改名，原 mappings） | 代理订阅管理：删映射词 / 丢弃词（sub map rm） | Gray 2026-11-11 定 root，不加新组 |
+| GET | `/proxy/api/token` | **root** |  |  | 保留（A5 改名，原 subscriptions） | 代理订阅管理：令牌原文 + base（sub show） | Gray 2026-11-11 定 root，不加新组 |
+| POST | `/proxy/api/token/rotate` | **root** |  |  | 保留（A5 改名，原 subscriptions） | 代理订阅管理：换新令牌，旧链接全部失效（sub token reset） | Gray 2026-11-11 定 root，不加新组 |
+| PUT | `/proxy/api/key` | **root** |  |  | 保留（A5 改名，原 POST keys） | 代理订阅管理：换 age 公钥并重加密（sub key） | Gray 2026-11-11 定 root，不加新组 |
+| GET | `/proxy/api/fp` | **root** |  |  | 保留（A5 改名，原 fingerprints） | 代理订阅管理：看指纹（sub fp） | Gray 2026-11-11 定 root，不加新组 |
+| PUT | `/proxy/api/fp` | **root** |  |  | 保留（A5 改名，原 POST fingerprints） | 代理订阅管理：改指纹（sub fp <值>） | Gray 2026-11-11 定 root，不加新组 |
 | PUT | `/api/avatar` | **webmaster** |  |  | 保留 | 换站点头像（全站一份配置，归站长 styrigx） | 定稿 v5.5 §五：avatar、prefs 写入 webmaster（站长 + root）；§七：全站只有一份配置 |
 | DELETE | `/api/avatar` | **webmaster** |  | 单条 → manage 组 | 保留 | 删站点头像（回默认） | 定稿 v5.5 §五：同上 |
 | GET | `/avatar/:file` | **public** |  |  | 保留 | 头像图片（页面路径） |  |
@@ -233,5 +233,5 @@ user 档的硬要求（ADR-0006）：所有 user 档 handler 的 uid 只取服�
 | account | `AccountVerifier.admit / admitSudoTickets / createAudits / listAudits` | janus（ACCOUNT_VERIFIER） | v6 会话判定（只读）/ 一次性 sudo 票核销 / root 特权操作留痕 / 状态页审计卡 |
 | janus | `JanusVerifier.admit / admitSudoTickets / createAudits` | atlas（JANUS） | 原样转给账号 Worker |
 | account | `AccountJanitor.purgeExpiredUsers` | styrigx-status 每日一轮（JOB_ACCOUNT） | 到期满 30 天的用户自动删除（定稿 v5 §八） |
-| proxy | `ProxyAdmin.*` | account /proxy/api/*（PROXY） | 代理订阅管理（root 档在调用方） |
+| proxy | `ProxyAdmin.*`（动作 + 资源：listSources、createSources、updateSources、deleteSources、uploadSources、refreshSources、listNodes、listMaps、createMaps、deleteMaps、getToken、rotateToken、updateKey、getFp、updateFp） | account /proxy/api/*（PROXY） | 代理订阅管理（root 档在调用方） |
 | atlas / ai | `HourlyJob.run` | styrigx-status 每小时一轮 | 搜索索引 / 照片清理等定时任务 |

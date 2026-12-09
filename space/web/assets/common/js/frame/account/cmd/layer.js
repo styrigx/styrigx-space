@@ -34,13 +34,17 @@ import { mountAuthErr } from './auth-err.js';
  *   term: TermLink,
  *   replace: (href: string) => void,
  *   reload?: () => void,
- * }} o S = 外壳字符串表的 account 节（嵌套）；line = 终端输入行（input-line 的 C）
+ *   E?: any,
+ * }} o S = 外壳字符串表的 account 节（嵌套）；E = errors 节（全站错误码文案表，SGX-API-001 §4.8）；line = 终端输入行（input-line 的 C）
  */
 export function mountAccountLayer(o) {
   const doc = document;
   const S = flatStrings(o.S || {});
   /** @param {string} k */
   const t = function (k) { return S[k] || ''; };
+  const E = flatStrings(o.E || {});
+  /** 错误码 → 全站文案表（errors.<码>）；没登记回空串 @param {string} code */
+  const te = function (code) { return E[code] || ''; };
   /** @param {string} k @param {Record<string, string|number>} v */
   const tf = function (k, v) { let s = t(k); for (const n in v) s = s.split('{' + n + '}').join(String(v[n])); return s; };
   /** auth/post-json.js errText 用的是旧的平铺键名：这里接到新表上 @param {string} k */
@@ -55,7 +59,7 @@ export function mountAccountLayer(o) {
    */
   const C = layerCtx(o.line, {
     doc: doc, root: root, term: o.term,
-    t: t, tf: tf, errT: errT, esc: esc, api: api, toast: toast, reload: reload,
+    t: t, tf: tf, te: te, errT: errT, esc: esc, api: api, toast: toast, reload: reload,
   });
   /** 注释行 `# …`（这里传文案键；{x} 换成黄色命令） @param {string} key @param {string} [x] */
   C.note = function (key, x) { C.out('# ' + esc(t(key)).replace('{x}', x ? C.k(x) : ''), 'd'); };

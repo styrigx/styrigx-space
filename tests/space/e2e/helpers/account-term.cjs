@@ -23,7 +23,8 @@ const V6_USER = (name = 'root') => {
 
 /**
  * 旧错误码 → API 契约 A2 登记的码（同 space/workers/account/src/errors.js；替身按旧码写，回给页面前换成新码）。
- * 代理订阅管理（ProxyAdmin）没列的业务拒绝一律 proxy.rejected + detail.reason（同 space/workers/account/src/http/proxy.js）。
+ * 代理订阅管理的替身按 ProxyAdmin 旧原因词写，这里换成 A5 登记的码（同 space/workers/proxy/src/sub/admin.js）：
+ * 参数类 → common.bad_params + detail.field；拉机场失败（带 kept）→ proxy.fetch_failed + detail.reason；上传解析不过 → proxy.file_invalid + detail.reason。
  */
 const ACCOUNT_CODES = {
   method: 'common.method_not_allowed', body: 'common.bad_json', params: 'common.bad_params', action: 'common.bad_params', origin: 'common.origin_denied',
@@ -35,7 +36,16 @@ const ACCOUNT_CODES = {
   group: 'account.bad_group', protected: 'account.protected_user', 'last-member': 'account.last_member', server: 'common.internal', internal: 'common.internal',
   upstream: 'common.upstream', config: 'common.unavailable', busy: 'common.busy', exists: 'account.user_exists',
 };
-const PROXY_CODES = { busy: 'common.busy', config: 'common.unavailable', internal: 'common.internal', 'not-found': 'common.not_found', exists: 'proxy.conflict' };
+const PROXY_CODES = {
+  busy: ['common.busy'], config: ['common.unavailable'], 'not-found': ['common.not_found'], exists: ['proxy.conflict'],
+  name: ['common.bad_params', { field: 'name' }], type: ['common.bad_params', { field: 'name' }], url: ['common.bad_params', { field: 'url' }],
+  file: ['common.bad_params', { field: 'text' }], word: ['common.bad_params', { field: 'word' }], 'bad-code': ['common.bad_params', { field: 'code' }],
+  fp: ['common.bad_params', { field: 'value' }], size: ['common.too_large'], pubkey: ['proxy.key_invalid'], 'pq-unsupported': ['proxy.key_unsupported'],
+  'no-token': ['proxy.token_missing'], 'token-unsealed': ['proxy.token_unsealed'], off: ['proxy.source_disabled'],
+  'too-many-sources': ['proxy.limit_reached', { limit: 20 }], 'too-many-words': ['proxy.limit_reached', { limit: 100 }],
+};
+/** 节点解析的原因词（上传 → proxy.file_invalid；拉机场带 kept → proxy.fetch_failed） */
+const PARSE_WORDS = ['format', 'empty', 'too-many'];
 
 /**
  * 替身的旧形状回答 → 信封（SGX-API-001 §4）。已经是信封的原样回。
@@ -53,8 +63,10 @@ function envelope(j, domain) {
   let code = String(error || '');
   if (!code.includes('.')) {
     if (domain === 'proxy') {
-      if (PROXY_CODES[code]) code = PROXY_CODES[code];
-      else { detail.reason = code; code = 'proxy.rejected'; }
+      if (detail.kept) { detail.reason = code; code = 'proxy.fetch_failed'; }
+      else if (PARSE_WORDS.includes(code)) { detail.reason = code; code = 'proxy.file_invalid'; }
+      else if (PROXY_CODES[code]) { Object.assign(detail, PROXY_CODES[code][1] || {}); code = PROXY_CODES[code][0]; }
+      else code = 'common.bad_params';
     } else code = ACCOUNT_CODES[code] || 'common.bad_params';
   }
   const e = { code };
@@ -87,12 +99,12 @@ function legacyOf(method, path, body) {
     if (m[2] === 'refresh') return { key: 'proxy/update', body: { name } };
     return { key: 'proxy/map_ls', body: { name } };
   }
-  if (path === '/proxy/api/mappings') return method === 'GET' ? { key: 'proxy/map', body: {} } : { key: 'proxy/map_set', body: b };
-  if ((m = /^\/proxy\/api\/mappings\/([^/]+)$/.exec(path))) return { key: 'proxy/map_rm', body: { word: seg(m[1]) } };
-  if (path === '/proxy/api/subscriptions') return { key: 'proxy/show', body: {} };
-  if (path === '/proxy/api/subscriptions/rotate') return { key: 'proxy/token', body: {} };
-  if (path === '/proxy/api/keys') return { key: 'proxy/key', body: { pubkey: b.pubkey } };
-  if (path === '/proxy/api/fingerprints') return { key: 'proxy/fp', body: method === 'GET' ? {} : { value: b.value } };
+  if (path === '/proxy/api/maps') return method === 'GET' ? { key: 'proxy/map', body: {} } : { key: 'proxy/map_set', body: b };
+  if ((m = /^\/proxy\/api\/maps\/([^/]+)$/.exec(path))) return { key: 'proxy/map_rm', body: { word: seg(m[1]) } };
+  if (path === '/proxy/api/token') return { key: 'proxy/show', body: {} };
+  if (path === '/proxy/api/token/rotate') return { key: 'proxy/token', body: {} };
+  if (path === '/proxy/api/key') return { key: 'proxy/key', body: { pubkey: b.pubkey } };
+  if (path === '/proxy/api/fp') return { key: 'proxy/fp', body: method === 'GET' ? {} : { value: b.value } };
   return null;
 }
 

@@ -90,9 +90,9 @@ function fakeCtx(reply, st) {
   const sent = [];
   const res = (a) => () => { sent.push(a); return Promise.resolve(typeof reply === 'function' ? reply(a) : reply); };
   const C = {
-    t: (k) => k, tf: (k) => k, esc: (s) => String(s), st: st || 'guest', inReset: false, reauthExp: 0,
+    t: (k) => k, tf: (k) => k, te: (c) => c, esc: (s) => String(s), st: st || 'guest', inReset: false, reauthExp: 0,
     k: (x) => '[' + x + ']',
-    api: { proxy: { status: res('status'), show: res('show'), rotate: res('rotate'), key: res('key') }, isErr: (r, c) => !!(r && r.j && r.j.error === c), ERR: { reauth: 'reauth' } },
+    api: { proxy: { listSources: res('status'), getToken: res('show'), rotateToken: res('rotate'), updateKey: res('key') }, isErr: (r, c) => !!(r && r.j && r.j.error === c), ERR: { reauth: 'reauth' } },
     out: (s) => log.push(['out', s]), err: (s, x) => log.push(['err', s, x]), ok: (s) => log.push(['ok', s]), setMode() {}, toCmd() {}, apiErr: (r) => log.push(['apiErr', r.s]), netErr() {},
     withReauth: (run, lead) => { log.push(['withReauth', lead]); },
     authErr: (r) => { log.push(['authErr', r.s]); return true; },
@@ -187,4 +187,23 @@ test('奇趣 / 日刻：已以 v6 登录但不能编辑 → 命令仍 su，文�
     assert.match(s, /return T\.signin;/, f);
     assert.match(s, /sgx-id=1/, f);
   }
+});
+
+test('账号层 sub（API 契约 A5）：错误码查全站文案表 errors.<码>；参数不对按 detail.field 给提示；limit 带上限数；上传解析不过按 reason 给原因词', async () => {
+  const run = async (line, j, extra) => {
+    const x = fakeCtx({ s: 400, j });
+    Object.assign(x.C.api.proxy, extra);
+    mountAuthErr(x.C, { refresh() {} });
+    mountProxy(x.C);
+    x.C.cmdSub(line);
+    await tick(); await tick();
+    return x.log.filter((l) => l[0] === 'err' || l[0] === 'apiErr');
+  };
+  const reply = (j) => () => Promise.resolve({ s: 400, j });
+  assert.deepEqual(await run('sub fp opera', {}, { updateFp: reply({ ok: false, error: 'common.bad_params', field: 'value' }) }), [['err', 'proxy.badFp', undefined]]);
+  assert.deepEqual(await run('sub map zz', {}, { createMaps: reply({ ok: false, error: 'proxy.limit_reached', limit: 50 }) }), [['err', 'proxy.limit_reached · 50', undefined]]);
+  assert.deepEqual(await run('sub update a', {}, { refreshSources: reply({ ok: false, error: 'proxy.source_disabled' }) }), [['err', 'proxy.source_disabled', undefined]]);
+  const src = readFileSync(new URL('../../../../space/web/assets/common/js/frame/account/proxy.js', import.meta.url), 'utf8');
+  assert.match(src, /code === 'proxy\.file_invalid' && t\('proxy\.err\.' \+ j\.reason\)/, '上传解析不过 → proxy.err.<原因词>');
+  assert.doesNotMatch(src, /proxy\.rejected|reasonOf/, 'A2 的 proxy.rejected 与原因词映射删干净');
 });

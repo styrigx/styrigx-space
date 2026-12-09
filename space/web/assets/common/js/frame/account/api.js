@@ -4,7 +4,7 @@
  * 面板代码只用这里导出的对象（v6keys / devices / proxy），不直接写接口地址、方法、请求字段。
  * 后端（API 契约 A2 起的资源路径，SGX-API-001 §3）：
  * - 设备会话：GET /api/devices、POST /api/devices/<n>/revoke、POST /api/devices/revoke（space/workers/account/src/http/devices.js）
- * - 代理订阅：/proxy/api/{sources,mappings,subscriptions,keys,fingerprints}（space/workers/account/src/http/proxy.js）
+ * - 代理订阅：/proxy/api/{sources,maps,token,key,fp}（space/workers/account/src/http/proxy.js；方法名同 ProxyAdmin）
  * - 自己的通行密钥：POST /api/identity passkey-*
  *
  * 每个调用都回 Promise<{ s: number, j: any }>（同 auth/post-json.js requestJSON，信封已拆；网络失败 reject）。
@@ -80,35 +80,38 @@ export const devices = Object.freeze({
   revokeAll: function () { return call('POST', DEVICES_API + '/revoke'); },
 });
 
-/** 代理订阅（sub v3.1；root 档） */
+/** 代理订阅（终端 sub；root 档）：方法名同 account 门卫与 ProxyAdmin（动作 + 资源，API 契约 A5） */
 export const proxy = Object.freeze({
-  status: function () { return call('GET', PROXY_API + '/sources'); },
-  /** @param {string} pubkey */
-  key: function (pubkey) { return call('POST', PROXY_API + '/keys', { pubkey: pubkey }); },
-  show: function () { return call('GET', PROXY_API + '/subscriptions'); },
-  /** 换新令牌 */
-  rotate: function () { return call('POST', PROXY_API + '/subscriptions/rotate'); },
-  /** @param {string} name @param {string} url */
-  add: function (name, url) { return call('POST', PROXY_API + '/sources', { name: name, url: url }); },
-  /** @param {string} name @param {string} text */
-  upload: function (name, text) { return call('POST', PROXY_API + '/sources/' + seg(name) + '/upload', { text: text }); },
-  /** @param {string} from @param {string} to */
-  mv: function (from, to) { return call('PATCH', PROXY_API + '/sources/' + seg(from), { name: to }); },
-  /** @param {string} name @param {boolean} on */
-  toggle: function (name, on) { return call('PATCH', PROXY_API + '/sources/' + seg(name), { enabled: !!on }); },
-  /** @param {string} name */
-  rm: function (name) { return call('DELETE', PROXY_API + '/sources/' + seg(name)); },
-  /** 立即拉一个机场源 @param {string} name */
-  update: function (name) { return call('POST', PROXY_API + '/sources/' + seg(name) + '/refresh'); },
-  map: function () { return call('GET', PROXY_API + '/mappings'); },
-  /** 没 code = 丢弃词 @param {string} word @param {string} [code] */
-  mapSet: function (word, code) { return call('POST', PROXY_API + '/mappings', code ? { word: word, code: code } : { word: word }); },
-  /** @param {string} word */
-  mapRm: function (word) { return call('DELETE', PROXY_API + '/mappings/' + seg(word)); },
-  /** @param {string} name */
-  mapLs: function (name) { return call('GET', PROXY_API + '/sources/' + seg(name) + '/nodes'); },
-  /** 没 value = 看当前 @param {string} [value] */
-  fp: function (value) { return value ? call('POST', PROXY_API + '/fingerprints', { value: value }) : call('GET', PROXY_API + '/fingerprints'); },
+  /** sub */
+  listSources: function () { return call('GET', PROXY_API + '/sources'); },
+  /** sub add @param {string} name @param {string} url */
+  createSources: function (name, url) { return call('POST', PROXY_API + '/sources', { name: name, url: url }); },
+  /** sub mv（{ name }）/ sub on、off（{ enabled }），只带一项 @param {string} name @param {{ name: string } | { enabled: boolean }} patch */
+  updateSources: function (name, patch) { return call('PATCH', PROXY_API + '/sources/' + seg(name), patch); },
+  /** sub rm @param {string} name */
+  deleteSources: function (name) { return call('DELETE', PROXY_API + '/sources/' + seg(name)); },
+  /** sub upload @param {string} name @param {string} text */
+  uploadSources: function (name, text) { return call('POST', PROXY_API + '/sources/' + seg(name) + '/upload', { text: text }); },
+  /** sub update：立即拉一个机场源 @param {string} name */
+  refreshSources: function (name) { return call('POST', PROXY_API + '/sources/' + seg(name) + '/refresh'); },
+  /** sub map ls @param {string} name */
+  listNodes: function (name) { return call('GET', PROXY_API + '/sources/' + seg(name) + '/nodes'); },
+  /** sub map */
+  listMaps: function () { return call('GET', PROXY_API + '/maps'); },
+  /** sub map <源词> [目标词]：没 code = 丢弃词 @param {string} word @param {string} [code] */
+  createMaps: function (word, code) { return call('POST', PROXY_API + '/maps', code ? { word: word, code: code } : { word: word }); },
+  /** sub map rm @param {string} word */
+  deleteMaps: function (word) { return call('DELETE', PROXY_API + '/maps/' + seg(word)); },
+  /** sub show */
+  getToken: function () { return call('GET', PROXY_API + '/token'); },
+  /** sub token reset */
+  rotateToken: function () { return call('POST', PROXY_API + '/token/rotate'); },
+  /** sub key @param {string} pubkey */
+  updateKey: function (pubkey) { return call('PUT', PROXY_API + '/key', { pubkey: pubkey }); },
+  /** sub fp */
+  getFp: function () { return call('GET', PROXY_API + '/fp'); },
+  /** sub fp <值> @param {string} value */
+  updateFp: function (value) { return call('PUT', PROXY_API + '/fp', { value: value }); },
 });
 
 /** 错误码 → 文案（common.err*，同 auth/post-json.js） */

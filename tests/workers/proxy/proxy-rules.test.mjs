@@ -64,8 +64,11 @@ test('健康检查 / 和 /healthz', async () => {
   assert.equal(calls.length, 0);
 });
 
-test('非 GET/HEAD 405，白名单外 404，都不打上游', async () => {
-  assert.equal((await get(P + 'geosite/cn.mrs', { method: 'POST' })).status, 405);
+test('非 GET/HEAD 405，白名单外 404，都不打上游；规则集路径出错是纯文本，不套信封（API 契约 A5）', async () => {
+  const post = await get(P + 'geosite/cn.mrs', { method: 'POST' });
+  assert.equal(post.status, 405);
+  assert.match(post.headers.get('content-type'), /text\/plain/);
+  assert.equal(await post.text(), 'Method Not Allowed');
   assert.equal((await get('/https://evil.example/x')).status, 404);
   assert.equal(calls.length, 0);
 });

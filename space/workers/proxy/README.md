@@ -25,21 +25,22 @@ MetaCubeX 的路径、上游顺序和缓存时长是现有客户端配置在用�
 ```
 src/
 ├─ index.js                 入口：只接线
+├─ errors.js                错误码登记表（common.* + proxy.*；/s/ 的信封和 ProxyAdmin 的回答都用它）
 ├─ handler.js               默认 handler { fetch, scheduled（每 6 小时刷新）}
-├─ router.js                路径登记表和分发（/、/healthz → 405 → /s/ 订阅 → 规则集来源 → 404）
+├─ router.js                路径登记表和分发（/、/healthz → 405（/s/ 下信封）→ /s/ 订阅 → 规则集来源 → 404）
 ├─ secrets.js               读 SGX_PROXY_DB_KEY
 ├─ http/
 │  ├─ healthz.js            健康检查
 │  ├─ rules.js              规则集：缓存 → 上游 → 写缓存
 │  └─ sub.js                订阅下载 /s/<令牌>/<来源名>
 ├─ rpc/
-│  ├─ proxy-admin.js        ProxyAdmin：状态、公钥、令牌（重印 / 换新）、来源增删改（改动后自动刷新；手动刷新入口随 sub-refresh 取消）
+│  ├─ proxy-admin.js        ProxyAdmin：方法名 = 动作 + 资源，资源词取终端 sub（sources、nodes、maps、token、key、fp）；改动后自动刷新
 │  └─ proxy-refresher.js    ProxyRefresher：刷新一个源（锁在调用方手里才做）
 ├─ sources/
 │  ├─ index.js              规则集来源登记表
 │  └─ metacubex.js、own-repo.js
 ├─ sub/
-│  ├─ config.js             常量（名字规则、每源 1000 节点、2 MB、15 秒、锁 60 秒）
+│  ├─ config.js             常量（名字规则、来源 20、每源 800 节点、映射词 100、丢弃词 50、2 MB、15 秒、锁 60 秒）
 │  ├─ admin.js              管理操作
 │  ├─ pipeline.js           刷新流水线（抢锁 → 每源一次调用 → 放锁）
 │  ├─ airport.js            拉机场（超时、体积上限、只 https）
@@ -62,9 +63,13 @@ src/
 | `/`、`/healthz` | 任意 | 200 `styrigx-proxy ok`（styrigx-status 每分钟测 `/healthz`） |
 | `/MetaCubeX/meta-rules-dat/meta/geo/<geosite\|geoip>/<名字>.<mrs\|yaml\|list>` | GET、HEAD | 命中缓存直接回；否则依次试上游，都不行回 404 / 502 |
 | `/styrigx/mihomo-rules/release/<geosite\|geoip>/<名字>.<mrs\|yaml>` | GET、HEAD | 同上 |
-| `/s/<令牌>/<来源名>` | GET、HEAD | 先限流（429）；令牌对、来源开着且有成品 → 200 age 密文（`no-store`）；其他一律 404，不跳转 |
+| `/s/<令牌>/<来源名>` | GET、HEAD | 先限流（429 `common.rate_limited`）；令牌对、来源开着且有成品 → 200 age 密文（`no-store`）；其他一律 404 `common.not_found`，不区分原因、不跳转。出错都是信封 `{ ok: false, error: { code } }` |
 | 其他 | GET、HEAD | 404（公网没有任何管理 / 刷新路径） |
-| 任意（`/`、`/healthz` 除外） | 其他方法 | 405 |
+| 任意（`/`、`/healthz` 除外） | 其他方法 | 405（`/s/` 下信封 `common.method_not_allowed`，其余纯文本） |
+
+入口兜底：handler 抛错回 500，不泄栈；`/s/` 下信封 `common.internal`，其余纯文本。规则集路径是文件命名空间，出错是上游原样透传的纯文本，不套信封。
+
+ProxyAdmin 的回答：`{ ok: true, … }` 或 `{ ok: false, error: <登记码>, …补充 }`（`field`、`limit`、`reason`、`as`…），account 门卫原样转成信封；码登记在 `src/errors.js`，account 的登记表有同一组 `proxy.*`。
 
 HEAD 不读也不写缓存。
 

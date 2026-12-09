@@ -76,8 +76,8 @@ test('index.js：默认导出就是 handler.js 的 default；AccountService / Ac
 test('路由表（API 契约 A2）：设备会话与代理订阅管理按资源路径拆开 + 四个账号数据接口 + /api/identity；/api/account/* 不再有', () => {
   assert.deepEqual([...index.API_ROUTES.keys()].sort(), ['/api/avatar', '/api/devices', '/api/devices/:id/revoke', '/api/devices/revoke',
     '/api/identity', '/api/prefs', '/api/profile',
-    '/proxy/api/fingerprints', '/proxy/api/keys', '/proxy/api/mappings', '/proxy/api/mappings/:word', '/proxy/api/sources', '/proxy/api/sources/:name',
-    '/proxy/api/sources/:name/nodes', '/proxy/api/sources/:name/refresh', '/proxy/api/sources/:name/upload', '/proxy/api/subscriptions', '/proxy/api/subscriptions/rotate']);
+    '/proxy/api/fp', '/proxy/api/key', '/proxy/api/maps', '/proxy/api/maps/:word', '/proxy/api/sources', '/proxy/api/sources/:name',
+    '/proxy/api/sources/:name/nodes', '/proxy/api/sources/:name/refresh', '/proxy/api/sources/:name/upload', '/proxy/api/token', '/proxy/api/token/rotate']);
   assert.equal(ep.SERVICE_API_ROUTES, index.API_ROUTES);
 });
 
