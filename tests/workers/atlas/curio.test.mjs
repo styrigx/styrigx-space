@@ -249,14 +249,15 @@ test('每个接口请求每个 action 最多问网关一次（公开读的列表
     ['owner', '/curio/api/me', 'GET', undefined, 2],
     ['owner', '/curio/api/links', 'GET', undefined, 1],
     ['lock', '/curio/api/categories', 'GET', undefined, 1],
-    ['owner', '/games/api/games', 'GET', undefined, 2],
+    ['owner', '/games/api/games', 'GET', undefined, 1],
+    ['owner', '/games/api/me', 'GET', undefined, 2],
     ['owner', '/curio/api/categories', 'POST', { name: '一' }, 1],
     ['lock', '/curio/api/categories', 'POST', { name: '二' }, 1],
-    ['owner', '/games/api/games', 'POST', { op: 'game.add', title: '空洞骑士', platform: 'PC', status: 'playing' }, 1],
+    ['owner', '/games/api/games', 'POST', { title: '空洞骑士', platform: 'PC', status: 'playing' }, 1],
     ['owner', '/curio/api/links/export', 'GET', undefined, 1],
     ['lock', '/curio/api/links/export', 'GET', undefined, 1],
     ['owner', '/curio/api/links/999/icon', 'GET', undefined, 0],
-    ['lock', '/games/api/cover?id=999', 'GET', undefined, 0],
+    ['lock', '/games/api/games/999/cover', 'GET', undefined, 0],
     ['owner', '/curio/api/previews', 'POST', { url: 'javascript:1' }, 1],
     ['owner', '/curio/api/links/import', 'POST', 'x', 1, 'text/html'],
   ];
@@ -294,12 +295,14 @@ test('写接口（v6 路由档 curio-manage；游戏 games-manage）：没有身
     ['/curio/api/links/1', 'DELETE', undefined, undefined, 404],
     ['/curio/api/links/reorder', 'POST', { category_id: '1', ids: ['1'] }, 'application/json', 409],
     ['/curio/api/previews', 'POST', { url: 'javascript:1' }, 'application/json', 400],
-    ['/games/api/games', 'POST', { op: 'game.add', title: '游戏', platform: 'PC', status: 'playing' }, 'application/json', 200],
-    ['/games/api/cover?id=1', 'POST', WEBP, 'image/webp', 404],
-    ['/games/api/cover?id=1', 'DELETE', undefined, undefined, 404],
+    ['/games/api/games', 'POST', { title: '游戏', platform: 'PC', status: 'playing' }, 'application/json', 201],
+    ['/games/api/games/1', 'PATCH', { status: 'done' }, 'application/json', 404],
+    ['/games/api/games/1', 'DELETE', undefined, undefined, 404],
+    ['/games/api/games/reorder', 'POST', { ids: ['1'] }, 'application/json', 409],
+    ['/games/api/games/1/cover', 'PUT', WEBP, 'image/webp', 404],
+    ['/games/api/games/1/cover', 'DELETE', undefined, undefined, 404],
   ];
   for (const [p, method, body, type, okStatus] of writes) {
-    const curio = p.startsWith('/curio/');
     const run = async (who) => {
       const headers = { Cookie: 'sgx-session=x', Origin: ORIGIN };
       if (type) headers['Content-Type'] = type;
@@ -311,11 +314,11 @@ test('写接口（v6 路由档 curio-manage；游戏 games-manage）：没有身
     let r = await run(null);
     assert.equal(r.status, 401, tag);
     const e401 = (await r.json()).error;
-    assert.deepEqual(e401, curio ? { code: 'common.unauthorized' } : 'unauthorized', tag);
+    assert.deepEqual(e401, { code: 'common.unauthorized' }, tag);
     for (const who of ['lock', 'noscope']) {
       r = await run(who);
       assert.equal(r.status, 403, tag + ' ' + who);
-      assert.deepEqual(await r.json(), curio ? { ok: false, error: { code: 'common.forbidden' } } : { ok: false, error: 'forbidden' }, tag + ' ' + who);
+      assert.deepEqual(await r.json(), { ok: false, error: { code: 'common.forbidden' } }, tag + ' ' + who);
     }
     for (const who of ['styrigx', 'owner']) assert.equal((await run(who)).status, okStatus, tag + ' ' + who);
   }

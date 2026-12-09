@@ -699,3 +699,6 @@ errors:
     artist_has_works: "名下还有专辑或曲目，只能合并"
     token_invalid: "播放链接已失效，请重新播放"
     length_required: "上传缺少文件大小，请重试"
+  games:
+    limit_reached: "超出上限"
+    order_mismatch: "顺序对不上，请刷新后再试"

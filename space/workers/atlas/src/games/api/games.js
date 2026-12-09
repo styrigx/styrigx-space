@@ -1,33 +1,34 @@
 // space/workers/atlas/src/games/api/games.js
-// 游戏子站的游戏列表与写操作（公开地址 styrigx.com/games/api/games；奇趣重组设计稿 v1.0 第三节 PR 1）。
-// 数据和奇趣「游戏」栏同一张表（D1 games），handler 复用奇趣的数据层与写操作（../../curio/api/_items.js、_items-post.js），不复制。
-//   GET  公开：{ok, showPrivate, canManage, games:[...]}（showPrivate = games-use，canManage = games-manage，公用 visibility()
-//        按命中的路由行 product 'games' 问；看不到私密的只拿公开的；每条的 device_id 固定 0）
-//   POST games-manage + 同源：body {op:'game.add'|'game.edit'|'game.del'|'game.order', ...}（校验见 _items.js parseItemOp；device.* → 400 bad-op）
-//        成功 → {ok:true, canManage:true, showPrivate:true, id?, games}（add 带新条目 id，好接着传封面）；删游戏连 R2 封面一起删。
-//        400 参数不对；404 不存在；409 limit / mismatch
-// 旧地址 /curio/api/items 奇趣重组 PR 3 删了（表外路径 401）。game 的 device_id：PR 2 去掉界面，PR 3 起不读写、接口固定回 0（字段留着兼容），线上值由 docs/ops 的 SQL 清零。
-import { json, err, methodNotAllowed } from '../../curio/api/_lib.js';
-import { visibility } from '../../common/visibility.js';
-import { listGames } from '../../curio/api/_items.js';
-import { postItemOp } from '../../curio/api/_items-post.js';
-
-/** 本接口只收游戏 */
-const GAME_KINDS = Object.freeze(['game']);
+// GET  /api/games?limit=&cursor=   public：游戏一页（pos、id 升序）→ data [{id, title, platform, edition, status, rating, review, cover, private}]，page {next_cursor}。
+//      看不到私密的（没有 games-use）：私密游戏不给。limit 默认 50、上限 200。
+// POST /api/games   games-manage + 同源：body {title, platform?, edition?, status?, rating?, review?, private?} → 201 data 新游戏（排在最后）；
+//      字段不对 400 common.bad_params（detail.field）；满 2000 个 409 games.limit_reached。
+import { ok, fail, methodNotAllowed } from '../../common/http.js';
+import { canSeePrivate } from '../../common/visibility.js';
+import { encodeCursor } from '../../common/page.js';
+import { dbMissing, originDenied, readJson, pageParams, failOf } from './_rest.js';
+import { listGames, parseGame, createGame, gameOut } from './_store.js';
 
 export async function onRequestGet(context) {
-  const { env } = context;
-  const vis = await visibility(context);
-  if (!env || !env.D1_GAMES) return err('server', 503);
-  return json({ ok: true, ...vis, ...(await listGames(env.D1_GAMES, vis.showPrivate)) });
+  const { env, request } = context;
+  const missing = dbMissing(env);
+  if (missing) return missing;
+  const p = pageParams(request, ['number', 'number']);
+  if (p.response) return p.response;
+  const r = await listGames(env.D1_GAMES, await canSeePrivate(context), p.limit, p.after);
+  return ok(r.items, { page: { next_cursor: r.next ? encodeCursor(r.next) : null } });
 }
 
 export async function onRequestPost(context) {
-  const r = await postItemOp(context, GAME_KINDS);
-  if (r.response) return r.response;
-  const out = { ok: true, canManage: true, showPrivate: true, ...(await listGames(context.env.D1_GAMES, true)) };
-  if (r.id) out.id = r.id;
-  return json(out);
+  const { env, request } = context;
+  const denied = originDenied(request) || dbMissing(env);
+  if (denied) return denied;
+  const { body, response } = await readJson(request);
+  if (response) return response;
+  const v = parseGame(body, false);
+  if (v.error) return fail(v.error, v.detail);
+  const r = await createGame(env.D1_GAMES, v.fields);
+  return failOf(r) || ok(gameOut(r.row), { status: 201 });
 }
 
 export function onRequest() {

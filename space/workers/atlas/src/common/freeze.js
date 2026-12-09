@@ -3,7 +3,7 @@
  *
  * 开关是 secret ATLAS_WRITE_FREEZE：值不为空就是冻结，没设或为空就不冻结，这时行为和没有这个开关时完全一样。
  * 冻结时：
- *   - 入口（app.js）对非 GET/HEAD 一律回 503 frozen，带 Retry-After；
+ *   - 入口（app.js frozenEnvelope）对非 GET/HEAD 一律回 503 信封 common.unavailable（detail.reason write_freeze），带 Retry-After；
  *   - 每小时任务（runHourly：HTTP 的 scheduled 与 HourlyJob.run 都走它）整轮跳过；
  *   - 会顺手写库或写桶的读接口改成只读：日刻「今日一句」（GET /daymark/api/today、DaymarkReader RPC）不回写 daily_pick，
  *     奇趣图标（GET /curio/api/links/:id/icon）不往 R2 写缓存，也不记 miss。
@@ -19,15 +19,3 @@ export function isFrozen(env) {
   return typeof v === 'string' ? v.trim() !== '' : false;
 }
 
-/** 冻结时写请求的回应（503 + Retry-After，不缓存） */
-export function frozenResponse() {
-  return new Response(JSON.stringify({ ok: false, error: 'frozen', retryAfter: FREEZE_RETRY_AFTER }), {
-    status: 503,
-    headers: {
-      'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': 'no-store',
-      'Retry-After': String(FREEZE_RETRY_AFTER),
-      'X-Content-Type-Options': 'nosniff',
-    },
-  });
-}

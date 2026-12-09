@@ -3,8 +3,8 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-SPEC-004 |
-| 版本 | 1.7 |
-| 日期 | 2026-12-08 |
+| 版本 | 1.8 |
+| 日期 | 2026-12-09 |
 | 状态 | 现行 |
 
 
@@ -17,18 +17,18 @@
 1. 档（`access/groups.js` `ACCESS_LEVELS`）：**public**（谁都行）/ **user**（任一已登录身份，含无组的临时用户）/ **组名**（`access/groups.js` `GROUPS`：特殊组 wheel、sudoers；use 组 music-use、curio-use、daymark-use、status-use、ai-use、games-use、book-use；manage 组 music-manage、curio-manage、daymark-manage、games-manage、book-manage；manage 包含 use，在 permits 一处实现）/ **webmaster**（站长 = styrigx 的 uid）/ **root**。判断全站只有一处：`access/groups.js` `permits()`，顺序固定：① 救援会话只放标了「救援可用」的路由 / action，其余一律拒、不往下走；② root 一律放行；③ 按档。
 8. 救援白名单：路由标「救援可用」；一条路由多个 action 的，只放列出的那几个（`rescueActions`，判断用 `rescueOf()`）。
 2. 未列入的接口一律拒绝（fail closed）；页面与静态文件（不在 `/api/`、`/<子站>/api/` 下）一律 public，不进表。
-3. 路径参数写 `:名`，每个参数精确一段：代理主机 `proxy.styrigx.com` 的 `/s/:token/:source`、`/:rules` 按主机单独认；主站上带参数的行（`/avatar/:file`、API 契约 A2 起的 `/api/devices/:id/revoke`、`/proxy/api/sources/:name…`、`/proxy/api/mappings/:word`，A4 book 起的 `/book/api/books/:id…`、`/book/api/uploads/:id…`，A4 daymark 起的 `/daymark/api/quotes/:id`、`/daymark/api/collections/:id`，A4 music 起的 `/music/api/albums/:id…`、`/music/api/tracks/:id…`、`/music/api/artists/:id…`）逐段比对，字面路径优先。
+3. 路径参数写 `:名`，每个参数精确一段：代理主机 `proxy.styrigx.com` 的 `/s/:token/:source`、`/:rules` 按主机单独认；主站上带参数的行（`/avatar/:file`、API 契约 A2 起的 `/api/devices/:id/revoke`、`/proxy/api/sources/:name…`、`/proxy/api/mappings/:word`，A4 book 起的 `/book/api/books/:id…`、`/book/api/uploads/:id…`，A4 daymark 起的 `/daymark/api/quotes/:id`、`/daymark/api/collections/:id`，A4 music 起的 `/music/api/albums/:id…`、`/music/api/tracks/:id…`、`/music/api/artists/:id…`，A4 games 起的 `/games/api/games/:id…`）逐段比对，字面路径优先。
 4. 一个接口多个 action 的，「档」是进接口的最低一档，「action 另定」列出更高的档，由接口读完 body 后按同一张表判断。网关 admit 只看路由这一档。
 5. 删除两级：**单条内容删除归 manage 组**；**批量 / 结构删除只属 root**。
 6. 需要再验证的操作一律 **root 档**：sudoers 经 `sudo` 每次输自己的凭据借 root 执行（atlas 的 root 档接口用一次性 sudo 票，`sudoTicket`）。
-9. **private / manage**（组权限 v1.1 §七、§八）：公开读接口里的私密行与 canManage 提示分两档。GET 的档是 public（谁都能读公开部分），「action 另定」里的 `private` 是能看私密行的那一档（= `<产品>-use`，v1.1 §七 方案 A），`manage` 是能管内容的那一档（= `<产品>-manage`，前端据此显示管理入口）；atlas 的公用 `visibility(context)`（`space/workers/atlas/src/common/visibility.js`）读完路由后分别按 action `private`、`manage` 问 admit，不自己比组。接口回给前端的字段是 `canManage`。
+9. **private / manage**（组权限 v1.1 §七、§八）：公开读接口里的私密行与 canManage 提示分两档。GET 的档是 public（谁都能读公开部分），「action 另定」里的 `private` 是能看私密行的那一档（= `<产品>-use`，v1.1 §七 方案 A），`manage` 是能管内容的那一档（= `<产品>-manage`，前端据此显示管理入口）；atlas 的公用 `visibility(context)`（`space/workers/atlas/src/common/visibility.js`）读完路由后分别按 action `private`、`manage` 问 admit，不自己比组。前端从各产品的 `GET …/api/me` 拿这两档（`{use, manage}`）。
 10. **product / kind**（组权限 v1.1 §八）：产品组的组名不手写，行上写 `product`（和 `kind`），组名由它推出——`kind: 'read'` → 档 public、`private` = `<产品>-use`、`manage` = `<产品>-manage`；`kind: 'use'` → 档 `<产品>-use`；`kind: 'manage'` → 档 `<产品>-manage`。手写的档 / action 仍可覆盖，覆盖处写 `overrideWhy`（目前只有 `POST /api/answers` 的 `private` = webmaster）。单测断言推出的组都在 `GROUPS` 里。
 
 ## 摘要
 
 | 档 | 路由数 |
 |---|---|
-| public | 32 |
+| public | 33 |
 | user | 1 |
 | ai-use | 2 |
 | status-use | 1 |
@@ -36,14 +36,14 @@
 | music-manage | 8 |
 | curio-manage | 9 |
 | daymark-manage | 7 |
-| games-manage | 3 |
+| games-manage | 6 |
 | book-use | 2 |
 | book-manage | 9 |
 | webmaster | 5 |
 | root | 24 |
-| **合计** | **106**（另有 11 个只经服务绑定 / RPC 的入口） |
+| **合计** | **110**（另有 11 个只经服务绑定 / RPC 的入口） |
 
-按 Worker：站点核心 6、账号 26、奇趣 15、音乐 19（奇趣、音乐、日刻、游戏都在 atlas）、日刻 13、游戏 5、书库 16、代理 6。有 action 另定档的接口 17 个（identity；`private`：curio me / categories / links / links/:id/icon、music me / albums、daymark me / quotes / collections、games games / cover、book me / books / books/:id/file / books/:id/cover 的 GET，这些 GET 另有 `manage`；`POST /api/answers` 的 `private`）。
+按 Worker：站点核心 6、账号 26、奇趣 15、音乐 19（奇趣、音乐、日刻、游戏都在 atlas）、日刻 13、游戏 9、书库 16、代理 6。有 action 另定档的接口 18 个（identity；`private`：curio me / categories / links / links/:id/icon、music me / albums、daymark me / quotes / collections、games me / games / games/:id/cover、book me / books / books/:id/file / books/:id/cover 的 GET，这些 GET 另有 `manage`；`POST /api/answers` 的 `private`）。
 
 ### 已定（Gray 2026-11-11）
 
@@ -154,15 +154,19 @@ user 档的硬要求（ADR-0006）：所有 user 档 handler 的 uid 只取服�
 | PUT | `/music/api/artists/:id/avatar` | **music-manage** |  |  | 新增（A4 music；原 `music-upload?kind=avatar`） | 上传 / 换歌手头像 |  |
 | POST | `/music/api/artists/:id/merge` | **root** |  | 批量 / 结构 → root | 新增（A4 music；原 op `artist.merge`） | 把歌手并进另一位（原歌手删掉）= 结构删除 |  |
 
-### 游戏接口 styrigx-atlas（styrigx.com/games/api/*，不经网关；路由表 space/workers/atlas/src/games/routes.js，handler 在 src/games/api/，复用 src/curio/api/_items.js、_items-post.js、_photo.js）
+### 游戏接口 styrigx-atlas（styrigx.com/games/api/*，不经网关；路由表 space/workers/atlas/src/games/routes.js，handler 在 src/games/api/；路径按 API 契约 A4 games，Gray 2026-12-09 定，权限不进路径）
 
 | 方法 | 路径 | 档 | action 另定 | 删除 | 去向 | 说明 | 已定 |
 |---|---|---|---|---|---|---|---|
-| GET | `/games/api/games` | **public** | `private` → games-use、`manage` → games-manage |  | 新增（奇趣重组 PR 1） | 游戏列表（私密行给 games-use，管理提示给 games-manage；不回设备） |  |
-| POST | `/games/api/games` | **games-manage** |  | 单条 → manage 组 | 新增（奇趣重组 PR 1） | game.add / edit / order；game.del 是单条 |  |
-| GET | `/games/api/cover` | **public** | `private` → games-use、`manage` → games-manage |  | 新增（奇趣重组 PR 1） | 游戏封面（私密游戏的封面只给 games-use，看不到 = 404） |  |
-| POST | `/games/api/cover` | **games-manage** |  |  | 新增（奇趣重组 PR 1） | 上传 / 换游戏封面 |  |
-| DELETE | `/games/api/cover` | **games-manage** |  | 单条 → manage 组 | 新增（奇趣重组 PR 1） | 删一张游戏封面 |  |
+| GET | `/games/api/me` | **public** | `private` → games-use、`manage` → games-manage |  | 新增（A4 games；代替列表回答里的 `canManage`、`showPrivate`） | 这位访客在游戏能做什么：`{use, manage}` |  |
+| GET | `/games/api/games` | **public** | `private` → games-use、`manage` → games-manage |  | 保留（A4 games 加分页） | 游戏列表（分页；私密游戏给 games-use） |  |
+| POST | `/games/api/games` | **games-manage** |  |  | 保留（A4 games；原 op `game.add`） | 新建一款游戏 |  |
+| POST | `/games/api/games/reorder` | **games-manage** |  |  | 新增（A4 games；原 op `game.order`） | 全部游戏的新顺序 |  |
+| PATCH | `/games/api/games/:id` | **games-manage** |  |  | 新增（A4 games；原 op `game.edit`） | 改一款游戏 |  |
+| DELETE | `/games/api/games/:id` | **games-manage** |  | 单条 → manage 组 | 新增（A4 games；原 op `game.del`） | 删一款游戏（连封面） |  |
+| GET | `/games/api/games/:id/cover` | **public** | `private` → games-use、`manage` → games-manage |  | 保留（A4 games 改路径；原 `cover?id=`） | 游戏封面（私密游戏的封面只给 games-use，看不到 = 404） |  |
+| PUT | `/games/api/games/:id/cover` | **games-manage** |  |  | 保留（A4 games 改路径与方法；原 `POST cover?id=`） | 上传 / 换游戏封面 |  |
+| DELETE | `/games/api/games/:id/cover` | **games-manage** |  | 单条 → manage 组 | 保留（A4 games 改路径；原 `DELETE cover?id=`） | 删一张游戏封面 |  |
 
 ### 书库接口 styrigx-atlas（styrigx.com/book/api/*，不经网关；路由表 space/workers/atlas/src/book/routes.js，handler 在 src/book/api/；路径按 API 契约 A4 book，Gray 2026-12-08 定，权限不进路径）
 

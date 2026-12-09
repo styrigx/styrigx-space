@@ -144,7 +144,7 @@
   </section>
 
   {{/* [05] 游戏 · ls games/（奇趣重组 PR 2：游戏拆成第五个子站 /games/ 后主页的入口，仿 [03] 音乐；Gray 2026-11-23 起桌面四栏铺满、竖封面 3:4、状态分颜色）：最新几个游戏（封面 + 名字 + 状态），
-     apps/index.js 运行时取 /games/api/games（进门即可读，私密的服务端不给），按记录 id 从新到旧取前 4 个（不分状态）。
+     apps/index.js 运行时取 /games/api/games（信封，跟着 cursor 拉完；进门即可读，私密的服务端不给），按记录 id 从新到旧取前 4 个（不分状态）。
      首帧 4 个「—」占位（默认手柄封面），取到就填上、多的占位删掉；取不到 / 没有游戏保持「—」，都链到游戏页。
      点一个 = 游戏页直达这一款（/games/?game=<id>，zh 走 /games/zh/?game=）。 */}}
   {{ $gmHome := partial "common/lang-path.html" (dict "path" "/games/" "lang" $pageLang) }}

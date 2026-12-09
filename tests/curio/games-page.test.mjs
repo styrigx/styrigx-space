@@ -23,14 +23,14 @@ test('筛选、平台联想、状态（同 /games/ 的 chips）', () => {
   }
 });
 
-test('封面：3:4 取景框、长边 1200；封面地址 /games/api/cover?id=（换过带 &v=）', () => {
+test('封面：3:4 取景框、长边 1200；封面地址 /games/api/games/<id>/cover（换过带 ?v=）', () => {
   assert.equal(GP.COVER_RATIO, 3 / 4);
   assert.deepEqual(GP.cropFrame(412, 915, 3 / 4), { w: 364, h: 485 });
   assert.deepEqual(GP.cropFrame(1280, 600, 3 / 4), { w: 285, h: 380 });
   assert.deepEqual(GP.cropOut(750.6, 1000, 3 / 4, 1200), { w: 750, h: 1000 });
   assert.deepEqual(GP.cropOut(300, 400, 3 / 4, 1200), { w: 300, h: 400 });
-  assert.equal(GP.coverUrl(5), '/games/api/cover?id=5');
-  assert.equal(GP.coverUrl(5, 3), '/games/api/cover?id=5&v=3');
+  assert.equal(GP.coverUrl('5'), '/games/api/games/5/cover');
+  assert.equal(GP.coverUrl('5', 3), '/games/api/games/5/cover?v=3');
 });
 
 test('条目页地址：?game=<id>（旧 ?id= 也认）；0 = 列表；主页 [05] 和搜索索引都链这个', () => {
@@ -86,11 +86,23 @@ test('条目页（原 curio.test.mjs 设备那条，奇趣重组 PR 3 搬来按�
   assert.equal(GP.relatedPost('Pixel 9', posts), null);
   assert.equal(GP.relatedPost('', posts), null);
   assert.equal(GP.relatedPost('Galaxy', []), null);
-  const list = [{ id: 1 }, { id: 2 }, { id: 3 }];
-  assert.deepEqual(GP.neighbors(list, 1), { prev: null, next: { id: 2 } });
-  assert.deepEqual(GP.neighbors(list, 2), { prev: { id: 1 }, next: { id: 3 } });
-  assert.deepEqual(GP.neighbors(list, 3), { prev: { id: 2 }, next: null });
-  assert.deepEqual(GP.neighbors(list, 9), { prev: null, next: null });
+  const list = [{ id: '1' }, { id: '2' }, { id: '3' }];
+  assert.deepEqual(GP.neighbors(list, '1'), { prev: null, next: { id: '2' } });
+  assert.deepEqual(GP.neighbors(list, '2'), { prev: { id: '1' }, next: { id: '3' } });
+  assert.deepEqual(GP.neighbors(list, 3), { prev: { id: '2' }, next: null }, '地址里的数字 id 和接口的字符串 id 是同一个');
+  assert.deepEqual(GP.neighbors(list, '9'), { prev: null, next: null });
+});
+
+test('错误码 → 文案键（信封的 error.code，字段错看 detail.field）', () => {
+  assert.equal(GP.errKey('common.bad_params', 'title'), 'needName');
+  assert.equal(GP.errKey('common.bad_params', 'rating'), 'failed');
+  assert.equal(GP.errKey('common.unsupported_type'), 'notImage');
+  assert.equal(GP.errKey('common.too_large'), 'tooLarge');
+  assert.equal(GP.errKey('common.forbidden'), 'noPermission');
+  assert.equal(GP.errKey('games.order_mismatch'), 'orderStale');
+  assert.equal(GP.errKey('common.not_found'), 'notFound');
+  assert.equal(GP.errKey('games.limit_reached'), 'failed');
+  for (const old of ['bad-title', 'not-image', 'too-large', 'mismatch', 'not-found', 'forbidden']) assert.equal(GP.errKey(old), 'failed', old + '：旧码不认了');
 });
 
 test('相关文章：拉丁词按整词比（pro 不算 project），中文按子串', () => {

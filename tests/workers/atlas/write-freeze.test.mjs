@@ -1,5 +1,5 @@
 // 写入冻结开关（命名设计稿 0c，M1；space/workers/atlas/src/common/freeze.js）：
-// - secret ATLAS_WRITE_FREEZE 不为空 = 冻结：Atlas 接口除 GET/HEAD 外一律 503 frozen + Retry-After，不进产品、不碰库；
+// - secret ATLAS_WRITE_FREEZE 不为空 = 冻结：Atlas 接口除 GET/HEAD 外一律 503（信封 common.unavailable，detail.reason write_freeze）+ Retry-After，不进产品、不碰库；
 //   每小时任务（HourlyJob.run / scheduled）整轮跳过；会顺手写库 / 写桶的读接口（今日一句、图标缓存）改成只读
 // - 没设或为空：行为和没有这个开关时一样（同一批请求、同一个起始库，响应和库的终态逐项相同）
 // 运行：node --test tests/workers/atlas/write-freeze.test.mjs
@@ -82,24 +82,18 @@ test('isFrozen：只认非空字符串；没设、空串、空白、非字符串
   assert.equal(F.isFrozen({ ATLAS_WRITE_FREEZE: 'on' }), true);
 });
 
-test('冻结：五个产品前缀的非 GET/HEAD 一律 503 + Retry-After（书库、奇趣、日刻、音乐 common.unavailable 信封，游戏旧形状 frozen），不进产品、不碰任何绑定', async () => {
+test('冻结：五个产品前缀的非 GET/HEAD 一律 503 + Retry-After（五个产品都回 common.unavailable 信封，detail.reason write_freeze），不进产品、不碰任何绑定', async () => {
   const env = untouchable('1');
   const paths = ['/curio/api/links', '/curio/api/links/import', '/daymark/api/quotes', '/daymark/api/today', '/music/api/albums/1/play',
-    '/music/api/albums/1/tracks', '/games/api/games', '/book/api/uploads', '/book/api/books/x/progress'];
+    '/music/api/albums/1/tracks', '/games/api/games', '/games/api/games/1', '/games/api/games/1/cover', '/book/api/uploads', '/book/api/books/x/progress'];
   for (const p of paths) {
     for (const method of ['POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']) {
       const r = await worker.fetch(req(p, { method, headers: { Origin: ORIGIN } }), env, CTX);
       assert.equal(r.status, 503, method + ' ' + p);
       assert.equal(r.headers.get('Retry-After'), String(F.FREEZE_RETRY_AFTER));
       assert.equal(r.headers.get('X-Atlas-Runtime'), 'worker');
-      if (!p.startsWith('/games/')) {
-        /* API 契约 A4 book、curio、daymark、music：已套信封 → common.unavailable，detail.reason 'write_freeze' */
-        assert.equal(r.headers.get('Cache-Control'), 'private, no-store');
-        assert.deepEqual(await r.json(), { ok: false, error: { code: 'common.unavailable', detail: { reason: 'write_freeze', retry_after_ms: F.FREEZE_RETRY_AFTER * 1000 } } });
-      } else {
-        assert.equal(r.headers.get('Cache-Control'), 'no-store');
-        assert.deepEqual(await r.json(), { ok: false, error: 'frozen', retryAfter: F.FREEZE_RETRY_AFTER });
-      }
+      assert.equal(r.headers.get('Cache-Control'), 'private, no-store');
+      assert.deepEqual(await r.json(), { ok: false, error: { code: 'common.unavailable', detail: { reason: 'write_freeze', retry_after_ms: F.FREEZE_RETRY_AFTER * 1000 } } });
     }
   }
   /* 不是 Atlas 的路径照旧 404，不因冻结变 503 */

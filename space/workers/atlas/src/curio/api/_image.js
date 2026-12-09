@@ -1,5 +1,5 @@
 // space/workers/atlas/src/curio/api/_image.js
-// 图片响应共用（游戏封面 /games/api/cover、奇趣图标 /curio/api/links/<id>/icon、音乐封面）。下划线开头：不是接口。
+// 图片响应共用（游戏封面 /games/api/games/<id>/cover、奇趣图标 /curio/api/links/<id>/icon、音乐封面 / 头像）。下划线开头：不是接口。
 //
 // 图片一律要过会话（Sloan 2026-10-29「一律都得过验证」）：index.js 先问网关会话，handler 再按角色查可见性，
 // 之后才轮到这里。缓存规则：

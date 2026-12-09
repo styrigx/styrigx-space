@@ -197,14 +197,19 @@ export const ROUTE_ACCESS = Object.freeze([
   R({ method: 'PUT', path: '/music/api/artists/:id/avatar', product: 'music', kind: 'manage', worker: 'atlas', why: '上传 / 换歌手头像' }),
   R({ method: 'POST', path: '/music/api/artists/:id/merge', product: 'music', level: 'root', worker: 'atlas', sudoTicket: true, why: '把歌手并进另一位（原歌手删掉）= 结构删除', del: 'bulk' }),
 
-  /* 游戏（奇趣重组设计稿 v1.0 第三节 PR 1）：styrigx.com/games/api/*，同一个 Worker（atlas；space/workers/atlas/src/games/routes.js）；product 'games'
-     （组 games-use / games-manage 由 product 推出）。奇趣重组 PR 3 删掉了旧行 /curio/api/items（设备 + 游戏）、/curio/api/photo（照片）和电影 /curio/api/movies 共 7 行
-     （不留别名：旧路径不在表里 = 拒绝，同 music 第 4 步） */
-  R({ method: 'GET', path: '/games/api/games', product: 'games', kind: 'read', worker: 'atlas', why: '游戏列表（私密行给 games-use，管理提示给 games-manage；不回设备）' }),
-  R({ method: 'POST', path: '/games/api/games', product: 'games', kind: 'manage', worker: 'atlas', why: 'game.add / edit / order；game.del 是单条', del: 'item' }),
-  R({ method: 'GET', path: '/games/api/cover', product: 'games', kind: 'read', worker: 'atlas', why: '游戏封面（私密游戏的封面只给 games-use，看不到 = 404）' }),
-  R({ method: 'POST', path: '/games/api/cover', product: 'games', kind: 'manage', worker: 'atlas', why: '上传 / 换游戏封面' }),
-  R({ method: 'DELETE', path: '/games/api/cover', product: 'games', kind: 'manage', worker: 'atlas', why: '删一张游戏封面', del: 'item' }),
+  /* 游戏（路径按 API 契约 A4 games，Gray 2026-12-09 定）：styrigx.com/games/api/*，同一个 Worker（atlas；space/workers/atlas/src/games/routes.js）；
+     product 'games'（组 games-use / games-manage 由 product 推出）。
+     权限不进路径（SGX-API-001 §3.3）：列表、封面公开读，私密游戏与私密封面给 games-use（看不到 = 404）；me 公开，按 private / manage 两档回能力；
+     增改、删一款、重排、换 / 删封面 = games-manage（删一款按单条算，不走 sudo 票） */
+  R({ method: 'GET', path: '/games/api/me', product: 'games', kind: 'read', worker: 'atlas', why: '这位访客在游戏能做什么：{use, manage}（按 action private / manage 问）' }),
+  R({ method: 'GET', path: '/games/api/games', product: 'games', kind: 'read', worker: 'atlas', why: '游戏列表（分页；私密游戏给 games-use）' }),
+  R({ method: 'POST', path: '/games/api/games', product: 'games', kind: 'manage', worker: 'atlas', why: '新建一款游戏' }),
+  R({ method: 'POST', path: '/games/api/games/reorder', product: 'games', kind: 'manage', worker: 'atlas', why: '全部游戏的新顺序' }),
+  R({ method: 'PATCH', path: '/games/api/games/:id', product: 'games', kind: 'manage', worker: 'atlas', why: '改一款游戏' }),
+  R({ method: 'DELETE', path: '/games/api/games/:id', product: 'games', kind: 'manage', worker: 'atlas', why: '删一款游戏（连封面）', del: 'item' }),
+  R({ method: 'GET', path: '/games/api/games/:id/cover', product: 'games', kind: 'read', worker: 'atlas', why: '游戏封面（私密游戏的封面只给 games-use，看不到 = 404）' }),
+  R({ method: 'PUT', path: '/games/api/games/:id/cover', product: 'games', kind: 'manage', worker: 'atlas', why: '上传 / 换游戏封面' }),
+  R({ method: 'DELETE', path: '/games/api/games/:id/cover', product: 'games', kind: 'manage', worker: 'atlas', why: '删一张游戏封面', del: 'item' }),
 
   /* 书库（设计稿 space-tasks「2026-11-28 书库并入 space 设计稿-v1.0」；路径按 API 契约 A4 book，Gray 2026-12-08 定）：styrigx.com/book/api/*，
      同一个 Worker（atlas；space/workers/atlas/src/book/routes.js）；product 'book'（组 book-use / book-manage 由 product 推出）。

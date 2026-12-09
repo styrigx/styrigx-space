@@ -6,8 +6,7 @@
  *   /curio/api/*   → src/curio/app.js（X-Curio-Runtime）
  *   /daymark/api/* → src/daymark/index.js（X-Daymark-Runtime）
  *   /music/api/*   → 同样交给 src/curio/app.js（路由表 src/music/routes.js，handler 在 src/music/api/；路径按 API 契约 A4 music）
- *   /games/api/*   → 同样交给 src/curio/app.js（奇趣重组设计稿 v1.0 第三节 PR 1：路由表 src/games/routes.js，handler 复用奇趣的数据层与照片规则；
- *                    奇趣重组 PR 3 删掉了旧 /curio/api/items、/curio/api/photo 和 /curio/api/movies）
+ *   /games/api/*   → 同样交给 src/curio/app.js（路由表 src/games/routes.js，handler 在 src/games/api/；路径按 API 契约 A4 games）
  *   /book/api/*    → src/book/app.js（X-Book-Runtime；书库，设计稿 space-tasks「2026-11-28 书库并入 space 设计稿-v1.0」：路由表 src/book/routes.js）
  *   其他           → 404
  * 所有响应另打 X-Atlas-Runtime: worker（从外部确认接口走了本 Worker；产品头 X-Curio-Runtime / X-Daymark-Runtime 照旧）。
@@ -17,7 +16,7 @@ import curio, { runHourly as runCurioHourly } from './curio/app.js';
 import daymark from './daymark/index.js';
 import book from './book/app.js';
 import { rebuildSearchIndex as rebuildDaymarkIndex } from './daymark/search-index.js';
-import { isFrozen, frozenResponse, FREEZE_RETRY_AFTER } from './common/freeze.js';
+import { isFrozen, FREEZE_RETRY_AFTER } from './common/freeze.js';
 import { fail } from './common/http.js';
 
 const NO_STORE = 'private, no-store';
@@ -70,8 +69,7 @@ export async function runHourly(env, at) {
 }
 
 /**
- * 写入冻结的回答，已套信封的产品用（API 契约 A4 起：book、curio、daymark、music）：503 common.unavailable，detail.reason 'write_freeze'，Retry-After 同 frozenResponse。
- * 还没套信封的产品照旧用 frozenResponse()，A4 各批接上后合并成这一个。
+ * 写入冻结的回答（五个产品都用）：503 common.unavailable，detail.reason 'write_freeze'，Retry-After 是 common/freeze.js 的 FREEZE_RETRY_AFTER 秒。
  */
 export function frozenEnvelope() {
   return fail('common.unavailable', { reason: 'write_freeze', retry_after_ms: FREEZE_RETRY_AFTER * 1000 });
@@ -92,7 +90,7 @@ export default {
     try {
       const product = productOf(new URL(request.url).pathname);
       /* 写入冻结（common/freeze.js）：Atlas 的接口除 GET/HEAD 外一律 503，不进各产品 */
-      if (product && request.method !== 'GET' && request.method !== 'HEAD' && isFrozen(env)) return tag(product === 'games' ? frozenResponse() : frozenEnvelope());
+      if (product && request.method !== 'GET' && request.method !== 'HEAD' && isFrozen(env)) return tag(frozenEnvelope());
       if (product === 'curio' || product === 'music' || product === 'games') return tag(await curio.fetch(request, env, ctx));
       if (product === 'daymark') return tag(await daymark.fetch(request, env, ctx));
       if (product === 'book') return tag(await book.fetch(request, env, ctx));

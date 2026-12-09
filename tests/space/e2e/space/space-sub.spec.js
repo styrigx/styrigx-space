@@ -169,22 +169,28 @@ test('home [04] curio: latest finds from /curio/api/categories + links fill the 
   await expect(t).toHaveText(['—', '—', '—', '—']);
 });
 
-/* [05] 游戏（奇趣重组 PR 2，仿 [03] 音乐）：取 /games/api/games（测试构建要先设 window.__sgxGamesApi），id 从新到旧取 4 个（不分状态）；
-   有封面画 /games/api/cover?id=，第二行是状态，链接 = 游戏页直达 ?game=<id>；只有 2 个时多的占位删掉；接口失败保持「—」 */
-test('home [05] games: latest games from /games/api/games fill the row; fewer drop slots; API failure keeps —', async ({ page: pg }) => {
+/* [05] 游戏（仿 [03] 音乐）：取 /games/api/games（A4 games：信封、跟着 cursor 拉完；测试构建要先设 window.__sgxGamesApi），id 从新到旧取 4 个（不分状态）；
+   有封面画 /games/api/games/<id>/cover，第二行是状态，链接 = 游戏页直达 ?game=<id>；只有 2 个时多的占位删掉；接口失败保持「—」 */
+test('home [05] games: latest games from /games/api/games (envelope, all pages) fill the row; fewer drop slots; API failure keeps —', async ({ page: pg }) => {
   await pinLang(pg, 'zh');
   await pg.addInitScript(() => { window.__sgxGamesApi = true; });
   const games = [
-    { id: 1, title: 'Zelda', status: 'done', cover: true },
-    { id: 8, title: 'Hades II', status: 'playing', cover: true },
-    { id: 4, title: 'Balatro', status: 'shelved', cover: false },
-    { id: 6, title: 'Celeste', status: 'want', cover: false },
-    { id: 2, title: 'Tunic', status: 'done', cover: false },
+    { id: '1', title: 'Zelda', status: 'done', cover: true },
+    { id: '8', title: 'Hades II', status: 'playing', cover: true },
+    { id: '4', title: 'Balatro', status: 'shelved', cover: false },
+    { id: '6', title: 'Celeste', status: 'want', cover: false },
+    { id: '2', title: 'Tunic', status: 'done', cover: false },
   ];
-  let reply = { ok: true, canManage: false, showPrivate: false, games };
+  /* 两页：前 3 个一页、后面一页（跟着 cursor 拉完） */
+  let reply = games;
   await blockExternalRequests(pg);
-  await pg.route(/\/games\/api\/games(\?|$)/, (r) => r.fulfill(reply ? { json: reply } : { status: 500, json: { ok: false } }));
-  await pg.route(/\/games\/api\/cover/, (r) => r.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>' }));
+  await pg.route(/\/games\/api\/games(\?|$)/, (r) => {
+    if (!reply) return r.fulfill({ status: 500, json: { ok: false, error: { code: 'common.internal' } } });
+    const c = new URL(r.request().url()).searchParams.get('cursor');
+    const from = c ? 3 : 0;
+    return r.fulfill({ json: { ok: true, data: reply.slice(from, from + 3), page: { next_cursor: !c && reply.length > 3 ? 'p2' : null } } });
+  });
+  await pg.route(/\/games\/api\/games\/\d+\/cover/, (r) => r.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>' }));
   await pg.goto('/zh/', { waitUntil: 'domcontentloaded' });
   const t = pg.locator('#games .home-alb-t');
   await expect(t).toHaveText(['Hades II', 'Celeste', 'Balatro', 'Tunic']);
@@ -194,8 +200,8 @@ test('home [05] games: latest games from /games/api/games fill the row; fewer dr
   await expect(pg.locator('#games [data-gm-wait]')).toBeHidden();
   expect(await pg.locator('#games a.home-alb').evaluateAll((els) => els.map((a) => a.getAttribute('href')))).toEqual(['/games/zh/?game=8', '/games/zh/?game=6', '/games/zh/?game=4', '/games/zh/?game=2']);
   await expect(pg.locator('#games .home-alb img')).toHaveCount(1);
-  await expect(pg.locator('#games .home-alb').first().locator('img')).toHaveAttribute('src', '/games/api/cover?id=8');
-  reply = { ok: true, games: games.slice(0, 2) };
+  await expect(pg.locator('#games .home-alb').first().locator('img')).toHaveAttribute('src', '/games/api/games/8/cover');
+  reply = games.slice(0, 2);
   await pg.reload();
   await expect(t).toHaveText(['Hades II', 'Zelda']);
   reply = null;

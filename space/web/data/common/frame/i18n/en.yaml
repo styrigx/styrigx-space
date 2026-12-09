@@ -703,3 +703,6 @@ errors:
     artist_has_works: "This artist still has albums or tracks; merge it instead"
     token_invalid: "This play link has expired; play again"
     length_required: "The upload is missing its size; try again"
+  games:
+    limit_reached: "Limit reached"
+    order_mismatch: "The order is out of date; refresh and try again"
