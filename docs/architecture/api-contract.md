@@ -150,7 +150,7 @@
 | A1 | janus：信封、`errors.js`、`common.*`；网关路径对齐词表（`/api/space-audit` 改 `/api/audits`，`find`、`geo`、`status` 保留）；janus README 路由列与 `check-readme.mjs` 规则（§10.3） | #561 |
 | A2 | account：信封、错误码、`new_password`；devices 拆成 `/api/devices`，proxy 管理拆成 `/proxy/api/<资源>`；`POST /api/prefs` 改 `PUT`；RPC 改名 `listAudits`、`createAudits`、`admitSudoTickets`（`AccountVerifier`、`JanusVerifier`）；秒改毫秒核实无需迁移（`0005` 那两处已乘 1000，所写的 `account_grant` 表已由 `0011` 删除） | 已完成（#563，merge commit 129906d） |
 | A3 | ai：信封、`errors.js`（`common.*` + `ai.*`）、SSE 的 `event: error` 发错误对象；`/api/ai` 拆成 `GET /api/models`、`POST /api/answers`；`/api/find` 结果套信封；模型列表 `canChoose` 改 `can_choose` | #565 |
-| A4 | atlas，按产品五个 PR（book → curio → daymark → music → games）：路径、信封、错误码、分页、时间输出。atlas 一份登记表 `src/errors.js`、信封与分页等公用件在 `src/common/`（`http.js`、`page.js`、`time.js`、`route-path.js`），五个产品共用 | book 已完成（#571，merge commit f5724a8）；curio 已完成（#572，merge commit 26aeb3d）；daymark 已完成（#573，merge commit fef25c0）；music 已完成（#574，merge commit fe9c71b）；games 进行中（#PRNUM） |
+| A4 | atlas，按产品五个 PR（book → curio → daymark → music → games）：路径、信封、错误码、分页、时间输出。atlas 一份登记表 `src/errors.js`、信封与分页等公用件在 `src/common/`（`http.js`、`page.js`、`time.js`、`route-path.js`），五个产品共用 | book 已完成（#571，merge commit f5724a8）；curio 已完成（#572，merge commit 26aeb3d）；daymark 已完成（#573，merge commit fef25c0）；music 已完成（#574，merge commit fe9c71b）；games 进行中（#576） |
 | A5 | proxy：`/s/` 出错回信封；`ProxyAdmin` 方法改名 | 未开始 |
 | A6 | status：`/summary` 套信封；RPC 改名 | 未开始 |
 | A7 | 两个检查脚本改为拦截；删 `tests/workers/janus/error-codes.test.mjs` | 未开始 |

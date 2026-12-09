@@ -24,7 +24,7 @@ export const API_ROUTES = new Map([
 ]);
 
 /**
- * 访问档（一档一个守卫，见 curio/app.js ENVELOPE_GUARDS）：
+ * 访问档（一档一个守卫，见 curio/api/_auth.js GUARDS，curio/app.js 套用）：
  * - public：谁都能调（不拒绝、不问网关）。游戏列表、封面（私密行与私密封面按公用 canSeePrivate / privateNotFound 问 action private = games-use）；
  *   GET /api/me 按 action private / manage 回 {use, manage}。
  * - entry：按账号 Worker 路由表的档问 v6（没有身份 401 common.unauthorized，档不够 403 common.forbidden）：增改删、排序、换 / 删封面 = games-manage；
