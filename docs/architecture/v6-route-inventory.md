@@ -232,6 +232,6 @@ user 档的硬要求（ADR-0006）：所有 user 档 handler 的 uid 只取服�
 | account | `AccountService.fetch` | janus FORWARDING（ACCOUNT） | 上表 /api/devices*、/proxy/api/*、/api/avatar*、/api/profile、/api/prefs、/api/identity、/avatar/* |
 | account | `AccountVerifier.admit / admitSudoTickets / createAudits / listAudits` | janus（ACCOUNT_VERIFIER） | v6 会话判定（只读）/ 一次性 sudo 票核销 / root 特权操作留痕 / 状态页审计卡 |
 | janus | `JanusVerifier.admit / admitSudoTickets / createAudits` | atlas（JANUS） | 原样转给账号 Worker |
-| account | `AccountJanitor.purgeExpiredUsers` | styrigx-status 每日一轮（JOB_ACCOUNT） | 到期满 30 天的用户自动删除（定稿 v5 §八） |
+| account | `AccountJanitor.deleteExpiredUsers` | styrigx-status 每日一轮（JOB_ACCOUNT） | 到期满 30 天的用户自动删除（定稿 v5 §八） |
 | proxy | `ProxyAdmin.*`（动作 + 资源：listSources、createSources、updateSources、deleteSources、uploadSources、refreshSources、listNodes、listMaps、createMaps、deleteMaps、getToken、rotateToken、updateKey、getFp、updateFp） | account /proxy/api/*（PROXY） | 代理订阅管理（root 档在调用方） |
 | atlas / ai | `HourlyJob.run` | styrigx-status 每小时一轮 | 搜索索引 / 照片清理等定时任务 |

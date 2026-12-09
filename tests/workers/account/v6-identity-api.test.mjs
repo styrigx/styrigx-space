@@ -848,7 +848,7 @@ test('P2c 到期自动删除：到期满 30 天（一个常量）的用户连同
   /* root / styrigx 即使库里被写了期限也永不删 */
   raw.prepare('UPDATE account_users SET expires_at = ? WHERE uid IN (0, 1000)').run(now - 365 * 86400000);
   assert.equal((await id(env, { action: 'whoami' }, tt)).json.user, null, '到期即作废会话（P2 已有）');
-  const r = await expiry.purgeExpiredUsers(env, now);
+  const r = await expiry.deleteExpiredUsers(env, now);
   assert.deepEqual(r.deleted, ['temp']);
   for (const t of ['account_user_groups', 'account_user_password', 'account_user_passkey', 'account_sessions']) {
     assert.equal(rows(env, 'SELECT * FROM ' + t + ' WHERE uid = 1002').length, 0, t);
@@ -857,19 +857,19 @@ test('P2c 到期自动删除：到期满 30 天（一个常量）的用户连同
   assert.deepEqual(rows(env, "SELECT uid FROM account_users WHERE disabled = 0 ORDER BY uid").map((x) => x.uid), [0, 1000, 1001, 1003]);
   assert.ok(rows(env, 'SELECT command, uid FROM account_user_audit').some((x) => x.command === 'expire userdel temp' && x.uid === null));
   /* 再跑一遍什么都不删；bob 满 30 天后才删 */
-  assert.deepEqual((await expiry.purgeExpiredUsers(env, now)).deleted, []);
-  assert.deepEqual((await expiry.purgeExpiredUsers(env, now + 2 * 86400000)).deleted, ['bob']);
+  assert.deepEqual((await expiry.deleteExpiredUsers(env, now)).deleted, []);
+  assert.deepEqual((await expiry.deleteExpiredUsers(env, now + 2 * 86400000)).deleted, ['bob']);
   assert.deepEqual(rows(env, "SELECT uid FROM account_users WHERE disabled = 0 ORDER BY uid").map((x) => x.uid), [0, 1000, 1001]);
 });
 
-test('P2c 到期自动删除的触发：AccountJanitor.purgeExpiredUsers（status 每日一轮经 JOB_ACCOUNT 调）只回个数、出错不抛；useradd 前懒清理（同名的过期用户不挡新建）', async () => {
+test('P2c 到期自动删除的触发：AccountJanitor.deleteExpiredUsers（status 每日一轮经 JOB_ACCOUNT 调）只回个数、出错不抛；useradd 前懒清理（同名的过期用户不挡新建）', async () => {
   const env = await setup();
   env.D1_ACCOUNT.raw.prepare('UPDATE account_users SET expires_at = ? WHERE uid = 1002').run(Date.now() - 40 * 86400000);
   const j = new AccountJanitor({}, env);
-  assert.deepEqual(await j.purgeExpiredUsers(Date.now()), { ok: true, deleted: 1 });
+  assert.deepEqual(await j.deleteExpiredUsers(Date.now()), { ok: true, deleted: 1 });
   const broken = new AccountJanitor({}, {});
   const e = console.error; console.error = () => {};
-  try { assert.deepEqual(await broken.purgeExpiredUsers(Date.now()), { ok: false, deleted: 0 }); } finally { console.error = e; }
+  try { assert.deepEqual(await broken.deleteExpiredUsers(Date.now()), { ok: false, deleted: 0 }); } finally { console.error = e; }
   /* 懒清理：alice 到期满 30 天 → root useradd alice 成功（旧的先被删掉，uid 换新） */
   env.D1_ACCOUNT.raw.prepare('UPDATE account_users SET expires_at = ? WHERE uid = 1001').run(Date.now() - 31 * 86400000);
   const tok = await login(env, 'styrigx');

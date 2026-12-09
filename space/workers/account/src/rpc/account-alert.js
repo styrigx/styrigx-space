@@ -15,7 +15,7 @@ export class AccountAlert extends WorkerEntrypoint {
   }
 
   /** 昨天被压掉的提醒计数（今天还没发过信时单独发一封）；给每日任务调 */
-  async summary() {
+  async notifySummary() {
     return sendSummary(this.env);
   }
 }

@@ -5,41 +5,41 @@
  *     "41 * * * *"  每小时一次读 Cloudflare 用量（src/usage.js runUsage；没配 SGX_CF_USAGE_TOKEN 就什么都不做），
  *                   同一轮经服务绑定叫 atlas、ai 的每小时任务（src/hourly.js，2026-11-10；它们不再自带 Cron）；
  *                   03:00 CST（UTC 19 点）那一轮另经 JOB_ACCOUNT 清理到期用户（src/daily.js；不另加 Cron）
- *   fetch：只接网关服务绑定转来的 GET /summary（没有公开地址，见 wrangler.toml）
- *     → 200 { ok, now, today, all_up, sites: [...], incidents: [...], usage, usage_reason, quota, quota_reason }
+ *   fetch：只接网关服务绑定转来的 GET /summary（没有公开地址，见 wrangler.toml；资源词 summary，单例）。信封（SGX-API-001 §4；src/lib/http.js）：
+ *     → 200 { ok:true, data:{ now, today, all_up, sites: [...], incidents: [...], usage, usage_reason, quota, quota_reason } }
  *       （前几项见 monitor.js summary；quota / quota_reason = 今天的免费额度操作次数，src/quota.js readQuota，
- *        按需查、5 分钟缓存，失败只是 quota = null + 原因，不影响其余部分）
- *     503 { ok:false, error:'db' } 库不可用
+ *        按需查、5 分钟缓存，失败只是 quota = null + 原因，不影响其余部分；usage_reason、quota_reason 是软失败，不登码）
+ *     404 common.not_found 别的路径 · 405 common.method_not_allowed（Allow: GET）· 503 common.unavailable 库不可用 · 500 common.internal 入口兜底
  */
 import { runOnce, summary, aggregate } from './monitor.js';
 import { runUsage, USAGE_CRON } from './usage.js';
 import { readQuota } from './quota.js';
 import { runHourlyJobs } from './hourly.js';
 import { runDailyJobs } from './daily.js';
-
-/** @param {number} status @param {any} body */
-function json(status, body) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'private, no-store' },
-  });
-}
+import { ok, fail } from './lib/http.js';
 
 export default {
   /** @param {Request} request @param {any} env */
   async fetch(request, env) {
-    const url = new URL(request.url);
-    if (url.pathname !== '/summary') return json(404, { ok: false, error: 'not-found' });
-    if (request.method !== 'GET') return json(405, { ok: false, error: 'method' });
     try {
+      const url = new URL(request.url);
+      if (url.pathname !== '/summary') return fail('common.not_found');
+      if (request.method !== 'GET') return fail('common.method_not_allowed', undefined, { Allow: 'GET' });
       const now = Date.now();
-      const body = await summary(env.D1_UPTIME_MONITOR, now, env);
+      /** @type {any} */
+      let body;
+      try {
+        body = await summary(env.D1_UPTIME_MONITOR, now, env);
+      } catch (e) {
+        console.error('[status] summary failed', e && /** @type {any} */ (e).message);
+        return fail('common.unavailable');
+      }
       /* 额度是另一套数据：readQuota 永不抛错；万一抛了也只当「暂时拿不到」，站点数据照给 */
       const q = await readQuota(env.D1_CLOUDFLARE_USAGE, env, now).catch(() => ({ quota: null, quota_reason: 'api-error' }));
-      return json(200, Object.assign(body, q));
+      return ok(Object.assign(body, q));
     } catch (e) {
-      console.error('[status] summary failed', e && /** @type {any} */ (e).message);
-      return json(503, { ok: false, error: 'db' });
+      console.error('[status] fetch failed', e && /** @type {any} */ (e).message);
+      return fail('common.internal');
     }
   },
 

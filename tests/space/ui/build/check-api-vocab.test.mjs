@@ -52,6 +52,10 @@ test('RPC：动作 + 资源的 camelCase', () => {
   assert.deepEqual(checkRpc('atlas', 'X', 'listBooks', v), []);
   assert.ok(checkRpc('account', 'X', 'mapLs', v).length > 0);
   assert.ok(checkRpc('account', 'X', 'listBooks', v).some((e) => e.includes('books')));
+  /* 不带资源词的只有 admit、notify、run、ping（A6 起 ping：巡检健康探测）；动作本身仍要登记 */
+  const v2 = parseVocabulary(MD.replace('| `revoke` | 吊销 |\n', '| `revoke` | 吊销 |\n| `admit` | 准入 |\n| `notify` | 通知 |\n| `run` | 跑 |\n| `ping` | 探测 |\n'));
+  for (const m of ['admit', 'notify', 'run', 'ping']) assert.deepEqual(checkRpc('account', 'X', m, v2), []);
+  assert.ok(checkRpc('account', 'X', 'list', v2).some((e) => e.includes('没有资源词')));
 });
 
 test('extractRpc：只取 WorkerEntrypoint 类的公开方法，fetch 不算', () => {

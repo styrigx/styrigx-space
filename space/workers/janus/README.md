@@ -23,7 +23,7 @@
 | `/api/audits` | root 档；账号侧 su / sudo 审计（`ACCOUNT_VERIFIER.listAudits`），新的在前最多 50 条 |
 | `/api/status` | 转 `STATUS` |
 
-响应外形（SGX-API-001 §4，API 契约 A1）：本 Worker 自己产出的 JSON 一律套信封——成功 `{ ok: true, data }`，失败 `{ ok: false, error: { code, detail? } }`，经 `src/lib/http.js` 的 `ok` / `fail` 写；错误码登记在 `src/errors.js`（现在只有 `common.*`，`fail` 按它查状态码，429 / 503 带 `Retry-After`）。关口的 401 / 403、路由表的 404 / 405、转发失败的 502 / 503 也是这样。转发和透传上游的响应原样回：账号路径（A2 起账号 Worker 也回信封）、`/api/answers` 的 SSE 与 `/api/models` 的模型列表（A3 起 styrigx-ai 回信封）、`/api/find` 的结果（A3 起信封）、`/api/status` 的监测数据（A6）。
+响应外形（SGX-API-001 §4，API 契约 A1）：本 Worker 自己产出的 JSON 一律套信封——成功 `{ ok: true, data }`，失败 `{ ok: false, error: { code, detail? } }`，经 `src/lib/http.js` 的 `ok` / `fail` 写；错误码登记在 `src/errors.js`（现在只有 `common.*`，`fail` 按它查状态码，429 / 503 带 `Retry-After`）。关口的 401 / 403、路由表的 404 / 405、转发失败的 502 / 503 也是这样。转发和透传上游的响应原样回：账号路径（A2 起账号 Worker 也回信封）、`/api/answers` 的 SSE 与 `/api/models` 的模型列表（A3 起 styrigx-ai 回信封）、`/api/find` 的结果（A3 起信封）、`/api/status` 的监测数据（A6 起 styrigx-status 回信封，状态码一并原样转）。
 
 | 转发（`FORWARDING`，经 `ACCOUNT`） |
 |---|

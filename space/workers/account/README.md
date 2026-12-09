@@ -20,8 +20,8 @@
 | `default` | `src/handler.js` | 默认 fetch 一律 404 | 无（没有公开路由） |
 | `AccountService` | `src/rpc/account-service.js` | `fetch`：`gate.js`（最小门：不在 `PUBLIC_API` 又没有够档的 v6 身份 → 401）→ `router.js` | styrigx-janus（`ACCOUNT`） |
 | `AccountVerifier` | `src/rpc/account-verifier.js` | `admit`（v6 会话能不能走这条路由）、`admitSudoTickets`（核销一次性 sudo 票）、`createAudits`（root 特权操作留痕）、`listAudits`（状态页审计卡） | styrigx-janus（`ACCOUNT_VERIFIER`；atlas 经站点核心的 `JanusVerifier` 转来） |
-| `AccountJanitor` | `src/rpc/account-janitor.js` | `purgeExpiredUsers(at)`：到期满 30 天的用户自动删除（永不删 root / styrigx）；`ping()` 给巡检 | styrigx-status（`JOB_ACCOUNT`，03:41 CST） |
-| `AccountAlert` | `src/rpc/account-alert.js` | `notify({ kind, fields })`、`summary()`：邮件提醒（`src/alert/alert.js`） | styrigx-status（`ALERT`） |
+| `AccountJanitor` | `src/rpc/account-janitor.js` | `deleteExpiredUsers(at)`：到期满 30 天的用户自动删除（永不删 root / styrigx）；`ping()` 给巡检 | styrigx-status（`JOB_ACCOUNT`，03:41 CST） |
+| `AccountAlert` | `src/rpc/account-alert.js` | `notify({ kind, fields })`、`notifySummary()`：邮件提醒（`src/alert/alert.js`） | styrigx-status（`ALERT`） |
 
 ## 路由
 

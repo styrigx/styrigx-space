@@ -156,7 +156,7 @@ test('真 SQL：汇总——当前状态、24 小时 / 30 天可用率、每日�
   const t0 = Date.UTC(2026, 9, 22, 4, 1);
   for (let i = 0; i < 4; i++) await runOnce(env, t0 + i * M, fakeFetch(i < 3 ? { 'https://proxy.styrigx.com/healthz': 'network' } : {}));
   const s = await summary(db, t0 + 4 * M);
-  assert.equal(s.ok, true);
+  assert.equal('ok' in s, false);
   assert.equal(s.today, '2026-10-22');
   assert.equal(s.all_up, true);
   assert.deepEqual(s.sites.map((x) => x.site), TARGETS.map((t) => t.site));
@@ -220,13 +220,27 @@ test('写库：一个 batch 写完（分钟行、状态变化、开 / 关故障�
   assert.deepEqual(seen[0][1].a, ['blog', 3, 9]);
 });
 
-test('入口：只认 GET /summary；库出错 503；scheduled 交给 waitUntil', async () => {
-  assert.equal((await worker.fetch(new Request('https://status/x'), {})).status, 404);
-  assert.equal((await worker.fetch(new Request('https://status/summary', { method: 'POST' }), {})).status, 405);
+test('入口：只认 GET /summary（A6 信封）；别的路径 404、别的方法 405 带 Allow、库出错 503 带 Retry-After、入口兜底 500；scheduled 交给 waitUntil', async () => {
+  const nf = await worker.fetch(new Request('https://status/x'), {});
+  assert.equal(nf.status, 404);
+  assert.deepEqual(await nf.json(), { ok: false, error: { code: 'common.not_found' } });
+  assert.equal(nf.headers.get('Cache-Control'), 'private, no-store');
+  const ma = await worker.fetch(new Request('https://status/summary', { method: 'POST' }), {});
+  assert.equal(ma.status, 405);
+  assert.equal(ma.headers.get('Allow'), 'GET');
+  assert.deepEqual(await ma.json(), { ok: false, error: { code: 'common.method_not_allowed' } });
   const bad = { D1_UPTIME_MONITOR: { prepare() { throw new Error('boom'); }, batch() { throw new Error('boom'); } } };
-  const r = await worker.fetch(new Request('https://status/summary'), bad);
+  const err = console.error; console.error = () => {};
+  let r, boom;
+  try {
+    r = await worker.fetch(new Request('https://status/summary'), bad);
+    boom = await worker.fetch(/** @type {any} */ ({ get url() { throw new Error('x'); } }), {});
+  } finally { console.error = err; }
   assert.equal(r.status, 503);
-  assert.deepEqual(await r.json(), { ok: false, error: 'db' });
+  assert.equal(r.headers.get('Retry-After'), '60');
+  assert.deepEqual(await r.json(), { ok: false, error: { code: 'common.unavailable' } });
+  assert.equal(boom.status, 500);
+  assert.deepEqual(await boom.json(), { ok: false, error: { code: 'common.internal' } });
   let waited = null;
   await worker.scheduled({ scheduledTime: 1 }, bad, { waitUntil: (p) => { waited = p; } });
   assert.ok(waited instanceof Promise);

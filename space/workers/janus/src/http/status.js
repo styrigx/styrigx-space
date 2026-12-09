@@ -5,18 +5,16 @@
  * styrigx-status 没有公开地址，只能从这里进。
  *
  *   GET /api/status
- *   → 200 { ok, now, today, all_up, sites: [...], incidents: [...], usage, usage_reason, quota, quota_reason }
- *     （字段见 space/workers/status/src/monitor.js summary、src/usage.js、src/quota.js；原样转发，网关不缓存）
- *   成功的回答是 styrigx-status /summary 的原样（A6 由 status 自己套信封）；网关自己的错误 A1 起套信封（lib/http.js fail）：
+ *   → styrigx-status GET /summary 的信封和状态码原样转（网关不缓存）：
+ *     200 { ok:true, data:{ now, today, all_up, sites: [...], incidents: [...], usage, usage_reason, quota, quota_reason } }
+ *     （字段见 space/workers/status/src/monitor.js summary、src/usage.js、src/quota.js）；上游的错（如 503 common.unavailable 库不可用）同样原样转
+ *   网关自己的错误套信封（lib/http.js fail）：
  *   401 common.unauthorized 没会话 · 403 common.forbidden（v6 身份不在 status 组，2b）· 503 common.unavailable 没绑 STATUS · 502 common.upstream 调用抛错
- *   （上游回了非 200：照旧 503 + 上游原文，A6 一并改）
  * v6 P4 起旧进站会话删除，只认 v6 会话（admit/identity-admit.js v6Gate）。
  */
 import { v6Gate } from '../admit/identity-admit.js';
 import { fail, NO_STORE } from '../lib/http.js';
 
-
-/** @param {number} status @param {any} body */
 /** @param {{request: Request, env: any, data?: any}} context */
 export async function onRequestGet(context) {
   const { env } = context;
@@ -28,11 +26,11 @@ export async function onRequestGet(context) {
   if (!svc || typeof svc.fetch !== 'function') return fail('common.unavailable');
   try {
     const res = await svc.fetch(new Request('https://styrigx-status/summary', { method: 'GET' }));
-    const body = await res.text();
-    return new Response(body, {
-      status: res.status === 200 ? 200 : 503,
-      headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': NO_STORE },
-    });
+    /** @type {Record<string, string>} */
+    const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': NO_STORE };
+    const ra = res.headers.get('Retry-After');
+    if (ra) headers['Retry-After'] = ra;
+    return new Response(await res.text(), { status: res.status, headers });
   } catch (e) {
     console.error('[status] upstream failed', e && /** @type {any} */ (e).name);
     return fail('common.upstream');

@@ -3,8 +3,8 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-API-002 |
-| 版本 | 1.8 |
-| 日期 | 2026-12-09 |
+| 版本 | 1.9 |
+| 日期 | 2026-12-10 |
 | 状态 | 现行（分批落地，进度见 SGX-API-001 第 11 节） |
 
 > 规则在 [`api-contract.md`](api-contract.md)（SGX-API-001），决定在 [ADR-0009](../decisions/ADR-0009-api-contract.md)。本页是**登记处**：域、动作、资源、CLI 保留命令族。
@@ -61,6 +61,7 @@ atlas 本身不是域，它是五个产品域的宿主。
 | `admit` | 准入判定 |
 | `notify` | 发通知 |
 | `run` | 跑一次定时任务 |
+| `ping` | 健康探测：巡检经服务绑定调命名入口，回 `{ok:true}`，不带资源词（`AccountJanitor.ping`、atlas `HourlyJob.ping`；Gray 2026-12-10 定） |
 | `backfill` | 补齐已有条目缺的字段（书库：按 R2 里已有的封面补 `cover_key`） |
 | `reorder` | 按给的 `ids` 重排一组条目（奇趣：全部分类、一个分类里的收藏；Gray 2026-12-08 定） |
 | `merge` | 把一个条目并进另一个（`{into}`，原条目删掉；音乐：歌手；Gray 2026-12-08 定） |
@@ -77,6 +78,8 @@ atlas 本身不是域，它是五个产品域的宿主。
 | `identity` | account | `POST /api/identity` | — | 已定（保留族入口，单数，见第 5 节） |
 | `profile`、`avatar`、`prefs` | account | `GET`、`PUT /api/profile`；`PUT`、`DELETE /api/avatar`，`GET /avatar/:file`；`GET`、`PUT /api/prefs`（A2 起写由 POST 改 PUT） | — | 已定（单例资源，单数；全站一份，归站长。Gray 2026-12-04 定） |
 | `audits`、`sudo-tickets` | account | RPC `AccountVerifier.listAudits`、`createAudits`、`admitSudoTickets`（A2 起；原 `auditList`、`auditRoot`、`sudoAdmit`）；票由 `POST /api/identity` 的 `sudo-grant` 发 | `audits`：新的在前（`ts` 降序） | 已定（Gray 2026-12-04 定） |
+| `expired-users` | account | RPC `AccountJanitor.deleteExpiredUsers`（A6 起；原 `purgeExpiredUsers`）：到期满 30 天宽限期的用户删掉，styrigx-status 每日一轮经服务绑定 `JOB_ACCOUNT` 调 | — | 已定（Gray 2026-12-10 定） |
+| `summary` | account | RPC `AccountAlert.notifySummary`（A6 起；原 `summary`）：昨天被单日上限压掉的提醒，今天还没发过信就单独补发一封计数，styrigx-status 每日一轮经服务绑定 `ALERT` 调 | — | 已定（Gray 2026-12-10 定） |
 | `models` | ai | `GET /api/models`（A3 起；原 `GET /api/ai`） | 登记顺序（KV `ai:models`） | 已定 |
 | `answers` | ai | `POST /api/answers`（问一句 = `answers create`，SSE 流式回答；A3 起，原 `POST /api/ai`）；终端命令仍叫 `ask` | — | 已定（Gray 2026-12-05 定；`/api/ai` 退役，不留例外） |
 | `audits` | janus | `GET /api/audits`（root 审计卡，转 `AccountVerifier.listAudits`）；RPC `JanusVerifier.createAudits`（原样转 account） | 新的在前（`ts` 降序） | 已定 |
@@ -90,7 +93,7 @@ atlas 本身不是域，它是五个产品域的宿主。
 | `key` | proxy | `PUT /proxy/api/key`（单例：age 公钥；A5 起，原 `POST /proxy/api/keys`）；RPC `ProxyAdmin.updateKey`（原 `setKey`）；终端 `sub key` | — | 已定（单例，单数；Gray 2026-12-09 定） |
 | `fp` | proxy | `GET`、`PUT /proxy/api/fp`（单例：TLS 指纹；A5 起，原 `GET`、`POST /proxy/api/fingerprints`）；RPC `ProxyAdmin.getFp`、`updateFp`（原 `fp()`）；终端 `sub fp`、`sub fp <值>` | — | 已定（单例，单数；资源词取终端 `sub fp`，Gray 2026-12-09 定） |
 | `proxy` | proxy | `/s/:token/:source`（成功是 age 密文；出错套信封：404 `common.not_found` 不区分原因、429 `common.rate_limited`、405 `common.method_not_allowed`、500 `common.internal`）、`/:rules`（规则集是文件命名空间，出错是上游原样透传的纯文本，不套信封）、`/healthz`（proxy.styrigx.com） | — | 已定（A5，Gray 2026-12-09 定） |
-| `summaries` | status | `GET /summary`（服务绑定） | — | 待定（A6） |
+| `summary` | status | `GET /summary`（单例：站点状态、用量、额度；只经网关服务绑定 `STATUS` 读，网关 `GET /api/status` 原样转；A6 起套信封） | — | 已定（单例，单数；Gray 2026-12-10 定） |
 | `books` | book | `GET /book/api/books`（list：`?limit`、`?cursor`；私密书与阅读进度 `percent`、`progress_updated_at` 只给 book-use）、`GET /book/api/books/count`（`{count, bytes}`）、`PATCH`、`DELETE /book/api/books/<id>`（A4 book 起；原 `books`、`private/books`、`admin/books`、`admin/book?id=`） | 新的在前（`created_at` 降序，同一毫秒按 `id` 降序） | 已定 |
 | `file`、`cover` | book | `GET /book/api/books/<id>/file`、`GET /book/api/books/<id>/cover`（`books/<id>` 的单数子资源，一本一个；不套信封，支持 Range；A4 book 起，原 `file?id=`、`private/file?id=`、`cover?key=`、`private/cover?key=`、`shelf/cover?id=`） | — | 已定（Gray 2026-12-08 定） |
 | `covers` | book | `POST /book/api/covers`（传一张封面，键 `book/covers/<uuid>.webp` 由服务端生成，回 `{key}`）、`POST /book/api/covers/backfill`（A4 book 起；原 `admin/cover?key=`、`admin/books/backfill-covers`） | — | 已定 |

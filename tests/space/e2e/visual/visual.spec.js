@@ -306,7 +306,7 @@ for (const lang of LANGS) {
           ] }) });
         });
         await pg.route('**/api/status', (route) => route.fulfill({ status: 200, contentType: 'application/json',
-          body: JSON.stringify(fxStatus.withUsage(fxStatus.normal(), fxStatus.usage())) }));
+          body: JSON.stringify(fxStatus.envelope(fxStatus.withUsage(fxStatus.normal(), fxStatus.usage()))) }));
         await pg.addInitScript(([t, ln]) => {
           try {
             if (t === 'light') localStorage.setItem('sgx-palette', 'dustyblue');
@@ -343,7 +343,7 @@ for (const lang of LANGS) {
       await pg.route('**/api/account**', (route) => route.fulfill({ status: 200, contentType: 'application/json',
         body: JSON.stringify({ ok: true, signing: true, configured: { password: true, passkey: true }, session: { by: 'passkey', authAt: 1760000000000, expiresAt: 4102444800000, recent: true } }) }));
       await pg.route('**/api/status', (route) => route.fulfill({ status: 200, contentType: 'application/json',
-        body: JSON.stringify(fxStatus.withUsage(fxStatus.normal(), fxStatus.usage())) }));
+        body: JSON.stringify(fxStatus.envelope(fxStatus.withUsage(fxStatus.normal(), fxStatus.usage()))) }));
       await pg.route('**/api/audits', (route) => route.fulfill({ status: 200, contentType: 'application/json',
         body: JSON.stringify({ ok: true, data: AUDIT_ITEMS }) }));
       await pg.addInitScript(([t, ln]) => {

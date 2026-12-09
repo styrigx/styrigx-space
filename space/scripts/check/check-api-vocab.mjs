@@ -117,7 +117,7 @@ export function checkRpc(mod, cls, method, vocab) {
   const res = new Set(domainsOf(mod, vocab).flatMap((d) => vocab.resources[d] || []));
   const errs = [];
   if (!vocab.actions.includes(action)) errs.push('动作 `' + action + '` 未登记');
-  if (!resource) { if (!['admit', 'notify', 'run'].includes(action)) errs.push('没有资源词'); }
+  if (!resource) { if (!['admit', 'notify', 'run', 'ping'].includes(action)) errs.push('没有资源词'); }
   else if (!res.has(resource)) errs.push('资源 `' + resource + '` 不是 ' + mod + ' 已定的资源');
   return errs.map((e) => mod + ' ' + cls + '.' + method + '：' + e);
 }

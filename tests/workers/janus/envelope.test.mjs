@@ -151,6 +151,23 @@ test('GET /api/status：网关自己的错误是信封（没绑 STATUS → 503 c
   await assertFail(g, 'common.unauthorized');
 });
 
+test('GET /api/status：上游 /summary 的信封和状态码原样转（A6；200 与 503 都不改写），上游抛错 → 502 common.upstream', async () => {
+  const data = { v6: { allowed: true, signedIn: true, uid: 1000 } };
+  const call = (svc) => API_ROUTES.get('/api/status').onRequestGet({ request: new Request('https://styrigx.com/api/status'), env: { STATUS: svc }, data });
+  const okBody = { ok: true, data: { now: 1, today: '2026-12-10', all_up: true, sites: [], incidents: [] } };
+  let r = await call({ fetch: async () => new Response(JSON.stringify(okBody), { status: 200 }) });
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get('Cache-Control'), 'private, no-store');
+  assert.deepEqual(await r.json(), okBody);
+  r = await call({ fetch: async () => new Response('{"ok":false,"error":{"code":"common.unavailable"}}', { status: 503, headers: { 'Retry-After': '60' } }) });
+  assert.equal(r.status, 503);
+  assert.equal(r.headers.get('Retry-After'), '60');
+  assert.deepEqual(await r.json(), { ok: false, error: { code: 'common.unavailable' } });
+  const err = console.error; console.error = () => {};
+  try { r = await call({ fetch: async () => { throw new Error('down'); } }); } finally { console.error = err; }
+  await assertFail(r, 'common.upstream');
+});
+
 test('/api/answers：网关自己的错误是信封（跨源 POST → 403 common.origin_denied）', async () => {
   const req = new Request('https://styrigx.com/api/answers', { method: 'POST', headers: { Origin: 'https://evil.example', 'Content-Type': 'application/json' }, body: '{}' });
   await assertFail(await API_ROUTES.get('/api/answers').onRequestPost({ request: req, env: {} }), 'common.origin_denied');

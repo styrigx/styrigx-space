@@ -1,5 +1,6 @@
 /**
- * 服务状态（/status/）测试用的 /api/status 假数据（形状 = space/workers/status/src/monitor.js summary）。
+ * 服务状态（/status/）测试用的 /api/status 假数据：各函数给信封里的 data（形状 = space/workers/status/src/monitor.js summary），
+ * mock 接口时用 envelope(data) 套成 { ok: true, data }（A6 起 /summary 的信封，SGX-API-001 §4.1）。
  * tests/space/e2e/space/space-status.spec.js（Playwright mock）和 tests/space/ui/status/status-view.test.mjs（单测）共用。
  *
  * 时间对齐 tests/space/e2e/helpers/helpers.js freezeTime：2026-10-09 12:00 北京时间（04:00Z）。
@@ -82,7 +83,7 @@ const INC_RESOLVED = [
 ];
 
 function normal() {
-  return { ok: true, now: NOW, today: TODAY, all_up: true, sites: SITES.map((t) => site(t)), incidents: INC_RESOLVED.slice() };
+  return { now: NOW, today: TODAY, all_up: true, sites: SITES.map((t) => site(t)), incidents: INC_RESOLVED.slice() };
 }
 
 function oneDown() {
@@ -96,14 +97,14 @@ function oneDown() {
     })
     : site(t)));
   return {
-    ok: true, now: NOW, today: TODAY, all_up: false, sites,
+    now: NOW, today: TODAY, all_up: false, sites,
     incidents: [{ id: 3, site: 'ai', started_at: NOW - 7 * MIN, ended_at: null, cause: 'timeout' }, ...INC_RESOLVED],
   };
 }
 
 function empty() {
   return {
-    ok: true, now: NOW, today: TODAY, all_up: true,
+    now: NOW, today: TODAY, all_up: true,
     sites: SITES.map((t) => ({ site: t.site, name: t.name, url: t.url, checked: false, up: null, fails: 0, last: null, uptime: { h24: null, d30: null, d90: null }, days: [], recent: [] })),
     incidents: [],
   };
@@ -148,4 +149,9 @@ function withQuota(data, q, reason) {
   return Object.assign(data, { quota: q, quota_reason: q ? null : (reason || 'api-error') });
 }
 
-module.exports = { NOW, TODAY, DAY, MIN, normal, oneDown, empty, usage, withUsage, quota, withQuota };
+/** A6 起 /api/status 的成功信封 @param {any} data */
+function envelope(data) {
+  return { ok: true, data };
+}
+
+module.exports = { NOW, TODAY, DAY, MIN, envelope, normal, oneDown, empty, usage, withUsage, quota, withQuota };

@@ -8,7 +8,7 @@
  * - 永不删 root（uid 0）与 styrigx（uid 1000）：SQL 排除 + deleteUserRows 再拦一道（两者本来也不能有期限）。
  * - 每删一个写一条身份审计 `expire userdel <名>`（uid = null：系统做的，不是谁的命令）。
  * - 谁来跑（不加 Cron：免费账号整个账号最多 5 个 Cron Trigger）：
- *   1. 每日一轮：styrigx-status 的 "41 * * * *" 在 03:41 CST 那一轮经服务绑定 JOB_ACCOUNT 调命名入口 AccountJanitor.purgeExpiredUsers(at)
+ *   1. 每日一轮：styrigx-status 的 "41 * * * *" 在 03:41 CST 那一轮经服务绑定 JOB_ACCOUNT 调命名入口 AccountJanitor.deleteExpiredUsers(at)
  *      （rpc/account-janitor.js、space/workers/status/src/daily.js）；
  *   2. 懒清理：useradd 之前顺手跑一次（同名的过期用户不挡新建）。
  * 每轮最多删 PURGE_BATCH 个（D1 一次 batch 的语句数有限；剩下的下一轮再删）。
@@ -30,7 +30,7 @@ export const PURGE_BATCH = 20;
  * @param {any} env @param {number} [now]
  * @returns {Promise<{deleted: string[]}>}
  */
-export async function purgeExpiredUsers(env, now) {
+export async function deleteExpiredUsers(env, now) {
   const t = typeof now === 'number' ? now : Date.now();
   const cutoff = t - EXPIRED_USER_GRACE_MS;
   const rows = await onDb(env, async (d) => ((await d.prepare(

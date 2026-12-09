@@ -4,8 +4,8 @@
  * 没有 DOM、没有请求（apps/space-status.js 负责取 /api/status、插进页面、每 60 秒刷新），node --test 直接测
  * （tests/space/ui/status/status-view.test.mjs）。
  *
- * 数据形状 = /api/status（网关转 styrigx-status 的 /summary，见 space/workers/status/src/monitor.js summary）：
- *   { ok, now, today, all_up,
+ * 数据形状 = /api/status 信封里的 data（网关转 styrigx-status 的 /summary，见 space/workers/status/src/monitor.js summary）：
+ *   { now, today, all_up,
  *     sites: [{ site, name（英文原文；界面用字符串表 site_<site>）, url, checked, up, fails, last:{at,ok,code,ms,err}|null,
  *               uptime:{h24,d30,d90}, days:[{day,total,ok,avg_ms}], recent:[[at,ok,ms]] }],
  *     incidents: [{ id, site, started_at, ended_at|null, cause }] }
@@ -337,7 +337,7 @@ export function unitList(data, rtt) {
   /* 2026-11-23 proxy-rules 改名 proxy：status Worker 先后部署的空档里接口可能还回旧名，兼容到 2027-02-21 */
   if (!by.proxy && by['proxy-rules']) by.proxy = by['proxy-rules'];
   return UNITS.map((u) => {
-    if (!u.src) return { id: u.id, host: u.host, state: data && data.ok ? 'up' : 'pending', ms: typeof rtt === 'number' ? Math.round(rtt) : null };
+    if (!u.src) return { id: u.id, host: u.host, state: data ? 'up' : 'pending', ms: typeof rtt === 'number' ? Math.round(rtt) : null };
     const s = by[u.src];
     const st = siteState(s);
     const ms = s && s.last && s.last.ok && typeof s.last.ms === 'number' ? Math.round(s.last.ms) : null;

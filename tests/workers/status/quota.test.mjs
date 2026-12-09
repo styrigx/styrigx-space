@@ -272,14 +272,14 @@ test('GET /summary：带 quota + quota_reason；额度挂了（全失败 / 没�
     assert.equal(res.status, 200);
     let j = await res.json();
     assert.equal(j.ok, true);
-    assert.equal(j.sites.length, TARGETS.length);
-    assert.equal(j.quota_reason, null);
-    assert.equal(j.quota.kv.write, 850);
+    assert.equal(j.data.sites.length, TARGETS.length);
+    assert.equal(j.data.quota_reason, null);
+    assert.equal(j.data.quota.kv.write, 850);
     /* 没配 → quota null + not-configured，不请求 */
     const before = m.calls.length;
     res = await worker.fetch(new Request('https://styrigx-status/summary'), { D1_UPTIME_MONITOR: db, D1_CLOUDFLARE_USAGE: db });
     j = await res.json();
-    assert.deepEqual([j.quota, j.quota_reason], [null, 'not-configured']);
+    assert.deepEqual([j.data.quota, j.data.quota_reason], [null, 'not-configured']);
     assert.equal(m.calls.length, before);
     /* Cloudflare 全挂、库里没数据 → 200，quota null + api-error */
     globalThis.fetch = async () => new Response('', { status: 503 });
@@ -287,8 +287,8 @@ test('GET /summary：带 quota + quota_reason；额度挂了（全失败 / 没�
     res = await worker.fetch(new Request('https://styrigx-status/summary'), { D1_UPTIME_MONITOR: fresh, D1_CLOUDFLARE_USAGE: fresh, ...ENV });
     assert.equal(res.status, 200);
     j = await res.json();
-    assert.equal(j.sites.length, TARGETS.length);
-    assert.deepEqual([j.quota, j.quota_reason], [null, 'api-error']);
+    assert.equal(j.data.sites.length, TARGETS.length);
+    assert.deepEqual([j.data.quota, j.data.quota_reason], [null, 'api-error']);
   } finally {
     globalThis.fetch = realFetch;
   }

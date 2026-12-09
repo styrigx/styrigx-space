@@ -6,7 +6,7 @@
  * - 种类 / 字段白名单：未知种类拒；字段外的键丢掉；控制字符去掉、截 64
  * - 去重：同种类同键 10 分钟内只发一封；下一个窗口的那封带「另有 N 次」
  * - 登录失败：15 分钟内第 10 次才发一封，正文带分类计数和不同 IP 前缀个数；同窗口不再发
- * - 单日上限：第 40 封换成「已到上限」，之后只记数；次日第一封带昨日被压掉的计数，summary() 不重复发
+ * - 单日上限：第 40 封换成「已到上限」，之后只记数；次日第一封带昨日被压掉的计数，notifySummary() 不重复发
  * - 失败隔离：send 抛错 / 超时 / 库坏 → notify 不抛、回 ok:false；E_DAILY_LIMIT_EXCEEDED 后当天不再试
  * - 正文：只有事件名、CST 时间、用户名、IP 前缀；不含完整 IP
  * - 接入：POST /api/identity 的 rescue / 登录失败经 waitUntil 发提醒，响应不等它；wrangler.toml 绑定锁死收发、预览不绑
@@ -121,7 +121,7 @@ test('单日上限：第 40 封换成「已到上限」，之后只记数；次�
   assert.equal((await A.sendSummary(e, next + 1)).sent, false, '已在今天第一封里带过');
 });
 
-test('summary()：今天还没发过信 → 单独发一封昨日计数；再调不重发', async () => {
+test('notifySummary()：今天还没发过信 → 单独发一封昨日计数；再调不重发', async () => {
   const e = env();
   for (let i = 0; i < 41; i++) await A.notify(e, { kind: 'job-failed', fields: { job: 'j' + i } }, T0 + i);
   const next = T0 + 24 * 60 * MIN;
@@ -132,7 +132,7 @@ test('summary()：今天还没发过信 → 单独发一封昨日计数；再调
   assert.equal(e.EMAIL.sent.length, before + 1);
   assert.equal(e.EMAIL.sent.at(-1).subject, '[styrigx] 提醒 · 昨日被压掉的提醒');
   assert.equal((await A.sendSummary(e, next + 1)).sent, false);
-  assert.equal(typeof ep.summary, 'function');
+  assert.equal(typeof ep.notifySummary, 'function');
 });
 
 test('失败隔离：send 抛错 / 超时 / 库坏都不抛；E_DAILY_LIMIT_EXCEEDED 后当天不再试', async () => {

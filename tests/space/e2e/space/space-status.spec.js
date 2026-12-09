@@ -39,7 +39,7 @@ async function go(page, path, opt = {}) {
       await route.fulfill({
         status: isRaw ? r.status : 200,
         contentType: 'application/json; charset=utf-8',
-        body: JSON.stringify(isRaw ? r.body : r),
+        body: JSON.stringify(isRaw ? r.body : fx.envelope(r)),
       });
     });
   }
@@ -486,7 +486,7 @@ test.describe('NAVIGATE STATUS → 状态页 /status/（入口）', () => {
   test('主页 NAVIGATE STATUS 区的跳转按钮 → /zh/status/，数据和原状态窗一样；主页没有 [04] 旷野一节', async ({ page }) => {
     await blockExternalRequests(page);
     await page.addInitScript(() => { try { localStorage.setItem('sgx-lang', 'zh'); } catch (e) {} /* 测试构建默认不问 /api/status（topbar/panel.js mountStatus noApi），这条要测就打开 */ window.__sgxStatusApi = true; });
-    await page.route('**/api/status', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(fx.withUsage(fx.normal(), fx.usage())) }));
+    await page.route('**/api/status', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(fx.envelope(fx.withUsage(fx.normal(), fx.usage()))) }));
     await page.goto('/zh/', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('#wild, .home-mini')).toHaveCount(0);
     await page.locator('.sgx-tb-grid').click();
@@ -510,7 +510,7 @@ test.describe('NAVIGATE STATUS → 状态页 /status/（入口）', () => {
   test('英文：STATUS 跳转按钮 → /status/；状态页 Status', async ({ page }) => {
     await blockExternalRequests(page);
     await page.addInitScript(() => { try { localStorage.setItem('sgx-lang', 'en'); } catch (e) {} });
-    await page.route('**/api/status', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(fx.normal()) }));
+    await page.route('**/api/status', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(fx.envelope(fx.normal())) }));
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('#sgx-nav .sgx-nav-st-go')).toHaveAttribute('href', '/status/');
     await expect(page.locator('#sgx-nav .sgx-nav-st-go')).toHaveText('view ›');
@@ -524,7 +524,7 @@ test.describe('NAVIGATE STATUS → 状态页 /status/（入口）', () => {
     await page.addInitScript(() => { try { localStorage.setItem('sgx-lang', 'zh'); } catch (e) {} });
     await page.route('**/api/account**', (route) => route.fulfill({ status: 200, contentType: 'application/json',
       body: JSON.stringify({ ok: true, signing: true, configured: { password: true, passkey: false }, session: null }) }));
-    await page.route('**/api/status', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(fx.normal()) }));
+    await page.route('**/api/status', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(fx.envelope(fx.normal())) }));
     await page.goto('/zh/status/', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('#st-root')).toHaveAttribute('data-state', 'ready');
     expect(new URL(page.url()).pathname).toBe('/zh/status/');
