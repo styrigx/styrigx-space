@@ -17,8 +17,8 @@ export const LIMITS = {
 /** 出处类型：诗词 / 书 / 电影 / 歌 / 访谈 / 自己；空 = 没选 */
 export const SOURCE_TYPES = ['poetry', 'book', 'film', 'song', 'interview', 'mine'];
 
-/** 对外的句子字段（note 只给账号已登录，见 rowToQuote） */
-export const QUOTE_COLS = 'id, text, trans, author, source, source_type, tags, visibility, note, created_at, updated_at';
+/** 句子的列（use、note 只给 webmaster，见 rowToQuote） */
+export const QUOTE_COLS = 'id, text, trans, author, source, source_type, tags, use, note, created_at, updated_at';
 
 
 /** 去控制字符（保留换行）、去首尾空白、截断 */
@@ -63,10 +63,11 @@ export function parseQuote(b, partial = false) {
   }
   if (!partial || b.note !== undefined) f.note = cleanText(b.note, LIMITS.note, true);
   if (!partial || b.tags !== undefined) f.tags = cleanTags(b.tags);
-  if (!partial || b.visibility !== undefined) {
-    const v = b.visibility === undefined ? 'public' : b.visibility;
-    if (v !== 'public' && v !== 'private') return bad('visibility');
-    f.visibility = v;
+  /* use 开关（前后台分离 v1.1 §三）：布尔；新建不给 = 关 */
+  if (!partial || b.use !== undefined) {
+    const v = b.use === undefined ? false : b.use;
+    if (typeof v !== 'boolean') return bad('use');
+    f.use = v ? 1 : 0;
   }
   /* 归入百味：专题 id 数组（可选；给了就按它重设这句的归属） */
   let collections;
@@ -92,11 +93,11 @@ function parseTags(raw) {
 }
 
 /**
- * D1 行 → 对外对象。随手一笔（note）只有 showPrivate=true（账号已登录）才带上；没登录账号的响应里连这个键都没有。
+ * D1 行 → 对外对象。use 与随手一笔（note）只有 full=true（webmaster 已登录）才带上；访客的响应里连这两个键都没有（前后台分离 v1.1 §四）。
  * @param {Record<string, any>} r
- * @param {boolean} [showPrivate]
+ * @param {boolean} [full]
  */
-export function rowToQuote(r, showPrivate = false) {
+export function rowToQuote(r, full = false) {
   /** @type {Record<string, any>} */
   const q = {
     id: r.id,
@@ -106,16 +107,18 @@ export function rowToQuote(r, showPrivate = false) {
     source: r.source || '',
     source_type: SOURCE_TYPES.includes(r.source_type) ? r.source_type : '',
     tags: parseTags(r.tags),
-    visibility: r.visibility === 'private' ? 'private' : 'public',
     created_at: isoOf(r.created_at),
     updated_at: isoOf(r.updated_at),
   };
-  if (showPrivate) q.note = r.note || '';
+  if (full) {
+    q.use = Number(r.use) === 1;
+    q.note = r.note || '';
+  }
   return q;
 }
 
 /**
- * 百味专题：建 {name, intro?}；改（partial）{name?, intro?, quote_ids?}（quote_ids 按它重设专题里的句子和顺序），至少一项。
+ * 百味专题：建 {name, intro?, use?}；改（partial）{name?, intro?, use?, quote_ids?}（quote_ids 按它重设专题里的句子和顺序），至少一项。
  * 专题之间的顺序走 POST /api/collections/reorder，不在这里。
  * @returns {{error:string, detail?: any} | {fields: Record<string, any>, quote_ids?: string[]}}
  */
@@ -128,6 +131,11 @@ export function parseCollection(b, partial = false) {
     if (!f.name) return bad('name');
   }
   if (!partial || b.intro !== undefined) f.intro = cleanText(b.intro, LIMITS.cintro);
+  if (!partial || b.use !== undefined) {
+    const v = b.use === undefined ? false : b.use;
+    if (typeof v !== 'boolean') return bad('use');
+    f.use = v ? 1 : 0;
+  }
   let quote_ids;
   if (partial && b.quote_ids !== undefined) {
     if (!Array.isArray(b.quote_ids) || b.quote_ids.length > LIMITS.members) return bad('quote_ids');
@@ -166,7 +174,7 @@ export function hash32(s) {
 }
 
 /**
- * 今日一句的初选：在公开句子里按日期挑一条。
+ * 今日一句的初选：在对外可见的句子里按日期挑一条。
  * 句子按 id 排好序传进来；空列表返回 null。挑中的结果由 _today.js 写进 daily_pick 锁住当天。
  * @param {{id:string}[]} sorted
  * @param {string} day

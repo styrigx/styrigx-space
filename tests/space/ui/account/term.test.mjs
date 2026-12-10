@@ -159,7 +159,7 @@ test('旧账号整页删干净；/account/*（reset 除外）都 301 到本语�
   assert.match(cu, /id="cu-signin" class="sgx-cmd hidden" data-sec-open=""/);
   assert.match(cu, />su</);
   const dm = rd('space/web/layouts/daymark/section.html');
-  assert.equal((dm.match(/data-dm-signin class="sgx-cmd hidden" data-sec-open=""/g) || []).length, 2);
+  assert.doesNotMatch(dm, /data-dm-signin/, '日刻浏览页的 su 入口删了（前后台分离 v1.2 §十一第 10 条）');
   assert.doesNotMatch(dm + cu, />sudo login</);
   assert.doesNotMatch(rd('space/web/assets/curio/js/curio.js') + rd('space/web/assets/daymark/js/daymark.js'), /\?return=|\/account\//);
 });

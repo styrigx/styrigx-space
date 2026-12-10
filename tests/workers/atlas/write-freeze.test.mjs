@@ -102,7 +102,7 @@ test('冻结：五个产品前缀的非 GET/HEAD 一律 503 + Retry-After（五�
 
 test('冻结：GET / HEAD 照常放行（读接口不受影响）', async () => {
   const { env, db } = atlasEnv({ freeze: '1' });
-  db.exec("INSERT INTO quotes (id, text, trans, author, source, visibility, note) VALUES ('q1', '公开一句', '', '', '', 'public', '')");
+  db.exec("INSERT INTO quotes (id, text, trans, author, source, use, note) VALUES ('q1', '公开一句', '', '', '', 1, '')");
   const r = await worker.fetch(req('/daymark/api/today'), env, CTX);
   assert.equal(r.status, 200);
   assert.equal((await r.json()).data.quote.id, 'q1');
@@ -125,7 +125,7 @@ test('冻结：每小时任务整轮跳过——HourlyJob.run 和 scheduled 都�
 
 test('冻结：今日一句（GET /daymark/api/today、DaymarkReader）照常挑，但不写 daily_pick', async () => {
   const { env, db, log } = atlasEnv({ freeze: '1' });
-  db.exec("INSERT INTO quotes (id, text, trans, author, source, visibility, note) VALUES ('q1', '公开一句', '', '', '', 'public', '')");
+  db.exec("INSERT INTO quotes (id, text, trans, author, source, use, note) VALUES ('q1', '公开一句', '', '', '', 1, '')");
   const r = await DR.todayPick(env);
   assert.equal(r.quote.id, 'q1');
   const g = await (await worker.fetch(req('/daymark/api/today'), env, CTX)).json();
@@ -134,7 +134,7 @@ test('冻结：今日一句（GET /daymark/api/today、DaymarkReader）照常挑
   assert.deepEqual(log, []);
   /* 对照：不冻结会锁住这一天 */
   const u = atlasEnv();
-  u.db.exec("INSERT INTO quotes (id, text, trans, author, source, visibility, note) VALUES ('q1', '公开一句', '', '', '', 'public', '')");
+  u.db.exec("INSERT INTO quotes (id, text, trans, author, source, use, note) VALUES ('q1', '公开一句', '', '', '', 1, '')");
   await DR.todayPick(u.env);
   assert.equal(u.db.prepare('SELECT COUNT(*) AS n FROM daily_pick').get().n, 1);
 });
@@ -167,7 +167,7 @@ test('冻结：图标照常现抓现回，但不写 R2 缓存、不记 miss', as
 test('没设 secret / 设成空串：同一批请求与每小时任务，响应和库、桶、KV 的终态与没有开关时逐项相同', async () => {
   const script = async (freeze) => {
     const s = atlasEnv({ who: 'owner', freeze });
-    s.db.exec("INSERT INTO quotes (id, text, trans, author, source, visibility, note) VALUES ('q1', '公开一句', '', '', '', 'public', '')");
+    s.db.exec("INSERT INTO quotes (id, text, trans, author, source, use, note) VALUES ('q1', '公开一句', '', '', '', 1, '')");
     const out = [];
     const send = async (p, init) => {
       const r = await worker.fetch(req(p, init), s.env, CTX);

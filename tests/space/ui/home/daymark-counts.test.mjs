@@ -1,6 +1,6 @@
 /**
  * 2026-11-15 偏离收尾 P3 / R-05：主页日刻小字「拾录 N · 百味 N」与日刻页同一算法。
- * daymark-counts.js（主页，ES 模块）对照 assets/daymark/js/daymark.js（日刻页 IIFE，node 下导出纯函数）。
+ * daymark-counts.js（主页，ES 模块）对照 assets/daymark/js/dm-lib.js（日刻页共用小工具 IIFE，node 下导出纯函数）。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,7 +8,7 @@ import { createRequire } from 'node:module';
 import { countBy, authorGroups, daymarkCounts } from '../../../../space/web/assets/common/js/frame/apps/daymark-counts.js';
 
 const require = createRequire(import.meta.url);
-const dm = require('../../../../space/web/assets/daymark/js/daymark.js');
+const dm = require('../../../../space/web/assets/daymark/js/dm-lib.js');
 
 const QUOTES = [
   { id: 'a', text: '1', author: '尼采' },

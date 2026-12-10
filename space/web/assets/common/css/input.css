@@ -6087,6 +6087,11 @@ html.mu-view-only :is(#mp-prev, #mp-next, #mp-d-prev, #mp-d-next, #mp-speed, #mp
 .status-wrap { box-sizing: border-box; width: var(--sgx-col-w); margin: 0 auto; padding-bottom: 60px; font-family: var(--sgx-font-mono); }
 /* 页头（稿 .wh：顶距 50 + body 40 − 本站正文顶距 16 = 74；标题 6 / 4 外边距；一句话 16px） */
 .status-wrap .sgx-ph, :root[data-sgx-layout="desktop"] .status-wrap .sgx-ph { padding: 74px 0 0; }
+/* /admin/ 入口（前后台分离 v1.2 §六）：已接入的站一行一个，同状态页外框 */
+.admin-sites { margin: 26px 0 0; padding: 0; list-style: none; border-top: 1px dashed var(--sgx-term-line); }
+.admin-site { display: block; padding: 14px 0; border-bottom: 1px dashed var(--sgx-term-line); color: var(--sgx-text-primary); text-decoration: none; font-size: 15px; }
+@media (hover: hover) and (pointer: fine) { .admin-site:hover { color: var(--sgx-primary); } }
+.admin-site:focus-visible { outline: 2px solid var(--sgx-focus-ring); outline-offset: 2px; }
 .status-sec { margin-top: 26px; scroll-margin-top: calc(var(--sgx-tb-h) + 16px); }
 .status-sec .sgx-term-title { margin: 0 0 0 10px; font-size: 12px; font-weight: 400; }
 .status-sec .sgx-term-bar { flex-wrap: nowrap; }

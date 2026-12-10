@@ -1,10 +1,10 @@
 {{ define "main" }}
 {{ $lang := .Lang }}{{ $tr := partialCached "common/tr.html" (dict "lang" $lang "ns" "daymark") (printf "daymark-%s" $lang) }}
 {{/* 日刻首页（2026-11 对齐 PR-C2，设计稿 tb4.html pg=day）：
-   - 余响（首页本身）：居中一屏——「cat daymark/<日期>」· 日期行「2026 · 11 · 08 · 星期日」· 大号「」引句 · — 出处 → 一行命令链（shuf -n1 再抽一句 · set today 设为今日 · cat today 回到今日 ·
-     不能编辑时 su 登录后可编辑，2c）→ 13 格日期条（看那天的句子；今天主题色描边，还没到的日子灰掉）→ 三个终端窗（余响：最近几天的句子 · 拾录：最新三句 · 百味：专题 / 人物；
+   - 余响（首页本身）：居中一屏——「cat daymark/<日期>」· 日期行「2026 · 11 · 08 · 星期日」· 大号「」引句 · — 出处 → 一行命令链（shuf -n1 再抽一句 · cat today 回到今日 ·
+     不是 webmaster 时 su，2c）→ 13 格日期条（看那天的句子；今天主题色描边，还没到的日子灰掉）→ 三个终端窗（余响：最近几天的句子 · 拾录：最新三句 · 百味：专题 / 人物；
      窗标题进完整列表）→ 前后日两卡（‹ cat 前一天 │ cat 后一天 ›，明天是「明天见」）。
-   - 拾录 #trove、百味 #flavors：完整列表（同风格页头 + cd .. 回余响），能编辑时拾录页头「touch trove/ + 记一句」，点句子编辑；百味能建专题、排序。
+   - 拾录 #trove、百味 #flavors：完整列表（同风格页头 + cd .. 回余响）。浏览页只管看（前后台分离 v1.2 §五）：写控件都在 /admin/daymark/（layouts/daymark/admin*.html）。
    取代旧的平铺入口、段式标签、实心「再抽一句」/ 描边按钮组、右上分享图标（分享并入顶栏 NAVIGATE share）、右下浮动按钮、页底提示。
    数据全走 /daymark/api/*（today / quotes / collections / days，接口 Worker space/workers/atlas，代码在 src/daymark/）。 */}}
 <main id="dm-main" class="dm-main w-full mx-auto">
@@ -21,12 +21,7 @@
       </article>
       <div class="sgx-cmds dm-cmds">
         <button id="dm-draw" type="button" class="sgx-cmd"><span class="sgx-cmd-k" translate="no">shuf -n1 ↻</span><i>{{ $tr.index.drawAnother }}</i></button>
-        {{/* 设为今日：只在 canManage、只在抽到一句公开的（不是今日那句）之后出现（daymark.js canSetToday）；点了改写今天那句（PUT /api/today） */}}
-        <button id="dm-set-today" type="button" class="sgx-cmd hidden"><span class="sgx-cmd-k" translate="no">set today</span><i>{{ $tr.index.setAsToday }}</i></button>
         <button id="dm-back-today" type="button" class="sgx-cmd hidden"><span class="sgx-cmd-k" translate="no">cat today</span><i>{{ $tr.index.backToToday }}</i></button>
-        {{/* 不能编辑（接口回 canManage=false）：命令链里多一条「su」（2c 起 data-sec-open，打开顶栏终端预填 su ；daymark.js signinHint 按有没有 v6 登录换说明）。
-           href 只是没 JS / 中键时的退路：本语言首页 #sec（「未获授权 → #acct&app=daymark」随应用授权删除，v6 P4） */}}
-        <a id="dm-signin" data-dm-signin class="sgx-cmd hidden" data-sec-open="" href="{{ partial "common/lang-path.html" (dict "path" "https://styrigx.com/" "lang" ($lang)) }}#sec"><span class="sgx-cmd-k" translate="no">su</span><i data-signin-text>{{ $tr.index.signInToYour }}</i></a>
       </div>
       <nav id="dm-dcal" class="dm-dcal" aria-label="{{ $tr.index.dayStrip }}"></nav>
     </div>
@@ -49,9 +44,6 @@
     {{ partial "common/frame/page-head.html" (dict "cmd" "ls daymark/trove/" "title" (index $tr.entries "trove").title "desc" (index $tr.entries "trove").sub "path" "daymark#trove" "tag" "h2") }}
     <div class="sgx-cmds">
       <a class="sgx-cmd" href="#"><span class="sgx-cmd-k" translate="no">cd ..</span><i>{{ $tr.index.back }}</i></a>
-      <button id="dm-fab" type="button" class="sgx-cmd hidden"><span class="sgx-cmd-k" translate="no">touch trove/ +</span><i>{{ $tr.index.saveALine }}</i></button>
-      {{/* 拾录里也有一条（不能编辑时；同余响那条，daymark.js 一起换说明和链接） */}}
-      <a id="dm-signin-trove" data-dm-signin class="sgx-cmd hidden" data-sec-open="" href="{{ partial "common/lang-path.html" (dict "path" "https://styrigx.com/" "lang" ($lang)) }}#sec"><span class="sgx-cmd-k" translate="no">su</span><i data-signin-text>{{ $tr.index.signInToYour }}</i></a>
     </div>
     <div id="dm-list" class="dm-list"></div>
     <p id="dm-empty" class="dm-note hidden"></p>
@@ -76,10 +68,6 @@
     <div id="dm-fl-group" class="hidden">
       <div class="sgx-cmds dm-g-bar">
         <button id="dm-fl-back" type="button" class="sgx-cmd"><span class="sgx-cmd-k" translate="no">cd ..</span><i>{{ $tr.index.flavors }}</i></button>
-        <span id="dm-g-tools" class="hidden dm-g-tools">
-          <button id="dm-g-edit" type="button" class="sgx-cmd" aria-pressed="false"></button>
-          <button id="dm-g-del" type="button" class="sgx-cmd dm-cmd-danger hidden">{{ $tr.index.delete }}</button>
-        </span>
       </div>
       <header class="dm-g-head">
         <h3 id="dm-g-title" class="dm-g-title"></h3>
@@ -94,102 +82,10 @@
   </div>
 </main>
 
-{{/* ===== 记一句 / 编辑弹层（canManage） ===== */}}
-<div id="edit-wrap" class="bk-overlay fixed inset-0 z-50" role="dialog" aria-modal="true" aria-labelledby="edit-title">
-  <div class="bk-overlay-backdrop absolute inset-0" data-close="edit"></div>
-  <div class="bk-panel text-m-on-surface shadow-2xl">
-    <div class="sheet-handle"></div>
-    <div class="bk-titlebar">
-      <div class="bk-titlebar-side" aria-hidden="true"></div>
-      <div class="bk-titlebar-mid"><h2 id="edit-title" class="text-lg font-extrabold"></h2></div>
-      <div class="bk-titlebar-side"><button type="button" class="bk-icbtn" data-close="edit" aria-label="{{ $tr.index.close }}">{{ partial "daymark/icon.html" (dict "name" "x-mark" "uid" "edit-x") }}</button></div>
-    </div>
-    <form id="edit-form" class="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 pb-4 flex flex-col gap-4" novalidate>
-      {{/* 实时预览：和余响里一样的样子 */}}
-      <div id="ed-preview" class="dm-preview" aria-label="{{ $tr.index.preview }}">
-        <p class="dm-preview-label">{{ $tr.index.previewEcho }}</p>
-        <div id="ed-preview-body" class="dm-echo-body"></div>
-      </div>
-      <label class="dm-field"><span>{{ $tr.index.theLine }}</span>
-        <textarea id="f-text" class="dm-serif-input" rows="4" maxlength="500" required placeholder="{{ $tr.index.whatsWorthKeepingToday }}"></textarea></label>
-      <button id="f-trans-toggle" type="button" class="dm-addlink">{{ $tr.index.addTranslation }}</button>
-      <label id="f-trans-wrap" class="dm-field hidden"><span>{{ $tr.index.translation }}</span>
-        <textarea id="f-trans" rows="2" maxlength="500"></textarea></label>
-      <div class="dm-field">
-        <label for="f-author">{{ $tr.index.author }}</label>
-        <div class="dm-ac"><input id="f-author" type="text" maxlength="60" autocomplete="off" placeholder="{{ $tr.index.whoSaidIt }}"><div id="f-author-ac" class="dm-ac-list hidden" role="listbox"></div></div>
-        <div id="f-author-recent" class="dm-chips hidden" aria-label="{{ $tr.index.recentAuthors }}"></div>
-      </div>
-      <div class="dm-field">
-        <label for="f-source">{{ $tr.index.source }}</label>
-        <div id="f-stype" class="dm-chips" role="group" aria-label="{{ $tr.index.sourceType }}"></div>
-        <div class="dm-ac"><input id="f-source" type="text" maxlength="120" autocomplete="off" placeholder="{{ $tr.index.title }}"><div id="f-source-ac" class="dm-ac-list hidden" role="listbox"></div></div>
-      </div>
-      <div class="dm-field">
-        <span>{{ $tr.index.addToFlavors }}</span>
-        <div id="f-cols" class="dm-chips" role="group" aria-label="{{ $tr.index.collections }}"></div>
-        <div id="f-col-new-row" class="dm-inline hidden">
-          <input id="f-col-name" type="text" maxlength="30" autocomplete="off" placeholder="{{ $tr.index.collectionName }}">
-          <button id="f-col-add" type="button" class="sgx-cmd">{{ $tr.index.add }}</button>
-        </div>
-      </div>
-      <div class="dm-field">
-        <label for="f-tag-input">{{ $tr.index.tags }}</label>
-        <div id="f-tagbox" class="dm-tagbox"><span id="f-tagchips" class="contents"></span><input id="f-tag-input" type="text" maxlength="40" autocomplete="off" enterkeyhint="done" placeholder="{{ $tr.index.typeThenEnter }}"></div>
-        <div id="f-tag-sugg" class="dm-chips hidden" aria-label="{{ $tr.index.existingTags }}"></div>
-      </div>
-      <label class="dm-field"><span>{{ $tr.index.aQuickNote }} <em class="dm-hint">{{ $tr.index.onlyYouCanSee }}</em></span>
-        <textarea id="f-note" rows="2" maxlength="500" placeholder="{{ $tr.index.whereYouMetIt }}"></textarea></label>
-      <label class="flex items-center gap-3 cursor-pointer">
-        <span class="flex-1 text-[15px]">{{ $tr.index.public }}</span>
-        <input id="f-public" type="checkbox" class="peer sr-only" checked>
-        <span class="shrink-0 w-12 h-7 rounded-full bg-[var(--sgx-switch-track-off)] peer-checked:bg-[var(--sgx-switch-track-on)] relative transition-colors after:content-[''] after:absolute after:top-1 after:left-1 after:w-5 after:h-5 after:rounded-full after:bg-[var(--sgx-switch-thumb-off)] peer-checked:after:bg-[var(--sgx-switch-thumb-on)] after:shadow-sm after:transition-transform peer-checked:after:translate-x-5"></span>
-      </label>
-      <p id="edit-err" class="hidden text-sm text-m-error"></p>
-    </form>
-    <div class="shrink-0 px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] border-t border-[var(--sgx-divider)] flex gap-3">
-      <button id="edit-del" type="button" class="hidden flex-1 h-12 rounded-full bg-m-container text-m-error text-[15px] font-bold">{{ $tr.index.delete2 }}</button>
-      <button id="edit-save" type="button" class="flex-1 h-12 rounded-full bg-m-primary-fill text-m-on-primary-fill text-[15px] font-bold">{{ $tr.index.save }}</button>
-    </div>
-  </div>
-</div>
-
-{{/* ===== 新建专题（百味里的「＋ 新建」卡） ===== */}}
-<div id="col-wrap" class="bk-overlay fixed inset-0 z-[60]" role="dialog" aria-modal="true" aria-labelledby="col-title">
-  <div class="bk-overlay-backdrop absolute inset-0" data-close="col"></div>
-  <div class="bk-panel bk-dialog text-m-on-surface shadow-2xl">
-    <div class="sheet-handle"></div>
-    <div class="bk-titlebar">
-      <div class="bk-titlebar-side" aria-hidden="true"></div>
-      <div class="bk-titlebar-mid"><h2 id="col-title" class="text-lg font-extrabold">{{ $tr.index.newCollection }}</h2></div>
-      <div class="bk-titlebar-side"><button type="button" class="bk-icbtn" data-close="col" aria-label="{{ $tr.index.close }}">{{ partial "daymark/icon.html" (dict "name" "x-mark" "uid" "col-x") }}</button></div>
-    </div>
-    <div class="px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] flex flex-col gap-4">
-      <label class="dm-field"><span>{{ $tr.index.name }}</span><input id="c-name" type="text" maxlength="30" autocomplete="off"></label>
-      <label class="dm-field"><span>{{ $tr.index.oneLineIntro }}</span><input id="c-intro" type="text" maxlength="80" autocomplete="off"></label>
-      <p id="col-err" class="hidden text-sm text-m-error"></p>
-      <button id="col-save" type="button" class="h-12 rounded-full bg-m-primary-fill text-m-on-primary-fill text-[15px] font-bold">{{ $tr.index.create }}</button>
-    </div>
-  </div>
-</div>
-
-{{/* ===== 确认（删句子 / 删专题） ===== */}}
-<div id="confirm-wrap" class="bk-overlay fixed inset-0 z-[70]" role="alertdialog" aria-modal="true" aria-labelledby="confirm-msg">
-  <div class="bk-overlay-backdrop absolute inset-0" data-close="confirm"></div>
-  <div class="bk-panel bk-dialog text-m-on-surface shadow-2xl">
-    <div class="px-6 pt-6 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-      <p id="confirm-msg" class="text-[15px] leading-relaxed text-center"></p>
-      <div class="flex gap-3 mt-5">
-        <button id="confirm-cancel" type="button" class="flex-1 h-12 rounded-full bg-m-container text-m-on-surface text-[15px] font-bold">{{ $tr.index.cancel }}</button>
-        <button id="confirm-ok" type="button" class="flex-1 h-12 rounded-full bg-m-error text-m-on-error text-[15px] font-bold"></button>
-      </div>
-    </div>
-  </div>
-</div>
-
 <div id="bk-toast" class="hidden fixed left-1/2 -translate-x-1/2 bottom-24 z-[80] max-w-[calc(100vw-2rem)] px-4 py-3 rounded-2xl bg-m-inverse-surface text-m-inverse-on-surface text-sm shadow-lg" role="status"></div>
 {{ end }}
 
 {{ define "pagejs" }}
-<script src="{{ (resources.Get "daymark/js/daymark.js" | minify | fingerprint).RelPermalink }}"></script>
+{{/* dm-lib.js（和 /admin 日刻共用的小工具）拼在页面脚本前面，一个文件 */}}
+<script src="{{ (slice (resources.Get "daymark/js/dm-lib.js") (resources.Get "daymark/js/daymark.js") | resources.Concat "daymark/js/daymark.js" | minify | fingerprint).RelPermalink }}"></script>
 {{ end }}

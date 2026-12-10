@@ -7,8 +7,8 @@
  * 请求顺序（下面的 /api/* 都是去掉 /daymark 前缀后的路径，公开地址是 styrigx.com/daymark/api/*）：
  *   1. 访问档（v5 S3）：routes.js ROUTE_ACCESS 按「方法 + 路径」给出 public / entry（不在表里 = entry），在这里套上那一档的守卫
  *      （api/_auth.js GUARDS）。public：今日一句（只给北京时间的今天，边缘缓存最多 60 秒，见 api/today.js）、
- *      句子 / 专题 / 往日的读（没有 v6 档只拿公开的）。entry：经网关 JanusVerifier.admit 问 v6 会话的档，没有身份 → 401 unauthorized（不 302，fetch 不跟跳转）。
- *   2. 按路由表交给 src/daymark/api/<路径>.js（路径参数 `:名` 逐段比对，解码后放进 context.params）；读私密（私密句子、随手一笔）按 v6 action 'private' 的档（= daymark-use）、管理提示按 action 'manage'（= daymark-manage），都经公用 visibility()（common/visibility.js），
+ *      句子 / 专题 / 往日的读（不是 webmaster 只拿对外可见的；往日不分登录状态）。entry：经网关 JanusVerifier.admit 问 v6 会话的档，没有身份 → 401 unauthorized（不 302，fetch 不跟跳转）。
+ *   2. 按路由表交给 src/daymark/api/<路径>.js（路径参数 `:名` 逐段比对，解码后放进 context.params）；读全部（关掉的句子、use、随手一笔）与管理提示都按 v6 action 'manage' 的档（= daymark-manage，前后台分离 v1.1 §四），经公用 canManage()（common/visibility.js），
  *      写按路由表的档 + 同源（_auth.js requireScope）
  * 不在路由表里的路径 → 404；方法不支持 → 405。响应一律信封（API 契约 A4 daymark；atlas 公用 common/http.js），守卫与 404 / 405 / 500 也回信封。
  *

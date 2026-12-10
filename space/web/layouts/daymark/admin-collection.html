@@ -1,0 +1,53 @@
+{{ define "main" }}
+{{ $lang := .Lang }}{{ $tr := partialCached "common/tr.html" (dict "lang" $lang "ns" "daymark") (printf "daymark-%s" $lang) }}
+{{ $lp := partial "common/lang-path.html" (dict "path" "/admin/daymark/" "lang" $lang) }}
+{{/* 专题编辑页 /admin/daymark/collections/<id>/、新建 /admin/daymark/collections/new/（v1.2 §六、§十一第 9 条）：名称、简介、use（新建默认关）；
+   专题里的句子（§十一第 10 条）：标题同列表（quoteTitle），上移 / 下移排序（不做拖拽），点了立刻 PATCH {quote_ids: 全量}；专题里没有句子（含新建）不出这一块。
+   一张静态页（本页 = new/），带 id 的地址由 static/_redirects 200 改写过来。保存后回列表（专题标签），toast 已保存；删除整个专题 = root + sudo 票，用确认框。 */}}
+<main id="dm-admin" class="dm-main dm-adm dm-adm-edit w-full mx-auto" data-dm-admin="collection" data-dm-base="{{ $lp }}">
+  <header class="sgx-ph dm-adm-head"><h1 id="edit-title" class="sgx-ph-title" data-t-new="{{ $tr.index.newCollection }}"></h1></header>
+  <p id="adm-note" class="dm-note">{{ $tr.index.loading }}</p>
+  <div id="adm-body" hidden>
+    <form id="edit-form" class="dm-adm-form flex flex-col gap-4" novalidate>
+      <label class="dm-field"><span>{{ $tr.index.name }}</span><input id="c-name" type="text" maxlength="30" autocomplete="off"></label>
+      <label class="dm-field"><span>{{ $tr.index.oneLineIntro }}</span><input id="c-intro" type="text" maxlength="80" autocomplete="off"></label>
+      <label class="flex items-center gap-3 cursor-pointer">
+        <span class="flex-1 text-[15px]">{{ $tr.index.public }}</span>
+        <input id="f-use" type="checkbox" class="peer sr-only">
+        <span class="shrink-0 w-12 h-7 rounded-full bg-[var(--sgx-switch-track-off)] peer-checked:bg-[var(--sgx-switch-track-on)] relative transition-colors after:content-[''] after:absolute after:top-1 after:left-1 after:w-5 after:h-5 after:rounded-full after:bg-[var(--sgx-switch-thumb-off)] peer-checked:after:bg-[var(--sgx-switch-thumb-on)] after:shadow-sm after:transition-transform peer-checked:after:translate-x-5"></span>
+      </label>
+      <p id="edit-err" class="hidden text-sm text-m-error"></p>
+    </form>
+    <section id="c-quotes-sec" class="dm-adm-cq hidden" aria-labelledby="c-quotes-h">
+      <h2 id="c-quotes-h" class="dm-adm-cq-h">{{ $tr.admin.quotes }}</h2>
+      <ul id="c-quotes" class="dm-adm-list" role="list"></ul>
+    </section>
+    <div class="dm-adm-actions">
+      <button id="edit-save" type="button" class="h-12 rounded-full bg-m-primary-fill text-m-on-primary-fill text-[15px] font-bold">{{ $tr.index.save }}</button>
+    </div>
+    <div class="dm-adm-danger">
+      <button id="edit-del" type="button" class="hidden h-12 rounded-full bg-m-container text-m-error text-[15px] font-bold">{{ $tr.index.delete2 }}</button>
+    </div>
+  </div>
+</main>
+
+{{/* ===== 确认（删除；同浏览页原来的确认框） ===== */}}
+<div id="confirm-wrap" class="bk-overlay fixed inset-0 z-[70]" role="alertdialog" aria-modal="true" aria-labelledby="confirm-msg">
+  <div class="bk-overlay-backdrop absolute inset-0" data-close="confirm"></div>
+  <div class="bk-panel bk-dialog text-m-on-surface shadow-2xl">
+    <div class="px-6 pt-6 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+      <p id="confirm-msg" class="text-[15px] leading-relaxed text-center"></p>
+      <div class="flex gap-3 mt-5">
+        <button id="confirm-cancel" type="button" class="flex-1 h-12 rounded-full bg-m-container text-m-on-surface text-[15px] font-bold">{{ $tr.index.cancel }}</button>
+        <button id="confirm-ok" type="button" class="flex-1 h-12 rounded-full bg-m-error text-m-on-error text-[15px] font-bold"></button>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="bk-toast" class="hidden fixed left-1/2 -translate-x-1/2 bottom-24 z-[80] max-w-[calc(100vw-2rem)] px-4 py-3 rounded-2xl bg-m-inverse-surface text-m-inverse-on-surface text-sm shadow-lg" role="status"></div>
+{{ end }}
+
+{{ define "pagejs" }}
+{{/* dm-lib.js（和浏览页共用的小工具）拼在 admin.js 前面，一个文件；三张 /admin 日刻页同一份 */}}
+<script src="{{ (slice (resources.Get "daymark/js/dm-lib.js") (resources.Get "daymark/js/admin.js") | resources.Concat "daymark/js/admin.js" | minify | fingerprint).RelPermalink }}"></script>
+{{ end }}

@@ -72,18 +72,18 @@ test('DELETE /daymark/api/collections/<id> = root（结构删除）：styrigx 40
   assert.equal((await call(b, '/daymark/api/quotes/' + q.data.id, { v6: 'styrigx', method: 'DELETE' })).status, 200);
 });
 
-test('公开读：私密句子按 action private（= daymark-use）、canManage 按 action manage（= daymark-manage）', async () => {
+test('读（前后台分离 v1.1 §四）：关掉的句子与 /api/me 的 manage 都只按 action manage（= daymark-manage）', async () => {
   const b = bench();
-  await call(b, '/daymark/api/quotes', { v6: 'styrigx', method: 'POST', body: { text: '私密', visibility: 'private' } });
-  await call(b, '/daymark/api/quotes', { v6: 'styrigx', method: 'POST', body: { text: '公开' } });
+  await call(b, '/daymark/api/quotes', { v6: 'styrigx', method: 'POST', body: { text: '私密', use: false } });
+  await call(b, '/daymark/api/quotes', { v6: 'styrigx', method: 'POST', body: { text: '公开', use: true } });
   const view = async (v6) => (await (await call(b, '/daymark/api/quotes', { v6 })).json()).data;
   const me = async (v6) => (await (await call(b, '/daymark/api/me', { v6 })).json()).data;
   for (const who of ['styrigx', 'root']) {
-    assert.deepEqual(await me(who), { use: true, manage: true }, who);
+    assert.deepEqual(await me(who), { manage: true }, who);
     assert.equal((await view(who)).length, 2, who);
   }
-  for (const who of ['alice', 'temp', undefined]) {
-    assert.deepEqual(await me(who), { use: false, manage: false }, String(who));
+  for (const who of ['alice', 'temp', 'viewer', undefined]) {
+    assert.deepEqual(await me(who), { manage: false }, String(who));
     assert.deepEqual((await view(who)).map((x) => x.text), ['公开'], String(who));
   }
   /* 设为今日（daymark-manage） */
@@ -91,11 +91,11 @@ test('公开读：私密句子按 action private（= daymark-use）、canManage 
   assert.notEqual((await call(b, '/daymark/api/today', { v6: 'styrigx', method: 'PUT', body: { quote_id: 'x' } })).status, 403);
 });
 
-test('组权限 v1.1 模板 · 日刻：访客 / alice 看不到私密句子；viewer（只有 daymark-use）看得到、canManage false、写 403；keeper（只有 daymark-manage）、styrigx、root 都行', async () => {
+test('日刻（前后台分离 v1.1）：访客 / alice / viewer（只有 daymark-use）都看不到关掉的句子、写 403；keeper（只有 daymark-manage）、styrigx、root 看全部、能写', async () => {
   const b = bench();
-  await call(b, '/daymark/api/quotes', { v6: 'styrigx', method: 'POST', body: { text: '私密一句', visibility: 'private' } });
-  const pub = await (await call(b, '/daymark/api/quotes', { v6: 'styrigx', method: 'POST', body: { text: '公开一句' } })).json();
-  const col = await (await call(b, '/daymark/api/collections', { v6: 'styrigx', method: 'POST', body: { name: '专题' } })).json();
+  await call(b, '/daymark/api/quotes', { v6: 'styrigx', method: 'POST', body: { text: '私密一句', use: false } });
+  const pub = await (await call(b, '/daymark/api/quotes', { v6: 'styrigx', method: 'POST', body: { text: '公开一句', use: true } })).json();
+  const col = await (await call(b, '/daymark/api/collections', { v6: 'styrigx', method: 'POST', body: { name: '专题', use: true } })).json();
   const all = (await (await call(b, '/daymark/api/quotes', { v6: 'styrigx' })).json()).data;
   const secId = all.find((q) => q.text === '私密一句').id;
   assert.equal((await call(b, '/daymark/api/collections/' + col.data.id, { v6: 'styrigx', method: 'PATCH', body: { quote_ids: [secId] } })).status, 200);
@@ -105,16 +105,12 @@ test('组权限 v1.1 模板 · 日刻：访客 / alice 看不到私密句子；v
     const m = (await (await call(b, '/daymark/api/me', { v6: who })).json()).data;
     return { q, c, m };
   };
-  for (const who of [undefined, 'alice', 'temp']) {
+  for (const who of [undefined, 'alice', 'temp', 'viewer']) {
     const { q, c, m } = await look(who);
     assert.deepEqual(q.map((x) => x.text), ['公开一句'], String(who) + ' 看不到私密句子');
-    assert.deepEqual(m, { use: false, manage: false }, String(who));
-    assert.equal(c.length, 0, String(who) + ' 只含私密句子的专题不给');
+    assert.deepEqual(m, { manage: false }, String(who));
+    assert.equal(c.length, 0, String(who) + ' 只含关掉句子的专题不给');
   }
-  const v = await look('viewer');
-  assert.deepEqual(v.q.map((x) => x.text).sort(), ['私密一句', '公开一句'].sort(), 'viewer（daymark-use）看得到私密句子');
-  assert.deepEqual(v.m, { use: true, manage: false });
-  assert.equal(v.c.length, 1);
   for (const [p, method, body] of [['/daymark/api/quotes', 'POST', { text: 'v' }], ['/daymark/api/quotes/' + pub.data.id, 'PATCH', { trans: 'x' }], ['/daymark/api/quotes/' + pub.data.id, 'DELETE'],
     ['/daymark/api/collections', 'POST', { name: 'v' }], ['/daymark/api/today', 'PUT', { quote_id: pub.data.id }], ['/daymark/api/collections/reorder', 'POST', { ids: [] }]]) {
     const r = await call(b, p, { v6: 'viewer', method, body });
@@ -124,7 +120,7 @@ test('组权限 v1.1 模板 · 日刻：访客 / alice 看不到私密句子；v
   for (const who of ['keeper', 'styrigx', 'root']) {
     const { q, m } = await look(who);
     assert.equal(q.length >= 2, true, who);
-    assert.deepEqual(m, { use: true, manage: true }, who + '（manage 包含 use）');
+    assert.deepEqual(m, { manage: true }, who);
     assert.equal((await call(b, '/daymark/api/quotes', { v6: who, method: 'POST', body: { text: 'w-' + who } })).status, 201, who + ' 写');
   }
 });

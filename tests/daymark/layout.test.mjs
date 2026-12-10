@@ -101,19 +101,28 @@ test('导航：九宫格导航面板（PR-4b；原快捷面板第 1 页）用主
   assert.doesNotMatch(base, /主页|书库/);
 });
 
-test('首页三块面板 + 记一句弹层的各个部件都在；余响是稿的居中一屏（命令行 · 日期行 · 引句 · 命令链 · 13 格日期条 · 三窗 · 前后日卡）', () => {
-  for (const id of ['dm-pane-echo', 'dm-pane-trove', 'dm-pane-flavors', 'dm-draw', 'dm-set-today', 'dm-back-today', 'dm-fab', 'dm-signin',
+test('首页三块面板的各个部件都在；余响是稿的居中一屏（命令行 · 日期行 · 引句 · 命令链 · 13 格日期条 · 三窗 · 前后日卡）；写控件不在浏览页（前后台分离 v1.2 §五）', () => {
+  for (const id of ['dm-pane-echo', 'dm-pane-trove', 'dm-pane-flavors', 'dm-draw', 'dm-back-today',
     'dm-cmd-day', 'dm-echo-day', 'dm-echo-body', 'dm-dcal', 'dm-nx',
-    'dm-cols', 'dm-authors', 'dm-fl-back', 'ed-preview', 'f-text', 'f-trans-toggle', 'f-author-ac', 'f-author-recent',
-    'f-stype', 'f-source-ac', 'f-cols', 'f-col-new-row', 'f-tagbox', 'f-tag-sugg', 'f-note', 'f-public', 'edit-del']) {
+    'dm-cols', 'dm-authors', 'dm-fl-back']) {
     assert.match(index, new RegExp('id="' + id + '"'), id);
+  }
+  /* 浏览页只管看：记一句、set today、专题的新建 / 排序 / 删除、编辑与新建专题浮层、确认框都搬到 /admin/daymark/（layouts/daymark/admin*.html） */
+  for (const id of ['dm-set-today', 'dm-fab', 'dm-g-tools', 'dm-g-edit', 'dm-g-del', 'edit-wrap', 'col-wrap', 'confirm-wrap', 'edit-form', 'f-public']) {
+    assert.doesNotMatch(index, new RegExp('id="' + id + '"'), id);
+  }
+  assert.doesNotMatch(index, /set today|touch trove\//);
+  /* 「su 登录后可编辑」两处（余响命令链、拾录）删了，连同文案（v1.2 §十一第 10 条） */
+  assert.doesNotMatch(index, /dm-signin|data-signin-text|signInToYour/);
+  const quote = read('space/web/layouts/daymark/admin-quote.html');
+  for (const id of ['ed-preview', 'f-text', 'f-trans-toggle', 'f-author-ac', 'f-author-recent', 'f-stype', 'f-source-ac', 'f-cols', 'f-col-new-row',
+    'f-tagbox', 'f-tag-sugg', 'f-note', 'f-use', 'edit-today', 'edit-save', 'edit-del', 'confirm-wrap']) {
+    assert.match(quote, new RegExp('id="' + id + '"'), 'admin-quote ' + id);
   }
   for (const w of ['echo', 'trove', 'flavors']) assert.match(index, /id="dm-w-\{\{ \$w \}\}"/) && assert.match(index, /id="dm-n-\{\{ \$w \}\}"/);
   assert.match(index, /range \$w := slice "echo" "trove" "flavors"/, '三窗顺序 余响 / 拾录 / 百味');
   assert.match(index, /<section class="sgx-term sgx-term--static dm-win"/);
   assert.match(index, /<span class="sgx-cmd-k" translate="no">shuf -n1 ↻<\/span><i>\{\{ \$tr\.index\.drawAnother \}\}<\/i>/);
-  assert.match(index, /<span class="sgx-cmd-k" translate="no">set today<\/span>/);
-  assert.match(index, /<span class="sgx-cmd-k" translate="no">touch trove\/ \+<\/span><i>\{\{ \$tr\.index\.saveALine \}\}<\/i>/);
   /* 旧形式删除：右上分享图标、实心 / 描边按钮组、浮动按钮、页底提示、段式标签 */
   assert.doesNotMatch(index, /id="dm-share"|dm-btn|class="dm-fab|dm-echo-actions|sgx-segtabs/);
   assert.doesNotMatch(css, /\.dm-share|\.dm-btn\b|\.dm-fab|\.dm-echo-actions/);

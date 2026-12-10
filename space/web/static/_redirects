@@ -39,3 +39,7 @@
 /security/lock/  /#sec=keys  301
 /zh/security/  /zh/#sec  301
 /zh/security/lock/  /zh/#sec=keys  301
+/admin/daymark/quotes/*  /admin/daymark/quotes/new/  200
+/admin/daymark/collections/*  /admin/daymark/collections/new/  200
+/zh/admin/daymark/quotes/*  /zh/admin/daymark/quotes/new/  200
+/zh/admin/daymark/collections/*  /zh/admin/daymark/collections/new/  200

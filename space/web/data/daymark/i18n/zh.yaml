@@ -27,10 +27,6 @@ index:
   flavors: 百味
   collections: 自建专题
   people: 人物
-  delete: 删除专题
-  signInToYour: su 登录后可编辑
-  saveALine: 记一句
-  close: 关闭
   preview: 预览
   previewEcho: 预览 · 余响
   theLine: 句子
@@ -58,7 +54,6 @@ index:
   newCollection: 新建专题
   name: 名字
   oneLineIntro: 一句话简介
-  create: 建好了
   cancel: 取消
   sections: 分区
   dayStrip: 看哪天
@@ -69,16 +64,20 @@ baseof:
   pageNotFound: 页面不存在
   trove: 拾录
   flavors: 百味
+admin:
+  quotes: 句子
+  collections: 专题
 js:
   daymark:
+    hidden: 未公开
+    statusPublic: 公开
+    groupHiddenHint: 被分组隐藏，打开分组后生效
+    saved: 已保存
     add: 记一句
     edit: 编辑这一句
-    kept: 已拾录
     deleted: 已删除
     failed: 出了点问题，请再试一次。
     needText: 先写下这一句。
-    priv: 仅自己可见
-    emptyAdmin: 还没有句子。用上面的「记一句」留下第一句。
     emptyVisitor: 这里还空着。
     noToday: 今天还没有句子。
     copied: 已复制
@@ -87,19 +86,14 @@ js:
     count: '{n} 句'
     newCol: 新建
     plus: ＋
-    colCreated: 专题已建好
     delQuote: 确定删除这一句吗？删除后无法恢复。
     delCol: 确定删除这个专题吗？里面的句子还留在拾录里。
-    removed: 已移出专题
     groupEmpty: 这里还没有句子。
     edit2: 编辑
-    done: 完成
     needName: 先给专题起个名字。
     previewPh: 写下的句子会像在余响里这样显示。
     up: 上移
     down: 下移
-    remove: 移出专题
-    signin: su 登录后可编辑
     del: 删除
     fromTrove: 拾录里的一句
     keptOn: 拾于 {d}

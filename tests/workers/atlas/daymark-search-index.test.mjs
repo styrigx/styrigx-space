@@ -89,7 +89,7 @@ async function quiet(fn) {
 test('一句 → zh + en 两条：标题、署名、全文、链接', () => {
   const items = S.quoteItems({
     id: 'aaaaaaaaaaaa', text: '人是一根绳索，系在野兽与超人之间。', trans: 'Man is a rope.', author: '尼采',
-    source: '查拉图斯特拉如是说', source_type: 'book', tags: ['超越'], visibility: 'public', note: '',
+    source: '查拉图斯特拉如是说', source_type: 'book', tags: ['超越'], visible: true, note: '',
   });
   assert.deepEqual(items, [
     {
@@ -107,7 +107,7 @@ test('一句 → zh + en 两条：标题、署名、全文、链接', () => {
 
 test('没作者 → 链到拾录；没译文 → 英文条目用原文；长句标题截到 80 字，text ≤2000', () => {
   const long = '字'.repeat(500);
-  const [zh, en] = S.quoteItems({ id: 'bbbbbbbbbbbb', text: long, trans: '', author: '', source: '', source_type: '', tags: [], visibility: 'public' });
+  const [zh, en] = S.quoteItems({ id: 'bbbbbbbbbbbb', text: long, trans: '', author: '', source: '', source_type: '', tags: [], visible: true });
   assert.equal(zh.url, 'https://styrigx.com/daymark/zh/#trove');
   assert.equal(en.url, 'https://styrigx.com/daymark/#trove');
   assert.equal([...zh.title].length, 80);
@@ -116,13 +116,13 @@ test('没作者 → 链到拾录；没译文 → 英文条目用原文；长句�
   assert.ok(!('subtitle' in zh));
   assert.ok(zh.text.length <= 2000);
   assert.ok(!('private' in zh));
-  const big = S.quoteItems({ id: 'cccccccccccc', text: 'a'.repeat(1500), trans: 'b'.repeat(1500), tags: [], visibility: 'public' });
+  const big = S.quoteItems({ id: 'cccccccccccc', text: 'a'.repeat(1500), trans: 'b'.repeat(1500), tags: [], visible: true });
   assert.equal(big[0].text.length, 2000);
 });
 
-test('私密：private:true；随手一笔只进私密句子的 text', () => {
-  const pub = S.quoteItems({ id: 'dddddddddddd', text: '公开', trans: '', tags: [], visibility: 'public', note: '悄悄话甲' });
-  const pri = S.quoteItems({ id: 'eeeeeeeeeeee', text: '私密', trans: '', tags: [], visibility: 'private', note: '悄悄话乙' });
+test('对外不可见（visible false）：private:true；随手一笔只进这类句子的 text', () => {
+  const pub = S.quoteItems({ id: 'dddddddddddd', text: '公开', trans: '', tags: [], visible: true, note: '悄悄话甲' });
+  const pri = S.quoteItems({ id: 'eeeeeeeeeeee', text: '私密', trans: '', tags: [], visible: false, note: '悄悄话乙' });
   assert.ok(pub.every((i) => !('private' in i) && !JSON.stringify(i).includes('悄悄话')));
   assert.ok(pri.every((i) => i.private === true && i.text.includes('悄悄话乙')));
 });
@@ -130,8 +130,8 @@ test('私密：private:true；随手一笔只进私密句子的 text', () => {
 test('buildIndex：从 D1 读全部句子，格式 { site, generated, items }', async () => {
   const db = makeD1();
   const ctx = makeCtx();
-  await call('/daymark/api/quotes', { db, method: 'POST', body: { text: '公开的一句', author: '甲' }, ctx });
-  await call('/daymark/api/quotes', { db, method: 'POST', body: { text: '私密的一句', visibility: 'private', note: '笔记' }, ctx });
+  await call('/daymark/api/quotes', { db, method: 'POST', body: { text: '公开的一句', author: '甲', use: true }, ctx });
+  await call('/daymark/api/quotes', { db, method: 'POST', body: { text: '私密的一句', use: false, note: '笔记' }, ctx });
   const ix = await S.buildIndex(db, Date.parse('2026-10-22T10:00:00Z'));
   assert.equal(ix.site, 'daymark');
   assert.equal(ix.generated, '2026-10-22T10:00:00.000Z');
@@ -147,7 +147,7 @@ test('buildIndex：从 D1 读全部句子，格式 { site, generated, items }', 
 test('写接口成功后重建并 put site:daymark；读接口、失败的写不触发', async () => {
   const db = makeD1();
   const kv = makeKV();
-  const r = await call('/daymark/api/quotes', { db, kv, method: 'POST', body: { text: '第一句', author: '鲁迅' } });
+  const r = await call('/daymark/api/quotes', { db, kv, method: 'POST', body: { text: '第一句', author: '鲁迅', use: true } });
   assert.equal(r.status, 201);
   assert.equal(kv.puts.length, 1);
   assert.equal(kv.last().key, 'site:daymark');
@@ -155,7 +155,7 @@ test('写接口成功后重建并 put site:daymark；读接口、失败的写不
   assert.deepEqual(kv.last().value.items.map((i) => i.title), ['第一句', '第一句']);
   const id = (await r.json()).data.id;
   /* 改 → 重建（私密） */
-  await call('/daymark/api/quotes/' + id, { db, kv, method: 'PATCH', body: { visibility: 'private' } });
+  await call('/daymark/api/quotes/' + id, { db, kv, method: 'PATCH', body: { use: false } });
   assert.equal(kv.puts.length, 2);
   assert.ok(kv.last().value.items.every((i) => i.private === true));
   /* 读、失败的写、没写权限的写不触发 */

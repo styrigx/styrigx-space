@@ -3,7 +3,7 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-API-001 |
-| 版本 | 1.5 |
+| 版本 | 1.6 |
 | 日期 | 2026-12-10 |
 | 状态 | 现行（分批落地，进度见第 11 节） |
 
@@ -161,7 +161,7 @@
 
 | 批次 | 范围 | 状态 |
 |---|---|---|
-| U1 | 日刻（试点）：quotes、collections 加 `use`，删 `visibility`；读接口按登录状态过滤、缓存规则；浏览页写控件搬 /admin；/admin 骨架与入口 | 未开始 |
+| U1 | 日刻（试点）：quotes、collections 加 `use`，删 `visibility`；读接口按登录状态过滤、缓存规则；浏览页写控件搬 /admin；/admin 骨架与入口 | 进行中 |
 | U2 | 奇趣：cats、links 加 `use`，删 `private` | 未开始 |
 | U3 | 音乐：music_albums、music_tracks 加 `use`；歌手对访客的显示规则 | 未开始 |
 | U4 | 书库：book_items 加 `use`，删 `visibility` | 未开始 |

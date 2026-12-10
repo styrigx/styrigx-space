@@ -1,0 +1,13 @@
+{{/* /admin/（中文 /zh/admin/；前后台分离 v1.2 §六、§十一第 6 条）：各站管理的入口，只列已接入的站，接入一站加一行，不放占位（现在只有日刻 → /admin/daymark/）。
+   网关（janus gate.js adminPage）只放 webmaster；没登录回本页骨架、页面标记 locked：入口 entry-space-admin.js 不取数据，唤起锁屏（终端预填 su ），解锁后重载。
+   站名用共享外壳 NAVIGATE 的名字（frame nav.<站>.title）。noindex（门内页，见 baseof），不在 public-pages.yaml（不进站点地图）。 */}}
+{{ define "main" }}
+{{ .Scratch.Set "sgx-entry" "entry-space-admin.js" }}
+{{ $pageLang := partial "common/page-lang.html" . }}{{ $tr := partialCached "common/tr.html" $pageLang $pageLang }}
+<div class="status-wrap admin-wrap">
+  <header class="sgx-ph"><h1 class="sgx-ph-title">{{ .Title }}</h1></header>
+  <ul class="admin-sites" role="list">
+    <li><a class="admin-site" href="{{ partial "common/lang-path.html" (dict "path" "/admin/daymark/" "lang" $pageLang) }}">{{ $tr.frame.nav.daymark.title }}</a></li>
+  </ul>
+</div>
+{{ end }}

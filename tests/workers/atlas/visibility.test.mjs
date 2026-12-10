@@ -2,7 +2,8 @@
  * atlas 公用 visibility（space/workers/atlas/src/common/visibility.js，组权限重设计 v1.1 §八）：
  * - visibility(context)：产品取 context.data.route（命中的本 Worker 路由行）的 product，分别问 action private / manage，回 { showPrivate, canManage }；
  *   没有命中行 / 行上没有 product / 没有 ask → 两样都 false（fail closed）；ask 抛错 → 两样都 false
- * - 两份 _auth.js 里的 readAccess 已删；奇趣 / 日刻 / 音乐的公开读接口都只经 visibility 判
+ * - 两份 _auth.js 里的 readAccess 已删；奇趣 / 音乐的公开读接口都只经 visibility 判，日刻（前后台分离 v1.1 §四）只经 canManage 判
+ * - canManage：只问 manage 一档，fail closed
  * - privateNotFound：附件看不到 = 产品自己的 404（同不存在），公开条目不问 v6
  * - 两张 atlas 路由表每一行都有 product，且与账号 Worker 路由表同一条路由的 product 一致
  * 运行：node --test tests/workers/atlas/visibility.test.mjs
@@ -36,6 +37,16 @@ test('visibility：private、manage 两档分开问；结果原样分开（use �
   assert.deepEqual(await V.visibility(ctxOf({ product: 'daymark' }, {})), { showPrivate: false, canManage: false });
 });
 
+test('canManage：只问 manage 一档；fail closed', async () => {
+  const log = [];
+  assert.equal(await V.canManage(ctxOf({ product: 'daymark' }, { private: true, manage: true }, log)), true);
+  assert.deepEqual(log, ['manage']);
+  assert.equal(await V.canManage(ctxOf({ product: 'daymark' }, { private: true })), false);
+  assert.equal(await V.canManage(ctxOf(null, { manage: true })), false);
+  assert.equal(await V.canManage(ctxOf({ product: 'daymark' }, 'throw')), false);
+  assert.equal(await V.canManage({}), false);
+});
+
 test('visibility：fail closed——没有命中行、行上没有 product、没有 ask、ask 抛错，都两样 false，且不问', async () => {
   const log = [];
   assert.deepEqual(await V.visibility(ctxOf(null, { private: true, manage: true }, log)), V.NO_VISIBILITY);
@@ -65,8 +76,11 @@ test('privateNotFound：公开条目不问；私密且看不到 → 产品自己
 test('两份 _auth.js 的 readAccess 已删，公开读接口都只调 common/visibility.js；atlas 不写组名', () => {
   for (const p of ['curio/api/_auth.js', 'daymark/api/_auth.js']) assert.doesNotMatch(readFileSync(SRC + p, 'utf8'), /readAccess/, p);
   /* curio/api/items.js、movies.js 奇趣重组 PR 3 删了 */
-  for (const p of ['curio/api/me.js', 'music/api/me.js', 'music/api/albums.js', 'daymark/api/quotes.js', 'daymark/api/collections.js', 'games/api/me.js']) {
+  for (const p of ['curio/api/me.js', 'music/api/me.js', 'music/api/albums.js', 'games/api/me.js']) {
     assert.match(readFileSync(SRC + p, 'utf8'), /import \{[^}]*\bvisibility\b[^}]*\} from '\.\.\/\.\.\/common\/visibility\.js'/, p);
+  }
+  for (const p of ['daymark/api/me.js', 'daymark/api/quotes.js', 'daymark/api/collections.js']) {
+    assert.match(readFileSync(SRC + p, 'utf8'), /import \{ canManage \} from '\.\.\/\.\.\/common\/visibility\.js'/, p);
   }
   for (const p of ['games/api/games/[id]/cover.js', 'curio/api/links/[id]/icon.js']) assert.match(readFileSync(SRC + p, 'utf8'), /privateNotFound/, p);
   /* 奇趣、游戏：列表按 canSeePrivate 过滤（API 契约 A4 curio、A4 games） */

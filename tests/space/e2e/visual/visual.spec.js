@@ -135,18 +135,17 @@ test('baseline-quick-panel-nav-open', async ({ page: pg }) => {
   if (SHOTS) await expect(pg).toHaveScreenshot('baseline-quick-panel-nav-open.png', { animations: 'disabled' });
 });
 
-/* 盾牌（v5 S6 顶栏 E）：v6 P4（定稿 v5.2 §十三）起旧的「退出进站会话 [y/N]」随旧进站会话删除；已登录（v6 身份）点盾牌 = 只打开终端（截图名照旧） */
+/* 盾牌（v5 S6 顶栏 E）：访客点盾牌 = 打开终端、预填「su 」（前后台分离 v1.2 §六：站长与 root 点盾牌进 /admin，不开终端，Gray 2026-12-10 18:52 定本基线改拍访客） */
 test('baseline-shield-open', async ({ page: pg }) => {
   await frameShotPage(pg);
   /* 替身挂在 frameShotPage（blockExternalRequests）之后：后挂的先匹配 */
-  await mockAccount(pg, { user: V6_USER('styrigx') });
+  await mockAccount(pg, { user: null });
   await pg.reload({ waitUntil: 'domcontentloaded' });
   await waitPageReady(pg);
   await pg.click('.sgx-tb-shield');
   await expect(pg.locator('#sgx-term')).toHaveAttribute('open', '');
-  await expect(pg.locator('#sgx-term [data-term-ps]')).toHaveText(/^styrigx@space/, { timeout: 10000 });
-  /* P4-3（定稿 v5.5 §七）：站长点徽章预填「su root」 */
-  await expect(pg.locator('#sgx-term-in')).toHaveValue('su root');
+  await expect(pg.locator('#sgx-term [data-term-ps]')).toHaveText(/^nobody@space/, { timeout: 10000 });
+  await expect(pg.locator('#sgx-term-in')).toHaveValue('su ');
   await expect(pg.locator('#sgx-sec')).toHaveCount(0);
   if (SHOTS) await expect(pg).toHaveScreenshot('baseline-shield-open.png', { animations: 'disabled', caret: 'hide' });
 });

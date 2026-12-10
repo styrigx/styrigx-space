@@ -1,0 +1,84 @@
+{{ define "main" }}
+{{ $lang := .Lang }}{{ $tr := partialCached "common/tr.html" (dict "lang" $lang "ns" "daymark") (printf "daymark-%s" $lang) }}
+{{ $lp := partial "common/lang-path.html" (dict "path" "/admin/daymark/" "lang" $lang) }}
+{{/* 句子编辑页 /admin/daymark/quotes/<id>/、新建 /admin/daymark/quotes/new/（v1.2 §六、§十一第 5、9 条）：一张静态页（本页 = new/），带 id 的地址由 static/_redirects 200 改写过来，admin.js 从路径取 id。
+   表单原样搬自浏览页原来的编辑浮层（预览、正文、译文、作者联想 + 最近作者、出处类型 / 标题联想、归入百味（可就地新建专题）、标签、随手一笔），加 use 开关（新建默认关）。
+   「设为今日」只在已有的句子上（PUT /api/today；对外不可见回 409 daymark.quote_hidden）。保存（含新建）后回列表，toast 已保存；删除在底部，用确认框（manage）。 */}}
+<main id="dm-admin" class="dm-main dm-adm dm-adm-edit w-full mx-auto" data-dm-admin="quote" data-dm-base="{{ $lp }}">
+  <header class="sgx-ph dm-adm-head"><h1 id="edit-title" class="sgx-ph-title"></h1></header>
+  <p id="adm-note" class="dm-note">{{ $tr.index.loading }}</p>
+  <div id="adm-body" hidden>
+    <form id="edit-form" class="dm-adm-form flex flex-col gap-4" novalidate>
+      {{/* 实时预览：和余响里一样的样子（表单原样搬自浏览页的编辑浮层，v1.2 §十一第 9 条；公开开关 = use） */}}
+      <div id="ed-preview" class="dm-preview" aria-label="{{ $tr.index.preview }}">
+        <p class="dm-preview-label">{{ $tr.index.previewEcho }}</p>
+        <div id="ed-preview-body" class="dm-echo-body"></div>
+      </div>
+      <label class="dm-field"><span>{{ $tr.index.theLine }}</span>
+        <textarea id="f-text" class="dm-serif-input" rows="4" maxlength="500" required placeholder="{{ $tr.index.whatsWorthKeepingToday }}"></textarea></label>
+      <button id="f-trans-toggle" type="button" class="dm-addlink">{{ $tr.index.addTranslation }}</button>
+      <label id="f-trans-wrap" class="dm-field hidden"><span>{{ $tr.index.translation }}</span>
+        <textarea id="f-trans" rows="2" maxlength="500"></textarea></label>
+      <div class="dm-field">
+        <label for="f-author">{{ $tr.index.author }}</label>
+        <div class="dm-ac"><input id="f-author" type="text" maxlength="60" autocomplete="off" placeholder="{{ $tr.index.whoSaidIt }}"><div id="f-author-ac" class="dm-ac-list hidden" role="listbox"></div></div>
+        <div id="f-author-recent" class="dm-chips hidden" aria-label="{{ $tr.index.recentAuthors }}"></div>
+      </div>
+      <div class="dm-field">
+        <label for="f-source">{{ $tr.index.source }}</label>
+        <div id="f-stype" class="dm-chips" role="group" aria-label="{{ $tr.index.sourceType }}"></div>
+        <div class="dm-ac"><input id="f-source" type="text" maxlength="120" autocomplete="off" placeholder="{{ $tr.index.title }}"><div id="f-source-ac" class="dm-ac-list hidden" role="listbox"></div></div>
+      </div>
+      <div class="dm-field">
+        <span>{{ $tr.index.addToFlavors }}</span>
+        <div id="f-cols" class="dm-chips" role="group" aria-label="{{ $tr.index.collections }}"></div>
+        <div id="f-col-new-row" class="dm-inline hidden">
+          <input id="f-col-name" type="text" maxlength="30" autocomplete="off" placeholder="{{ $tr.index.collectionName }}">
+          <button id="f-col-add" type="button" class="sgx-cmd">{{ $tr.index.add }}</button>
+        </div>
+      </div>
+      <div class="dm-field">
+        <label for="f-tag-input">{{ $tr.index.tags }}</label>
+        <div id="f-tagbox" class="dm-tagbox"><span id="f-tagchips" class="contents"></span><input id="f-tag-input" type="text" maxlength="40" autocomplete="off" enterkeyhint="done" placeholder="{{ $tr.index.typeThenEnter }}"></div>
+        <div id="f-tag-sugg" class="dm-chips hidden" aria-label="{{ $tr.index.existingTags }}"></div>
+      </div>
+      <label class="dm-field"><span>{{ $tr.index.aQuickNote }} <em class="dm-hint">{{ $tr.index.onlyYouCanSee }}</em></span>
+        <textarea id="f-note" rows="2" maxlength="500" placeholder="{{ $tr.index.whereYouMetIt }}"></textarea></label>
+      <label class="flex items-center gap-3 cursor-pointer">
+        <span class="flex-1 text-[15px]">{{ $tr.index.public }}</span>
+        <input id="f-use" type="checkbox" class="peer sr-only">
+        <span class="shrink-0 w-12 h-7 rounded-full bg-[var(--sgx-switch-track-off)] peer-checked:bg-[var(--sgx-switch-track-on)] relative transition-colors after:content-[''] after:absolute after:top-1 after:left-1 after:w-5 after:h-5 after:rounded-full after:bg-[var(--sgx-switch-thumb-off)] peer-checked:after:bg-[var(--sgx-switch-thumb-on)] after:shadow-sm after:transition-transform peer-checked:after:translate-x-5"></span>
+      </label>
+      <p id="edit-err" class="hidden text-sm text-m-error"></p>
+    </form>
+
+    <div class="dm-adm-actions">
+      <button id="edit-today" type="button" class="sgx-cmd hidden"><span class="sgx-cmd-k" translate="no">set today</span><i>{{ $tr.index.setAsToday }}</i></button>
+      <button id="edit-save" type="button" class="h-12 rounded-full bg-m-primary-fill text-m-on-primary-fill text-[15px] font-bold">{{ $tr.index.save }}</button>
+    </div>
+    <div class="dm-adm-danger">
+      <button id="edit-del" type="button" class="hidden h-12 rounded-full bg-m-container text-m-error text-[15px] font-bold">{{ $tr.index.delete2 }}</button>
+    </div>
+  </div>
+</main>
+
+{{/* ===== 确认（删除；同浏览页原来的确认框） ===== */}}
+<div id="confirm-wrap" class="bk-overlay fixed inset-0 z-[70]" role="alertdialog" aria-modal="true" aria-labelledby="confirm-msg">
+  <div class="bk-overlay-backdrop absolute inset-0" data-close="confirm"></div>
+  <div class="bk-panel bk-dialog text-m-on-surface shadow-2xl">
+    <div class="px-6 pt-6 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+      <p id="confirm-msg" class="text-[15px] leading-relaxed text-center"></p>
+      <div class="flex gap-3 mt-5">
+        <button id="confirm-cancel" type="button" class="flex-1 h-12 rounded-full bg-m-container text-m-on-surface text-[15px] font-bold">{{ $tr.index.cancel }}</button>
+        <button id="confirm-ok" type="button" class="flex-1 h-12 rounded-full bg-m-error text-m-on-error text-[15px] font-bold"></button>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="bk-toast" class="hidden fixed left-1/2 -translate-x-1/2 bottom-24 z-[80] max-w-[calc(100vw-2rem)] px-4 py-3 rounded-2xl bg-m-inverse-surface text-m-inverse-on-surface text-sm shadow-lg" role="status"></div>
+{{ end }}
+
+{{ define "pagejs" }}
+{{/* dm-lib.js（和浏览页共用的小工具）拼在 admin.js 前面，一个文件；三张 /admin 日刻页同一份 */}}
+<script src="{{ (slice (resources.Get "daymark/js/dm-lib.js") (resources.Get "daymark/js/admin.js") | resources.Concat "daymark/js/admin.js" | minify | fingerprint).RelPermalink }}"></script>
+{{ end }}

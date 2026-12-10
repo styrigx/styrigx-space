@@ -31,9 +31,9 @@ function schemaOf(files) {
 const mig = (w) => readdirSync(REPO + '/space/workers/' + w + '/migrations').filter((n) => n.endsWith('.sql')).sort().map((n) => REPO + '/space/workers/' + w + '/migrations/' + n);
 
 
-test('迁移账本：0001_curio + 0002_daymark + 0003_book + 0004_drop_legacy；空库终态 == README「现状表」；代码不建表', async () => {
+test('迁移账本：0001_curio + 0002_daymark + 0003_book + 0004_drop_legacy + 0005_daymark_use；空库终态 == README「现状表」；代码不建表', async () => {
   const atlas = mig('atlas');
-  assert.deepEqual(atlas.map((f) => path.basename(f)), ['0001_curio.sql', '0002_daymark.sql', '0003_book.sql', '0004_drop_legacy.sql']);
+  assert.deepEqual(atlas.map((f) => path.basename(f)), ['0001_curio.sql', '0002_daymark.sql', '0003_book.sql', '0004_drop_legacy.sql', '0005_daymark_use.sql']);
   /* 0004 只删线上早已手工删掉的两张表（docs/archive/ops/2026-11-23-drop-devices-movies@2026-11-23--2026-11-30.sql（历史）） */
   const drop = readFileSync(atlas[3], 'utf8').split('\n').filter((l) => l.trim() && !l.trim().startsWith('--'));
   assert.deepEqual(drop, ['DROP TABLE IF EXISTS devices;', 'DROP TABLE IF EXISTS movies;']);
@@ -46,7 +46,11 @@ test('迁移账本：0001_curio + 0002_daymark + 0003_book + 0004_drop_legacy；
   assert.deepEqual(listed, tables);
   for (const t of ['devices', 'movies']) assert.ok(!tables.includes(t), t);
   assert.ok(/device_id/.test(fresh['table games']), 'games.device_id 列留着');
-  /* 只有结构，不放数据 */
+  /* 0005 前后台分离 U1（Gray 2026-12-10 批）：quotes、collections 加 use，删 quotes.visibility */
+  assert.match(fresh['table quotes'], /\buse INTEGER NOT NULL DEFAULT 0\b/);
+  assert.doesNotMatch(fresh['table quotes'], /visibility/);
+  assert.match(fresh['table collections'], /\buse INTEGER NOT NULL DEFAULT 0\b/);
+  /* 只有结构，不放数据（0005 的 UPDATE 只改已有行的初值） */
   for (const f of atlas) assert.doesNotMatch(readFileSync(f, 'utf8'), /\bINSERT\b/i, path.basename(f));
   /* 代码不建表 */
   const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(d + '/' + e.name) : e.name.endsWith('.js') ? [d + '/' + e.name] : []);
@@ -211,19 +215,19 @@ test('wrangler.toml：挂 /curio/api/*、/daymark/api/*、/music/api/*（music �
   assert.doesNotMatch(t, /secret|api_key|token/i, '不持钥匙');
 });
 
-test('DaymarkReader.today（R-35，给 styrigx-ai）：和 GET /daymark/api/today 同一句；只出公开句子，不带 note / 可见性；没绑库 → ok:false 不抛', async () => {
+test('DaymarkReader.today（R-35，给 styrigx-ai）：和 GET /daymark/api/today 同一句；只出对外可见的句子，不带 note / use；没绑库 → ok:false 不抛', async () => {
   const { db, env } = atlasEnv();
   let r = await DR.todayPick(env);
   assert.equal(r.ok, true);
   assert.equal(r.quote, null, '一句都没有 → null');
-  db.exec("INSERT INTO quotes (id, text, trans, author, source, visibility, note) VALUES ('q1', '公开一句', 'one', '甲', '书', 'public', '秘密笔记'), ('q2', '私密一句', '', '', '', 'private', 'n')");
+  db.exec("INSERT INTO quotes (id, text, trans, author, source, use, note) VALUES ('q1', '公开一句', 'one', '甲', '书', 1, '秘密笔记'), ('q2', '关掉的一句', '', '', '', 0, 'n')");
   r = await DR.todayPick(env);
   assert.equal(r.ok, true);
   assert.match(r.day, /^\d{4}-\d{2}-\d{2}$/);
   assert.equal(r.quote.id, 'q1');
   assert.equal(r.quote.text, '公开一句');
   assert.equal('note' in r.quote, false);
-  assert.equal('visibility' in r.quote, false);
+  assert.equal('use' in r.quote, false);
   const g = await (await worker.fetch(req('/daymark/api/today'), env, CTX)).json();
   assert.equal(g.data.quote.id, r.quote.id, '同 GET 接口锁住的那句');
   assert.deepEqual(await DR.todayPick({}), { ok: false, reason: 'db-binding-missing' });
