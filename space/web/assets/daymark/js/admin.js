@@ -17,7 +17,8 @@ var G = window, doc = document, L = G.SgxDaymarkLib;
 var main = doc.getElementById('dm-admin');
 if (!main || !L) return;
 var PAGE = main.getAttribute('data-dm-admin');
-var BASE = main.getAttribute('data-dm-base') || '/admin/daymark/';
+/* 只认本站的 /admin/daymark/ 与 /zh/admin/daymark/（属性来自模板；别的值一律回默认，不跳外站） */
+var BASE = /^\/(zh\/)?admin\/daymark\/$/.test(main.getAttribute('data-dm-base') || '') ? (main.getAttribute('data-dm-base') === '/zh/admin/daymark/' ? '/zh/admin/daymark/' : '/admin/daymark/') : '/admin/daymark/';
 var lang = doc.documentElement.lang || 'en';
 var T = L.readDict(doc, 'daymark');
 var tr = L.makeTr(T, lang);

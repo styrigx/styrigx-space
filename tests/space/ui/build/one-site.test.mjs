@@ -164,7 +164,8 @@ test('子站的中文页都在 front matter 写了 url: /<站>/zh/…（Hugo 的
     for (const e of readdirSync(dir, { withFileTypes: true })) {
       const p = path.join(dir, e.name);
       if (e.isDirectory()) walk(p, want);
-      else if (e.name.endsWith('.zh.md') && !new RegExp('^url: ' + want.replace(/\//g, '\\/'), 'm').test(readFileSync(p, 'utf8'))) bad.push(path.relative(REPO, p));
+      /* /admin/<站>/ 是主站页面，中文前缀 /zh/admin/（前后台分离 v1.2 §六） */
+      else if (e.name.endsWith('.zh.md') && !new RegExp('^url: (' + want.replace(/\//g, '\\/') + '|\\/zh\\/admin\\/)', 'm').test(readFileSync(p, 'utf8'))) bad.push(path.relative(REPO, p));
     }
   };
   for (const site of SITES) walk(path.join(REPO, 'space/web/content', site), '/' + site + '/zh/');

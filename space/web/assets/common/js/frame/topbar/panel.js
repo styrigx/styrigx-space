@@ -898,7 +898,10 @@ export function mountTopbar(o) {
     };
     /* 盾牌 = 身份徽章（定稿 v5.5 §七）；点击（前后台分离 v1.2 §六，Gray 2026-12-10 18:26）：站长与 root 进主站 /admin/（topbar.html 写在 data-sgx-admin，JS 不拼地址）；
        访客打开终端预填「su 」、普通用户预填「exit」（只预填、回车才生效）。身份以服务端为准：问过再决定 */
-    const adminHref = secBtn ? secBtn.getAttribute('data-sgx-admin') || '' : '';
+    /* 只认主站的 /admin/ 与 /zh/admin/（子站带主站 origin）；属性被改成别的值就不跳 */
+    const adminAttr = secBtn ? secBtn.getAttribute('data-sgx-admin') || '' : '';
+    const adminM = /^(https:\/\/styrigx\.com)?\/(zh\/)?admin\/$/.exec(adminAttr);
+    const adminHref = adminM ? (adminM[1] ? 'https://styrigx.com' : '') + (adminM[2] ? '/zh/admin/' : '/admin/') : '';
     const shieldClick = function () {
       const w = who ? who.refresh() : Promise.resolve('nobody');
       w.then(function () {
