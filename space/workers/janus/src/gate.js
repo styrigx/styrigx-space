@@ -1,6 +1,6 @@
 /**
  * @fileoverview 网关的访问关口（L1）：谁能进来、页面拿到什么会话标记（主站关口、子站关口、HTML 会话标记、访问表）。
- * 页面一律公开，接口按一张访问表 ROUTE_ACCESS 决定要不要 v6 会话；主站和子站同一个放行函数 admit。
+ * 页面一律公开（例外：/admin、/zh/admin 由 adminPage 前缀守卫按 webmaster 档拦，前后台分离 v1.2 §六），接口按一张访问表 ROUTE_ACCESS 决定要不要 v6 会话；主站和子站同一个放行函数 admit。
  *
  * 调用点（handler.js）：
  * - 子站 styrigx.com/blog/ /curio/ /daymark/ /music/ /games/ /book/：handleSubsite(request, env, origin)（按路径前缀）
@@ -9,7 +9,7 @@
  * 只 import admit/、lib/，不 import router / handler / http。
  */
 import { withNoStore, fail } from './lib/http.js';
-import { newSessionConclusion, newSessionSignedIn } from './admit/identity-admit.js';
+import { newSessionConclusion, newSessionSignedIn, newSessionAdmin } from './admit/identity-admit.js';
 
 /* ================= HTML 会话标记（原 _kernel/html.js） ================= */
 
@@ -152,7 +152,32 @@ export function isRetiredEnPath(pathname) {
 export const NOT_FOUND_PROBE_PATH = '/__sgx-not-found__/';
 
 /**
- * 旧 /en/… 的回答（主站与各子站共用）：回源取「站前缀 + NOT_FOUND_PROBE_PATH」拿该站自己的 404 页，状态码一律 404、private no-store，绝不带 Location。
+ * 是不是 /admin 页面（前后台分离 v1.2 §六）：/admin、/admin/…、中文 /zh/admin、/zh/admin/…（主站页面，按 normPath 逐段比）。
+ * /administrator/、/zh/admins/、/blog/admin/ 都不算。
+ * @param {string} pathname
+ * @returns {boolean}
+ */
+export function isAdminPath(pathname) {
+  const segs = normPath(pathname).split('/');
+  return segs[1] === 'admin' || (segs[1] === 'zh' && segs[2] === 'admin');
+}
+
+/**
+ * /admin 的前缀守卫（v1.2 §六，Gray 2026-12-10 16:46）：页面不进账号路由表，守卫只在这里。
+ * - webmaster（ADMIN_PROBE 放行）→ 回源，注入 valid
+ * - 已登录但不是 webmaster → 404 页（同「不存在」，不暴露 /admin 在不在）
+ * - 没登录（含过期、救援会话）→ 回源拿骨架（静态页不带数据），注入 locked，由页面唤起锁屏 overlay
+ * @param {Request} request @param {(req?: Request) => Promise<Response>} next @param {Record<string, any>} env
+ */
+async function adminPage(request, next, env) {
+  if (await newSessionAdmin(env, request)) return injectSessionState(await next(), 'valid');
+  const state = await pageStateOf(env, request);
+  if (state === 'valid') return notFoundPage(request, next, '', state);
+  return injectSessionState(await next(), state);
+}
+
+/**
+ * 网关判 404 的页面回答（旧 /en/…、非 webmaster 访问 /admin；主站与各子站共用）：回源取「站前缀 + NOT_FOUND_PROBE_PATH」拿该站自己的 404 页，状态码一律 404、private no-store，绝不带 Location。
  * 回源拿到的不是 HTML（或是跳转、或回源失败）→ 纯文本 404。
  * @param {Request} request
  * @param {(input?: Request) => Promise<Response>} next 回源函数
@@ -160,7 +185,7 @@ export const NOT_FOUND_PROBE_PATH = '/__sgx-not-found__/';
  * @param {'valid'|'locked'} state 注入 404 页的会话状态
  * @returns {Promise<Response>}
  */
-async function retiredEnNotFound(request, next, prefix, state) {
+async function notFoundPage(request, next, prefix, state) {
   const plain = () => new Response('not found', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'private, no-store' } });
   let res;
   try {
@@ -204,6 +229,7 @@ async function admit(request, next, env, data) {
     }
     return next();
   }
+  if (isAdminPath(pathname)) return adminPage(request, next, env);
   return injectSessionState(await next(), await pageStateOf(env, request));
 }
 
@@ -284,7 +310,7 @@ async function handleRequest(context) {
   /* 旧 /en/…（P4-3 PR-4c 起英文是根路径上的源、中文 /zh/ 是翻译层，/en/ 不是任何东西）：网关自己判 404，不回源取 /en/ 地址、不 301。
      这里一律换成回源取一个必然不存在的地址（Pages 回最近的 404.html），状态码强制 404、no-store。 */
   const enPrefix = retiredEnSitePrefix(pathname);
-  if (enPrefix !== null) return retiredEnNotFound(request, next, enPrefix, await pageStateOf(env, request));
+  if (enPrefix !== null) return notFoundPage(request, next, enPrefix, await pageStateOf(env, request));
 
   return admit(request, next, env, context.data);
 }
@@ -403,6 +429,6 @@ export async function handleSubsite(request, env, origin) {
   /* 旧 /<站>/en/…（静态后缀也算：/blog/en/x.js 不直通回源）：和主站 /en/… 同一条规则，404 页取该站自己的 */
   const enPrefix = retiredEnSitePrefix(url.pathname);
   if (enPrefix === null && isStaticAsset(url.pathname)) return origin(request);
-  if (enPrefix !== null) return retiredEnNotFound(request, origin, enPrefix, await pageStateOf(env, request));
+  if (enPrefix !== null) return notFoundPage(request, origin, enPrefix, await pageStateOf(env, request));
   return admit(request, () => origin(request), env);
 }

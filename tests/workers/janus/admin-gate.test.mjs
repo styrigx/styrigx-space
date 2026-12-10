@@ -1,0 +1,100 @@
+/**
+ * /admin 前缀守卫（前后台分离 v1.2 §六，Gray 2026-12-10 16:46 / 17:03）：
+ * - ADMIN_PROBE（PUT /api/prefs）在账号路由表里是 webmaster 档、救援会话走不了
+ * - isAdminPath：/admin、/zh/admin 及其下；/administrator/、/blog/admin/ 不算
+ * - webmaster（styrigx / root）→ 回源、valid；已登录非 webmaster → 404、valid；没登录 / 过期 / 救援 → 骨架、locked；RPC 出错 → 不放行
+ * 放行判断用 ../_v6admit.mjs（真的 ROUTE_ACCESS + permits）。
+ * 运行：node --test tests/workers/janus/admin-gate.test.mjs
+ */
+import '../account/_cf-workers.mjs';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { makeAuthD1 } from '../_harness.mjs';
+import { admitFor } from '../_v6admit.mjs';
+
+const REPO = new URL('../../../', import.meta.url).pathname;
+const worker = (await import(REPO + 'space/workers/janus/src/handler.js')).default;
+const IA = await import(REPO + 'space/workers/janus/src/admit/identity-admit.js');
+const G = await import(REPO + 'space/workers/janus/src/gate.js');
+const RA = await import(REPO + 'space/workers/account/src/access/route-access.js');
+
+const ctx = { waitUntil() {} };
+const PAGE = '<!DOCTYPE html><html lang="en"><body>admin</body></html>';
+const NF = '<!DOCTYPE html><html lang="en"><body>404</body></html>';
+
+function setup(o = {}) {
+  const rec = { calls: [], assets: [] };
+  const env = {
+    SGX_ENV: 'production', SGX_SITE: 'space',
+    D1_JANUS: makeAuthD1(),
+    ACCOUNT_VERIFIER: { async admit(c, m, p, opts) { rec.calls.push([m, p]); if (o.throws) throw new Error('down'); return admitFor(c, m, p, opts); } },
+    ASSETS: { async fetch(req) { const p = new URL(req.url).pathname; rec.assets.push(p); return new Response(p.includes('__sgx-not-found__') ? NF : PAGE, { headers: { 'Content-Type': 'text/html; charset=utf-8' } }); } },
+  };
+  return { env, rec };
+}
+async function get(env, path, cookie) {
+  const res = await worker.fetch(new Request('https://styrigx.com' + path, { headers: cookie ? { Cookie: cookie } : {} }), env, ctx);
+  const html = await res.text();
+  const m = /<html[^>]*data-sgx-lock-session="([a-z]+)"/.exec(html);
+  return { status: res.status, state: m ? m[1] : null, body: html, cc: res.headers.get('Cache-Control') };
+}
+
+test('ADMIN_PROBE：账号路由表里是 webmaster 档，救援会话走不了', () => {
+  assert.deepEqual({ ...IA.ADMIN_PROBE }, { method: 'PUT', path: '/api/prefs' });
+  assert.equal(RA.levelOf(IA.ADMIN_PROBE.method, IA.ADMIN_PROBE.path), 'webmaster');
+  assert.equal(RA.rescueOf(IA.ADMIN_PROBE.method, IA.ADMIN_PROBE.path), false);
+});
+
+test('isAdminPath：/admin、/zh/admin 及其下算；相近路径和子站下的不算', () => {
+  for (const p of ['/admin', '/admin/', '/admin/daymark/', '/admin/daymark/quotes/12/', '/zh/admin/', '/zh/admin/daymark/', '/ADMIN/', '//admin/']) assert.equal(G.isAdminPath(p), true, p);
+  for (const p of ['/', '/administrator/', '/admins/', '/zh/', '/zh/admins/', '/blog/admin/', '/daymark/admin/', '/en/admin/']) assert.equal(G.isAdminPath(p), false, p);
+});
+
+test('webmaster（styrigx / root）→ 回源原页、valid、no-store；按 ADMIN_PROBE 问一次', async () => {
+  for (const who of ['styrigx', 'root']) {
+    for (const p of ['/admin/', '/zh/admin/daymark/']) {
+      const { env, rec } = setup();
+      const r = await get(env, p, 'sgx-session=' + who);
+      assert.equal(r.status, 200, who + p);
+      assert.equal(r.state, 'valid');
+      assert.match(r.body, /admin/);
+      assert.equal(r.cc, 'private, no-store');
+      assert.deepEqual(rec.calls, [['PUT', '/api/prefs']]);
+    }
+  }
+});
+
+test('已登录但不是 webmaster（alice / 无组临时用户）→ 404 页、valid，不回 /admin 原页', async () => {
+  for (const who of ['alice', 'temp']) {
+    const { env, rec } = setup();
+    const r = await get(env, '/admin/daymark/', 'sgx-session=' + who);
+    assert.equal(r.status, 404, who);
+    assert.equal(r.state, 'valid');
+    assert.match(r.body, /404/);
+    assert.equal(r.cc, 'private, no-store');
+    assert.equal(rec.assets.some((p) => p.startsWith('/admin')), false, '不回源取 /admin');
+  }
+});
+
+test('没登录 / 过期 / 救援会话 → 骨架页、locked（页面唤起锁屏）；没 cookie 不问；RPC 出错 → locked', async () => {
+  const a = setup();
+  const r = await get(a.env, '/admin/');
+  assert.equal(r.status, 200);
+  assert.equal(r.state, 'locked');
+  assert.equal(a.rec.calls.length, 0);
+  for (const ck of ['sgx-session=expired', 'sgx-session=rescue']) {
+    const { env } = setup();
+    const x = await get(env, '/zh/admin/', ck);
+    assert.equal(x.status, 200, ck);
+    assert.equal(x.state, 'locked', ck);
+  }
+  const t = setup({ throws: true });
+  assert.equal((await get(t.env, '/admin/', 'sgx-session=styrigx')).state, 'locked');
+});
+
+test('非 /admin 页面不受影响：alice 访问 / 照常 200、valid', async () => {
+  const { env } = setup();
+  const r = await get(env, '/', 'sgx-session=alice');
+  assert.equal(r.status, 200);
+  assert.equal(r.state, 'valid');
+});

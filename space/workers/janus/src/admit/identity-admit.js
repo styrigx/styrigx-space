@@ -152,6 +152,26 @@ export async function newSessionSignedIn(env, request) {
   return normalizeAdmit(r).allowed;
 }
 
+/* ---------------- /admin：webmaster 档的页面守卫（前后台分离 v1.2 §六） ---------------- */
+
+/**
+ * /admin 守卫问的路由：webmaster 档的代表（ROUTE_ACCESS 里 PUT /api/prefs = webmaster：站长 styrigx + root；不在救援白名单）。
+ * admit 只收方法和路径、不收档位，所以同 PAGE_PROBE 拿一条真实路由当代表；只问权限，不执行这条路由。
+ * 单测核对它在账号路由表里是 webmaster 档、不是救援可用。
+ */
+export const ADMIN_PROBE = Object.freeze({ method: 'PUT', path: '/api/prefs' });
+
+/**
+ * 这个请求的 v6 身份能不能进 /admin（ADMIN_PROBE 放行）。没 sgx-session 不问；出错 / 看不懂 → false。
+ * @param {Record<string, any>} env @param {Request} request
+ * @returns {Promise<boolean>}
+ */
+export async function newSessionAdmin(env, request) {
+  if (!request || !readCookie(request, NEW_SESSION_COOKIE)) return false;
+  const r = await askAdmit(env, request.headers.get('Cookie') || '', ADMIN_PROBE.method, ADMIN_PROBE.path);
+  return normalizeAdmit(r).allowed;
+}
+
 /* ---------------- D-3 a′：一次性 sudo 票核销（atlas → JanusVerifier.admitSudoTickets → 这里 → 账号 Worker） ---------------- */
 
 /** 票的写法（同账号 Worker identity/sudo-ticket.js SUDO_TICKET_RE） */
