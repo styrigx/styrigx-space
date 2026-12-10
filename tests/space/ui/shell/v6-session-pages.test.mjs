@@ -83,7 +83,7 @@ test('403 forbidden 文案：AI 窗口有自己的一句，不再落到「会话
 test('奇趣 / 日刻 / 音乐：403 common.forbidden → noPermission（三处错误文案 + 两种语言；设备脚本 curio-items.js 奇趣重组 PR 3 删了）', () => {
   assert.match(rd('space/web/assets/curio/js/curio.js'), /c === 'common\.forbidden' \? \(T\.noPermission/, '奇趣已套信封（API 契约 A4 curio）：403 common.forbidden');
   assert.match(rd('space/web/assets/music/js/music-page.js'), /e\.code === 'common\.forbidden' && T\.noPermission/, '音乐已套信封（API 契约 A4 music）：403 common.forbidden');
-  assert.match(rd('space/web/assets/daymark/js/daymark.js'), /c === 'common\.forbidden' && T\.noPermission/, '日刻已套信封（API 契约 A4 daymark）：403 common.forbidden');
+  assert.match(rd('space/web/assets/daymark/js/admin.js'), /c === 'common\.forbidden' && T\.noPermission/, '日刻已套信封（API 契约 A4 daymark；写都在 /admin 日刻，前后台分离 v1.2）：403 common.forbidden');
   for (const lang of ['en', 'zh']) {
     const c = yaml.load(rd('space/web/data/curio/i18n/' + lang + '.yaml')).js;
     for (const s of ['curio']) assert.ok(c[s].noPermission, lang + ' curio.' + s);

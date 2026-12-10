@@ -113,7 +113,7 @@ test.describe('顶栏 v3 布局', () => {
         const bar = box(document.querySelector('.sgx-topbar'));
         const logo = box(document.querySelector('.sgx-topbar > .sgx-tb-logo'));
         const acts = box(document.querySelector('.sgx-tb-acts'));
-        const btns = [...document.querySelectorAll('.sgx-tb-acts > .sgx-tb-btn, .sgx-tb-acts > .sgx-tb-av')].map((e) => { const b = box(e); return [Math.round(b.width), Math.round(b.height)]; });
+        const btns = [...document.querySelectorAll('.sgx-tb-acts > .sgx-tb-btn:not(.sgx-tb-admin), .sgx-tb-acts > .sgx-tb-av')] /* 管理入口只给 webmaster（平时 hidden，前后台分离 v1.2 §六），不算 */.map((e) => { const b = box(e); return [Math.round(b.width), Math.round(b.height)]; });
         return {
           bar: [Math.round(bar.left), Math.round(bar.width), Math.round(bar.height)], vw: innerWidth, phone: document.documentElement.getAttribute('data-sgx-layout') === 'phone',
           btns, logoL: logo.left, actsR: acts.right,

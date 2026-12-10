@@ -3,12 +3,13 @@
 // - 2026-11 对齐 PR-C2（设计稿 pg=day）：余响居中一屏（cat daymark/<日期> · 日期行 · 引句 · 命令链 · 13 格日期条）+ 三窗（窗标题进拾录 / 百味）+ 前后日卡；
 //   平铺入口、段式标签、实心按钮组、右上分享图标删除
 // - 分区：默认余响，#trove / #flavors 直达，点窗标题改 hash，拾录 / 百味「cd ..」回余响；#d/<日期> 看那天；英文页 Echo / Trove / Flavors
-// - 余响：今日一句；shuf -n1 再抽一句 → cat today 回到今日；长按复制；账号已登录（可写）抽到公开句子 → set today 设为今日（PUT /api/today）→ 回到今日状态 + toast；账号未登录没有设为今日
+// - 余响：今日一句；shuf -n1 再抽一句 → cat today 回到今日；长按复制（浏览页只管看，前后台分离 v1.2 §五：没有 set today）
 // - 日期条 / 前后日：/api/days 记下的日子能点（看那天的句子、地址 #d/<日期>），还没到的灰掉；明天是「明天见」
-// - 拾录：全部句子新的在前；账号没登录没有「记一句」、命令链「su · su 登录后可编辑」；能编辑时有，私密句子带锁
-// - 百味：自建专题在前（可写时有「＋ 新建」），再是人物（每位作者一组）；点进分组、页内返回；可写时上移 / 移出
-// - 记一句：预览、加译文、作者补全 + 最近作者、出处类型 + 名字补全、归入百味（含就地新建）、标签块、随手一笔、公开；
-//   保存 → 已拾录；编辑时删除要确认
+// - 拾录：全部句子新的在前；不是 webmaster 时命令链「su · su 登录后可编辑」；webmaster（GET /api/me manage）看得到 use 关的句子，标题后「未公开」
+// - 百味：自建专题在前，再是人物（每位作者一组）；点进分组、页内返回；浏览页没有新建 / 排序 / 删除
+// - /admin/daymark/（v1.2 §六、§十一第 9 条）：句子 / 专题两个标签，标题 · 状态 · use 开关（PATCH {use}，失败回弹）、专题上移 / 下移（reorder）；
+//   句子编辑页（原编辑浮层整页：预览、加译文、作者补全 + 最近作者、出处类型 + 名字补全、归入百味（含就地新建）、标签块、随手一笔、use）→ 回列表 toast 已保存；
+//   删除要确认；设为今日（409 daymark.quote_hidden 出文案）；专题编辑页 名称 · 简介 · use，删整个专题走 root
 const { test, expect } = require('@playwright/test');
 
 /* 语言清理（2026-11-07）起奇趣 / 日刻也「跟随系统」每页都跳（四站同一份首帧跳转 lang-boot.js），Playwright 默认 en-US 会把 /<站>/zh/… 换到英文页。
@@ -18,29 +19,29 @@ test.use({ locale: 'zh-CN' });
 const chooseLang = (page, l) => page.evaluate((v) => { localStorage.setItem('sgx-lang', v); }, l);
 
 const QUOTES = [
-  { id: 'aaaaaaaaaaa1', text: '世上本没有路，走的人多了，也便成了路。', trans: '', author: '鲁迅', source: '故乡', source_type: 'book', tags: ['人生'], visibility: 'public', created_at: '2026-10-04T00:00:00.000Z', updated_at: '2026-10-04T00:00:00.000Z' },
-  { id: 'aaaaaaaaaaa2', text: 'Stay hungry, stay foolish.', trans: '求知若饥，虚心若愚。', author: 'Steve Jobs', source: '', source_type: '', tags: ['English'], visibility: 'private', created_at: '2026-10-03T00:00:00.000Z', updated_at: '2026-10-03T00:00:00.000Z' },
-  { id: 'aaaaaaaaaaa3', text: '人生如逆旅，我亦是行人。', trans: '', author: '苏轼', source: '临江仙', source_type: 'poetry', tags: ['人生'], visibility: 'public', created_at: '2026-10-02T00:00:00.000Z', updated_at: '2026-10-02T00:00:00.000Z' },
-  { id: 'aaaaaaaaaaa4', text: '回首向来萧瑟处，也无风雨也无晴。', trans: '', author: '苏轼', source: '定风波', source_type: 'poetry', tags: [], visibility: 'public', created_at: '2026-10-01T00:00:00.000Z', updated_at: '2026-10-01T00:00:00.000Z' },
+  { id: 'aaaaaaaaaaa1', text: '世上本没有路，走的人多了，也便成了路。', trans: '', author: '鲁迅', source: '故乡', source_type: 'book', tags: ['人生'], use: true, created_at: '2026-10-04T00:00:00.000Z', updated_at: '2026-10-04T00:00:00.000Z' },
+  { id: 'aaaaaaaaaaa2', text: 'Stay hungry, stay foolish.', trans: '求知若饥，虚心若愚。', author: 'Steve Jobs', source: '', source_type: '', tags: ['English'], use: false, created_at: '2026-10-03T00:00:00.000Z', updated_at: '2026-10-03T00:00:00.000Z' },
+  { id: 'aaaaaaaaaaa3', text: '人生如逆旅，我亦是行人。', trans: '', author: '苏轼', source: '临江仙', source_type: 'poetry', tags: ['人生'], use: true, created_at: '2026-10-02T00:00:00.000Z', updated_at: '2026-10-02T00:00:00.000Z' },
+  { id: 'aaaaaaaaaaa4', text: '回首向来萧瑟处，也无风雨也无晴。', trans: '', author: '苏轼', source: '定风波', source_type: 'poetry', tags: [], use: true, created_at: '2026-10-01T00:00:00.000Z', updated_at: '2026-10-01T00:00:00.000Z' },
 ];
 const COLS = [{ id: 'cccccccccc01', name: '晨读', intro: '早上读一遍', created_at: '2026-10-01T00:00:00.000Z', quote_ids: ['aaaaaaaaaaa3', 'aaaaaaaaaaa1', 'aaaaaaaaaaa2'] }];
 
-/* signedIn = true：GET /api/me 回 {use, manage} 都是 true（有 daymark-manage）；false：都是 false（访客 / 没组）；'use'：只有 daymark-use（use true、manage false，组权限 v1.1 §七、§八）。
+/* signedIn = true：GET /api/me 回 {manage: true}（webmaster：读接口回全部、每条带 use）；false：{manage: false}（访客，只有对外可见的、没有 use 字段）。
    接口一律信封（API 契约 A4 daymark）：list 回 {ok, data:[…], page:{next_cursor:null}}，写回 {ok, data}。 */
 async function mock(page, signedIn) {
-  const show = signedIn === true || signedIn === 'use';
   const manage = signedIn === true;
-  const list = show
+  const show = manage;
+  const list = manage
     ? QUOTES.map((q) => ({ ...q, note: '', collections: COLS[0].quote_ids.includes(q.id) ? ['cccccccccc01'] : [] }))
-    : QUOTES.filter((q) => q.visibility === 'public');
-  let cols = show ? COLS.map((c) => ({ ...c, quote_ids: c.quote_ids.slice() })) : COLS.map((c) => ({ ...c, quote_ids: c.quote_ids.filter((id) => list.some((q) => q.id === id)) }));
+    : QUOTES.filter((q) => q.use).map(({ use, ...q }) => q);
+  let cols = show ? COLS.map((c) => ({ ...c, use: true, quote_ids: c.quote_ids.slice() })) : COLS.map((c) => ({ ...c, quote_ids: c.quote_ids.filter((id) => list.some((q) => q.id === id)) }));
   const calls = [];
   await page.route('**/avatar/**', (r) => r.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>' }));
   await page.route('**/api/lock-session-check', (r) => r.fulfill({ json: { ok: true } }));
   /* D-3 a′：可写会话按 root 模拟（whoami 回 root），root 档操作不走领票；非 whoami 的身份请求放行给别的路由。 */
   await page.route('**/api/identity', (r) => { const b = r.request().postData() || ''; return (manage) && b.includes('"whoami"') ? r.fulfill({ json: { ok: true, data: { user: { root: true } } } }) : r.fallback(); });
   const idOf = (url) => decodeURIComponent(new URL(url).pathname.split('/').pop());
-  await page.route('**/daymark/api/me', (r) => r.fulfill({ json: { ok: true, data: { use: show, manage } } }));
+  await page.route('**/daymark/api/me', (r) => r.fulfill({ json: { ok: true, data: { manage } } }));
   await page.route('**/api/today**', (r) => r.fulfill({ json: { ok: true, data: { picked_on: '2026-10-20', quote: { ...QUOTES[0] } } } }));
   await page.route('**/api/collections**', async (r) => {
     const req = r.request();
@@ -64,7 +65,7 @@ async function mock(page, signedIn) {
     const body = req.postDataJSON();
     calls.push({ method: req.method(), url: req.url(), body });
     if (req.method() === 'POST') {
-      const q = { id: 'bbbbbbbbbbb1', trans: '', author: '', source: '', source_type: '', tags: [], visibility: 'public', note: '', collections: [], created_at: '2026-10-09T00:00:00.000Z', updated_at: '2026-10-09T00:00:00.000Z', ...body };
+      const q = { id: 'bbbbbbbbbbb1', trans: '', author: '', source: '', source_type: '', tags: [], use: false, note: '', collections: [], created_at: '2026-10-09T00:00:00.000Z', updated_at: '2026-10-09T00:00:00.000Z', ...body };
       return r.fulfill({ status: 201, json: { ok: true, data: q } });
     }
     if (req.method() === 'PATCH') return r.fulfill({ json: { ok: true, data: { ...list[0], ...body } } });
@@ -111,7 +112,7 @@ test('账号未登录：余响居中一屏（命令行 · 日期行 · 引句 ·
   await expect(page.locator('.sgx-tb-acts .sgx-tb-quick')).toHaveAttribute('aria-controls', 'sgx-qp');
   await expect(page.locator('#site-nav > .sgx-tb-ai')).toHaveAttribute('aria-controls', 'sgx-ai');
   /* 头像在顶栏最右（也在 AI 窗口头部），去主站账号页（子站单独起服务时也能到主站：绝对地址） */
-  expect(await page.locator('.sgx-tb-acts > *').evaluateAll((els) => els.map((e) => e.className.split(' ').filter((c) => c !== 'sgx-tb-btn')[0]))).toEqual(['sgx-tb-quick', 'sgx-tb-grid', 'sgx-tb-music', 'sgx-tb-shield', 'sgx-tb-sep', 'sgx-tb-term', 'sgx-tb-av'] /* 顶栏 v6（Gray 2026-11-13） */);
+  expect(await page.locator('.sgx-tb-acts > *').evaluateAll((els) => els.map((e) => e.className.split(' ').filter((c) => c !== 'sgx-tb-btn')[0]))).toEqual(['sgx-tb-quick', 'sgx-tb-grid', 'sgx-tb-music', 'sgx-tb-shield', 'sgx-tb-sep', 'sgx-tb-term', 'sgx-tb-admin', 'sgx-tb-av'] /* 顶栏 v6（Gray 2026-11-13）；管理入口 sgx-tb-admin（前后台分离 v1.2 §六，只给 webmaster，平时 hidden） */);
   await expect(page.locator('.sgx-tb-acts .sgx-tb-grid')).toHaveAttribute('aria-controls', 'sgx-nav');
   await expect(page.locator('.sgx-tb-acts .sgx-tb-av')).toHaveAttribute('href', 'https://styrigx.com/zh/account/');
   await expect(page.locator('.sgx-tb-acts .sgx-tb-shield')).toHaveAttribute('href', 'https://styrigx.com/zh/#sec');
@@ -207,89 +208,12 @@ test('余响：再抽一句 → 出现回到今日；回到今日恢复今日一
   await expect(page.locator('#bk-toast')).toHaveText('已复制');
 });
 
-test('余响 · 账号已登录（可写）：再抽一句 → 设为今日 → PUT /api/today，回到今日状态，toast 已设为今日', async ({ page }) => {
-  await mock(page, true);
-  let todayQ = { ...QUOTES[0] };
-  const puts = [];
-  await page.route('**/api/today**', async (r) => {
-    const req = r.request();
-    if (req.method() === 'PUT') {
-      const body = req.postDataJSON();
-      puts.push(body);
-      const q = QUOTES.find((x) => x.id === body.quote_id);
-      todayQ = { id: q.id, text: q.text, trans: q.trans, author: q.author, source: q.source, source_type: q.source_type, tags: q.tags };
-      return r.fulfill({ json: { ok: true, data: { picked_on: '2026-10-20', quote: todayQ } } });
-    }
-    return r.fulfill({ json: { ok: true, data: { picked_on: '2026-10-20', quote: todayQ } } });
-  });
-  /* 抽签固定：账号已登录能抽的是另外三句（私密的 Jobs 排第一），random 0.99 → 最后一句（苏轼《定风波》，公开） */
-  await page.addInitScript(() => { Math.random = () => 0.99; });
-  await page.goto('/daymark/zh/');
-  await expect(page.locator('#dm-echo-body')).toContainText('世上本没有路');
-  await expect(page.locator('#dm-wt-trove a')).toBeVisible();
-  await expect.poll(() => page.evaluate(() => document.documentElement.classList.contains('dm-can-write'))).toBe(true);
-  await expect(page.locator('#dm-set-today')).toBeHidden();
-  await page.locator('#dm-draw').click();
-  await expect(page.locator('#dm-echo-body')).toContainText('也无风雨也无晴');
-  await expect(page.locator('#dm-set-today')).toBeVisible();
-  await expect(page.locator('#dm-set-today')).toHaveText('set today设为今日');
-  await expect(page.locator('#dm-back-today')).toBeVisible();
-  /* 与「cat today 回到今日」同一套命令链（虚线细框，取代旧的描边胶囊按钮） */
-  const st = await page.evaluate(() => {
-    const a = getComputedStyle(document.querySelector('#dm-set-today'));
-    const b = getComputedStyle(document.querySelector('#dm-back-today'));
-    return { dash: a.borderTopStyle, same: a.borderTopStyle === b.borderTopStyle && a.color === b.color && a.borderRadius === b.borderRadius };
-  });
-  expect(st).toEqual({ dash: 'dashed', same: true });
-  await page.locator('#dm-set-today').click();
-  await expect(page.locator('#bk-toast')).toHaveText('已设为今日');
-  expect(puts).toEqual([{ quote_id: 'aaaaaaaaaaa4' }]);
-  await expect(page.locator('#dm-echo-day')).toHaveText('2026 · 10 · 20 · 星期二');
-  await expect(page.locator('#dm-echo-body')).toContainText('也无风雨也无晴');
-  await expect(page.locator('#dm-set-today')).toBeHidden();
-  await expect(page.locator('#dm-back-today')).toBeHidden();
-  /* 再抽一句 → 回到今日：回到新设的那句 */
-  await page.locator('#dm-draw').click();
-  await expect(page.locator('#dm-back-today')).toBeVisible();
-  await page.locator('#dm-back-today').click();
-  await expect(page.locator('#dm-echo-body')).toContainText('也无风雨也无晴');
-  /* 刷新后余响默认就是它（接口记住了） */
-  await page.reload();
-  await expect(page.locator('#dm-echo-body')).toContainText('也无风雨也无晴');
-});
-
-test('余响 · 账号已登录（可写）：抽到私密句子没有设为今日', async ({ page }) => {
-  await mock(page, true);
-  await page.addInitScript(() => { Math.random = () => 0; });
-  await page.goto('/daymark/zh/');
-  await expect.poll(() => page.evaluate(() => document.documentElement.classList.contains('dm-can-write'))).toBe(true);
-  await page.locator('#dm-draw').click();
-  await expect(page.locator('#dm-echo-body')).toContainText('Stay hungry');
-  await expect(page.locator('#dm-back-today')).toBeVisible();
-  await expect(page.locator('#dm-set-today')).toBeHidden();
-});
-
-test('余响 · 账号未登录：再抽一句后没有设为今日；英文页按钮文案 Set as today', async ({ page }) => {
-  await mock(page, false);
-  await page.goto('/daymark/zh/');
-  await expect(page.locator('#dm-echo-body')).toContainText('世上本没有路');
-  for (let i = 0; i < 3; i++) {
-    await page.locator('#dm-draw').click();
-    await expect(page.locator('#dm-back-today')).toBeVisible();
-    await expect(page.locator('#dm-set-today')).toBeHidden();
-  }
-  await chooseLang(page, 'en');
-  await page.goto('/daymark/');
-  await expect(page.locator('#dm-set-today')).toHaveText('set todaySet as today');
-  await expect(page.locator('#dm-set-today')).toBeHidden();
-});
-
-test('拾录 · 账号没登录：只有公开句子、没有记一句和锁；命令链「su · su 登录后可编辑」打开顶栏终端预填 su （2c，v6 割接）', async ({ page }) => {
+test('拾录 · 账号没登录：只有公开句子、没有「未公开」标记，浏览页没有写控件；命令链「su · su 登录后可编辑」打开顶栏终端预填 su （2c，v6 割接）', async ({ page }) => {
   await mock(page, false);
   await page.goto('/daymark/zh/#trove');
   await expect(page.locator('#dm-list .dm-card')).toHaveCount(3);
-  await expect(page.locator('#dm-fab')).toBeHidden();
-  await expect(page.locator('.dm-lock')).toHaveCount(0);
+  await expect(page.locator('.dm-hidden-mark')).toHaveCount(0);
+  await expect(page.locator('#dm-fab, #dm-set-today, #edit-wrap, #col-wrap, #confirm-wrap, #dm-g-tools')).toHaveCount(0);
   await expect(page.locator('#dm-signin-trove')).toBeVisible();
   await expect(page.locator('#dm-signin-trove [data-signin-text]')).toHaveText('su 登录后可编辑');
   /* 2c：点了打开顶栏终端（data-sec-open：没登录预填 su ）；href 是没 JS 的退路（主站本语言首页 #sec）；余响那条同一个入口 */
@@ -301,154 +225,50 @@ test('拾录 · 账号没登录：只有公开句子、没有记一句和锁；�
   await expect(page.locator('#dm-signin-trove .sgx-cmd-k')).toHaveText('su');
 });
 
-test('拾录 · 只有 daymark-use（组权限 v1.1：GET /api/me use true、manage false）：看得到私密句子（带锁），没有记一句；点句子不开编辑；百味没有新建', async ({ page }) => {
-  await mock(page, 'use');
-  await page.goto('/daymark/zh/#trove');
-  await expect(page.locator('#dm-list .dm-card')).toHaveCount(4);
-  await expect(page.locator('#dm-list .dm-lock')).toHaveCount(1);
-  await expect(page.locator('#dm-fab')).toBeHidden();
-  await expect(page.locator('html')).not.toHaveClass(/dm-can-write/);
-  await page.locator('#dm-list .dm-card').first().click();
-  await expect(page.locator('#edit-wrap')).not.toHaveClass(/open/);
-  await page.goto('/daymark/zh/#flavors');
-  await expect(page.locator('#dm-col-new')).toHaveCount(0);
-});
-
-test('拾录 · 账号已登录（可写）：新的在前、私密带锁、右下角记一句；点句子进入编辑，删除要确认', async ({ page }) => {
-  const calls = await mock(page, true);
+test('拾录 · webmaster（GET /api/me manage）：use 关的句子照常显示，标题后「锁 + 未公开」（同一行、小一档、弱化灰、无底色）；点句子不开编辑、没有 su 那条', async ({ page }) => {
+  await mock(page, true);
   await page.goto('/daymark/zh/#trove');
   await expect(page.locator('#dm-list .dm-card')).toHaveCount(4);
   await expect(page.locator('#dm-list .dm-card').first()).toContainText('世上本没有路');
-  await expect(page.locator('#dm-list .dm-lock')).toHaveCount(1);
-  await expect(page.locator('#dm-fab')).toBeVisible();
-  await page.evaluate(() => { location.hash = '#echo'; });
-  await expect(page.locator('#dm-pane-echo')).toBeVisible();
-  await expect(page.locator('#dm-fab')).toBeHidden();
-  await page.locator('#dm-wt-trove a').click();
-  await expect(page.locator('#dm-pane-trove')).toBeVisible();
+  const mark = page.locator('#dm-list .dm-card[data-id="aaaaaaaaaaa2"] .dm-text > .dm-hidden-mark');
+  await expect(mark).toHaveText('未公开');
+  await expect(mark.locator('svg')).toHaveCount(1);
+  await expect(page.locator('#dm-list .dm-hidden-mark')).toHaveCount(1);
+  const st = await mark.evaluate((el) => {
+    const a = getComputedStyle(el), t = getComputedStyle(el.parentElement), r = el.getBoundingClientRect(), q = el.previousElementSibling.getBoundingClientRect();
+    return { smaller: parseFloat(a.fontSize) < parseFloat(t.fontSize), bg: a.backgroundColor, sameLine: Math.abs(r.bottom - q.bottom) < 6 };
+  });
+  expect(st).toEqual({ smaller: true, bg: 'rgba(0, 0, 0, 0)', sameLine: true });
+  await expect(page.locator('#dm-signin-trove')).toBeHidden();
   await page.locator('#dm-list .dm-card').first().click();
-  await expect(page.locator('#edit-title')).toHaveText('编辑这一句');
-  await expect(page.locator('#f-text')).toHaveValue(QUOTES[0].text);
-  await expect(page.locator('#f-stype [data-st="book"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('#f-cols [data-col="cccccccccc01"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('#f-tagchips .dm-tagchip')).toHaveText(['#人生×']);
-  await page.locator('#edit-del').click();
-  await expect(page.locator('#confirm-wrap')).toHaveClass(/open/);
-  await page.locator('#confirm-cancel').click();
-  await expect(page.locator('#edit-wrap')).toHaveClass(/open/);
-  await page.locator('#edit-del').click();
-  await page.locator('#confirm-ok').click();
-  await expect(page.locator('#edit-wrap')).not.toHaveClass(/open/);
-  await expect(page.locator('#dm-list .dm-card')).toHaveCount(3);
-  expect(calls.some((c) => c.method === 'DELETE' && c.url.endsWith('/api/quotes/aaaaaaaaaaa1'))).toBe(true);
+  await expect(page).toHaveURL(/\/daymark\/zh\/#trove$/);
 });
 
-test('记一句：预览、加译文、作者补全 + 最近作者、出处类型、归入百味（含新建）、标签块、随手一笔 → 已拾录', async ({ page }) => {
-  const calls = await mock(page, true);
-  await page.goto('/daymark/zh/#trove');
-  await page.locator('#dm-fab').click();
-  await expect(page.locator('#edit-wrap')).toHaveClass(/open/);
-  await expect(page.locator('#edit-title')).toHaveText('记一句');
-  await expect(page.locator('#edit-del')).toBeHidden();
-  await page.locator('#edit-save').click();
-  await expect(page.locator('#edit-err')).toBeVisible();
-
-  await page.locator('#f-text').fill('人生如逆旅，我亦是行人。');
-  await expect(page.locator('#ed-preview .dm-text')).toHaveText('人生如逆旅，我亦是行人。');
-  await expect(page.locator('#f-trans-wrap')).toBeHidden();
-  await page.locator('#f-trans-toggle').click();
-  await page.locator('#f-trans').fill('Life is a journey.');
-  await expect(page.locator('#ed-preview .dm-trans')).toHaveText('Life is a journey.');
-
-  await expect(page.locator('#f-author-recent [data-author]').first()).toHaveText('鲁迅');
-  await page.locator('#f-author').fill('苏');
-  await expect(page.locator('#f-author-ac .dm-ac-item')).toHaveText(['苏轼']);
-  await page.locator('#f-author-ac .dm-ac-item').click();
-  await expect(page.locator('#f-author')).toHaveValue('苏轼');
-
-  await page.locator('#f-stype [data-st="poetry"]').click();
-  await expect(page.locator('#f-stype [data-st="poetry"]')).toHaveAttribute('aria-pressed', 'true');
-  await page.locator('#f-source').fill('临');
-  await expect(page.locator('#f-source-ac .dm-ac-item')).toHaveText(['临江仙']);
-  await page.locator('#f-source-ac .dm-ac-item').click();
-  await expect(page.locator('#ed-preview .dm-attr')).toHaveText('苏轼 · 《临江仙》');
-
-  await page.locator('#f-cols [data-col="cccccccccc01"]').click();
-  await page.locator('#f-col-new').click();
-  await page.locator('#f-col-name').fill('夜读');
-  await page.locator('#f-col-add').click();
-  await expect(page.locator('#f-cols [data-col="cccccccccc09"]')).toHaveAttribute('aria-pressed', 'true');
-  expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/api/collections') && c.body.name === '夜读')).toBe(true);
-
-  await page.locator('#f-tag-input').fill('旅行');
-  await page.locator('#f-tag-input').press('Enter');
-  await page.locator('#f-tag-input').fill('#宋词,');
-  await expect(page.locator('#f-tagchips .dm-tagchip')).toHaveCount(2);
-  await page.locator('#f-tag-sugg [data-addtag="人生"]').click();
-  await expect(page.locator('#f-tagchips .dm-tagchip')).toHaveCount(3);
-  await page.locator('#f-tagchips [data-untag="1"]').click();
-  await expect(page.locator('#f-tagchips .dm-tagchip')).toHaveCount(2);
-
-  await page.locator('#f-note').fill('在旧书店读到');
-  await page.locator('#f-public').evaluate((el) => { el.checked = false; });
-  const [req] = await Promise.all([
-    page.waitForRequest((r) => r.url().endsWith('/api/quotes') && r.method() === 'POST'),
-    page.locator('#edit-save').click(),
-  ]);
-  const b = req.postDataJSON();
-  expect(b).toMatchObject({ text: '人生如逆旅，我亦是行人。', trans: 'Life is a journey.', author: '苏轼', source: '临江仙', source_type: 'poetry', note: '在旧书店读到', visibility: 'private' });
-  expect(b.tags).toEqual(['旅行', '人生']);
-  expect(b.collections).toEqual(['cccccccccc01', 'cccccccccc09']);
-  await expect(page.locator('#bk-toast')).toHaveText('已拾录');
-  await expect(page.locator('#edit-wrap')).not.toHaveClass(/open/);
-  await expect(page.locator('#dm-list .dm-card').first()).toContainText('人生如逆旅');
-});
-
-test('百味 · 账号已登录（可写）：专题在前带新建、人物每位作者一组；进分组页内返回；上移和移出走 PATCH /api/collections/<id>', async ({ page }) => {
-  const calls = await mock(page, true);
+test('百味 · webmaster：专题在前、人物每位作者一组；进分组页内返回；use 关的专题名后「未公开」；浏览页没有新建 / 排序 / 删除', async ({ page }) => {
+  await mock(page, true);
+  await page.route('**/api/collections**', (r) => r.fulfill({ json: { ok: true, data: [{ ...COLS[0], use: true }, { id: 'cccccccccc02', name: '草稿', intro: '', use: false, quote_ids: [] }], page: { next_cursor: null } } }));
   await page.goto('/daymark/zh/#flavors');
   await expect(page.locator('#dm-cols .dm-fcard')).toHaveCount(2);
   await expect(page.locator('#dm-cols .dm-fcard').first()).toContainText('晨读');
   await expect(page.locator('#dm-cols .dm-fcard').first()).toContainText('3 句');
-  await expect(page.locator('#dm-col-new')).toBeVisible();
+  await expect(page.locator('#dm-cols .dm-fcard').nth(1).locator('.dm-hidden-mark')).toHaveText('未公开');
+  await expect(page.locator('#dm-cols .dm-fcard').first().locator('.dm-hidden-mark')).toHaveCount(0);
+  await expect(page.locator('#dm-col-new, #dm-g-tools, #dm-g-edit, #dm-g-del')).toHaveCount(0);
   await expect(page.locator('#dm-authors .dm-fcard')).toHaveCount(3);
   await expect(page.locator('#dm-authors .dm-fcard').first()).toContainText('苏轼');
   await expect(page.locator('#dm-authors .dm-fcard').first()).toContainText('2 句');
-  await expect(page.locator('#dm-pane-flavors')).not.toContainText('出处');
-  await expect(page.locator('#dm-pane-flavors')).not.toContainText('标签');
 
   await page.locator('#dm-cols [data-key="cccccccccc01"]').click();
   await expect(page).toHaveURL(/#flavors\/c\/cccccccccc01$/);
   await expect(page.locator('#dm-g-title')).toHaveText('晨读');
   await expect(page.locator('#dm-g-list .dm-card')).toHaveCount(3);
   await expect(page.locator('#dm-g-list .dm-card').first()).toContainText('人生如逆旅');
-  await page.locator('#dm-g-edit').click();
-  await page.locator('#dm-g-list [data-move="-1"][data-i="1"]').click();
-  await expect(page.locator('#dm-g-list .dm-card').first()).toContainText('世上本没有路');
-  let put = calls.filter((c) => c.method === 'PATCH' && c.url.includes('/api/collections/')).pop();
-  expect(put.body.quote_ids).toEqual(['aaaaaaaaaaa1', 'aaaaaaaaaaa3', 'aaaaaaaaaaa2']);
-  await page.locator('#dm-g-list [data-remove="2"]').click();
-  await expect(page.locator('#dm-g-list .dm-card')).toHaveCount(2);
-  put = calls.filter((c) => c.method === 'PATCH' && c.url.includes('/api/collections/')).pop();
-  expect(put.body.quote_ids).toEqual(['aaaaaaaaaaa1', 'aaaaaaaaaaa3']);
+  await expect(page.locator('#dm-g-list [data-move], #dm-g-list [data-remove]')).toHaveCount(0);
   await page.locator('#dm-fl-back').click();
   await expect(page).toHaveURL(/#flavors$/);
   await expect(page.locator('#dm-fl-home')).toBeVisible();
-
-  await page.locator('#dm-authors [data-key="苏轼"]').click();
-  await expect(page.locator('#dm-g-title')).toHaveText('苏轼');
-  await expect(page.locator('#dm-g-list .dm-card')).toHaveCount(2);
-  await expect(page.locator('#dm-g-tools')).toBeHidden();
-
-  await page.locator('#dm-fl-back').click();
-  await page.locator('#dm-col-new').click();
-  /* 弹层打开 60ms 后才把焦点放到名称框；先等它，否则 fill 简介时焦点被抢回名称框，两段字拼在标题里 */
-  await expect(page.locator('#c-name')).toBeFocused();
-  await page.locator('#c-name').fill('电影台词');
-  await page.locator('#c-intro').fill('看片时记下的');
-  await page.locator('#col-save').click();
-  await expect(page.locator('#dm-g-title')).toHaveText('电影台词');
-  await expect(page.locator('#dm-g-intro')).toHaveText('看片时记下的');
+  await page.locator('#dm-cols [data-key="cccccccccc02"]').click();
+  await expect(page.locator('#dm-g-title')).toHaveText('草稿 未公开');
 });
 
 test('百味 · 账号未登录：没有新建；专题里只显示看得到的句子', async ({ page }) => {
@@ -456,7 +276,7 @@ test('百味 · 账号未登录：没有新建；专题里只显示看得到的�
   await page.goto('/daymark/zh/#flavors/c/cccccccccc01');
   await expect(page.locator('#dm-g-title')).toHaveText('晨读');
   await expect(page.locator('#dm-g-list .dm-card')).toHaveCount(2);
-  await expect(page.locator('#dm-g-tools')).toBeHidden();
+  await expect(page.locator('#dm-g-tools')).toHaveCount(0);
   await page.locator('#dm-fl-back').click();
   await expect(page.locator('#dm-col-new')).toHaveCount(0);
 });

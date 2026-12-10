@@ -48,6 +48,10 @@
       <a class="sgx-tb-btn sgx-tb-shield" href="{{ .security }}" aria-label="{{ $t.topbar.security }}" title="{{ $t.topbar.security }}" aria-haspopup="dialog" aria-controls="sgx-term">{{ index $i "tb-shield" | safeHTML }}</a>
       <span class="sgx-tb-sep" aria-hidden="true"></span>
       <button type="button" class="sgx-tb-btn sgx-tb-term" aria-label="{{ $t.topbar.terminal }}" title="{{ $t.topbar.terminal }}" aria-haspopup="dialog" aria-controls="sgx-term" aria-expanded="false" aria-keyshortcuts="Control+K Meta+K">{{ index $i "tb-term" | safeHTML }}</button>
+      {{- /* 管理（前后台分离 v1.2 §六）：只给 webmaster（topbar/panel.js 按 whoami 的 webmaster / root 去掉 hidden），在头像左边，现有顶栏按钮样式；访客永远是 hidden。
+           去 /admin/（主站页面，中文 /zh/admin/；子站页面带 mainOrigin，规则同上面 NAVIGATE 的主站项） */}}
+      {{- $adm := "/admin/" }}{{ if ne $lang "en" }}{{ $adm = printf "/%s/admin/" $lang }}{{ end }}
+      <a class="sgx-tb-btn sgx-tb-admin" href="{{ printf "%s%s" (.mainOrigin | default "") $adm }}" hidden>{{ $t.topbar.admin }}</a>
       <a class="sgx-tb-av" href="{{ .acct }}" aria-label="{{ $t.topbar.account }}" title="{{ $t.topbar.account }}" aria-haspopup="dialog" aria-controls="sgx-acct" aria-expanded="false"><img src="{{ .avatar }}" alt="" width="30" height="30" class="sgx-tb-avatar" data-sgx-avatar="192"></a>
     </div>
     <div class="sgx-tb-prog" aria-hidden="true"><i></i></div>

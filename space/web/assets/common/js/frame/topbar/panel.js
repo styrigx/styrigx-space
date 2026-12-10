@@ -578,6 +578,17 @@ export function mountTopbar(o) {
     paintShield();
     if (who) who.on(paintShield);
   }
+  /* 管理入口（前后台分离 v1.2 §六）：webmaster 登录后在头像左边出现（root = 站长 su root 上来的，网关同样放行 /admin，也显示）；访客、普通用户看不到。
+     判断只看服务端 whoami 的回答（who.v6()：webmaster 标记 / root），没回答前保持 hidden */
+  const adminBtn = /** @type {HTMLElement|null} */ (doc.querySelector('#site-nav .sgx-tb-admin'));
+  if (adminBtn) {
+    const paintAdmin = function () {
+      const t = tierOf();
+      adminBtn.hidden = !(t === 'webmaster' || t === 'root');
+    };
+    paintAdmin();
+    if (who) who.on(paintAdmin);
+  }
   /* 环境提示符 / AI 窗提问行（<html data-sgx-account-session>，layout-mode.js 首帧写 nobody / out）：谁登录显示谁，和终端提示符一致（Gray 11-11 22:46）——
      访客 = nobody（nobody@space），普通用户 / 站长 = out（<名>@space：名字写进 .sgx-envps-u 和 --sgx-ps-user），root（u:root）= in（root@space）。
      身份变了就改；首帧有登录标记的，whoami 回答后按回答再画一次（回答是访客时 who.on 不会触发） */

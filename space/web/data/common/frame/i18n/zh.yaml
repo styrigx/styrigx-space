@@ -30,6 +30,8 @@ topbar:
   security: 站点安全
   # v5 S6 顶栏 E：终端按钮（盾牌 · 外观 · 四格 | >_ · 头像）
   terminal: 终端
+  # 前后台分离 v1.2 §六：webmaster 登录后顶栏的「管理」入口（在头像左边），进 /admin/
+  admin: 管理
   music: 音乐
   musicNow: 正在播放
   musicPlay: 播放

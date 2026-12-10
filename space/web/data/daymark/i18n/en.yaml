@@ -29,10 +29,7 @@ index:
   flavors: Flavors
   collections: Collections
   people: People
-  delete: Delete
   signInToYour: Sign in with su to edit
-  saveALine: Save a line
-  close: Close
   preview: Preview
   previewEcho: Preview · Echo
   theLine: The line
@@ -60,7 +57,6 @@ index:
   newCollection: New collection
   name: Name
   oneLineIntro: One-line intro
-  create: Create
   cancel: Cancel
   sections: Sections
   dayStrip: Pick a day
@@ -71,16 +67,23 @@ baseof:
   pageNotFound: Page not found
   trove: Trove
   flavors: Flavors
+admin:
+  # TODO(Gray 定英文)：「句子 / 专题」标签的英文设计稿没写
+  quotes: "TODO(en): quotes tab"
+  collections: "TODO(en): collections tab"
 js:
   daymark:
+    # 「未公开」标记与 /admin 状态列（前后台分离 v1.2 §三、§五、§六）。TODO(Gray 定英文)：未公开 / 被分组隐藏 / 被分组隐藏，打开分组后生效 的英文设计稿没写
+    hidden: "TODO(en): hidden"
+    statusPublic: Public
+    statusGroupHidden: "TODO(en): hidden by group"
+    groupHiddenHint: "TODO(en): hidden by group hint"
+    saved: Saved.
     add: Save a line
     edit: Edit line
-    kept: Kept.
     deleted: Deleted.
     failed: Something went wrong. Please try again.
     needText: Write the line first.
-    priv: Only you can see this
-    emptyAdmin: Nothing kept yet. Use "save a line" above to keep your first one.
     emptyVisitor: Nothing here yet.
     noToday: No line for today yet.
     copied: Copied.
@@ -90,18 +93,14 @@ js:
     count_one: '{n} line'
     newCol: New
     plus: +
-    colCreated: Collection created.
     delQuote: Delete this line? This cannot be undone.
     delCol: Delete this collection? The lines in it stay in your Trove.
-    removed: Removed from this collection.
     groupEmpty: Nothing in here yet.
     edit2: Edit
-    done: Done
     needName: Give it a name first.
     previewPh: Your line will show here, just like in Echo.
     up: Move up
     down: Move down
-    remove: Remove from collection
     signin: Sign in with su to edit
     del: Delete
     fromTrove: From the trove

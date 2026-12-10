@@ -125,6 +125,10 @@ body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-even
 .sgx-tb-acts .sgx-tb-btn svg { width: var(--sgx-tb-ic-svg); height: var(--sgx-tb-ic-svg); }
 .sgx-tb-btn[aria-expanded="true"] { background-color: var(--sgx-surface-container-high); color: var(--sgx-primary); }
 .sgx-tb-sep { flex: none; width: 1px; height: 22px; margin: 0 6px; background: var(--sgx-term-line); }
+/* 管理入口（前后台分离 v1.2 §六）：现有顶栏按钮（.sgx-tb-btn）样式，放文字「管理 / Admin」，宽度随字；只给 webmaster（[hidden] 时不占位） */
+.sgx-tb-admin { width: auto; padding: 0 3px; font-size: 13px; font-weight: 500; white-space: nowrap; }
+:root[data-sgx-layout="desktop"] .sgx-tb-admin { padding: 0 10px; font-size: 14px; }
+.sgx-tb-admin[hidden] { display: none; }
 .sgx-tb-av { flex: none; display: inline-grid; place-items: center; width: var(--sgx-tb-icw); height: var(--sgx-tb-ic); border-radius: 999px; -webkit-tap-highlight-color: transparent; }
 .sgx-tb-avatar { display: block; width: var(--sgx-tb-av-d); height: var(--sgx-tb-av-d); border-radius: 50%; object-fit: cover; background: var(--sgx-surface-container-high); }
 /* 头像外圈（Gray 2026-11-09，参考 mahmad.me；13:41 返工：弧压在白环外沿线上，不再是环外另一圈）：

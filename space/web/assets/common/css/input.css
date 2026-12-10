@@ -4872,6 +4872,10 @@ body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-even
 .sgx-tb-acts .sgx-tb-btn svg { width: var(--sgx-tb-ic-svg); height: var(--sgx-tb-ic-svg); }
 .sgx-tb-btn[aria-expanded="true"] { background-color: var(--sgx-surface-container-high); color: var(--sgx-primary); }
 .sgx-tb-sep { flex: none; width: 1px; height: 22px; margin: 0 6px; background: var(--sgx-term-line); }
+/* 管理入口（前后台分离 v1.2 §六）：现有顶栏按钮（.sgx-tb-btn）样式，放文字「管理 / Admin」，宽度随字；只给 webmaster（[hidden] 时不占位） */
+.sgx-tb-admin { width: auto; padding: 0 3px; font-size: 13px; font-weight: 500; white-space: nowrap; }
+:root[data-sgx-layout="desktop"] .sgx-tb-admin { padding: 0 10px; font-size: 14px; }
+.sgx-tb-admin[hidden] { display: none; }
 .sgx-tb-av { flex: none; display: inline-grid; place-items: center; width: var(--sgx-tb-icw); height: var(--sgx-tb-ic); border-radius: 999px; -webkit-tap-highlight-color: transparent; }
 .sgx-tb-avatar { display: block; width: var(--sgx-tb-av-d); height: var(--sgx-tb-av-d); border-radius: 50%; object-fit: cover; background: var(--sgx-surface-container-high); }
 /* 头像外圈（Gray 2026-11-09，参考 mahmad.me；13:41 返工：弧压在白环外沿线上，不再是环外另一圈）：
@@ -6087,6 +6091,11 @@ html.mu-view-only :is(#mp-prev, #mp-next, #mp-d-prev, #mp-d-next, #mp-speed, #mp
 .status-wrap { box-sizing: border-box; width: var(--sgx-col-w); margin: 0 auto; padding-bottom: 60px; font-family: var(--sgx-font-mono); }
 /* 页头（稿 .wh：顶距 50 + body 40 − 本站正文顶距 16 = 74；标题 6 / 4 外边距；一句话 16px） */
 .status-wrap .sgx-ph, :root[data-sgx-layout="desktop"] .status-wrap .sgx-ph { padding: 74px 0 0; }
+/* /admin/ 入口（前后台分离 v1.2 §六）：已接入的站一行一个，同状态页外框 */
+.admin-sites { margin: 26px 0 0; padding: 0; list-style: none; border-top: 1px dashed var(--sgx-term-line); }
+.admin-site { display: block; padding: 14px 0; border-bottom: 1px dashed var(--sgx-term-line); color: var(--sgx-text-primary); text-decoration: none; font-size: 15px; }
+@media (hover: hover) and (pointer: fine) { .admin-site:hover { color: var(--sgx-primary); } }
+.admin-site:focus-visible { outline: 2px solid var(--sgx-focus-ring); outline-offset: 2px; }
 .status-sec { margin-top: 26px; scroll-margin-top: calc(var(--sgx-tb-h) + 16px); }
 .status-sec .sgx-term-title { margin: 0 0 0 10px; font-size: 12px; font-weight: 400; }
 .status-sec .sgx-term-bar { flex-wrap: nowrap; }

@@ -1,0 +1,33 @@
+{{ define "main" }}
+{{ $lang := .Lang }}{{ $tr := partialCached "common/tr.html" (dict "lang" $lang "ns" "daymark") (printf "daymark-%s" $lang) }}
+{{ $lp := partial "common/lang-path.html" (dict "path" "/admin/daymark/" "lang" $lang) }}
+{{/* /admin/daymark/（前后台分离 v1.2 §六、§十一第 4–6、9 条）：「句子 / 专题」两个标签（#collections = 专题）；每行只有标题、状态、use 开关，不渲染正文。
+   - 句子标题 = 正文前 20 字（超出加省略号）+「——作者」（dm-lib.js quoteTitle）；状态 公开 / 未公开 / 被分组隐藏（quoteStatus；被分组隐藏时开关照常可点，旁边标提示）。
+   - 开关点了立刻 PATCH {"use": …}，失败回弹并 toast，不二次确认；专题用上移 / 下移排序（POST /api/collections/reorder，全量 ids）。
+   - 各标签顶部「新建」→ quotes/new/、collections/new/；标题点进编辑页（_redirects 200 改写到同一张静态页）。
+   网关只放 webmaster 进来；没登录时页面是骨架（<html data-sgx-lock-session="locked">），admin.js 不取数据、唤起锁屏（终端预填 su），解锁后重载。 */}}
+<main id="dm-admin" class="dm-main dm-adm w-full mx-auto" data-dm-admin="list" data-dm-base="{{ $lp }}">
+  <header class="sgx-ph dm-adm-head"><h1 class="sgx-ph-title">{{ $tr.site.name }}</h1></header>
+  <nav class="sgx-ctab" aria-label="{{ $tr.site.name }}">
+    <div class="sgx-ctab-tabs" role="tablist">
+      <a class="sgx-ctab-a" href="#" role="tab" data-adm-tab="quotes" aria-current="page">{{ $tr.admin.quotes }}</a>
+      <a class="sgx-ctab-a" href="#collections" role="tab" data-adm-tab="collections">{{ $tr.admin.collections }}</a>
+    </div>
+  </nav>
+  <section id="adm-pane-quotes" class="dm-adm-pane" data-adm-pane="quotes">
+    <div class="sgx-cmds dm-adm-bar"><a class="sgx-cmd" href="{{ $lp }}quotes/new/"><i>{{ $tr.js.daymark.newCol }}</i></a></div>
+    <ul id="adm-quotes" class="dm-adm-list" role="list"></ul>
+  </section>
+  <section id="adm-pane-collections" class="dm-adm-pane" data-adm-pane="collections" hidden>
+    <div class="sgx-cmds dm-adm-bar"><a class="sgx-cmd" href="{{ $lp }}collections/new/"><i>{{ $tr.js.daymark.newCol }}</i></a></div>
+    <ul id="adm-collections" class="dm-adm-list" role="list"></ul>
+  </section>
+  <p id="adm-note" class="dm-note">{{ $tr.index.loading }}</p>
+</main>
+<div id="bk-toast" class="hidden fixed left-1/2 -translate-x-1/2 bottom-24 z-[80] max-w-[calc(100vw-2rem)] px-4 py-3 rounded-2xl bg-m-inverse-surface text-m-inverse-on-surface text-sm shadow-lg" role="status"></div>
+{{ end }}
+
+{{ define "pagejs" }}
+{{/* dm-lib.js（和浏览页共用的小工具）拼在 admin.js 前面，一个文件；三张 /admin 日刻页同一份 */}}
+<script src="{{ (slice (resources.Get "daymark/js/dm-lib.js") (resources.Get "daymark/js/admin.js") | resources.Concat "daymark/js/admin.js" | minify | fingerprint).RelPermalink }}"></script>
+{{ end }}

@@ -1,5 +1,8 @@
 {{- /* 合站守卫：中文页必须在 /daymark/zh/ 下（Hugo 的语言前缀会给成 /zh/daymark/…；中文内容文件要在 front matter 写 url，标签页见 content/tags/<标签>/_index.zh.md） */ -}}
-{{- if and (eq .Lang "zh") (not (hasPrefix .RelPermalink "/daymark/zh/")) }}{{ errorf "合站：中文页 %s 的地址 %s 不在 /daymark/zh/ 下，在它的 front matter 写 url: /daymark/zh/…" .File.Path .RelPermalink }}{{ end -}}
+{{- /* 例外：/admin 日刻页（layout admin*，前后台分离 v1.2 §六）是主站页面，中文在 /zh/admin/daymark/ */ -}}
+{{- $isAdmin := hasPrefix .Layout "admin" -}}
+{{- if and (eq .Lang "zh") $isAdmin (not (hasPrefix .RelPermalink "/zh/admin/daymark/")) }}{{ errorf "/admin 日刻：中文页 %s 的地址 %s 不在 /zh/admin/daymark/ 下" .File.Path .RelPermalink }}{{ end -}}
+{{- if and (eq .Lang "zh") (not $isAdmin) (not (hasPrefix .RelPermalink "/daymark/zh/")) }}{{ errorf "合站：中文页 %s 的地址 %s 不在 /daymark/zh/ 下，在它的 front matter 写 url: /daymark/zh/…" .File.Path .RelPermalink }}{{ end -}}
 <!DOCTYPE html>
 {{/* 合站：本站首页是 content/daymark/ 分区页（不是 Hugo 首页），404 是 layout notfound 的普通页（不是 Hugo 的 404 页） */}}
 {{ $isHome := and (eq .Kind "section") (eq .Section "daymark") }}{{ $is404 := eq .Layout "notfound" }}
@@ -20,7 +23,9 @@
 <title>{{ if eq $docTitle $tr.site.name }}{{ $docTitle }}{{ else }}{{ $docTitle }} | {{ $tr.site.name }}{{ end }}</title>
 <meta name="description" content="{{ $tr.site.description }}">
 {{/* P4-3 PR-4c：canonical + hreflang（英文默认、不带前缀 = x-default；中文 /daymark/zh/），地址来自 Hugo 的语言版本 */}}
-{{ if not $is404 }}<link rel="canonical" href="{{ .Permalink }}">
+{{/* /admin 日刻页：门内页，noindex（同主站 status），不出 canonical / hreflang */}}
+{{ if $isAdmin }}<meta name="robots" content="noindex,nofollow">
+{{ else if not $is404 }}<link rel="canonical" href="{{ .Permalink }}">
 {{ range .AllTranslations }}<link rel="alternate" hreflang="{{ .Language.Lang }}" href="{{ .Permalink }}">
 {{ if eq .Language.Lang "en" }}<link rel="alternate" hreflang="x-default" href="{{ .Permalink }}">
 {{ end }}{{ end }}{{ end }}{{/* 标签页图标、主屏图标都用主站头像 */}}
