@@ -3,7 +3,7 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-API-001 |
-| 版本 | 1.4 |
+| 版本 | 1.5 |
 | 日期 | 2026-12-10 |
 | 状态 | 现行（分批落地，进度见第 11 节） |
 
@@ -155,4 +155,16 @@
 | A4 | atlas，按产品五个 PR（book → curio → daymark → music → games）：路径、信封、错误码、分页、时间输出。atlas 一份登记表 `src/errors.js`、信封与分页等公用件在 `src/common/`（`http.js`、`page.js`、`time.js`、`route-path.js`），五个产品共用 | book 已完成（#571，merge commit f5724a8）；curio 已完成（#572，merge commit 26aeb3d）；daymark 已完成（#573，merge commit fef25c0）；music 已完成（#574，merge commit fe9c71b）；games 已完成（#576，merge commit 544a780） |
 | A5 | proxy：`/s/` 出错回信封（规则集路径保持纯文本）；`ProxyAdmin` 方法改名（动作 + 资源，资源词取终端 `sub`：sources、nodes、maps、token、key、fp），A2 的 `/proxy/api/` 路径同步改；ProxyAdmin 回登记码（`errors.js`），account 原样转，删 `proxy.rejected` | 已完成（#577，merge commit 235acd5） |
 | A6 | status：`/summary` 套信封（资源词 `summary`，单例；只回 `common.*`），网关 `/api/status` 把上游信封与状态码原样转；status 调的 RPC 改名 `AccountJanitor.deleteExpiredUsers`、`AccountAlert.notifySummary`，登记动作 `ping`（不带资源词） | 已完成（#578，merge commit 6587e3c） |
-| A7 | 两个检查脚本改为拦截；删 `tests/workers/janus/error-codes.test.mjs`（其中 `json`、`clientIp` 两条并入 `envelope.test.mjs`）；模块内部结果的失败字段 `error` 改名 `reason`，`error` 只留给出去的错误码；atlas 入口兜底改信封（`common.not_found`、`common.internal`）；`CurioReader.query` 改名 `listAlbums`；词表 §1.5 单例、§5 终端命令表 | 进行中 |
+| A7 | 两个检查脚本改为拦截；删 `tests/workers/janus/error-codes.test.mjs`（其中 `json`、`clientIp` 两条并入 `envelope.test.mjs`）；模块内部结果的失败字段 `error` 改名 `reason`，`error` 只留给出去的错误码；atlas 入口兜底改信封（`common.not_found`、`common.internal`）；`CurioReader.query` 改名 `listAlbums`；词表 §1.5 单例、§5 终端命令表 | 已完成（#579，merge commit 81818be） |
+
+前后台分离（[ADR-0010](../decisions/ADR-0010-browse-admin-split.md)）按站接入，同样一站一个 PR；每站 PR 改该站的契约与词表行（use 档描述改成 use 开关规则）。
+
+| 批次 | 范围 | 状态 |
+|---|---|---|
+| U1 | 日刻（试点）：quotes、collections 加 `use`，删 `visibility`；读接口按登录状态过滤、缓存规则；浏览页写控件搬 /admin；/admin 骨架与入口 | 未开始 |
+| U2 | 奇趣：cats、links 加 `use`，删 `private` | 未开始 |
+| U3 | 音乐：music_albums、music_tracks 加 `use`；歌手对访客的显示规则 | 未开始 |
+| U4 | 书库：book_items 加 `use`，删 `visibility` | 未开始 |
+| U5 | 游戏：games 加 `use`，删 `private` | 未开始 |
+| U6 | blog：接入方式单独定 | 未开始 |
+| U7 | 收尾：删 use 用户档、路由表 user 行、`/me` 多余字段；ADR-0007 归档，ADR-0010 取代 ADR-0007 §2.1、§2.4 自此生效 | 未开始 |
