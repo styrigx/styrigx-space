@@ -31,8 +31,8 @@ export const API_ROUTES = new Map([
 
 /**
  * 访问档（一档一个守卫，见 api/_auth.js GUARDS；index.js handle 是唯一套用它们的地方）：
- * - public：谁都能调（publicRead：不拒绝、不问网关）。列表的私密行按公用 visibility() 问 action private（= daymark-use）；
- *   GET /api/me 按 action private / manage 回 {use, manage}。
+ * - public：谁都能调（publicRead：不拒绝、不问网关）。列表按公用 canManage() 问 action manage（= daymark-manage）：是 webmaster 回全部，否则只回对外可见的（前后台分离 v1.1 §四）；
+ *   GET /api/me 回 {manage}。
  * - entry：按账号 Worker 路由表的档问 v6（没有身份 401 common.unauthorized，档不够 403 common.forbidden）：增删改、排序、设为今日 = daymark-manage；
  *   删整个专题 = root（非 root 带一次性 sudo 票）；写在 handler 里另要同源。
  * 匹配「方法 + 路由表路径」（参数段逐段比对，字面路径优先；结尾一个 / 当同一条）；表里没有的方法 / 路径一律 entry（fail closed）。

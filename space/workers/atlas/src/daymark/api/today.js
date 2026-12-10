@@ -3,17 +3,17 @@
 //
 // GET（public，不验会话）：主站首页小组件、顶栏面板、本站余响都用它（同源）。
 //   当天第一次请求挑好一句写进 D1（daily_pick，见 _today.js），当天之后都读这一句——新增句子不会让当天的句子变。
-//   只出公开句子；记下的那句被删了或改成私密了，就重挑并重新锁住。只给今天，不收参数（查询串全部忽略）。
-//   data {picked_on: 'YYYY-MM-DD', quote|null}（quote 只带 id/text/trans/author/source/source_type/tags；随手一笔 note、可见性、百味归属一律不带）。
+//   只出对外可见的句子，不分登录状态；记下的那句被删了或被关掉了，就重挑并重新锁住。只给今天，不收参数（查询串全部忽略）。
+//   data {picked_on: 'YYYY-MM-DD', quote|null}（quote 只带 id/text/trans/author/source/source_type/tags；随手一笔 note、use、百味归属一律不带）。
 //   缓存：Cache-Control: public, max-age=N, s-maxage=N，N = min(60, 离北京时间零点的秒数)，不会跨过换天；
 //   边缘用 caches.default 存一份（键带当天日期，换天自然失效），首页的匿名流量大多不碰 D1。
 //   主人改了今日（或增删改了句子）后，本机房的边缘缓存当场清掉；别的机房和浏览器最多一分钟跟上。
 // PUT（daymark-manage + 同源，同其他写接口）：余响「设为今日」。body {quote_id}，改写北京时间今天的那一句 → data 同 GET。
 //   错误：400 common.bad_request / common.bad_params（detail.field quote_id）/ common.bad_json；401 common.unauthorized；
-//   403 common.origin_denied / common.forbidden；404 common.not_found；409 daymark.quote_private（私密句子不能设为今日）。
+//   403 common.origin_denied / common.forbidden；404 common.not_found；409 daymark.quote_hidden（对外不可见的句子不能设为今日）。
 import { ok, fail, methodNotAllowed } from '../../common/http.js';
 import { dayInShanghai, ID_RE } from './_quotes.js';
-import { resolveDay, setPick, publicQuote } from './_today.js';
+import { resolveDay, setPick, publicQuote, publicRow } from './_today.js';
 import { guardWrite, readJson } from './_rest.js';
 import { isFrozen } from '../../common/freeze.js';
 
@@ -98,9 +98,10 @@ export async function onRequestPut(context) {
   const id = typeof body.quote_id === 'string' ? body.quote_id : '';
   if (!ID_RE.test(id)) return fail('common.bad_params', { field: 'quote_id' });
   const db = env.D1_QUOTES;
-  const row = await db.prepare('SELECT id, text, trans, author, source, source_type, tags, visibility, created_at, updated_at FROM quotes WHERE id = ?1').bind(id).first();
-  if (!row) return fail('common.not_found');
-  if (row.visibility === 'private') return fail('daymark.quote_private');
+  const exists = await db.prepare('SELECT id FROM quotes WHERE id = ?1').bind(id).first();
+  if (!exists) return fail('common.not_found');
+  const row = await publicRow(db, id);
+  if (!row) return fail('daymark.quote_hidden');
   const now = Date.now();
   const day = dayInShanghai(now);
   await setPick(db, day, id, now);

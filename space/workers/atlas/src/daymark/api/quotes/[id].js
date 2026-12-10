@@ -1,6 +1,6 @@
 // space/workers/atlas/src/daymark/api/quotes/[id].js
 // daymark-manage + 同源：
-// PATCH  /api/quotes/<id>  只改给了的字段（至少一项；collections 给了就按它重设归属：新加的排到专题末尾）→ data 改后的这一句（带 note、collections）。
+// PATCH  /api/quotes/<id>  只改给了的字段（至少一项；use 给布尔 = 开关这一句；collections 给了就按它重设归属：新加的排到专题末尾）→ data 改后的这一句（带 use、note、collections）。
 // DELETE /api/quotes/<id>  删一句（连同它在百味专题里的位置）→ data {id}。
 // 错误：400 common.bad_params（detail.field，含 id）/ common.bad_request / common.bad_json；401；403 common.origin_denied / common.forbidden；
 //       404 common.not_found；413 common.too_large。

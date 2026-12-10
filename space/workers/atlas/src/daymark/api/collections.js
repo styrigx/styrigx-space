@@ -2,26 +2,28 @@
 // 百味里的自建专题（主人建的句子合集）。
 // GET  /api/collections   public：list（?limit 默认 50、上限 200，?cursor；SGX-API-001 §5）。按专题顺序（sort、created_at、id 升序）。
 //                         data [{id, name, intro, created_at, quote_ids:[…按专题内顺序]}]，page {next_cursor}。
-//                         没有 daymark-use（action private）：quote_ids 只含公开句子；一句公开句子都没有的专题不返回。
-// POST /api/collections   daymark-manage + 同源：新建。body {name, intro?}；排到最后 → 201 data 新专题。
+//                         webmaster（action manage）：全部专题，每个另带 use，响应 private、不进共享缓存；
+//                         访客：只回 use 开、且至少有一句对外可见的专题，quote_ids 只含对外可见的句子（前后台分离 v1.1 §三、§五）。
+// POST /api/collections   daymark-manage + 同源：新建。body {name, intro?, use?（布尔，不给 = 关）}；排到最后 → 201 data 新专题。
 // 错误：400 common.bad_request / common.bad_params（detail.field）/ common.bad_json；401；403 common.origin_denied / common.forbidden；
 //       409 daymark.limit_reached（满 200 个）；413 common.too_large。
 import { ok, fail, methodNotAllowed } from '../../common/http.js';
 import { encodeCursor } from '../../common/page.js';
-import { visibility } from '../../common/visibility.js';
+import { canManage } from '../../common/visibility.js';
 import { readJson, guardWrite, pageParams } from './_rest.js';
 import { parseCollection, newId, LIMITS } from './_quotes.js';
-import { COLLECTION_COLS, rowToCollection, membersOf, oneCollection } from './_store.js';
+import { COLLECTION_COLS, rowToCollection, membersOf, oneCollection, visibleSql, FULL_HEADERS, VISITOR_HEADERS } from './_store.js';
 
 export async function onRequestGet(context) {
   const { env, request } = context;
   const pg = pageParams(request, ['number', 'number', 'string']);
   if (pg.response) return pg.response;
-  const { showPrivate } = await visibility(context);
+  const full = await canManage(context);
   const where = [];
   const args = [];
-  if (!showPrivate) {
-    where.push("EXISTS (SELECT 1 FROM collection_quotes cq JOIN quotes q ON q.id = cq.quote_id WHERE cq.collection_id = c.id AND q.visibility = 'public')");
+  if (!full) {
+    where.push('c.use = 1');
+    where.push('EXISTS (SELECT 1 FROM collection_quotes cq JOIN quotes q ON q.id = cq.quote_id WHERE cq.collection_id = c.id AND ' + visibleSql('q') + ')');
   }
   if (pg.after) {
     args.push(pg.after[0], pg.after[1], pg.after[2]);
@@ -36,10 +38,11 @@ export async function onRequestGet(context) {
   const rows = results || [];
   const more = rows.length > pg.limit;
   const page = more ? rows.slice(0, pg.limit) : rows;
-  const by = await membersOf(env.D1_QUOTES, page.map((r) => r.id), !showPrivate);
+  const by = await membersOf(env.D1_QUOTES, page.map((r) => r.id), !full);
   const last = page[page.length - 1];
-  return ok(page.map((r) => rowToCollection(r, by[r.id] || [])), {
+  return ok(page.map((r) => rowToCollection(r, by[r.id] || [], full)), {
     page: { next_cursor: more ? encodeCursor([Number(last.sort) || 0, Number(last.created_at) || 0, last.id]) : null },
+    headers: full ? FULL_HEADERS : VISITOR_HEADERS,
   });
 }
 
@@ -54,8 +57,8 @@ export async function onRequestPost(context) {
   const n = await env.D1_QUOTES.prepare('SELECT COUNT(*) AS n, COALESCE(MAX(sort), -1) AS s FROM collections').first();
   if (n && n.n >= LIMITS.collections) return fail('daymark.limit_reached');
   const id = newId();
-  await env.D1_QUOTES.prepare('INSERT INTO collections (id, name, intro, created_at, sort) VALUES (?1, ?2, ?3, ?4, ?5)')
-    .bind(id, p.fields.name, p.fields.intro, Date.now(), (n ? Number(n.s) : -1) + 1).run();
+  await env.D1_QUOTES.prepare('INSERT INTO collections (id, name, intro, use, created_at, sort) VALUES (?1, ?2, ?3, ?4, ?5, ?6)')
+    .bind(id, p.fields.name, p.fields.intro, p.fields.use, Date.now(), (n ? Number(n.s) : -1) + 1).run();
   return ok(await oneCollection(env.D1_QUOTES, id), { status: 201 });
 }
 

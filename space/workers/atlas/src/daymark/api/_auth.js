@@ -2,7 +2,7 @@
 // 接口鉴权（v6 P4，定稿 v5.3 §十二）：本 Worker 不持任何钥匙，只认 v6 会话（sgx-session）。
 // 经网关 JanusVerifier.admit 问账号 Worker「这个会话能不能走这条路由」（路由表 ROUTE_ACCESS + permits 只在账号 Worker），本文件只认结论：
 //   - 两档守卫（v5 S3，GUARDS；index.js 按 routes.js ROUTE_ACCESS 套用）：publicRead（不拒绝）· requireEntry（按路由表的档问 admit）
-//   - 写：requireScope（同上）；读私密 / canManage 提示：公用 visibility()（common/visibility.js，组权限 v1.1 §八），经本文件 v6Of 问 action private / manage
+//   - 写：requireScope（同上）；读全部 / 管理提示：公用 canManage()（common/visibility.js，前后台分离 v1.1 §四），经本文件 v6Of 问 action manage
 // 错误码（信封，API 契约 A4 daymark）：没有 v6 身份 401 common.unauthorized；有身份但档不够 403 common.forbidden；非同源 403 common.origin_denied（_rest.js guardWrite）。
 // 旧的进站 / 账号结论（JanusVerifier.conclusion）随应用授权删除（定稿 v5.3 §十二）。
 // fail closed：绑定没有 admit / 出错 → 当没有 v6 身份。
@@ -21,7 +21,7 @@ export async function requireScope(context) {
 
 /* ---------- 两档守卫（v5 S3；routes.js ROUTE_ACCESS 的 public / entry，index.js handle 套用） ---------- */
 
-/** public：谁都能调，不拒绝、不问网关（要私密行 / canManage 的 handler 调公用 visibility()） @returns {Promise<null>} */
+/** public：谁都能调，不拒绝、不问网关（要读全部的 handler 调公用 canManage()） @returns {Promise<null>} */
 export async function publicRead() {
   return null;
 }

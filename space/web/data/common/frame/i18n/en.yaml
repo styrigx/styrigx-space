@@ -691,7 +691,7 @@ errors:
     backup_failed: "Backup failed; nothing was imported"
     preview_failed: "Could not read this page"
   daymark:
-    quote_private: "A private line can't be today's line"
+    quote_hidden: "A hidden line can't be today's line"
     limit_reached: "Limit reached"
     order_mismatch: "The order is out of date; refresh and try again"
   music:

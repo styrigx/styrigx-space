@@ -49,7 +49,7 @@ export const ERRORS = Object.freeze({
   'curio.preview_failed': 502,      // 抓不到网页信息（detail.reason：blocked、timeout、fetch、too_many_redirects、http_<状态>）
 
   /* daymark（日刻，A4 daymark） */
-  'daymark.quote_private': 409,     // 私密句子不能设为今日
+  'daymark.quote_hidden': 409,      // 对外不可见的句子不能设为今日
   'daymark.limit_reached': 409,     // 超出上限（句子 20000、专题 200）
   'daymark.order_mismatch': 409,    // reorder 的 ids 和现有专题对不上（多了、少了）
 

@@ -9,8 +9,8 @@
  *   - title：句子（约 80 字截断）；subtitle：署名，和页面上一样（「作者 · 《出处》」/ "Author · Source"）
  *   - text：全文 + 译文 + 标签（≤2000 字，只参与匹配，搜索 Worker 不回给前端）
  *   - url：本站没有单句的深链；有作者 → 百味里这位作者的分组 #flavors/a/<作者>，没作者 → 拾录 #trove
- *   - private：账号未登录看不到的句子（visibility = private）标 private:true，只给账号已登录的人搜到
- *   - 随手一笔（note）只给账号已登录的人看：只有私密句子的 text 里才带上；公开句子不带，免得账号未登录的人靠搜索试出内容
+ *   - private：对外不可见的句子（前后台分离 v1.1 §三：自己 use 关，或所属专题全关）标 private:true；/find 固定不给，AI 召回给 webmaster（v1.1 §四）
+ *   - 随手一笔（note）只在 private:true 的条目 text 里带上；对外可见的句子不带，免得访客靠搜索试出内容
  *
  * 什么时候写：
  *   - 每次写接口成功（增 / 改 / 删 / 以后的导入）后由 index.js 用 ctx.waitUntil 重建
@@ -20,6 +20,7 @@
  * 出错只打日志，不抛给调用方，绝不影响接口本身。
  */
 import { QUOTE_COLS, rowToQuote } from './api/_quotes.js';
+import { visibleSql } from './api/_store.js';
 
 export const SITE = 'daymark';
 export const KEY = 'site:' + SITE;
@@ -58,11 +59,11 @@ export function quoteUrl(q, isEn) {
 }
 
 /**
- * 一句 → 两条索引（zh + en）。q 是 rowToQuote(row, true) 的结果（带 note）。
+ * 一句 → 两条索引（zh + en）。q 是 rowToQuote(row, true) 的结果（带 note）加 visible（对外可见，visibleSql）。
  * @param {Record<string, any>} q
  */
 export function quoteItems(q) {
-  const priv = q.visibility === 'private';
+  const priv = q.visible === false;
   const tags = (q.tags || []).map((t) => '#' + t).join(' ');
   const note = priv ? q.note || '' : '';
   const out = [];
@@ -89,9 +90,9 @@ export function quoteItems(q) {
 
 /** 从 D1 读全部句子（新的在前），拼成索引值 */
 export async function buildIndex(db, now = Date.now()) {
-  const { results } = await db.prepare(`SELECT ${QUOTE_COLS} FROM quotes ORDER BY created_at DESC, id`).all();
+  const { results } = await db.prepare(`SELECT ${QUOTE_COLS}, ${visibleSql('quotes')} AS vis FROM quotes ORDER BY created_at DESC, id`).all();
   const items = [];
-  for (const r of results || []) items.push(...quoteItems(rowToQuote(r, true)));
+  for (const r of results || []) items.push(...quoteItems({ ...rowToQuote(r, true), visible: Number(r.vis) === 1 }));
   return { site: SITE, generated: new Date(now).toISOString(), items };
 }
 

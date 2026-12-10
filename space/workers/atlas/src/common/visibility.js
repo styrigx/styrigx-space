@@ -7,6 +7,7 @@
  *   不另传；没有命中行 / 行上没有 product / 没有问 v6 的函数（context.data.ask）→ 两样都 false（fail closed）。
  *   奇趣、日刻、音乐的公开读接口都只调它（取代原来 curio / daymark 两份 _auth.js 里重复的 readAccess：
  *   原来只问一次 private，结果同时当 showPrivate 和 canWrite；私密档改成 -use 之后两样必须分开问）。
+ * - canManage(context)：只问 'manage' 一档（已接入前后台分离的产品用：日刻，v1.1 §四，是 webmaster 就读全部）。
  * - canSeePrivate(context)：只问 'private' 一档（附件：照片、图标，每张图一个请求，不多问一次 manage）。
  * - privateNotFound(context, isPrivate, respond)：附件「看不到就 404」，同不存在（不让人探出私密条目在不在）；各产品列表的私密过滤写在自己的 SQL 里。
  *
@@ -58,6 +59,21 @@ export async function canSeePrivate(context) {
   if (!a) return false;
   try {
     return allowed(await a.ask(context, 'private'));
+  } catch (e) {
+    return false;
+  }
+}
+
+/**
+ * 只问管理那一档（action 'manage' = `<产品>-manage`）。已接入前后台分离的产品（日刻，v1.1 §四）读接口只分两种状态：
+ * 是 webmaster（能管）就回全部，否则只回对外可见的。永不抛错。
+ * @param {any} context @returns {Promise<boolean>}
+ */
+export async function canManage(context) {
+  const a = asker(context);
+  if (!a) return false;
+  try {
+    return allowed(await a.ask(context, 'manage'));
   } catch (e) {
     return false;
   }

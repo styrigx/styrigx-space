@@ -1,5 +1,5 @@
 // space/workers/atlas/src/daymark/api/collections/[id].js
-// PATCH  /api/collections/<id>  daymark-manage + 同源：改 name / intro；给 quote_ids 就按它重设专题里的句子和顺序（移出、排序都走这里；不存在的句子 id 忽略）
+// PATCH  /api/collections/<id>  daymark-manage + 同源：改 name / intro / use（布尔，开关这个专题）；给 quote_ids 就按它重设专题里的句子和顺序（移出、排序都走这里；不存在的句子 id 忽略）
 //                               → data 改后的专题。专题之间的顺序走 POST /api/collections/reorder。
 // DELETE /api/collections/<id>  root（非 root 带一次性 sudo 票）+ 同源：删专题（句子本身不删）→ data {id}；经 v6 会话进来的 root 留痕 rm-bulk。
 // 错误：400 common.bad_params（detail.field，含 id）/ common.bad_request / common.bad_json；401；403 common.origin_denied / common.forbidden；
