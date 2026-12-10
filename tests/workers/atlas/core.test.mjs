@@ -136,7 +136,7 @@ test('分流：不是两个产品的路径 404，带 Atlas 运行标记和安全
     assert.equal(r.headers.get('X-Atlas-Runtime'), 'worker');
     assert.equal(r.headers.get('X-Content-Type-Options'), 'nosniff');
     assert.equal(r.headers.get('Strict-Transport-Security'), 'max-age=31536000');
-    assert.equal((await r.json()).error, 'not-found');
+    assert.deepEqual(await r.json(), { ok: false, error: { code: 'common.not_found' } });
   }
   assert.equal(asked, 0);
 });
@@ -226,6 +226,6 @@ test('DaymarkReader.today（R-35，给 styrigx-ai）：和 GET /daymark/api/toda
   assert.equal('visibility' in r.quote, false);
   const g = await (await worker.fetch(req('/daymark/api/today'), env, CTX)).json();
   assert.equal(g.data.quote.id, r.quote.id, '同 GET 接口锁住的那句');
-  assert.deepEqual(await DR.todayPick({}), { ok: false, error: 'db-binding-missing' });
+  assert.deepEqual(await DR.todayPick({}), { ok: false, reason: 'db-binding-missing' });
   assert.equal(typeof DR.DaymarkReader, 'function');
 });

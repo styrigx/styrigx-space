@@ -164,13 +164,13 @@ jobs:
         # 每份 toml 声明的变量与绑定代码里都读得到；代码读的 env 名字 toml 都声明；例外只进 space/scripts/check/toml-reads-allow.json（带理由）
         run: node space/scripts/check/check-toml-reads.mjs
 
-      - name: Error codes report (docs/architecture/api-contract.md 第 4 节，A0–A6 只报告)
-        # 各模块返回的错误码 vs src/errors.js 登记表、一码一状态、common.* 一致、GUI 文案表覆盖；A7 起加 --strict 拦截
-        run: node space/scripts/check/check-error-codes.mjs
+      - name: Error codes (docs/architecture/api-contract.md 第 4 节)
+        # 各模块返回的错误码 vs src/errors.js 登记表、一码一状态、common.* 一致、GUI 文案表覆盖；有报告即失败
+        run: node space/scripts/check/check-error-codes.mjs --strict
 
-      - name: API vocabulary report (docs/architecture/api-vocabulary.md，A0–A6 只报告)
-        # 路径、RPC 方法、CLI 命令、/api/identity 的 action vs 词表；A7 起加 --strict 拦截
-        run: node space/scripts/check/check-api-vocab.mjs
+      - name: API vocabulary (docs/architecture/api-vocabulary.md)
+        # 路径、RPC 方法、CLI 命令、/api/identity 的 action vs 词表；有报告即失败
+        run: node space/scripts/check/check-api-vocab.mjs --strict
 
       - name: Frontend guard (无原生弹窗 / 无废弃 token 变量)
         # assets/js/ 和 shared/shell/ 禁止 prompt/confirm/alert（裸调用、window./globalThis./self./top.、window['alert']），禁止独立 token 变量（已废弃的内存鉴权 token 机制）

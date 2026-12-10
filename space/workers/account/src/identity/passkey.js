@@ -23,15 +23,15 @@ export const V6_PURPOSE = Object.freeze({ su: 'v6-su', sudo: 'v6-sudo', self: 'v
 
 /**
  * 发 challenge 前的单 IP 限速（config.js CHALLENGE_IP_LIMIT：每 60 秒 20 个，四个入口共用）。
- * 永不抛错：{ ok:true } | { ok:false, error:'cooldown', retryAfterMs } | { ok:false, error:'server' }（计数读写失败 → fail closed）。
+ * 永不抛错：{ ok:true } | { ok: false, reason:'cooldown', retryAfterMs } | { ok: false, reason:'server' }（计数读写失败 → fail closed）。
  * @param {any} env @param {string} ip
  */
 export async function challengeGate(env, ip) {
   try {
     const w = await bumpWindow(env, CHALLENGE_IP_LIMIT.kind, ipBucket(ip), { max: CHALLENGE_IP_LIMIT.max, windowMs: CHALLENGE_IP_LIMIT.windowMs });
-    return w.allowed ? { ok: true } : { ok: false, error: 'cooldown', retryAfterMs: w.retryAfterMs };
+    return w.allowed ? { ok: true } : { ok: false, reason: 'cooldown', retryAfterMs: w.retryAfterMs };
   } catch (e) {
-    return { ok: false, error: 'server' };
+    return { ok: false, reason: 'server' };
   }
 }
 
@@ -63,14 +63,14 @@ export async function v6AssertionChallenge(env, rp, purpose) {
 
 /**
  * 断言第二步：消费 challenge → 按 credential_id 找钥匙 → 验签（UV 必须）→ userHandle 对得上 → 回写 signCount。
- * expectUid 给了就必须是这个人的钥匙。永不抛错：{ ok:true, uid } | { ok:false, error:'challenge'|'verify'|'uv-required' }。
+ * expectUid 给了就必须是这个人的钥匙。永不抛错：{ ok:true, uid } | { ok: false, reason:'challenge'|'verify'|'uv-required' }。
  * @param {any} env @param {{rpId:string, origin:string}} rp @param {string} purpose @param {any} body { cid, credential }
  * @param {number|null} expectUid
  */
 export async function v6CheckAssertion(env, rp, purpose, body, expectUid) {
   const cred = (body && body.credential) || {};
   const ch = await consumeChallenge(env, purpose, (body && body.cid) || '');
-  if (!ch) return { ok: false, error: 'challenge' };
+  if (!ch) return { ok: false, reason: 'challenge' };
   try {
     const row = await onDb(env, (d) => d.prepare('SELECT credential_id, uid, user_handle, legacy_handle, record FROM account_user_passkey WHERE credential_id = ?')
       .bind(String(cred.rawId || '')).first());
@@ -90,7 +90,7 @@ export async function v6CheckAssertion(env, rp, purpose, body, expectUid) {
     } catch (e) { console.error('[account-v6-passkey] signCount writeback failed'); }
     return { ok: true, uid: Number(row.uid) };
   } catch (e) {
-    return { ok: false, error: e && /** @type {any} */ (e).message === 'uv-required' ? 'uv-required' : 'verify' };
+    return { ok: false, reason: e && /** @type {any} */ (e).message === 'uv-required' ? 'uv-required' : 'verify' };
   }
 }
 
@@ -119,14 +119,14 @@ export async function v6RegistrationChallenge(env, rp, user) {
 export async function v6AddPasskey(env, rp, user, body) {
   const handle = typeof (body && body.handle) === 'string' ? body.handle : '';
   const ch = await consumeChallenge(env, V6_PURPOSE.add + ':' + user.uid + ':' + handle, (body && body.cid) || '');
-  if (!ch) return { ok: false, error: 'challenge' };
+  if (!ch) return { ok: false, reason: 'challenge' };
   try {
     const item = await verifyRegistration(rp, ch.challenge, body);
     await onDb(env, (d) => d.prepare('INSERT INTO account_user_passkey (credential_id, uid, user_handle, legacy_handle, record) VALUES (?, ?, ?, \'\', ?)')
       .bind(item.credId, user.uid, handle, JSON.stringify(item)).run());
     return { ok: true, credId: item.credId };
   } catch (e) {
-    return { ok: false, error: e && /** @type {any} */ (e).message === 'uv-required' ? 'uv-required' : 'verify' };
+    return { ok: false, reason: e && /** @type {any} */ (e).message === 'uv-required' ? 'uv-required' : 'verify' };
   }
 }
 

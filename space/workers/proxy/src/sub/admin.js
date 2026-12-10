@@ -106,9 +106,9 @@ export async function addAirport(env, name, url, now = Date.now(), fetchFn = fet
   if (old && old.type !== 'airport') return bad('name');
   if (old) {
     const got = await fetchAirport(url.trim(), await userAgent(env, now, fetchFn), fetchFn);
-    if (!got.ok) return fail('proxy.fetch_failed', { reason: got.error, kept: true, oldHost: old.host || '', host });
+    if (!got.ok) return fail('proxy.fetch_failed', { reason: got.reason, kept: true, oldHost: old.host || '', host });
     const ex = extractProxies(got.text, { links: true });
-    if (!ex.ok) return fail('proxy.fetch_failed', { reason: ex.error, kept: true, oldHost: old.host || '', host });
+    if (!ex.ok) return fail('proxy.fetch_failed', { reason: ex.reason, kept: true, oldHost: old.host || '', host });
     await replaceAirport(env, old.id, host, await seal(key, aad(old.id, 'url'), url.trim()),
       await seal(key, aad(old.id, 'nodes'), JSON.stringify(ex.proxies)), ex.proxies.length, now);
     return { ok: true, updated: true, oldHost: old.host || '', host, nodes: ex.proxies.length, id: old.id };
@@ -125,7 +125,7 @@ export async function upload(env, name, text, now = Date.now()) {
   if (typeof text !== 'string' || !text) return bad('text');
   if (new TextEncoder().encode(text).length > MAX_BYTES) return fail('common.too_large');
   const ex = extractProxies(text);
-  if (!ex.ok) return fail('proxy.file_invalid', { reason: ex.error });
+  if (!ex.ok) return fail('proxy.file_invalid', { reason: ex.reason });
   const key = await dbKey(env);
   if (!key) return unavailable();
   const old = await getSourceFull(env, name);

@@ -103,18 +103,18 @@ const AUDIT_LIST_MAX = 50;
 const AUDIT_LIST_DAYS = 7;
 
 /**
- * AccountVerifier.listAudits 的实现：会话够 GET /api/audits 的档（root，非救援）才读。永不抛错（读失败 → { ok:false, error:'server' }）。
+ * AccountVerifier.listAudits 的实现：会话够 GET /api/audits 的档（root，非救援）才读。永不抛错（读失败 → { ok: false, reason:'server' }）。
  * @param {Record<string, any>} env @param {string} cookieHeader @param {{now?: number}} [opts]
- * @returns {Promise<{ok:true, items:Array<{ts:number, ipPrefix:string, ok:boolean, uid:number|null, command:string}>}|{ok:false, error:string}>}
+ * @returns {Promise<{ok:true, items:Array<{ts:number, ipPrefix:string, ok:boolean, uid:number|null, command:string}>}|{ok: false, reason:string}>}
  */
 export async function checkListAudits(env, cookieHeader, opts) {
   try {
     const c = await admitRoute(env || {}, verifierRequest(cookieHeader), 'GET', '/api/audits');
-    if (!c.allowed) return { ok: false, error: c.uid === null ? 'session' : 'forbidden' };
+    if (!c.allowed) return { ok: false, reason: c.uid === null ? 'session' : 'forbidden' };
     const now = opts && typeof opts.now === 'number' ? opts.now : Date.now();
     return { ok: true, items: await listSuAudit(env, { limit: AUDIT_LIST_MAX, since: now - AUDIT_LIST_DAYS * 24 * 3600 * 1000, now }) };
   } catch (e) {
-    return { ok: false, error: 'server' };
+    return { ok: false, reason: 'server' };
   }
 }
 

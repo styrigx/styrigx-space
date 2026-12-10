@@ -8,7 +8,7 @@ import { ERR, MAX_NODES } from './config.js';
 
 /**
  * @param {string} text @param {{ links?: boolean }} [opts]
- * @returns {{ ok: true, proxies: Record<string, unknown>[] } | { ok: false, error: string }}
+ * @returns {{ ok: true, proxies: Record<string, unknown>[] } | { ok: false, reason: string }}
  */
 export function extractProxies(text, opts = {}) {
   let doc = null;
@@ -21,7 +21,7 @@ export function extractProxies(text, opts = {}) {
   if (doc && typeof doc === 'object' && !Array.isArray(doc) && Array.isArray(doc.proxies)) list = doc.proxies;
   else {
     list = opts.links ? parseLinks(text) : [];
-    if (list.length === 0) return { ok: false, error: ERR.format };
+    if (list.length === 0) return { ok: false, reason: ERR.format };
   }
   const out = [];
   const seen = new Map();
@@ -34,8 +34,8 @@ export function extractProxies(text, opts = {}) {
     if (n > 1) name = p.name + ' #' + n;
     out.push(name === p.name ? p : { ...p, name });
   }
-  if (out.length === 0) return { ok: false, error: ERR.empty };
-  if (out.length > MAX_NODES) return { ok: false, error: ERR.tooMany };
+  if (out.length === 0) return { ok: false, reason: ERR.empty };
+  if (out.length > MAX_NODES) return { ok: false, reason: ERR.tooMany };
   return { ok: true, proxies: out };
 }
 

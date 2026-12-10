@@ -85,23 +85,23 @@ async function recordFingerprint(env, fp, now) {
  * 救援：验钥匙 → 签救援会话 → 记指纹（失败则作废会话、拒绝）。永不抛错。
  * @param {any} env 已换好密钥字符串的 env @param {{ip:string, key:any, now?:number}} q
  * @returns {Promise<{ok:true, token:string, id:string, expiresAt:number, cookie:string}
- *   |{ok:false, error:'auth'|'cooldown'|'config'|'server', audit:string}>}
+ *   |{ok: false, reason:'auth'|'cooldown'|'config'|'server', audit:string}>}
  */
 export async function rescue(env, q) {
   const now = typeof q.now === 'number' ? q.now : Date.now();
   const secret = normalizeRecoveryKey(env && typeof env[RESCUE_KEY_SECRET] === 'string' ? env[RESCUE_KEY_SECRET] : '');
-  if (!secret) return { ok: false, error: 'config', audit: '' };
+  if (!secret) return { ok: false, reason: 'config', audit: '' };
   try {
-    if (await inCooldown(env, q.ip)) return { ok: false, error: 'cooldown', audit: '' };
+    if (await inCooldown(env, q.ip)) return { ok: false, reason: 'cooldown', audit: '' };
   } catch (e) {
-    return { ok: false, error: 'server', audit: '' };
+    return { ok: false, reason: 'server', audit: '' };
   }
   const given = normalizeRecoveryKey(q.key);
   const match = (await timingSafeEqual(given, secret)) && given.length > 0;
   /** 失败：计数（D1 出错 → 503 server，fail closed） @param {string} audit */
   const fail = async (audit) => {
-    try { await recordFail(env, q.ip); } catch (e) { return { ok: false, error: /** @type {'server'} */ ('server'), audit }; }
-    return { ok: false, error: /** @type {'auth'} */ ('auth'), audit };
+    try { await recordFail(env, q.ip); } catch (e) { return { ok: false, reason: /** @type {'server'} */ ('server'), audit }; }
+    return { ok: false, reason: /** @type {'auth'} */ ('auth'), audit };
   };
   if (!match) return fail('login-fail rescue');
   let fp;
@@ -109,13 +109,13 @@ export async function rescue(env, q) {
     fp = await rescueFingerprint(given);
     if (await fingerprintUsed(env, fp)) return fail('login-fail rescue reused');
   } catch (e) {
-    return { ok: false, error: 'server', audit: 'login-fail rescue fingerprint' };
+    return { ok: false, reason: 'server', audit: 'login-fail rescue fingerprint' };
   }
   let root = null;
-  try { root = await getUser(env, ROOT_UID); } catch (e) { return { ok: false, error: 'server', audit: '' }; }
-  if (!root) return { ok: false, error: 'server', audit: '' };
+  try { root = await getUser(env, ROOT_UID); } catch (e) { return { ok: false, reason: 'server', audit: '' }; }
+  if (!root) return { ok: false, reason: 'server', audit: '' };
   let s;
-  try { s = await issueRescueSession(env, { epoch: root.epoch }, now); } catch (e) { return { ok: false, error: 'server', audit: '' }; }
+  try { s = await issueRescueSession(env, { epoch: root.epoch }, now); } catch (e) { return { ok: false, reason: 'server', audit: '' }; }
   try {
     await recordFingerprint(env, fp, now);
   } catch (e) {
@@ -124,7 +124,7 @@ export async function rescue(env, q) {
     let reused = false;
     try { reused = await fingerprintUsed(env, fp); } catch (e3) {}
     if (reused) return fail('login-fail rescue reused');
-    return { ok: false, error: 'server', audit: 'login-fail rescue fingerprint' };
+    return { ok: false, reason: 'server', audit: 'login-fail rescue fingerprint' };
   }
   try { await clearAttempt(env, RESCUE_BACKOFF.kind, RESCUE_BACKOFF.bucket); } catch (e) {}
   return { ok: true, token: s.token, id: s.id, expiresAt: s.expiresAt, cookie: s.cookie };

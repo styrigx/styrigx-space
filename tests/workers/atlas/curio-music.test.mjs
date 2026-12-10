@@ -377,32 +377,31 @@ test('索引：音乐元数据进 site:curio（不标 private，进门即可问�
 
 /* ================= 只读固定查询（CurioReader，给 styrigx-ai） ================= */
 
-test('reader：music 认问句里的专辑名 / 歌手名、回曲目表；电影查询 recentMovies 删了（unknown）；不认的查询名 unknown；只读', async () => {
+test('reader：listAlbums 认问句里的专辑名 / 歌手名、回曲目表；只读', async () => {
   const RD = await import(W + '/reader.js');
   const e = makeEnv();
   const env = { D1_MUSIC: e.db };
-  assert.deepEqual(await RD.runQuery(env, 'recentMovies', { n: 3 }), { ok: false, error: 'unknown' }, '奇趣重组 PR 3 删了电影查询');
   let r;
   const al = await mu(e, 'POST', '/albums', { title: 'Blue', artist: 'Joni Mitchell', year: 1971 });
   const id = (await al.json()).data.id;
   await upTrack(e, id, 'no=2&title=My%20Old%20Man&duration=215');
   await upTrack(e, id, 'no=1&title=All%20I%20Want&duration=212');
   await mu(e, 'POST', '/albums', { title: 'Hejira', artist: 'Joni Mitchell' });
-  r = await RD.runQuery(env, 'music', { q: '专辑 blue 有哪些歌' });
+  r = await RD.listAlbums(env, { q: '专辑 blue 有哪些歌' });
   assert.deepEqual(r.albums.map((a) => a.title), ['Blue']);
   assert.deepEqual(r.albums[0].tracks, [{ no: 1, title: 'All I Want', duration: 212 }, { no: 2, title: 'My Old Man', duration: 215 }]);
-  r = await RD.runQuery(env, 'music', { q: 'joni mitchell 的歌' });
+  r = await RD.listAlbums(env, { q: 'joni mitchell 的歌' });
   assert.deepEqual(r.albums.map((a) => a.title), ['Blue', 'Hejira']);
-  assert.deepEqual((await RD.runQuery(env, 'music', { q: 'x' })).albums, []);
-  assert.deepEqual((await RD.runQuery(env, 'music', { q: "'; DROP TABLE music_albums; --" })).albums, [], '参数化：问句只是 bind 的值');
-  assert.equal((await RD.runQuery(env, 'music', { q: 'blue' })).albums.length, 1, '表还在');
-  assert.deepEqual(await RD.runQuery(env, 'SELECT * FROM music_tracks', {}), { ok: false, error: 'unknown' });
-  assert.deepEqual(RD.QUERIES, ['music']);
+  assert.deepEqual((await RD.listAlbums(env, { q: 'x' })).albums, []);
+  assert.deepEqual((await RD.listAlbums(env, { q: "'; DROP TABLE music_albums; --" })).albums, [], '参数化：问句只是 bind 的值');
+  assert.equal((await RD.listAlbums(env, { q: 'blue' })).albums.length, 1, '表还在');
+  assert.deepEqual(await RD.listAlbums({ D1_MUSIC: { prepare() { throw new Error('d1'); } } }, { q: 'blue' }), { ok: false, reason: 'failed' }, '出错只打日志');
+  assert.equal(RD.runQuery, undefined, '按名分发删了');
   const src = readFileSync(W + '/reader.js', 'utf8');
   assert.doesNotMatch(src, /\b(INSERT|UPDATE|DELETE|DROP|ALTER|CREATE)\b/, '只读');
   for (const sel of src.match(/SELECT [^'"]+FROM \w+/g)) assert.doesNotMatch(sel, /lrc|r2_key|cover|poster|token/, sel);
   /* 入口：rpc/reader.js 是 WorkerEntrypoint（atlas 的 src/index.js 再导出 CurioReader，见 core.test.mjs） */
-  assert.match(readFileSync(W + '/rpc/reader.js', 'utf8'), /class CurioReader extends WorkerEntrypoint/);
+  assert.match(readFileSync(W + '/rpc/reader.js', 'utf8'), /class CurioReader extends WorkerEntrypoint \{[\s\S]*async listAlbums\(params\)/);
 });
 
 /* ================= 分页（A4 music：SGX-API-001 §5） ================= */
@@ -544,7 +543,7 @@ test('单曲进索引 / AI 读接口带 kind：索引副标题标「单曲」/ S
   assert.equal(ix.items.find((it) => it.id === 'album:' + sid + ':en').subtitle, 'Music · Single · Joni Mitchell · 1971');
   assert.equal(ix.items.find((it) => it.id === 'album:' + aid).subtitle, '音乐 · Joni Mitchell · 1971', '专辑照旧');
   const RD = await import(W + '/reader.js');
-  const r = await RD.runQuery({ D1_MUSIC: e.db }, 'music', { q: 'joni mitchell 的单曲' });
+  const r = await RD.listAlbums({ D1_MUSIC: e.db }, { q: 'joni mitchell 的单曲' });
   assert.deepEqual(r.albums.map((a) => [a.title, a.kind]), [['Big Yellow Taxi', 'single'], ['Blue', 'album']]);
 });
 

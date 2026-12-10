@@ -141,29 +141,29 @@ export async function checkRow(env, row, password, now) {
 
 /**
  * 「输一次密码」：冷却 → 读用户 → 验 → 失败两维计数 / 成功清计数 → pepper 不是 account 就重算。
- * 永不抛错：{ ok:true, uid, name, mustChange } | { ok:false, error:'auth'|'cooldown'|'server'|'config' }。
+ * 永不抛错：{ ok:true, uid, name, mustChange } | { ok: false, reason:'auth'|'cooldown'|'server'|'config' }。
  * @param {any} env @param {{ip:string, name?:string, uid?:number, password:any, now?:number}} q 按名字或 uid 找人
  */
 export async function verifyUserPassword(env, q) {
   const now = typeof q.now === 'number' ? q.now : Date.now();
-  if (!pepperOf(env, DEFAULT_PEPPER_ID)) return { ok: false, error: 'config' };
+  if (!pepperOf(env, DEFAULT_PEPPER_ID)) return { ok: false, reason: 'config' };
   let row = null;
   try {
     if (typeof q.uid === 'number') row = await loadUserByUid(env, q.uid);
     else row = await loadUserByName(env, String(q.name || ''));
   } catch (e) {
-    return { ok: false, error: 'server' };
+    return { ok: false, reason: 'server' };
   }
   const bucket = accountBucket(row, q);
   try {
-    if (await inCooldown(env, q.ip, bucket)) return { ok: false, error: 'cooldown' };
+    if (await inCooldown(env, q.ip, bucket)) return { ok: false, reason: 'cooldown' };
   } catch (e) {
-    return { ok: false, error: 'server' };
+    return { ok: false, reason: 'server' };
   }
   const res = typeof q.password === 'string' && q.password ? await checkRow(env, row, q.password, now) : (await burnHash(''), { ok: false });
   if (!res.ok) {
-    try { await recordFailure(env, q.ip, bucket); } catch (e) { return { ok: false, error: 'server' }; }
-    return { ok: false, error: 'auth' };
+    try { await recordFailure(env, q.ip, bucket); } catch (e) { return { ok: false, reason: 'server' }; }
+    return { ok: false, reason: 'auth' };
   }
   await clearFailures(env, bucket);
   if (res.pepperId !== DEFAULT_PEPPER_ID && !res.mustChange) {

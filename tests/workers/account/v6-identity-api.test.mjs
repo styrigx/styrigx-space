@@ -658,9 +658,9 @@ test('P4-3 审计卡恢复写入（定稿 v5.5 §四、§十）：AccountVerifie
   assert.deepEqual(Object.keys(r.items[0]).sort(), ['command', 'ipPrefix', 'ok', 'ts', 'uid']);
   assert.equal(r.items[1].uid, 1000);
   const at = await login(env, 'alice');
-  assert.deepEqual(await checkListAudits(env, 'sgx-session=' + at), { ok: false, error: 'forbidden' });
-  assert.deepEqual(await checkListAudits(env, ''), { ok: false, error: 'session' });
-  assert.deepEqual(await checkListAudits(env, 'sgx-session=' + (await rescueToken(env))), { ok: false, error: 'forbidden' }, '救援会话不算');
+  assert.deepEqual(await checkListAudits(env, 'sgx-session=' + at), { ok: false, reason: 'forbidden' });
+  assert.deepEqual(await checkListAudits(env, ''), { ok: false, reason: 'session' });
+  assert.deepEqual(await checkListAudits(env, 'sgx-session=' + (await rescueToken(env))), { ok: false, reason: 'forbidden' }, '救援会话不算');
 });
 
 test('groups / who：普通用户只看自己（groups <别人> 403）；root 看全部', async () => {

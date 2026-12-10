@@ -51,10 +51,10 @@ test('抽 proxies：只留 proxies，丢规则 / 分组；源内重名加 #2；�
   const r = extractProxies(yamlOf(['A', 'B', 'A']));
   assert.equal(r.ok, true);
   assert.deepEqual(r.proxies.map((p) => p.name), ['A', 'B', 'A #2']);
-  assert.deepEqual(extractProxies('::: not yaml'), { ok: false, error: 'format' });
-  assert.deepEqual(extractProxies('rules: []\n'), { ok: false, error: 'format' });
-  assert.deepEqual(extractProxies('proxies: []\n'), { ok: false, error: 'empty' });
-  assert.deepEqual(extractProxies('proxies:\n' + Array.from({ length: 1001 }, (_, i) => `  - {name: n${i}, type: ss}`).join('\n')), { ok: false, error: 'too-many' });
+  assert.deepEqual(extractProxies('::: not yaml'), { ok: false, reason: 'format' });
+  assert.deepEqual(extractProxies('rules: []\n'), { ok: false, reason: 'format' });
+  assert.deepEqual(extractProxies('proxies: []\n'), { ok: false, reason: 'empty' });
+  assert.deepEqual(extractProxies('proxies:\n' + Array.from({ length: 1001 }, (_, i) => `  - {name: n${i}, type: ss}`).join('\n')), { ok: false, reason: 'too-many' });
 });
 
 test('节点链接列表（机场源）：base64 / 明文都认，六种协议转 mihomo 节点，认不出的行跳过；上传文件不认', () => {
@@ -88,10 +88,10 @@ test('节点链接列表（机场源）：base64 / 明文都认，六种协议�
     assert.equal(ss.cipher, 'aes-128-gcm'); assert.equal(ss.password, 'pw'); assert.equal(ss.port, '8388');
     assert.equal(tu.uuid, 'uu'); assert.equal(tu.password, 'pp'); assert.equal(tu['congestion-controller'], 'bbr'); assert.deepEqual(tu.alpn, ['h3']);
   }
-  assert.deepEqual(extractProxies('ssr://x\nsocks://y\nhello', { links: true }), { ok: false, error: 'format' }, '一个都认不出 → 原 format');
-  assert.deepEqual(extractProxies(Buffer.from('hysteria2://p@h.example.com:443#A').toString('base64')), { ok: false, error: 'format' }, '上传文件不走链接列表');
+  assert.deepEqual(extractProxies('ssr://x\nsocks://y\nhello', { links: true }), { ok: false, reason: 'format' }, '一个都认不出 → 原 format');
+  assert.deepEqual(extractProxies(Buffer.from('hysteria2://p@h.example.com:443#A').toString('base64')), { ok: false, reason: 'format' }, '上传文件不走链接列表');
   const many = Array.from({ length: 1001 }, (_, i) => `trojan://p@h${i}.example.com:443#n${i}`).join('\n');
-  assert.deepEqual(extractProxies(many, { links: true }), { ok: false, error: 'too-many' });
+  assert.deepEqual(extractProxies(many, { links: true }), { ok: false, reason: 'too-many' });
 });
 
 test('公钥：只收 age1 X25519；PQ 明确拒绝；状态只显示头尾', async () => {
@@ -295,12 +295,12 @@ test('刷新：机场失败记类别并沿用上次好的节点；文件源不�
   const r = await runRefresh(env, { fetchFn, now: Date.now() + 1000 });
   const a = r.sources.find((s) => s.name === 'A');
   assert.equal(a.ok, false);
-  assert.equal(a.error, 'status');
+  assert.equal(a.reason, 'status');
   assert.equal(a.nodes, 3, '沿用上次');
   assert.equal(env.D1_PROXY.rows('sources')[0].last_error, 'status');
   assert.equal((await get(`/s/${token}/A`)).status, 200);
   airportBody = () => 'proxies: []\n';
-  assert.equal((await runRefresh(env, { fetchFn, now: Date.now() + 2000 })).sources[0].error, 'empty');
+  assert.equal((await runRefresh(env, { fetchFn, now: Date.now() + 2000 })).sources[0].reason, 'empty');
   await admin.setEnabled(env, 'A', false);
   fetched = [];
   assert.deepEqual((await runRefresh(env, { fetchFn })).sources, []);
@@ -309,12 +309,12 @@ test('刷新：机场失败记类别并沿用上次好的节点；文件源不�
 
 test('刷新：没公钥 → no-pubkey，不写成品；锁被占 → busy；只写更新的版本', async () => {
   await admin.addAirport(env, 'A', AIRPORT);
-  assert.deepEqual(await runRefresh(env, { fetchFn }), { ok: false, error: 'no-pubkey' });
+  assert.deepEqual(await runRefresh(env, { fetchFn }), { ok: false, reason: 'no-pubkey' });
   assert.equal(env.D1_PROXY.rows('sources')[0].armor, '');
   await admin.setKey(env, id.recipient);
   const now = Date.now();
   assert.equal(await acquire(env, 'other', now), true);
-  assert.deepEqual(await runRefresh(env, { fetchFn, now }), { ok: false, error: 'busy' });
+  assert.deepEqual(await runRefresh(env, { fetchFn, now }), { ok: false, reason: 'busy' });
   env.D1_PROXY.raw.exec('UPDATE lock SET expires = 0');
   await runRefresh(env, { fetchFn, now: now + 5000 });
   const gen = env.D1_PROXY.rows('sources')[0].gen;
@@ -380,7 +380,7 @@ test('绑了 SELF：每个源各走一次 ProxyRefresher 调用（各算各的 C
   assert.equal((await get(`/s/${token}/A`)).status, 200);
   assert.equal((await get(`/s/${token}/F`)).status, 200);
   const id0 = env.D1_PROXY.rows('sources')[0].id;
-  assert.deepEqual(await refresher.refreshSources(id0, 'someone-else', Date.now(), 'mihomo/1'), { ok: false, error: 'busy' });
+  assert.deepEqual(await refresher.refreshSources(id0, 'someone-else', Date.now(), 'mihomo/1'), { ok: false, reason: 'busy' });
 });
 
 /* ---- v1.13 节点处理：sub map / sub fp / sub update ---- */

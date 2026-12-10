@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
- * @fileoverview 词表对账（SGX-API-001 §2、SGX-API-002、ADR-0009）。A0 起只报告；A7 起加 --strict 进 CI 拦截。
+ * @fileoverview 词表对账（SGX-API-001 §2、SGX-API-002、ADR-0009）。CI 用 --strict 拦截（A7 起）。
  *
  * 读 docs/architecture/api-vocabulary.md 第 2–5 节的表（域、动作、资源、CLI 保留命令族），对照：
  *  1. 路径：account 的 ROUTE_ACCESS 里每条 `/api/` 路径，`api/` 后面的每一段（参数段除外）是本域已定的资源或已登记的动作；
  *     写法是小写加连字符；不许有 `admin`、`private` 权限段，不许用产品名当前缀（`music-cover`）。
  *  2. RPC：space/workers/<模块>/src/ 下继承 WorkerEntrypoint 的类，每个公开方法名是 `动作 + 资源` 的 camelCase，
- *     动作已登记、资源是该模块所辖域里已定的资源（`fetch` 不算）。
- *  3. CLI：space/web/assets/common/js/frame/term/cmds/ 下每条命令（`name: '<命令>'`）是保留命令族里的命令，或是已定的资源词。
+ *     动作已登记、资源是该模块所辖域里已定的资源（`fetch` 不算）；方法名正好是本模块的已定单例资源词（第 4 节「现行路径」写了「单例」的行）算读取。
+ *  3. CLI：space/web/assets/common/js/frame/term/cmds/ 下每条命令（`name: '<命令>'`）是第 5 节登记的命令（身份命令、终端命令），或是已定的资源词。
  *  4. `/api/identity` 的 action 值都在保留命令族的 action 列里。
  * --strict 时任一条有报告即 exit 1。
  *
@@ -46,7 +46,7 @@ export const ticks = (cell) => [...String(cell || '').matchAll(/`([^`]+)`/g)].ma
 /**
  * 读词表。
  * @param {string} root
- * @returns {{ domains: string[], hosts: Record<string,string>, actions: string[], resources: Record<string,string[]>, pending: Record<string,string[]>, reserved: string[], reservedActions: string[] }}
+ * @returns {{ domains: string[], hosts: Record<string,string>, actions: string[], resources: Record<string,string[]>, pending: Record<string,string[]>, reserved: string[], reservedActions: string[], singletons: Record<string,string[]> }}
  */
 export function readVocabulary(root) {
   const f = join(root, VOCAB_FILE);
@@ -64,15 +64,19 @@ export function parseVocabulary(md) {
   const resources = {};
   /** @type {Record<string,string[]>} */
   const pending = {};
+  /** @type {Record<string,string[]>} */
+  const singletons = {};
   for (const r of tableRows(md, '4.')) {
     const d = r[1];
-    const target = /^已定/.test(r[4] || '') ? resources : pending;
-    (target[d] ||= []).push(...ticks(r[0]));
+    const settled = /^已定/.test(r[4] || '');
+    (settled ? resources : pending)[d] ||= [];
+    (settled ? resources : pending)[d].push(...ticks(r[0]));
+    if (settled && /单例/.test(r[2] || '')) (singletons[d] ||= []).push(...ticks(r[0]));
   }
   const reserved = [];
   const reservedActions = [];
   for (const r of tableRows(md, '5.')) { reserved.push(...ticks(r[0])); reservedActions.push(...ticks(r[1])); }
-  return { domains, hosts, actions, resources, pending, reserved, reservedActions };
+  return { domains, hosts, actions, resources, pending, reserved, reservedActions, singletons };
 }
 
 /** 一个模块管哪些域 */
@@ -112,6 +116,8 @@ export const splitCamel = (s) => s.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowe
  * @param {string} mod @param {string} cls @param {string} method @param {ReturnType<typeof parseVocabulary>} vocab
  */
 export function checkRpc(mod, cls, method, vocab) {
+  /* 单例资源词本身当方法名 = 读取（SGX-API-002 §1.5） */
+  if (domainsOf(mod, vocab).some((d) => (vocab.singletons?.[d] || []).includes(method))) return [];
   const [action, ...rest] = splitCamel(method);
   const resource = rest.join('-');
   const res = new Set(domainsOf(mod, vocab).flatMap((d) => vocab.resources[d] || []));
@@ -184,7 +190,7 @@ export async function run(root) {
   }
   const allRes = new Set(Object.values(vocab.resources).flat());
   const cmds = extractCommands(root);
-  for (const c of cmds) if (!vocab.reserved.includes(c) && !allRes.has(c)) findings.cli.push('`' + c + '` 不在保留命令族，也不是已定的资源词');
+  for (const c of cmds) if (!vocab.reserved.includes(c) && !allRes.has(c)) findings.cli.push('`' + c + '` 不在第 5 节登记的命令里，也不是已定的资源词');
   const ident = routes.find((r) => r.path === '/api/identity');
   for (const a of Object.keys(ident?.actions || {})) if (!vocab.reservedActions.includes(a)) findings.identity.push('action `' + a + '` 不在保留命令族的 action 列');
   for (const k of Object.keys(findings)) findings[k] = [...new Set(findings[k])];

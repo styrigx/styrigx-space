@@ -50,19 +50,19 @@ function len(s) {
  * 校验一个字段的新值。null = 清掉（回默认值）。字符串先去首尾空白；邮箱再转小写域名部分不动（原样存）。
  * @param {string} id
  * @param {any} value
- * @returns {{ok:true, value:string|null}|{ok:false, error:string}}
+ * @returns {{ok:true, value:string|null}|{ok: false, reason:string}}
  *   error：'field'（不认识的字段）、'type'（不是字符串 / null）、'empty'、'too-long'、'format'（含控制字符 / 邮箱格式不对）
  */
 export function checkField(id, value) {
   const f = PROFILE_FIELDS.find((x) => x.id === id);
-  if (!f) return { ok: false, error: 'field' };
+  if (!f) return { ok: false, reason: 'field' };
   if (value === null) return { ok: true, value: null };
-  if (typeof value !== 'string') return { ok: false, error: 'type' };
+  if (typeof value !== 'string') return { ok: false, reason: 'type' };
   const v = value.trim();
-  if (CTRL_RE.test(v)) return { ok: false, error: 'format' };
-  if (!v) return f.required ? { ok: false, error: 'empty' } : { ok: true, value: '' };
-  if (f.max !== null && len(v) > f.max) return { ok: false, error: 'too-long' };
-  if (f.kind === 'email' && !EMAIL_RE.test(v)) return { ok: false, error: 'format' };
+  if (CTRL_RE.test(v)) return { ok: false, reason: 'format' };
+  if (!v) return f.required ? { ok: false, reason: 'empty' } : { ok: true, value: '' };
+  if (f.max !== null && len(v) > f.max) return { ok: false, reason: 'too-long' };
+  if (f.kind === 'email' && !EMAIL_RE.test(v)) return { ok: false, reason: 'format' };
   return { ok: true, value: v };
 }
 

@@ -36,27 +36,27 @@ export async function userByName(env, name) {
 /**
  * useradd。成功 { ok:true, uid, name, password, expiresAt, groups, passwordExpiresAt }（password 只在这里出现一次）。
  * @param {any} env @param {{name:any, expire?:any, groups?:any}} q @param {number} [now]
- * @returns {Promise<{ok:true, uid:number, name:string, password:string, expiresAt:number, groups:string[], passwordExpiresAt:number}|{ok:false, error:string, group?:string}>}
+ * @returns {Promise<{ok:true, uid:number, name:string, password:string, expiresAt:number, groups:string[], passwordExpiresAt:number}|{ok: false, reason:string, group?:string}>}
  */
 export async function useradd(env, q, now) {
   const t = typeof now === 'number' ? now : Date.now();
   const name = typeof q.name === 'string' ? q.name : '';
-  if (!USER_NAME_RE.test(name) || name === 'root') return { ok: false, error: 'name' };
+  if (!USER_NAME_RE.test(name) || name === 'root') return { ok: false, reason: 'name' };
   let expiresAt = 0;
   if (q.expire !== undefined && q.expire !== null && q.expire !== '') {
     const e = expiryFromDate(String(q.expire));
-    if (e === null || e <= t) return { ok: false, error: 'expiry' };
+    if (e === null || e <= t) return { ok: false, reason: 'expiry' };
     expiresAt = e;
   }
   const list = Array.isArray(q.groups) ? q.groups : (typeof q.groups === 'string' && q.groups ? q.groups.split(',') : []);
   const groups = Array.from(new Set(list.map((g) => String(g).trim()).filter(Boolean)));
   for (const g of groups) {
     const c = canJoinGroup({ uid: FIRST_USER_UID, expiresAt }, g);
-    if (!c.ok) return { ok: false, error: c.reason === 'temporary' || c.reason === 'action' ? c.reason : 'group', group: g };
+    if (!c.ok) return { ok: false, reason: c.reason === 'temporary' || c.reason === 'action' ? c.reason : 'group', group: g };
   }
   /* 到期满宽限期的用户顺手删掉（users/expiry.js；每日一轮之外的懒清理），同名的过期用户不挡 useradd */
   try { await deleteExpiredUsers(env, t); } catch (e) {}
-  if (await userByName(env, name)) return { ok: false, error: 'exists' };
+  if (await userByName(env, name)) return { ok: false, reason: 'exists' };
   const password = oneTimePassword();
   const uid = await onDb(env, async (d) => {
     const row = await d.prepare('SELECT MAX(uid) AS m FROM account_users').first();
@@ -72,49 +72,49 @@ export async function useradd(env, q, now) {
 /**
  * userdel。拒删 root / styrigx。
  * @param {any} env @param {any} name
- * @returns {Promise<{ok:true, uid:number}|{ok:false, error:string}>}
+ * @returns {Promise<{ok:true, uid:number}|{ok: false, reason:string}>}
  */
 export async function userdel(env, name) {
-  if (typeof name !== 'string' || !name) return { ok: false, error: 'name' };
+  if (typeof name !== 'string' || !name) return { ok: false, reason: 'name' };
   const u = await userByName(env, name);
-  if (!u) return { ok: false, error: 'no-user' };
-  if (u.uid === ROOT_UID) return { ok: false, error: 'protected-root' };
-  if (u.uid === STYRIGX_UID) return { ok: false, error: 'protected-webmaster' };
+  if (!u) return { ok: false, reason: 'no-user' };
+  if (u.uid === ROOT_UID) return { ok: false, reason: 'protected-root' };
+  if (u.uid === STYRIGX_UID) return { ok: false, reason: 'protected-webmaster' };
   await deleteUserRows(env, u.uid);
   return { ok: true, uid: u.uid };
 }
 
 /**
- * usermod -aG | -rG <组[,组]> <名>。减掉最后一个 wheel / sudoers 成员 → 先回 { ok:false, error:'last-member', group }，force 才执行。
+ * usermod -aG | -rG <组[,组]> <名>。减掉最后一个 wheel / sudoers 成员 → 先回 { ok: false, reason:'last-member', group }，force 才执行。
  * @param {any} env @param {{name:any, op:any, groups:any, force?:any}} q @param {number} [now]
- * @returns {Promise<{ok:true, changed:boolean, warning?:string}|{ok:false, error:string, group?:string}>}
+ * @returns {Promise<{ok:true, changed:boolean, warning?:string}|{ok: false, reason:string, group?:string}>}
  */
 export async function usermod(env, q, now) {
   const op = q.op === '-aG' || q.op === 'add' ? 'add' : q.op === '-rG' || q.op === 'remove' ? 'remove' : '';
-  if (!op) return { ok: false, error: 'params' };
+  if (!op) return { ok: false, reason: 'params' };
   const list = Array.isArray(q.groups) ? q.groups : (typeof q.groups === 'string' ? q.groups.split(',') : []);
   const groups = Array.from(new Set(list.map((g) => String(g).trim()).filter(Boolean)));
-  if (!groups.length) return { ok: false, error: 'params' };
+  if (!groups.length) return { ok: false, reason: 'params' };
   /* -aG 只认 GROUPS 里的组；-rG 另允许删掉不在 GROUPS 里的旧名（v1.1 §九：listen 等旧组名割接后的清理；只放开删除，不放开添加），
      名字仍要像个组名（字母开头，小写字母 / 数字 / 连字符） */
   for (const g of groups) {
     if (GROUPS.indexOf(g) !== -1) continue;
     if (op === 'remove' && STALE_GROUP_RE.test(g)) continue;
-    return { ok: false, error: 'group', group: g };
+    return { ok: false, reason: 'group', group: g };
   }
   const u = typeof q.name === 'string' ? await userByName(env, q.name) : null;
-  if (!u) return { ok: false, error: 'no-user' };
-  if (u.uid === ROOT_UID) return { ok: false, error: 'protected-root' };
+  if (!u) return { ok: false, reason: 'no-user' };
+  if (u.uid === ROOT_UID) return { ok: false, reason: 'protected-root' };
   let changed = false;
   let warning = '';
   if (op === 'add') {
     for (const g of groups) {
       const c = canJoinGroup(u, g);
-      if (!c.ok) return { ok: false, error: c.reason === 'temporary' || c.reason === 'action' ? c.reason : 'group', group: g };
+      if (!c.ok) return { ok: false, reason: c.reason === 'temporary' || c.reason === 'action' ? c.reason : 'group', group: g };
     }
     for (const g of groups) {
       const r = await addToGroup(env, u.uid, g, now);
-      if (!r.ok) return { ok: false, error: r.reason === 'temporary' || r.reason === 'action' ? r.reason : 'group', group: g };
+      if (!r.ok) return { ok: false, reason: r.reason === 'temporary' || r.reason === 'action' ? r.reason : 'group', group: g };
       changed = changed || r.changed;
     }
     return { ok: true, changed };
@@ -123,13 +123,13 @@ export async function usermod(env, q, now) {
     if (SPECIAL_GROUPS.indexOf(g) === -1) continue;
     const row = await onDb(env, (d) => d.prepare('SELECT COUNT(*) AS n, SUM(CASE WHEN uid = ? THEN 1 ELSE 0 END) AS me FROM account_user_groups WHERE grp = ?').bind(u.uid, g).first());
     if (Number(row && row.me) === 1 && Number(row && row.n) === 1) {
-      if (q.force !== true) return { ok: false, error: 'last-member', group: g };
+      if (q.force !== true) return { ok: false, reason: 'last-member', group: g };
       warning = 'last-member';
     }
   }
   for (const g of groups) {
     const r = await removeFromGroup(env, u.uid, g);
-    if (!r.ok) return { ok: false, error: 'no-user' };
+    if (!r.ok) return { ok: false, reason: 'no-user' };
     changed = changed || r.changed;
   }
   return warning ? { ok: true, changed, warning } : { ok: true, changed };
@@ -140,19 +140,19 @@ export async function usermod(env, q, now) {
  * 正常（rescue 不给 / false）：目标是 root → root-creds；目标是站长 styrigx → protected-webmaster（R-34）。
  * 救援（rescue=true）：只收站长 styrigx（按 uid 判），其他目标 → protected-rescue。
  * @param {any} env @param {any} name @param {number} [now] @param {{rescue?:boolean}} [opts]
- * @returns {Promise<{ok:true, uid:number, password:string, passwordExpiresAt:number}|{ok:false, error:string}>}
+ * @returns {Promise<{ok:true, uid:number, password:string, passwordExpiresAt:number}|{ok: false, reason:string}>}
  */
 export async function passwdReset(env, name, now, opts) {
   const t = typeof now === 'number' ? now : Date.now();
   const rescue = !!(opts && opts.rescue === true);
-  if (typeof name !== 'string' || !name) return { ok: false, error: 'name' };
+  if (typeof name !== 'string' || !name) return { ok: false, reason: 'name' };
   const u = await userByName(env, name);
   if (rescue) {
-    if (!u || u.uid !== STYRIGX_UID) return { ok: false, error: 'rescue-target' }; /* 救援里不分「没这个人」和「不许」：一律拒 */
+    if (!u || u.uid !== STYRIGX_UID) return { ok: false, reason: 'rescue-target' }; /* 救援里不分「没这个人」和「不许」：一律拒 */
   } else {
-    if (!u) return { ok: false, error: 'no-user' };
-    if (u.uid === ROOT_UID) return { ok: false, error: 'root-creds' };
-    if (u.uid === STYRIGX_UID) return { ok: false, error: 'protected-webmaster' };
+    if (!u) return { ok: false, reason: 'no-user' };
+    if (u.uid === ROOT_UID) return { ok: false, reason: 'root-creds' };
+    if (u.uid === STYRIGX_UID) return { ok: false, reason: 'protected-webmaster' };
   }
   const password = oneTimePassword();
   await savePasswordFor(env, u.uid, password, { mustChange: true, now: t });

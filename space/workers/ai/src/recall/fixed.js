@@ -1,5 +1,5 @@
 /**
- * @fileoverview 只读固定查询（2026-11 AI 语义召回）：问句里认出意图 → 调奇趣的服务绑定 CURIO（atlas 的 CurioReader.query）→ 结果当一条上下文。
+ * @fileoverview 只读固定查询（2026-11 AI 语义召回）：问句里认出意图 → 调奇趣的服务绑定 CURIO（atlas 的 CurioReader.listAlbums）→ 结果当一条上下文。
  *
  * 模型不写 SQL、也不挑查询：这里用规则认意图，参数只有问句原文 q（atlas 那边参数化 bind，见 space/workers/atlas/src/curio/reader.js）。
  *   （奇趣重组 PR 3 删掉了电影意图 recentMovies：电影整块删了，问电影走普通召回、召回不到就是没有。）
@@ -96,7 +96,7 @@ export async function fixedHits(env, q, lang) {
   /* 每个意图对应的调用；没绑对应的服务就跳过这一个 */
   const call = (/** @type {{name: string, params: any}} */ it) => {
     if (it.name === 'daymarkToday') return daymark && typeof daymark.today === 'function' ? () => daymark.today() : null;
-    return curio && typeof curio.query === 'function' ? () => curio.query(it.name, it.params) : null;
+    return curio && typeof curio.listAlbums === 'function' ? () => curio.listAlbums(it.params) : null;
   };
   const intents = detectIntents(q).filter((it) => call(it));
   if (!intents.length) return [];

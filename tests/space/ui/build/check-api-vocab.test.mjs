@@ -58,6 +58,23 @@ test('RPC：动作 + 资源的 camelCase', () => {
   assert.ok(checkRpc('account', 'X', 'list', v2).some((e) => e.includes('没有资源词')));
 });
 
+test('RPC：方法名是本模块的已定单例资源词 → 读取（单例标记从「现行路径」读）', () => {
+  const md = MD.replace("| `devices` | account | x | — | 已定 |", "| `devices` | account | x | — | 已定 |\n| `today` | book | x（单例：今天） | — | 已定 |\n| `shelf` | book | x（单例） | — | 待定（A4） |");
+  const v = parseVocabulary(md);
+  assert.deepEqual(v.singletons, { book: ['today'] }, '待定行不算');
+  assert.deepEqual(checkRpc('atlas', 'X', 'today', v), []);
+  assert.ok(checkRpc('atlas', 'X', 'books', v).length > 0, '非单例的资源词不能当方法名');
+  assert.ok(checkRpc('account', 'X', 'today', v).length > 0, '别的模块的单例不算');
+  assert.ok(checkRpc('atlas', 'X', 'shelf', v).length > 0);
+});
+
+test('仓库词表：§5 终端命令表登记了现有终端命令，第二列不进 reservedActions', () => {
+  const v = readVocabulary(ROOT);
+  for (const c of ['ask', 'device', 'sub', 'ls', 'cd', 'pwd', 'cat', 'clear', 'history', 'man', 'open', 'theme']) assert.ok(v.reserved.includes(c), c);
+  for (const w of ['answers', 'devices', 'sources']) assert.ok(!v.reservedActions.includes(w), w);
+  assert.ok((v.singletons.daymark || []).includes('today'));
+});
+
 test('extractRpc：只取 WorkerEntrypoint 类的公开方法，fetch 不算', () => {
   const src = 'export class A extends WorkerEntrypoint {\n  async fetch(r) { return r; }\n  async listBooks() {\n    if (x) { return 1; }\n  }\n  #priv() {}\n}\nclass B { foo() {} }\n';
   assert.deepEqual(extractRpc(src), [{ cls: 'A', methods: ['listBooks'] }]);

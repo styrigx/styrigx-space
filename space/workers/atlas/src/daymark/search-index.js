@@ -114,11 +114,11 @@ export async function rebuildSearchIndex(env, now = Date.now(), opts = {}) {
     const kv = env && env.KV_SEARCH_INDEX;
     if (!kv || typeof kv.put !== 'function') {
       console.error('[daymark-search] KV_SEARCH_INDEX binding missing');
-      return { ok: false, error: 'kv-binding-missing' };
+      return { ok: false, reason: 'kv-binding-missing' };
     }
     if (!env.D1_QUOTES) {
       console.error('[daymark-search] D1_QUOTES binding missing');
-      return { ok: false, error: 'db-binding-missing' };
+      return { ok: false, reason: 'db-binding-missing' };
     }
     const value = await buildIndex(env.D1_QUOTES, now);
     let body = JSON.stringify(value);
@@ -142,7 +142,7 @@ export async function rebuildSearchIndex(env, now = Date.now(), opts = {}) {
     return { ok: true, count: value.items.length };
   } catch (e) {
     console.error('[daymark-search] rebuild failed: ' + (e && e.message ? e.message : 'error'));
-    return { ok: false, error: 'rebuild-failed' };
+    return { ok: false, reason: 'rebuild-failed' };
   }
 }
 
