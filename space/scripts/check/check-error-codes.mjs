@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * @fileoverview 错误码对账（SGX-API-001 §4、ADR-0009）。A0 起只报告；A7 起加 --strict 进 CI 拦截。
+ * @fileoverview 错误码对账（SGX-API-001 §4、ADR-0009）。CI 用 --strict 拦截（A7 起）。
  *
  *  1. 收码：space/workers/<模块>/src/ 下每个 .js 里返回的错误码——`error: <表达式>` 里的字符串字面量、
  *     `apiError(<状态>, '<码>')`、`err('<码>', <状态>)`（atlas）、`fail('<码>')`、SSE 的 `sendError(<表达式>)` 和 `code: <表达式>` 里带命名空间的字面量（A3）；能看出状态的（apiError、json(状态, {…})、json({…}, 状态)、{ status, body }）一起记下。

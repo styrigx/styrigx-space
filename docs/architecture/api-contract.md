@@ -3,12 +3,12 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-API-001 |
-| 版本 | 1.3 |
+| 版本 | 1.4 |
 | 日期 | 2026-12-10 |
 | 状态 | 现行（分批落地，进度见第 11 节） |
 
 > 决定见 [ADR-0009](../decisions/ADR-0009-api-contract.md)；域、动作、资源、CLI 保留命令族登记在 [`api-vocabulary.md`](api-vocabulary.md)（SGX-API-002）。出处：space-tasks「2026-12-03 API 契约设计稿」（定稿）。
-> 检查：`space/scripts/check/check-error-codes.mjs`、`space/scripts/check/check-api-vocab.mjs`，现为只报告模式，A7 起拦截。
+> 检查：`space/scripts/check/check-error-codes.mjs`、`space/scripts/check/check-api-vocab.mjs`，CI 里以 `--strict` 拦截：有报告即失败。
 > 代码优先（SGX-DOC-000 2.2）：本规范定的是各模块要改到的契约；哪个模块已经改到，以第 11 节为准，未改到的模块照代码现状运行。
 
 ## 1. 范围与总则
@@ -84,6 +84,8 @@
 
 4.8 登记表：每个模块一份 `space/workers/<模块>/src/errors.js`，导出 `ERRORS = { '<码>': <状态> }`。`check-error-codes.mjs` 核对：代码里用到的码都已登记、登记的码都用得到、一码一状态、没有拼接码、各模块的 `common.*` 一致、GUI 文案表覆盖全部码且中英一致。
 
+4.9 结果对象里的 `error` 字段只放登记过的 `<ns>.<码>`（信封的 `error`，以及函数之间、RPC 之间传、最后原样出去的码）。模块内部的失败原因（函数之间、本模块 RPC 回给调用方的、不是登记码的词，如 `cooldown`、`busy`）记在 `reason` 字段，出去前由边界映射成登记码，或作为成功数据里的 `reason` 字段（如代理刷新每个源的结果）（Gray 2026-12-10 定，A7）。
+
 ## 5. 分页与排序
 
 5.1 所有 list 接口 MUST 接受 `limit` 和 `cursor`；`limit` 默认 50，上限 200。全集有界而且很小的资源照样实现，一页返回全部，`next_cursor` 为 `null`。
@@ -152,5 +154,5 @@
 | A3 | ai：信封、`errors.js`（`common.*` + `ai.*`）、SSE 的 `event: error` 发错误对象；`/api/ai` 拆成 `GET /api/models`、`POST /api/answers`；`/api/find` 结果套信封；模型列表 `canChoose` 改 `can_choose` | #565 |
 | A4 | atlas，按产品五个 PR（book → curio → daymark → music → games）：路径、信封、错误码、分页、时间输出。atlas 一份登记表 `src/errors.js`、信封与分页等公用件在 `src/common/`（`http.js`、`page.js`、`time.js`、`route-path.js`），五个产品共用 | book 已完成（#571，merge commit f5724a8）；curio 已完成（#572，merge commit 26aeb3d）；daymark 已完成（#573，merge commit fef25c0）；music 已完成（#574，merge commit fe9c71b）；games 已完成（#576，merge commit 544a780） |
 | A5 | proxy：`/s/` 出错回信封（规则集路径保持纯文本）；`ProxyAdmin` 方法改名（动作 + 资源，资源词取终端 `sub`：sources、nodes、maps、token、key、fp），A2 的 `/proxy/api/` 路径同步改；ProxyAdmin 回登记码（`errors.js`），account 原样转，删 `proxy.rejected` | 已完成（#577，merge commit 235acd5） |
-| A6 | status：`/summary` 套信封（资源词 `summary`，单例；只回 `common.*`），网关 `/api/status` 把上游信封与状态码原样转；status 调的 RPC 改名 `AccountJanitor.deleteExpiredUsers`、`AccountAlert.notifySummary`，登记动作 `ping`（不带资源词） | 进行中 |
-| A7 | 两个检查脚本改为拦截；删 `tests/workers/janus/error-codes.test.mjs` | 未开始 |
+| A6 | status：`/summary` 套信封（资源词 `summary`，单例；只回 `common.*`），网关 `/api/status` 把上游信封与状态码原样转；status 调的 RPC 改名 `AccountJanitor.deleteExpiredUsers`、`AccountAlert.notifySummary`，登记动作 `ping`（不带资源词） | 已完成（#578，merge commit 6587e3c） |
+| A7 | 两个检查脚本改为拦截；删 `tests/workers/janus/error-codes.test.mjs`（其中 `json`、`clientIp` 两条并入 `envelope.test.mjs`）；模块内部结果的失败字段 `error` 改名 `reason`，`error` 只留给出去的错误码；atlas 入口兜底改信封（`common.not_found`、`common.internal`）；`CurioReader.query` 改名 `listAlbums`；词表 §1.5 单例、§5 终端命令表 | 进行中 |

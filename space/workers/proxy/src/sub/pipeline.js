@@ -47,10 +47,10 @@ async function refreshOne(env, row, key, pubkey, now, owner, ua, fetchFn, noFetc
     try { url = await open(key, aad(row.id, 'url'), row.url_enc); } catch (e) { error = ERR.config; }
     if (url) {
       const got = await fetchAirport(url, ua, fetchFn);
-      if (!got.ok) error = got.error;
+      if (!got.ok) error = got.reason;
       else {
         const ex = extractProxies(got.text, { links: true });
-        if (!ex.ok) error = ex.error;
+        if (!ex.ok) error = ex.reason;
         else {
           proxies = ex.proxies;
           await saveFetched(env, row.id, await seal(key, aad(row.id, 'nodes'), JSON.stringify(proxies)), proxies.length, now);
@@ -62,7 +62,7 @@ async function refreshOne(env, row, key, pubkey, now, owner, ua, fetchFn, noFetc
   if (!proxies && row.last_nodes_enc) {
     try { proxies = JSON.parse(await open(key, aad(row.id, 'nodes'), row.last_nodes_enc)); } catch (e) { proxies = null; error = error || ERR.config; }
   }
-  if (!proxies) return { name: row.name, ok: false, error: error || ERR.empty, nodes: 0 };
+  if (!proxies) return { name: row.name, ok: false, reason: error || ERR.empty, nodes: 0 };
   let unmatched = 0;
   if (row.type === 'airport') {
     const r = processNodes(proxies, await airportRules(env));
@@ -71,7 +71,7 @@ async function refreshOne(env, row, key, pubkey, now, owner, ua, fetchFn, noFetc
     await saveUnmatched(env, row.id, unmatched);
   }
   const written = await publish(env, row, proxies, pubkey, now, owner);
-  return { name: row.name, ok: !error, error, nodes: proxies.length, unmatched, stale: !!error, written };
+  return { name: row.name, ok: !error, reason: error, nodes: proxies.length, unmatched, stale: !!error, written };
 }
 
 /**
@@ -79,31 +79,31 @@ async function refreshOne(env, row, key, pubkey, now, owner, ua, fetchFn, noFetc
  * @param {any} env @param {string} id @param {string} owner @param {number} now @param {string} ua @param {typeof fetch} [fetchFn]
  */
 export async function refreshSourceById(env, id, owner, now, ua, fetchFn = fetch, noFetch = false) {
-  if (!(await holdsLock(env, owner, now))) return { ok: false, error: 'busy' };
+  if (!(await holdsLock(env, owner, now))) return { ok: false, reason: 'busy' };
   const row = await getSourceById(env, id);
-  if (!row || Number(row.enabled) !== 1) return { ok: false, error: 'not-found' };
+  if (!row || Number(row.enabled) !== 1) return { ok: false, reason: 'not-found' };
   const pubkey = await getMeta(env, 'pubkey');
-  if (!pubkey) return { name: row.name, ok: false, error: ERR.noKey, nodes: 0 };
+  if (!pubkey) return { name: row.name, ok: false, reason: ERR.noKey, nodes: 0 };
   let key;
-  try { key = await importDbKey(await readDbKey(env)); } catch (e) { return { name: row.name, ok: false, error: ERR.config, nodes: 0 }; }
+  try { key = await importDbKey(await readDbKey(env)); } catch (e) { return { name: row.name, ok: false, reason: ERR.config, nodes: 0 }; }
   return refreshOne(env, row, key, pubkey, now, owner, ua, fetchFn, noFetch);
 }
 
 /**
  * @param {any} env
  * @param {{ now?: number, fetchFn?: typeof fetch, ids?: string[], noFetch?: boolean, airports?: boolean }} [opts] ids：只刷这几个源；noFetch：不拉机场（改链接试拉后、改词 / 改指纹后用）；airports：只动机场源
- * @returns {Promise<{ ok: boolean, error?: string, sources?: any[] }>}
+ * @returns {Promise<{ ok: boolean, reason?: string, sources?: any[] }>}
  */
 export async function runRefresh(env, opts = {}) {
   const now = opts.now ?? Date.now();
   const fetchFn = opts.fetchFn ?? fetch;
   const owner = crypto.randomUUID();
-  if (!(await acquire(env, owner, now))) return { ok: false, error: 'busy' };
+  if (!(await acquire(env, owner, now))) return { ok: false, reason: 'busy' };
   try {
     const pubkey = await getMeta(env, 'pubkey');
-    if (!pubkey) return { ok: false, error: ERR.noKey };
+    if (!pubkey) return { ok: false, reason: ERR.noKey };
     let key;
-    try { key = await importDbKey(await readDbKey(env)); } catch (e) { return { ok: false, error: ERR.config }; }
+    try { key = await importDbKey(await readDbKey(env)); } catch (e) { return { ok: false, reason: ERR.config }; }
     const noFetch = !!opts.noFetch;
     const rows = (await listSourcesFull(env)).filter((r) => Number(r.enabled) === 1 && (!opts.ids || opts.ids.indexOf(r.id) >= 0) && (!opts.airports || r.type === 'airport'));
     const ua = !noFetch && rows.some((r) => r.type === 'airport') ? await userAgent(env, now, fetchFn) : '';
@@ -111,7 +111,7 @@ export async function runRefresh(env, opts = {}) {
     const settled = await Promise.allSettled(rows.map((r) => (self
       ? self.refreshSources(r.id, owner, now, ua, noFetch)
       : refreshOne(env, r, key, pubkey, now, owner, ua, fetchFn, noFetch))));
-    const sources = settled.map((s, i) => (s.status === 'fulfilled' ? s.value : { name: rows[i].name, ok: false, error: ERR.config, nodes: 0 }));
+    const sources = settled.map((s, i) => (s.status === 'fulfilled' ? s.value : { name: rows[i].name, ok: false, reason: ERR.config, nodes: 0 }));
     return { ok: true, sources };
   } finally {
     await release(env, owner);

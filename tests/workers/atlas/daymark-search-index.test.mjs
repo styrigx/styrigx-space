@@ -244,7 +244,7 @@ test('出错不影响接口：KV 抛错、没绑 KV、D1 读失败都只打日�
   const badDb = { prepare() { throw new Error('d1 down'); }, batch: async () => { throw new Error('d1 down'); } };
   let out;
   await quiet(async () => { out = await S.rebuildSearchIndex({ D1_QUOTES: badDb, KV_SEARCH_INDEX: makeKV() }); });
-  assert.deepEqual(out, { ok: false, error: 'rebuild-failed' });
+  assert.deepEqual(out, { ok: false, reason: 'rebuild-failed' });
   /* scheduled 同样不抛 */
   logs = await quiet(async () => { await worker.scheduled({}, { D1_QUOTES: badDb, KV_SEARCH_INDEX: makeKV() }, makeCtx()); });
   assert.ok(logs.some((l) => l.includes('[daymark-search] rebuild failed')));

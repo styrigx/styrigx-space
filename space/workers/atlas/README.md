@@ -45,7 +45,7 @@
 | 导出 | 文件 | 做什么 | 调用方 |
 |---|---|---|---|
 | `default` | `src/app.js` | 按前缀分流：`/curio/api/*`、`/music/api/*`、`/games/api/*` → `curio/app.js`；`/daymark/api/*` → `daymark/index.js`；`/book/api/*` → `book/app.js`；其他 404 | 路由（见下） |
-| `CurioReader` | `src/curio/rpc/reader.js` | `query(name, params)`：只读固定查询 | styrigx-ai（`CURIO`） |
+| `CurioReader` | `src/curio/rpc/reader.js` | `listAlbums(params)`：问句里提到的专辑和曲目（只读） | styrigx-ai（`CURIO`） |
 | `DaymarkReader` | `src/rpc/daymark-reader.js` | `today()`：今日一句 | styrigx-ai（`DAYMARK`） |
 | `HourlyJob` | `src/rpc/hourly-job.js` | `run(at)` 每小时任务；`ping()` 给巡检 | styrigx-status（`JOB_ATLAS`） |
 

@@ -1,6 +1,6 @@
 /**
  * janus 的信封与错误码登记表（SGX-API-001 §4、§10.2；API 契约 A1）：
- * - lib/http.js ok / fail：成功 { ok: true, data, page? }，失败 { ok: false, error: { code, detail? } }，状态码按 src/errors.js 查；429 / 503 带 Retry-After
+ * - lib/http.js json（默认头、Set-Cookie 原样）、clientIp（只认 CF-Connecting-IP）；ok / fail：成功 { ok: true, data, page? }，失败 { ok: false, error: { code, detail? } }，状态码按 src/errors.js 查；429 / 503 带 Retry-After
  * - src/errors.js：common.* 与 SGX-API-001 §4.6 的表、GUI 文案表的 errors.common 逐条一致；janus 没有自己的业务码
  * - 每个本 Worker 自己的接口至少一条信封外形断言（成功 ok + data，失败 ok:false + 已登记的 error.code）
  * - 源码里不再有旧写法（apiError、{ ok:false, error:'<码>' }）
@@ -32,6 +32,27 @@ async function assertFail(res, code, msg) {
   assert.deepEqual(Object.keys(j).sort(), ['error', 'ok'], msg);
   return j;
 }
+
+test('json()：默认头、Set-Cookie 原样保留（ok / fail 信封见 envelope.test.mjs）', async () => {
+  const { json } = await import('../../../space/workers/janus/src/lib/http.js');
+  const r = json(200, { ok: true });
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get('Content-Type'), 'application/json');
+  assert.equal(r.headers.get('Cache-Control'), NO_STORE);
+  assert.equal(await r.text(), '{"ok":true}');
+  const h = new Headers();
+  h.append('Set-Cookie', 'a=1; Path=/');
+  h.append('Set-Cookie', 'b=2; Path=/');
+  const r2 = json(200, { ok: true }, h);
+  assert.deepEqual(r2.headers.getSetCookie(), ['a=1; Path=/', 'b=2; Path=/']);
+});
+
+test('clientIp()：只认 CF-Connecting-IP，不认 X-Forwarded-For', async () => {
+  const { clientIp } = await import('../../../space/workers/janus/src/lib/http.js');
+  assert.equal(clientIp(new Request('https://x/', { headers: { 'CF-Connecting-IP': '203.0.113.9', 'X-Forwarded-For': '1.2.3.4' } })), '203.0.113.9');
+  assert.equal(clientIp(new Request('https://x/', { headers: { 'X-Forwarded-For': '1.2.3.4' } })), 'unknown');
+  assert.equal(clientIp(new Request('https://x/')), 'unknown');
+});
 
 test('ok()：{ ok: true, data }；page 只在给了时出现；默认 200、no-store、JSON', async () => {
   const r = ok({ a: 1 });

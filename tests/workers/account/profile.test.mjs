@@ -77,23 +77,23 @@ test('字段表：name / nickname / motto / email（长度 40 / 32 / 不限 / 25
 test('checkField：去空白、上限按字符算（中文 / emoji 一个算一个）、单行、必填、邮箱格式、null 清掉、不认识的字段', () => {
   assert.deepEqual(lib.checkField('name', '  Sloan Gray  '), { ok: true, value: 'Sloan Gray' });
   assert.deepEqual(lib.checkField('name', '甲'.repeat(40)), { ok: true, value: '甲'.repeat(40) });
-  assert.deepEqual(lib.checkField('name', '甲'.repeat(41)), { ok: false, error: 'too-long' });
+  assert.deepEqual(lib.checkField('name', '甲'.repeat(41)), { ok: false, reason: 'too-long' });
   assert.deepEqual(lib.checkField('nickname', '😀'.repeat(32)), { ok: true, value: '😀'.repeat(32) });
-  assert.deepEqual(lib.checkField('nickname', 'x'.repeat(33)), { ok: false, error: 'too-long' });
+  assert.deepEqual(lib.checkField('nickname', 'x'.repeat(33)), { ok: false, reason: 'too-long' });
   assert.deepEqual(lib.checkField('motto', 'a'.repeat(121)), { ok: true, value: 'a'.repeat(121) }, '签名不限长度（原 120 上限已去掉）');
   assert.deepEqual(lib.checkField('motto', '想'.repeat(1000)), { ok: true, value: '想'.repeat(1000) });
-  assert.deepEqual(lib.checkField('motto', 'a\nb'), { ok: false, error: 'format' }, '签名仍是单行纯文本');
+  assert.deepEqual(lib.checkField('motto', 'a\nb'), { ok: false, reason: 'format' }, '签名仍是单行纯文本');
   assert.deepEqual(lib.checkField('motto', '   '), { ok: true, value: '' }, '签名可以清空成空串');
-  for (const id of ['name', 'nickname', 'email']) assert.deepEqual(lib.checkField(id, ' '), { ok: false, error: 'empty' }, id);
-  for (const bad of ['a\nb', 'a\rb', 'a\tb', 'a\u0000b', 'a\u2028b', 'a\u007fb']) assert.deepEqual(lib.checkField('name', bad), { ok: false, error: 'format' }, JSON.stringify(bad));
+  for (const id of ['name', 'nickname', 'email']) assert.deepEqual(lib.checkField(id, ' '), { ok: false, reason: 'empty' }, id);
+  for (const bad of ['a\nb', 'a\rb', 'a\tb', 'a\u0000b', 'a\u2028b', 'a\u007fb']) assert.deepEqual(lib.checkField('name', bad), { ok: false, reason: 'format' }, JSON.stringify(bad));
   for (const ok of ['styrigx@gmail.com', 'a.b+c@sub.example.co', 'x@例子.中国']) assert.equal(lib.checkField('email', ok).ok, true, ok);
   for (const bad of ['styrigx', 'a@b', '@b.com', 'a@.com', 'a b@c.com', 'a@b.c', '<a@b.com>', 'a@b.com,c@d.com', 'mailto:a@b.com']) {
-    assert.deepEqual(lib.checkField('email', bad), { ok: false, error: 'format' }, bad);
+    assert.deepEqual(lib.checkField('email', bad), { ok: false, reason: 'format' }, bad);
   }
-  assert.deepEqual(lib.checkField('email', 'a@' + 'b'.repeat(250) + '.com'), { ok: false, error: 'too-long' });
+  assert.deepEqual(lib.checkField('email', 'a@' + 'b'.repeat(250) + '.com'), { ok: false, reason: 'too-long' });
   assert.deepEqual(lib.checkField('name', null), { ok: true, value: null });
-  assert.deepEqual(lib.checkField('name', 3), { ok: false, error: 'type' });
-  assert.deepEqual(lib.checkField('avatar', 'x'), { ok: false, error: 'field' });
+  assert.deepEqual(lib.checkField('name', 3), { ok: false, reason: 'type' });
+  assert.deepEqual(lib.checkField('avatar', 'x'), { ok: false, reason: 'field' });
 });
 
 /* ---------------- GET ---------------- */

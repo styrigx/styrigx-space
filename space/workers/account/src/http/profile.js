@@ -85,7 +85,7 @@ export async function onRequestPut(context) {
   for (const k of keys) {
     if (PROFILE_FIELD_IDS.indexOf(k) === -1) return fail('common.bad_params', { field: k, reason: 'field' }, NO_STORE);
     const c = checkField(k, body[k]);
-    if (!c.ok) return fail('common.bad_params', { field: k, reason: c.error }, NO_STORE);
+    if (!c.ok) return fail('common.bad_params', { field: k, reason: c.reason }, NO_STORE);
     changes[k] = c.value;
   }
   try {

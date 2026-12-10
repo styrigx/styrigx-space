@@ -19,7 +19,6 @@ import { rebuildSearchIndex as rebuildDaymarkIndex } from './daymark/search-inde
 import { isFrozen, FREEZE_RETRY_AFTER } from './common/freeze.js';
 import { fail } from './common/http.js';
 
-const NO_STORE = 'private, no-store';
 const HSTS = 'max-age=31536000';
 
 /** 公开地址的前缀 → 归哪个产品；不是 Atlas 的接口返回 '' */
@@ -33,17 +32,9 @@ export function productOf(pathname) {
   return '';
 }
 
+/** 不属于任何产品的路径：404 common.not_found（信封，SGX-API-001 §4.2） */
 function notFound() {
-  return new Response(JSON.stringify({ ok: false, error: 'not-found' }), {
-    status: 404,
-    headers: {
-      'Content-Type': 'application/json',
-      'Cache-Control': NO_STORE,
-      'X-Atlas-Runtime': 'worker',
-      'X-Content-Type-Options': 'nosniff',
-      'Strict-Transport-Security': HSTS,
-    },
-  });
+  return tag(fail('common.not_found', undefined, { 'Strict-Transport-Security': HSTS }));
 }
 
 /** 给产品的响应补上 X-Atlas-Runtime（响应头可能不可改，复制一份再设） */
@@ -75,10 +66,8 @@ export function frozenEnvelope() {
   return fail('common.unavailable', { reason: 'write_freeze', retry_after_ms: FREEZE_RETRY_AFTER * 1000 });
 }
 
-/** 入口兜底（报告修复 PR 5，2026-11-23）：handler 抛错只记错误名，回 500 JSON，不泄栈 */
-const internal = () => new Response(JSON.stringify({ ok: false, error: 'internal' }), {
-  status: 500, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
-});
+/** 入口兜底：handler 抛错只记错误名，回 500 common.internal，不泄栈 */
+const internal = () => tag(fail('common.internal', undefined, { 'Strict-Transport-Security': HSTS }));
 
 export default {
   /**

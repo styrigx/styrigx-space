@@ -93,5 +93,5 @@ Worker 的职责、路由、绑定、数据与迁移在 `space/workers/<名字>/
 
 - `node space/scripts/check/check-readme.mjs`：各目录 README 齐全、头部与小节合模板、无历史词组；根 README 两份核子站清单、Worker 数、ADR 编号（SGX-CON-003 第 9 节）。
 - `node space/scripts/check/check-toml-reads.mjs`：`wrangler.toml` 声明与代码读点对得上（SGX-CON-003 第 10 节）。
-- `node space/scripts/check/check-error-codes.mjs`、`node space/scripts/check/check-api-vocab.mjs`：错误码与词表对账（SGX-API-001 §4、SGX-API-002）；现为只报告，A7 起加 `--strict` 拦截。
+- `node space/scripts/check/check-error-codes.mjs`、`node space/scripts/check/check-api-vocab.mjs`：错误码与词表对账（SGX-API-001 §4、SGX-API-002）；CI 里加 `--strict` 拦截。
 - 读取文档的单测随文档一起改（2.3）。

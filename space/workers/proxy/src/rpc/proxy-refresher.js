@@ -10,7 +10,7 @@ import { dbReady } from '../sub/store.js';
 export class ProxyRefresher extends WorkerEntrypoint {
   /** @param {string} id @param {string} owner @param {number} now @param {string} ua @param {boolean} [noFetch] */
   async refreshSources(id, owner, now, ua, noFetch) {
-    if (!dbReady(this.env)) return { ok: false, error: 'config' };
+    if (!dbReady(this.env)) return { ok: false, reason: 'config' };
     return refreshSourceById(this.env, String(id), String(owner), Number(now), String(ua), fetch, noFetch === true);
   }
 }

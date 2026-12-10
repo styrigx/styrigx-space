@@ -103,10 +103,10 @@ function credError(e) {
 
 /**
  * 发 challenge 被限速挡下：429 common.rate_limited（detail.retry_after_ms + Retry-After 秒数）；计数出错 503 common.unavailable。
- * @param {{error?:string, retryAfterMs?:number}} gate
+ * @param {{reason?:string, retryAfterMs?:number}} gate
  */
 function challengeRefused(gate) {
-  if (gate.error !== 'cooldown') return fail('common.unavailable');
+  if (gate.reason !== 'cooldown') return fail('common.unavailable');
   /* detail.retry_after_ms（SGX-API-001 §4.2）；lib/http.js fail 据它写 Retry-After（向上取整到秒，至少 1 秒） */
   return fail('common.rate_limited', { retry_after_ms: Math.max(1000, Number(gate.retryAfterMs) || 0) });
 }
@@ -120,21 +120,21 @@ function challengeIssueError(e) {
 /**
  * 验「这个人」的凭据：password 或 { cid, credential }（通行密钥）。永不抛错。
  * @param {any} env @param {string} ip @param {any} body @param {{uid?:number, name?:string}} who @param {string} purpose 通行密钥 challenge 用途
- * @returns {Promise<{ok:true, uid:number, mustChange:boolean, by:'password'|'passkey'}|{ok:false, error:string}>}
+ * @returns {Promise<{ok:true, uid:number, mustChange:boolean, by:'password'|'passkey'}|{ok:false, reason:string}>}
  */
 async function verifyCreds(env, ip, body, who, purpose) {
   if (body && body.credential) {
     const rp = rpConfig(env);
-    if (!rp) return { ok: false, error: 'config' };
+    if (!rp) return { ok: false, reason: 'config' };
     let expect = typeof who.uid === 'number' ? who.uid : null;
     if (expect === null) {
-      try { const u = await userByName(env, String(who.name || '')); expect = u ? u.uid : -1; } catch (e) { return { ok: false, error: 'server' }; }
+      try { const u = await userByName(env, String(who.name || '')); expect = u ? u.uid : -1; } catch (e) { return { ok: false, reason: 'server' }; }
     }
     const r = await v6CheckAssertion(env, rp, purpose, body, expect);
-    if (!r.ok) return { ok: false, error: 'auth' };
+    if (!r.ok) return { ok: false, reason: 'auth' };
     let u = null;
-    try { u = await getUser(env, r.uid); } catch (e) { return { ok: false, error: 'server' }; }
-    if (!isUserActive(u, Date.now())) return { ok: false, error: 'auth' };
+    try { u = await getUser(env, r.uid); } catch (e) { return { ok: false, reason: 'server' }; }
+    if (!isUserActive(u, Date.now())) return { ok: false, reason: 'auth' };
     return { ok: true, uid: r.uid, mustChange: false, by: 'passkey' };
   }
   const r = await verifyUserPassword(env, typeof who.uid === 'number' ? { ip, uid: who.uid, password: body && body.password } : { ip, name: String(who.name || ''), password: body && body.password });
@@ -203,10 +203,10 @@ async function runAdmin(env, action, q, ctx) {
   return { res: fail('common.bad_params', ACTION_DETAIL), audit: '', ok: false };
 }
 
-/** @param {{error:string, group?:string}} r */
+/** @param {{reason:string, group?:string}} r */
 function adminError(r) {
   const extra = r.group ? { group: r.group } : undefined;
-  switch (r.error) {
+  switch (r.reason) {
     case 'name': return fail('account.bad_name', extra);
     case 'expiry': return fail('account.bad_expiry', extra);
     case 'temporary': return fail('account.temporary_user', extra);
@@ -304,7 +304,7 @@ async function dispatch(c) {
         if (identity.uid === ROOT_UID) return fail('account.already_root');
         if (!permits(identity, 'wheel')) return fail('account.permission_denied', { need: 'wheel' });
         const v = await verifyCreds(env, ip, body, { uid: ROOT_UID }, V6_PURPOSE.su);
-        if (!v.ok) { await audit('login-fail su root', false); return credError(v.error); }
+        if (!v.ok) { await audit('login-fail su root', false); return credError(v.reason); }
         const root = await getUser(env, ROOT_UID);
         if (!root) return fail('common.unavailable');
         await pushRootLayer(env, adm.sessionId, root.epoch, adm.expiresAt, now);
@@ -315,7 +315,7 @@ async function dispatch(c) {
       if (token) { try { await endSessionByToken(env, token); } catch (e) {} } /* 失效的旧令牌：行一起清 */
       if (!USER_NAME_RE.test(target)) { await audit('login-fail su', false, null); return credError('auth'); }
       const v = await verifyCreds(env, ip, body, { name: target }, V6_PURPOSE.su);
-      if (!v.ok) { await audit('login-fail su ' + arg(target), false, null); return credError(v.error); }
+      if (!v.ok) { await audit('login-fail su ' + arg(target), false, null); return credError(v.reason); }
       if (v.uid === ROOT_UID) return fail('account.permission_denied', { need: 'wheel' });
       if (v.mustChange) {
         if (body.new_password === undefined) return fail('account.must_change_password');
@@ -344,7 +344,7 @@ async function dispatch(c) {
       const r = await rescueIssue(env, { ip, key: body.key, now });
       if (!r.ok) {
         if (r.audit) await audit(r.audit, false, null);
-        return credError(r.error);
+        return credError(r.reason);
       }
       await audit('rescue', true, ROOT_UID);
       const h = new Headers();
@@ -394,7 +394,7 @@ async function dispatch(c) {
       const pf = proofIn(body);
       if (!identity.rescue) {
         const v = await verifySelf(env, ip, pf, identity);
-        if (!v.ok) { await audit('login-fail passwd', false); return credError(v.error); }
+        if (!v.ok) { await audit('login-fail passwd', false); return credError(v.reason); }
       }
       if (!passwordAcceptable(body.password, identity.name) || (typeof pf.password === 'string' && body.password === pf.password)) return fail('account.weak_password');
       await savePasswordFor(env, identity.uid, body.password, { mustChange: false });
@@ -421,10 +421,10 @@ async function dispatch(c) {
       if (!rp) return rpConfigMissing();
       if (!identity.rescue) {
         const v = await verifySelf(env, ip, proofIn(body), identity);
-        if (!v.ok) { await audit('login-fail passkey add', false); return credError(v.error); }
+        if (!v.ok) { await audit('login-fail passkey add', false); return credError(v.reason); }
       }
       const r = await v6AddPasskey(env, rp, { uid: identity.uid }, body);
-      if (!r.ok) { await audit('passkey add', false); return r.error === 'challenge' ? fail('account.challenge_expired') : fail('account.passkey_unverified'); }
+      if (!r.ok) { await audit('passkey add', false); return r.reason === 'challenge' ? fail('account.challenge_expired') : fail('account.passkey_unverified'); }
       await credentialsChanged(env, identity.uid, { sessionId: adm.sessionId });
       await audit('passkey add', true);
       return ok({ credId: r.credId });
@@ -435,7 +435,7 @@ async function dispatch(c) {
       /* 允许删最后一把、允许用待删的那把验证（先验后删；密码始终在，锁不死自己，R-34 细则 6） */
       if (!identity.rescue) {
         const v = await verifySelf(env, ip, proofIn(body), identity);
-        if (!v.ok) { await audit('login-fail passkey rm', false); return credError(v.error); }
+        if (!v.ok) { await audit('login-fail passkey rm', false); return credError(v.reason); }
       }
       const done = await v6DeletePasskey(env, identity.uid, n);
       if (!done) return fail('common.not_found');
@@ -465,7 +465,7 @@ async function dispatch(c) {
         const tg = sudoTarget(cmd, c.context && c.context.routes);
         if (!tg.ok) return fail(tg.code);
         const v = await verifyCreds(env, ip, body, { uid: identity.uid }, V6_PURPOSE.sudo);
-        if (!v.ok) { await audit('login-fail sudo', false); return credError(v.error); }
+        if (!v.ok) { await audit('login-fail sudo', false); return credError(v.reason); }
         const res = await runSudoRoute(c.context, tg, { uid: identity.uid, name: identity.name }, adm.sessionId);
         await audit('sudo ' + tg.method + ' ' + tg.path.replace(/[^a-z0-9/\-]/gi, '').slice(0, 64) + (tg.action ? ' ' + arg(tg.action) : ''), res.status < 400);
         return res;
@@ -474,7 +474,7 @@ async function dispatch(c) {
       if (sub === 'passwd' || sub.startsWith('passkey')) return fail('account.root_credentials'); /* sudo 不能动 root 的凭据 */
       if (SUDO_COMMANDS.indexOf(sub) === -1) return fail('common.bad_params', ACTION_DETAIL);
       const v = await verifyCreds(env, ip, body, { uid: identity.uid }, V6_PURPOSE.sudo);
-      if (!v.ok) { await audit('login-fail sudo', false); return credError(v.error); }
+      if (!v.ok) { await audit('login-fail sudo', false); return credError(v.reason); }
       const r = await runAdmin(env, sub, cmd, { identity, sessionId: adm.sessionId, sudo: true });
       await audit('sudo ' + (r.audit || sub), r.ok);
       return r.res;
@@ -488,7 +488,7 @@ async function dispatch(c) {
       const tg = ticketTarget(cmd);
       if (!tg.ok) return fail(tg.code);
       const v = await verifyCreds(env, ip, body, { uid: identity.uid }, V6_PURPOSE.sudo);
-      if (!v.ok) { await audit('login-fail sudo', false); return credError(v.error); }
+      if (!v.ok) { await audit('login-fail sudo', false); return credError(v.reason); }
       let t;
       try {
         t = await issueSudoTicket(env, { uid: identity.uid, sessionId: adm.sessionId, method: tg.method, path: tg.path }, now);

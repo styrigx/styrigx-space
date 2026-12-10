@@ -17,13 +17,13 @@ import { isFrozen } from '../common/freeze.js';
 export async function todayPick(env, now = Date.now()) {
   try {
     const db = env && env.D1_QUOTES;
-    if (!db) return { ok: false, error: 'db-binding-missing' };
+    if (!db) return { ok: false, reason: 'db-binding-missing' };
     const day = dayInShanghai(now);
     const row = await resolveDay(db, day, { persist: !isFrozen(env), now });
     return { ok: true, day, quote: publicQuote(row) };
   } catch (e) {
     console.error('[atlas] daymark today rpc failed', e && /** @type {any} */ (e).name);
-    return { ok: false, error: 'failed' };
+    return { ok: false, reason: 'failed' };
   }
 }
 

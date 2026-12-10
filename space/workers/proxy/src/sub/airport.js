@@ -5,22 +5,22 @@ import { ERR, FETCH_TIMEOUT_MS, MAX_BYTES } from './config.js';
 
 /**
  * @param {string} url @param {string} ua @param {typeof fetch} [fetchFn]
- * @returns {Promise<{ ok: true, text: string } | { ok: false, error: string }>}
+ * @returns {Promise<{ ok: true, text: string } | { ok: false, reason: string }>}
  */
 export async function fetchAirport(url, ua, fetchFn = fetch) {
   let res;
   try {
     res = await fetchFn(url, { headers: { 'user-agent': ua, accept: '*/*' }, redirect: 'follow', signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
   } catch (e) {
-    return { ok: false, error: ERR.fetch };
+    return { ok: false, reason: ERR.fetch };
   }
-  if (!res.ok) return { ok: false, error: ERR.status };
+  if (!res.ok) return { ok: false, reason: ERR.status };
   try {
-    if (res.url && new URL(res.url).protocol !== 'https:') return { ok: false, error: ERR.fetch };
+    if (res.url && new URL(res.url).protocol !== 'https:') return { ok: false, reason: ERR.fetch };
   } catch (e) { /* 没有 url 就不查 */ }
   const len = Number(res.headers.get('content-length') || 0);
-  if (len > MAX_BYTES) return { ok: false, error: ERR.size };
-  if (!res.body) return { ok: false, error: ERR.format };
+  if (len > MAX_BYTES) return { ok: false, reason: ERR.size };
+  if (!res.body) return { ok: false, reason: ERR.format };
   const reader = res.body.getReader();
   const chunks = [];
   let total = 0;
@@ -29,11 +29,11 @@ export async function fetchAirport(url, ua, fetchFn = fetch) {
       const { done, value } = await reader.read();
       if (done) break;
       total += value.byteLength;
-      if (total > MAX_BYTES) { try { await reader.cancel(); } catch (e) { /* ignore */ } return { ok: false, error: ERR.size }; }
+      if (total > MAX_BYTES) { try { await reader.cancel(); } catch (e) { /* ignore */ } return { ok: false, reason: ERR.size }; }
       chunks.push(value);
     }
   } catch (e) {
-    return { ok: false, error: ERR.fetch };
+    return { ok: false, reason: ERR.fetch };
   }
   const buf = new Uint8Array(total);
   let o = 0;

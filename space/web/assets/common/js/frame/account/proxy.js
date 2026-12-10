@@ -131,10 +131,10 @@ export function mountProxy(C) {
   /** 改动后的自动刷新结果（服务端 await 完才回） @param {any} r */
   function printRefresh(r) {
     if (!r) return;
-    if (!r.ok) { C.err(t('proxy.err.' + r.error) || r.error); return; }
+    if (!r.ok) { C.err(t('proxy.err.' + r.reason) || r.reason); return; }
     for (const s of r.sources || []) {
       if (s.ok) C.out('<span class="sgx-at-ok">✓</span> ' + esc(s.name) + ' <span class="sgx-at-dim">· ' + esc(tf('proxy.nodes', { n: s.nodes })) + '</span>');
-      else C.out('✗ ' + esc(s.name) + ' <span class="sgx-at-dim">· ' + esc(t('proxy.err.' + s.error) || s.error) + (s.nodes ? ' · ' + esc(t('proxy.stale')) : '') + '</span>', 'warn');
+      else C.out('✗ ' + esc(s.name) + ' <span class="sgx-at-dim">· ' + esc(t('proxy.err.' + s.reason) || s.reason) + (s.nodes ? ' · ' + esc(t('proxy.stale')) : '') + '</span>', 'warn');
     }
   }
   /** y/N（回车 = N） @param {string} ask @param {() => void} yes */

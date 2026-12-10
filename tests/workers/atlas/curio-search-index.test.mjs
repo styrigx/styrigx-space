@@ -219,15 +219,15 @@ test('Cron scheduled：重建并 put', async () => {
 
 test('出错不抛：KV 写失败、D1 出错、绑定缺失只打日志；写接口照常 200', async () => {
   let q = await quiet(() => SI.rebuildSearchIndex({ D1_FINDS: makeD1(), KV_SEARCH_INDEX: makeKV({ fail: true }) }));
-  assert.deepEqual(q.out, { ok: false, error: 'rebuild-failed' });
+  assert.deepEqual(q.out, { ok: false, reason: 'rebuild-failed' });
   assert.ok(q.logs.some((l) => l.includes('[curio-search]')));
   const badDb = { prepare() { throw new Error('d1 down'); }, batch: async () => { throw new Error('d1 down'); } };
   q = await quiet(() => SI.rebuildSearchIndex({ D1_FINDS: badDb, KV_SEARCH_INDEX: makeKV() }));
   assert.equal(q.out.ok, false);
   q = await quiet(() => SI.rebuildSearchIndex({ D1_FINDS: makeD1() }));
-  assert.deepEqual(q.out, { ok: false, error: 'kv-binding-missing' });
+  assert.deepEqual(q.out, { ok: false, reason: 'kv-binding-missing' });
   q = await quiet(() => SI.rebuildSearchIndex({ KV_SEARCH_INDEX: makeKV() }));
-  assert.deepEqual(q.out, { ok: false, error: 'db-binding-missing' });
+  assert.deepEqual(q.out, { ok: false, reason: 'db-binding-missing' });
 
   const env = { D1_FINDS: makeD1(), KV_SEARCH_INDEX: makeKV({ fail: true }), R2_PHOTOS: makeR2() };
   q = await quiet(() => call(env, '/curio/api/categories', { method: 'POST', body: { name: { zh: 'a' } } }));
