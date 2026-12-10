@@ -180,13 +180,13 @@ test('旷野状态卡 403（已登录不在 status 组）留着凭据记录区�
   assert.doesNotMatch(css, /\.st-wrap\[data-state="locked"\] \.st-audit-wrap \{ display: none; \}/);
 });
 
-test('奇趣 / 日刻：已以 v6 登录但不能编辑 → 命令仍 su，文字是已上线的 noPermission；没登录照旧「su 登录后可编辑」', () => {
-  for (const f of ['space/web/assets/curio/js/curio.js', 'space/web/assets/daymark/js/daymark.js']) {
-    const s = rd(f);
-    assert.match(s, /if \(v6SignedIn\(\) && T\.noPermission\) return T\.noPermission;/, f);
-    assert.match(s, /return T\.signin;/, f);
-    assert.match(s, /sgx-id=1/, f);
-  }
+test('奇趣：已以 v6 登录但不能编辑 → 命令仍 su，文字是已上线的 noPermission；没登录照旧「su 登录后可编辑」；日刻浏览页不再有 su 入口（前后台分离 v1.2 §十一第 10 条）', () => {
+  const s = rd('space/web/assets/curio/js/curio.js');
+  assert.match(s, /if \(v6SignedIn\(\) && T\.noPermission\) return T\.noPermission;/);
+  assert.match(s, /return T\.signin;/);
+  assert.match(s, /sgx-id=1/);
+  const d = rd('space/web/assets/daymark/js/daymark.js');
+  assert.doesNotMatch(d, /v6SignedIn|signinHint|T\.signin\b/);
 });
 
 test('账号层 sub（API 契约 A5）：错误码查全站文案表 errors.<码>；参数不对按 detail.field 给提示；limit 带上限数；上传解析不过按 reason 给原因词', async () => {
