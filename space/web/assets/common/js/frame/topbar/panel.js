@@ -12,7 +12,8 @@
  *   lang 分段 EN | Auto | 中文（选中即保存；明确的语言和本页不同就去另一种语言的同一页，Auto 只在主站首页换）、layout 分段（Mobile | Auto | DeX，模式规则见共享外壳 layout-mode.js）、
  *   STATUS（v6 P4 起「分享本页」磁贴随分享短链删除，Gray 11-11 17:47）、esc 关闭。
  * - 外观：PALETTE 色板列表 + 恢复默认（2026-11-12 调色板 v4：MODE 三段删除，深浅只由调色板决定）。
- * - 盾牌（v5 S6；v6 P4-3 起 = 身份徽章四档，定稿 v5.5 §七）：不开窗口，打开终端按身份预填——访客 `su `（GUEST_LINE）、普通用户 `exit`、站长 `su root`、root `exit`（只预填、回车才生效）。
+ * - 盾牌（v5 S6；v6 P4-3 起 = 身份徽章四档，定稿 v5.5 §七）：不开窗口。前后台分离 v1.2 §六（Gray 2026-12-10 18:26）起：站长与 root 进主站 /admin/（地址在 data-sgx-admin），
+ *   访客打开终端预填 `su `（GUEST_LINE）、普通用户预填 `exit`（只预填、回车才生效）。
  *   旧地址 #sec / [data-sec-open] 同样只打开终端（访客预填）。v6 P4 起旧的「退出进站会话 [y/N]」（钥匙层 lock）随旧会话删除。
  * - 头像 = whoami（定稿 v5.5 §七）：头像一份，归站长。R-33（Gray 2026-11-14）起谁点都弹账号小展示卡：访客 = 登录卡（登录 → 终端预填 `su `）；普通用户 = 只有 lock；站长与 root = 原账号卡。
  *   卡片只展示，点一行 = 收起卡片、打开终端预填命令（account/window.js）。
@@ -529,10 +530,11 @@ export function mountTopbar(o) {
     if (u) return u.root ? 'root' : u.webmaster === true ? 'webmaster' : 'user';
     return avGuest() ? 'guest' : '';
   };
-  /** 徽章点击预填（按还能晋升到哪一档；到顶就 exit） @param {string} t */
+  /** 盾牌点了进 /admin/ 的档（前后台分离 v1.2 §六）：站长与 root @param {string} t */
+  const shieldAdmin = function (t) { return t === 'webmaster' || t === 'root'; };
+  /** 徽章点击预填（不进 /admin/ 的两档）：访客 su 、普通用户 exit @param {string} t */
   const shieldCmd = function (t) {
-    if (t === 'webmaster') return 'su root';
-    if (t === 'user' || t === 'root') return 'exit';
+    if (t === 'user') return 'exit';
     return t === 'guest' || !who || who.get() === 'nobody' ? GUEST_LINE : '';
   };
   /* 头像 = whoami（定稿 v5.5 §七）：全站只有一份配置，头像归站长——谁登录都显示站点头像（不再按 uid 取 /avatar/u<uid>-*），root 叠一个「#」标记；
@@ -577,17 +579,6 @@ export function mountTopbar(o) {
   if (secBtn) {
     paintShield();
     if (who) who.on(paintShield);
-  }
-  /* 管理入口（前后台分离 v1.2 §六）：webmaster 登录后在头像左边出现（root = 站长 su root 上来的，网关同样放行 /admin，也显示）；访客、普通用户看不到。
-     判断只看服务端 whoami 的回答（who.v6()：webmaster 标记 / root），没回答前保持 hidden */
-  const adminBtn = /** @type {HTMLElement|null} */ (doc.querySelector('#site-nav .sgx-tb-admin'));
-  if (adminBtn) {
-    const paintAdmin = function () {
-      const t = tierOf();
-      adminBtn.hidden = !(t === 'webmaster' || t === 'root');
-    };
-    paintAdmin();
-    if (who) who.on(paintAdmin);
   }
   /* 环境提示符 / AI 窗提问行（<html data-sgx-account-session>，layout-mode.js 首帧写 nobody / out）：谁登录显示谁，和终端提示符一致（Gray 11-11 22:46）——
      访客 = nobody（nobody@space），普通用户 / 站长 = out（<名>@space：名字写进 .sgx-envps-u 和 --sgx-ps-user），root（u:root）= in（root@space）。
@@ -905,14 +896,17 @@ export function mountTopbar(o) {
         w.then(function (/** @type {string} */ x) { if (x === 'nobody' && !view.input.value) view.prefill(GUEST_LINE); });
       });
     };
-    /* 盾牌 = 身份徽章（定稿 v5.5 §七，Gray 2026-11-11 20:03 / 20:10）：不开窗口，打开终端，按当前身份还能晋升到哪一档预填（只预填、回车才生效）——
-       访客「su 」（往上进站）、普通用户「exit」（进站已到顶）、站长「su root」（往上晋升 root）、root「exit」（弹回站长）。身份以服务端为准：问过再决定 */
+    /* 盾牌 = 身份徽章（定稿 v5.5 §七）；点击（前后台分离 v1.2 §六，Gray 2026-12-10 18:26）：站长与 root 进主站 /admin/（topbar.html 写在 data-sgx-admin，JS 不拼地址）；
+       访客打开终端预填「su 」、普通用户预填「exit」（只预填、回车才生效）。身份以服务端为准：问过再决定 */
+    const adminHref = secBtn ? secBtn.getAttribute('data-sgx-admin') || '' : '';
     const shieldClick = function () {
-      showTerm(function () {
-        if (!view) return;
-        const w = who ? who.refresh() : Promise.resolve('nobody');
-        w.then(function () {
-          const c = shieldCmd(tierOf());
+      const w = who ? who.refresh() : Promise.resolve('nobody');
+      w.then(function () {
+        const t = tierOf();
+        if (shieldAdmin(t) && adminHref) { window.location.assign(adminHref); return; }
+        showTerm(function () {
+          if (!view) return;
+          const c = shieldCmd(t);
           if (c && !view.input.value) view.prefill(c);
         });
       });

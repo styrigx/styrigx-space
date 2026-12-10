@@ -21,8 +21,10 @@ test('访客入口预填 GUEST_LINE = 「su 」；所有 prefill 都用它；v6 
   assert.match(js, /export const GUEST_LINE = 'su ';/);
   const prefills = [...js.matchAll(/view\.prefill\(([A-Z_]+)\)/g)].map((m) => m[1]);
   assert.ok(prefills.length >= 3, String(prefills));
-  /* P4-3：盾牌徽章按身份预填（shieldCmd：访客 GUEST_LINE、站长 su root、普通用户 / root exit；定稿 v5.5 §七） */
-  assert.match(js, /if \(t === 'webmaster'\) return 'su root';\s*if \(t === 'user' \|\| t === 'root'\) return 'exit';\s*return t === 'guest' \|\| !who \|\| who\.get\(\) === 'nobody' \? GUEST_LINE : '';/);
+  /* 盾牌（前后台分离 v1.2 §六，Gray 2026-12-10 18:26）：站长与 root 进 /admin/（shieldAdmin）；shieldCmd 只管访客 GUEST_LINE、普通用户 exit；不再预填 su root、root 不再 exit */
+  assert.match(js, /const shieldAdmin = function \(t\) \{ return t === 'webmaster' \|\| t === 'root'; \};/);
+  assert.match(js, /if \(t === 'user'\) return 'exit';\s*return t === 'guest' \|\| !who \|\| who\.get\(\) === 'nobody' \? GUEST_LINE : '';/);
+  assert.doesNotMatch(js, /return 'su root'/);
   assert.deepEqual([...new Set(prefills)], ['GUEST_LINE']);
   assert.equal([...js.matchAll(/\bSUDO_LINE\b/g)].length, 0, 'SUDO_LINE 删了');
   assert.match(js, /showTerm\(function \(\) \{ view\.prefill\(GUEST_LINE\); \}\);/, '?entry=… 一律预填 su ');
@@ -36,8 +38,9 @@ test('头像 = whoami（R-33 起）：谁点都开账号小展示卡，头像不
   assert.match(win, /setSt\(!u \? 'guest' : u\.root \|\| u\.webmaster === true \? 'in' : 'user'\);/);
   /* 访客名片按需：页面加载不问 /api/profile，开登录卡时才问（lighthouse 首页不多一条请求） */
   assert.match(win, /if \(st !== 'in'\) \{\s*\/\*[^*]*\*\/\s*fetchProfile\(\);/);
-  /* 盾牌：按徽章档预填，输入行有字不覆盖 */
-  assert.match(js, /const c = shieldCmd\(tierOf\(\)\);\s*if \(c && !view\.input\.value\) view\.prefill\(c\);/);
+  /* 盾牌：问过身份再决定——站长 / root 进 data-sgx-admin，其余按徽章档预填，输入行有字不覆盖 */
+  assert.match(js, /const t = tierOf\(\);\s*if \(shieldAdmin\(t\) && adminHref\) \{ window\.location\.assign\(adminHref\); return; \}/);
+  assert.match(js, /const c = shieldCmd\(t\);\s*if \(c && !view\.input\.value\) view\.prefill\(c\);/);
 });
 
 test('su 的密码提示 = 「Password:」（su root 也是，输的是 root 的凭据）；sudo = 「[sudo] password for <自己>:」', () => {

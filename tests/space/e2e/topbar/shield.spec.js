@@ -1,6 +1,6 @@
 /**
  * 盾牌 + 终端里的身份命令（v5 S5 终端合一：盾牌窗口 #sgx-sec 删了；v6 P4（定稿 v5.2 §六、§七、§十三 P4）起只有 v6 身份）。
- * - 盾牌 = 身份徽章四档（P4-3，定稿 v5.5 §七）：打开终端、按身份预填——访客 su 、普通用户 exit、站长 su root、root exit（不替人回车）；旧地址 #sec[=层] 只打开终端；
+ * - 盾牌 = 身份徽章四档（P4-3，定稿 v5.5 §七）；点击（前后台分离 v1.2 §六，Gray 2026-12-10 18:26）：站长与 root 进 /admin/（中文 /zh/admin/），访客打开终端预填 su 、普通用户预填 exit（不替人回车）；旧地址 #sec[=层] 只打开终端；
  *   Ctrl 点盾牌照旧按链接走（/#sec）。旧的「退出进站会话 [y/N]」随旧会话删了。
  * - 已登录：提示符 styrigx@space:~$；man 列 lock / passkey / device，不列 share（分享短链整套删除，定稿 §二）
  * - lock：POST /api/identity lock（清空身份栈、删服务端会话行）→ 回访客 nobody@space；lock passwd / passkey / --all 落到用法行
@@ -52,19 +52,29 @@ test.describe('盾牌 + 身份命令（v6，在全站终端里）', () => {
     expect(names).not.toContain('share');
   });
 
-  /* P4-3 盾牌 = 身份徽章四档（定稿 v5.5 §七，Gray 2026-11-11 20:03 / 20:10）：按还能晋升到哪一档预填，只预填、回车才生效；不问 [y/N]、不发别的请求 */
-  for (const [who, tier, want] of [['styrigx', 'webmaster', 'su root'], ['root', 'root', 'exit'], ['alice', 'user', 'exit']]) {
-    test('已登录（' + who + '）：盾牌徽章 ' + tier + '，点了打开终端、预填「' + want + '」（不替人回车、不问 [y/N]）', async ({ page }) => {
+  /* 盾牌点击（前后台分离 v1.2 §六，Gray 2026-12-10 18:26）：站长与 root 进主站 /admin/（中文页 /zh/admin/），不开终端；普通用户打开终端预填「exit」（不替人回车、不问 [y/N]、不发别的请求） */
+  for (const [who, tier] of [['styrigx', 'webmaster'], ['root', 'root']]) {
+    test('已登录（' + who + '）：盾牌徽章 ' + tier + '，点了进 /zh/admin/（不开终端、不预填 su root / exit）', async ({ page }) => {
       const calls = await go(page, { user: A.V6_USER(who) });
       const sh = page.locator('.sgx-tb-shield');
       await expect(sh).toHaveAttribute('data-sgx-tier', tier);
+      await expect(sh).toHaveAttribute('data-sgx-admin', '/zh/admin/');
       await sh.click();
-      await expect(term(page)).toHaveAttribute('open', '');
-      await expect(tIn(page)).toHaveValue(want);
-      await expect(tOut(page)).not.toContainText('[y/N]');
-      expect(calls.length).toBe(0);
+      await page.waitForURL(/\/zh\/admin\/$/);
+      expect(calls.filter((c) => c.action !== 'identity/whoami')).toHaveLength(0);
     });
   }
+  test('已登录（alice，普通用户）：盾牌徽章 user，点了打开终端、预填「exit」（不替人回车、不问 [y/N]）', async ({ page }) => {
+    const calls = await go(page, { user: A.V6_USER('alice') });
+    const sh = page.locator('.sgx-tb-shield');
+    await expect(sh).toHaveAttribute('data-sgx-tier', 'user');
+    await sh.click();
+    await expect(term(page)).toHaveAttribute('open', '');
+    await expect(tIn(page)).toHaveValue('exit');
+    await expect(tOut(page)).not.toContainText('[y/N]');
+    expect(calls.length).toBe(0);
+    expect(new URL(page.url()).pathname).toBe('/zh/status/');
+  });
 
   test('徽章四档的图形（现有盾形换部件）：访客空盾、普通用户小人、站长打勾（主题色）、root 实心盾上留勾（主题色，勾用底色）', async ({ page }) => {
     await go(page, { user: A.V6_USER('styrigx') });

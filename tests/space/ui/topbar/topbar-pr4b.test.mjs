@@ -66,8 +66,9 @@ test('v5 S6 顶栏 E：头像访客态（v6 割接起点了预填 su → R-33 �
   /* >_：开合终端（同 Ctrl / ⌘ K）；终端窗口的 opener 是它 */
   assert.match(js, /const termBtn = \/\*\* @type \{HTMLElement\|null\} \*\/ \(doc\.querySelector\('#site-nav \.sgx-tb-term'\)\);/);
   assert.match(js, /const opener = termBtn \|\| navBtn \|\|/);
-  /* 盾牌 = 身份徽章（P4-3，定稿 v5.5 §七）：按档预填；旧地址 #sec / [data-sec-open] 走 openShield（不问退出） */
-  assert.match(js, /const c = shieldCmd\(tierOf\(\)\);\s*if \(c && !view\.input\.value\) view\.prefill\(c\);\s*\}\);\s*\}\);\s*\};/);
+  /* 盾牌 = 身份徽章（P4-3，定稿 v5.5 §七）：站长 / root 进 /admin/（地址读 data-sgx-admin，前后台分离 v1.2 §六），其余按档预填；旧地址 #sec / [data-sec-open] 走 openShield（不问退出） */
+  assert.match(js, /const adminHref = secBtn \? secBtn\.getAttribute\('data-sgx-admin'\) \|\| '' : '';/);
+  assert.match(js, /const c = shieldCmd\(t\);\s*if \(c && !view\.input\.value\) view\.prefill\(c\);\s*\}\);\s*\}\);\s*\};/);
   assert.match(js, /window\.setTimeout\(openShield, 0\);/);
   /* 主页 neofetch 的提示符：[data-sgx-ps] = ps1(身份, '~') */
   assert.match(js, /el\.textContent = T\.ps1\(who\.get\(\), '~'\);/);

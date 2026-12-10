@@ -217,6 +217,10 @@ test('顶栏 v3（2026-11 UI 重设计 PR-1；PR-2 字标换 SVG、加终端抽�
   assert.match(src, /<dialog id="sgx-term" class="sgx-term-dlg"/);
   assert.match(src, /data-qp="term"/);
   assert.match(header, /<a class="sgx-tb-btn sgx-tb-shield" href="\{\{ \.security \}\}"/);
+  /* 盾牌带 /admin/ 地址（前后台分离 v1.2 §六）：主站 /admin/、其余语言 /<lang>/admin/，前缀 mainOrigin；顶栏没有「管理」按钮 */
+  assert.match(header, /\$adm := "\/admin\/" \}\}\{\{ if ne \$lang "en" \}\}\{\{ \$adm = printf "\/%s\/admin\/" \$lang \}\}/);
+  assert.match(header, /sgx-tb-shield" href="\{\{ \.security \}\}" data-sgx-admin="\{\{ printf "%s%s" \(\.mainOrigin \| default ""\) \$adm \}\}"/);
+  assert.doesNotMatch(header, /sgx-tb-admin/);
   assert.match(header, /<a class="sgx-tb-av" href="\{\{ \.acct \}\}"[^>]*><img src="\{\{ \.avatar \}\}"/);
   assert.match(src, /<dialog id="sgx-nav" class="sgx-qp sgx-nav"/);
   assert.match(src, /<dialog id="sgx-qp" class="sgx-qp sgx-theme"/);
