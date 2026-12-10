@@ -2,7 +2,7 @@
 {{ $lang := .Lang }}{{ $tr := partialCached "common/tr.html" (dict "lang" $lang "ns" "daymark") (printf "daymark-%s" $lang) }}
 {{ $lp := partial "common/lang-path.html" (dict "path" "/admin/daymark/" "lang" $lang) }}
 {{/* /admin/daymark/（前后台分离 v1.2 §六、§十一第 4–6、9 条）：「句子 / 专题」两个标签（#collections = 专题）；每行只有标题、状态、use 开关，不渲染正文。
-   - 句子标题 = 正文前 20 字（超出加省略号）+「——作者」（dm-lib.js quoteTitle）；状态 公开 / 未公开 / 被分组隐藏（quoteStatus；被分组隐藏时开关照常可点，旁边标提示）。
+   - 句子标题 = 正文前 20 字（超出加省略号）+「——作者」（dm-lib.js quoteTitle）；状态 公开 / 未公开 / 被分组隐藏，打开分组后生效（quoteStatus；被分组隐藏时只显示这一整句，开关照常可点）。
    - 开关点了立刻 PATCH {"use": …}，失败回弹并 toast，不二次确认；专题用上移 / 下移排序（POST /api/collections/reorder，全量 ids）。
    - 各标签顶部「新建」→ quotes/new/、collections/new/；标题点进编辑页（_redirects 200 改写到同一张静态页）。
    网关只放 webmaster 进来；没登录时页面是骨架（<html data-sgx-lock-session="locked">），admin.js 不取数据、唤起锁屏（终端预填 su），解锁后重载。 */}}

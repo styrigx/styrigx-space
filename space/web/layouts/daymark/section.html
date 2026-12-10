@@ -22,9 +22,6 @@
       <div class="sgx-cmds dm-cmds">
         <button id="dm-draw" type="button" class="sgx-cmd"><span class="sgx-cmd-k" translate="no">shuf -n1 ↻</span><i>{{ $tr.index.drawAnother }}</i></button>
         <button id="dm-back-today" type="button" class="sgx-cmd hidden"><span class="sgx-cmd-k" translate="no">cat today</span><i>{{ $tr.index.backToToday }}</i></button>
-        {{/* 不能编辑（接口回 canManage=false）：命令链里多一条「su」（2c 起 data-sec-open，打开顶栏终端预填 su ；daymark.js signinHint 按有没有 v6 登录换说明）。
-           href 只是没 JS / 中键时的退路：本语言首页 #sec（「未获授权 → #acct&app=daymark」随应用授权删除，v6 P4） */}}
-        <a id="dm-signin" data-dm-signin class="sgx-cmd hidden" data-sec-open="" href="{{ partial "common/lang-path.html" (dict "path" "https://styrigx.com/" "lang" ($lang)) }}#sec"><span class="sgx-cmd-k" translate="no">su</span><i data-signin-text>{{ $tr.index.signInToYour }}</i></a>
       </div>
       <nav id="dm-dcal" class="dm-dcal" aria-label="{{ $tr.index.dayStrip }}"></nav>
     </div>
@@ -47,8 +44,6 @@
     {{ partial "common/frame/page-head.html" (dict "cmd" "ls daymark/trove/" "title" (index $tr.entries "trove").title "desc" (index $tr.entries "trove").sub "path" "daymark#trove" "tag" "h2") }}
     <div class="sgx-cmds">
       <a class="sgx-cmd" href="#"><span class="sgx-cmd-k" translate="no">cd ..</span><i>{{ $tr.index.back }}</i></a>
-      {{/* 拾录里也有一条（不能编辑时；同余响那条，daymark.js 一起换说明和链接） */}}
-      <a id="dm-signin-trove" data-dm-signin class="sgx-cmd hidden" data-sec-open="" href="{{ partial "common/lang-path.html" (dict "path" "https://styrigx.com/" "lang" ($lang)) }}#sec"><span class="sgx-cmd-k" translate="no">su</span><i data-signin-text>{{ $tr.index.signInToYour }}</i></a>
     </div>
     <div id="dm-list" class="dm-list"></div>
     <p id="dm-empty" class="dm-note hidden"></p>

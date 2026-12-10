@@ -102,7 +102,7 @@ test('导航：九宫格导航面板（PR-4b；原快捷面板第 1 页）用主
 });
 
 test('首页三块面板的各个部件都在；余响是稿的居中一屏（命令行 · 日期行 · 引句 · 命令链 · 13 格日期条 · 三窗 · 前后日卡）；写控件不在浏览页（前后台分离 v1.2 §五）', () => {
-  for (const id of ['dm-pane-echo', 'dm-pane-trove', 'dm-pane-flavors', 'dm-draw', 'dm-back-today', 'dm-signin',
+  for (const id of ['dm-pane-echo', 'dm-pane-trove', 'dm-pane-flavors', 'dm-draw', 'dm-back-today',
     'dm-cmd-day', 'dm-echo-day', 'dm-echo-body', 'dm-dcal', 'dm-nx',
     'dm-cols', 'dm-authors', 'dm-fl-back']) {
     assert.match(index, new RegExp('id="' + id + '"'), id);
@@ -112,6 +112,8 @@ test('首页三块面板的各个部件都在；余响是稿的居中一屏（�
     assert.doesNotMatch(index, new RegExp('id="' + id + '"'), id);
   }
   assert.doesNotMatch(index, /set today|touch trove\//);
+  /* 「su 登录后可编辑」两处（余响命令链、拾录）删了，连同文案（v1.2 §十一第 10 条） */
+  assert.doesNotMatch(index, /dm-signin|data-signin-text|signInToYour/);
   const quote = read('space/web/layouts/daymark/admin-quote.html');
   for (const id of ['ed-preview', 'f-text', 'f-trans-toggle', 'f-author-ac', 'f-author-recent', 'f-stype', 'f-source-ac', 'f-cols', 'f-col-new-row',
     'f-tagbox', 'f-tag-sugg', 'f-note', 'f-use', 'edit-today', 'edit-save', 'edit-del', 'confirm-wrap']) {

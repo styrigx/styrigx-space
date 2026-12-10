@@ -1,12 +1,12 @@
-/* assets/daymark/js/admin.js —— /admin 日刻（前后台分离 v1.2 §六、§十一第 4–6、9 条；浏览器 IIFE）。共用小工具在 dm-lib.js（window.SgxDaymarkLib，模板拼在本文件前面）。
+/* assets/daymark/js/admin.js —— /admin 日刻（前后台分离 v1.2 §六、§十一第 4–6、9–10 条；浏览器 IIFE）。共用小工具在 dm-lib.js（window.SgxDaymarkLib，模板拼在本文件前面）。
  *
  * 三张页（<main data-dm-admin>）：
- * - list：/admin/daymark/。「句子 / 专题」两个标签（#collections = 专题）；每行标题（dm-lib quoteTitle / 专题名）· 状态（公开 / 未公开 / 被分组隐藏）· use 开关。
- *   开关点了立刻 PATCH {"use": …}，失败回弹 + toast（不二次确认）；被分组隐藏时开关照常可点，旁边标「被分组隐藏，打开分组后生效」。
+ * - list：/admin/daymark/。「句子 / 专题」两个标签（#collections = 专题）；每行标题（dm-lib quoteTitle / 专题名）· 状态（公开 / 未公开 / 被分组隐藏，打开分组后生效——被分组隐藏时只显示这一整句）· use 开关。
+ *   开关点了立刻 PATCH {"use": …}，失败回弹 + toast（不二次确认）；被分组隐藏时开关照常可点。
  *   专题：上移 / 下移（POST /api/collections/reorder，全量 ids；失败回弹 + toast）。顶部「新建」进 quotes/new/、collections/new/。
  * - quote：/admin/daymark/quotes/<id>/（new = 新建）。表单原样搬自浏览页原来的编辑浮层，加 use 开关（新建默认关）；设为今日（PUT /api/today，409 daymark.quote_hidden 出它的文案）；
  *   保存（POST / PATCH /api/quotes）后回列表、toast 已保存；删除（DELETE，manage）用确认框。
- * - collection：/admin/daymark/collections/<id>/（new = 新建）。名称、简介、use；保存后回列表（专题标签）；删除整个专题 = root + sudo 票（同浏览页原来的流程）。
+ * - collection：/admin/daymark/collections/<id>/（new = 新建）。名称、简介、use；专题里的句子上移 / 下移（PATCH /api/collections/:id {quote_ids: 全量}，失败回弹 + toast；没有句子不出）；保存后回列表（专题标签）；删除整个专题 = root + sudo 票（同浏览页原来的流程）。
  * 带 id 的编辑页地址由 static/_redirects 200 改写到同一张静态页（new/），id 从 location.pathname 取（dm-lib adminRoute）。
  * 没登录：网关回骨架、页面标记 <html data-sgx-lock-session="locked">——不取任何数据，唤起锁屏（sgx:sudo，终端预填 su ），页面标记变成 valid（解锁）后重载。
  * 测试构建（<html data-sgx-test-no-api>）不取数据，e2e 要测时先设 window.__sgxDaymarkApi = true。
@@ -85,7 +85,8 @@ function failLoad(){ var n = $('#adm-note'); if (n) { n.textContent = T.failed; 
 var SWITCH = '<span class="shrink-0 w-12 h-7 rounded-full bg-[var(--sgx-switch-track-off)] peer-checked:bg-[var(--sgx-switch-track-on)] relative transition-colors after:content-[\'\'] after:absolute after:top-1 after:left-1 after:w-5 after:h-5 after:rounded-full after:bg-[var(--sgx-switch-thumb-off)] peer-checked:after:bg-[var(--sgx-switch-thumb-on)] after:shadow-sm after:transition-transform peer-checked:after:translate-x-5"></span>';
 var UP = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 14l6-6 6 6"/></svg>';
 var DOWN = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 10l6 6 6-6"/></svg>';
-var STATUS = { 'public': 'statusPublic', hidden: 'hidden', groupHidden: 'statusGroupHidden' };
+/* 状态列：被分组隐藏时只显示整句「被分组隐藏，打开分组后生效」，不另标短状态（v1.2 §六，Gray 12-10 17:49） */
+var STATUS = { 'public': 'statusPublic', hidden: 'hidden', groupHidden: 'groupHiddenHint' };
 
 /* ================= 列表 ================= */
 function listPage(){
@@ -108,14 +109,12 @@ function listPage(){
     var st = kind === 'q' ? L.quoteStatus(x, collections) : L.collectionStatus(x);
     var title = kind === 'q' ? L.quoteTitle(x) : x.name;
     var href = BASE + (kind === 'q' ? 'quotes/' : 'collections/') + encodeURIComponent(x.id) + '/';
-    var hint = st === 'groupHidden' ? '<em class="dm-adm-hint">' + esc(T.groupHiddenHint) + '</em>' : '';
     var order = kind === 'c' ? '<span class="dm-adm-order">'
       + '<button type="button" class="dm-rbtn" data-move="-1" data-i="' + i + '" aria-label="' + esc(T.up) + '"' + (i === 0 ? ' disabled' : '') + '>' + UP + '</button>'
       + '<button type="button" class="dm-rbtn" data-move="1" data-i="' + i + '" aria-label="' + esc(T.down) + '"' + (i === n - 1 ? ' disabled' : '') + '>' + DOWN + '</button></span>' : '';
     return '<li class="dm-adm-row" data-kind="' + kind + '" data-id="' + esc(x.id) + '">'
       + '<a class="dm-adm-title" href="' + esc(href) + '">' + esc(title) + '</a>'
       + '<span class="dm-adm-st" data-st="' + st + '">' + esc(T[STATUS[st]]) + '</span>'
-      + hint
       + '<label class="dm-adm-sw"><input type="checkbox" class="peer sr-only" data-use' + (x.use === true ? ' checked' : '') + ' aria-label="' + esc(T.statusPublic + ' · ' + title) + '">' + SWITCH + '</label>'
       + order + '</li>';
   }
@@ -370,6 +369,35 @@ function quotePage(route){
 /* ================= 专题编辑 ================= */
 function collectionPage(route){
   var editing = null;
+  var quotes = [];
+  /* 专题里的句子（v1.2 §十一第 10 条）：标题同列表，上移 / 下移；点了立刻 PATCH {quote_ids: 全量}，失败回弹并 toast（同列表的专题排序） */
+  function renderQuotes(){
+    var c = editing;
+    var by = {}; quotes.forEach(function(q){ by[q.id] = q; });
+    var ids = c ? (c.quote_ids || []).filter(function(id){ return by[id]; }) : [];
+    $('#c-quotes-sec').classList.toggle('hidden', !ids.length);
+    $('#c-quotes').innerHTML = ids.map(function(id, i){
+      return '<li class="dm-adm-row" data-id="' + esc(id) + '"><span class="dm-adm-title">' + esc(L.quoteTitle(by[id])) + '</span>'
+        + '<span class="dm-adm-order">'
+        + '<button type="button" class="dm-rbtn" data-move="-1" data-i="' + i + '" aria-label="' + esc(T.up) + '"' + (i === 0 ? ' disabled' : '') + '>' + UP + '</button>'
+        + '<button type="button" class="dm-rbtn" data-move="1" data-i="' + i + '" aria-label="' + esc(T.down) + '"' + (i === ids.length - 1 ? ' disabled' : '') + '>' + DOWN + '</button></span></li>';
+    }).join('');
+  }
+  $('#c-quotes').addEventListener('click', function(e){
+    var b = e.target.closest && e.target.closest('[data-move]');
+    var c = editing;
+    if (!b || b.disabled || !c) return;
+    var by = {}; quotes.forEach(function(q){ by[q.id] = q; });
+    var before = (c.quote_ids || []).slice();
+    var next = L.moveItem(before.filter(function(id){ return by[id]; }), +b.dataset.i, +b.dataset.move);
+    c.quote_ids = next; renderQuotes();
+    W.send('PATCH', '/collections/' + encodeURIComponent(c.id), { quote_ids: next }).then(function(d){
+      if (d && Array.isArray(d.quote_ids)) { c.quote_ids = d.quote_ids; renderQuotes(); }
+    }).catch(function(err){
+      c.quote_ids = before; renderQuotes();
+      if (!err.sgxLocked) toast(failText(err));
+    });
+  });
   function fill(c){
     editing = c || null;
     $('#edit-title').textContent = c ? T.edit2 : $('#edit-title').getAttribute('data-t-new');
@@ -378,6 +406,7 @@ function collectionPage(route){
     $('#f-use').checked = !!(c && c.use === true); /* 新建默认关（v1.2 §三） */
     $('#edit-del').classList.toggle('hidden', !c);
     $('#edit-err').classList.add('hidden');
+    renderQuotes();
   }
   var saving = false;
   $('#edit-save').addEventListener('click', function(){
@@ -406,8 +435,10 @@ function collectionPage(route){
 
   if (locked()) { waitUnlock(); return; }
   if (noApi()) return;
-  var load = route.id ? W.getAll('/collections') : Promise.resolve([]);
-  load.then(function(list){
+  var load = route.id ? Promise.all([W.getAll('/collections'), W.getAll('/quotes')]) : Promise.resolve([[], []]);
+  load.then(function(res){
+    var list = res[0];
+    quotes = res[1];
     var c = null;
     if (route.id) {
       c = list.filter(function(x){ return x.id === route.id; })[0] || null;

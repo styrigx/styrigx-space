@@ -27,7 +27,6 @@ index:
   flavors: 百味
   collections: 自建专题
   people: 人物
-  signInToYour: su 登录后可编辑
   preview: 预览
   previewEcho: 预览 · 余响
   theLine: 句子
@@ -72,7 +71,6 @@ js:
   daymark:
     hidden: 未公开
     statusPublic: 公开
-    statusGroupHidden: 被分组隐藏
     groupHiddenHint: 被分组隐藏，打开分组后生效
     saved: 已保存
     add: 记一句
@@ -96,7 +94,6 @@ js:
     previewPh: 写下的句子会像在余响里这样显示。
     up: 上移
     down: 下移
-    signin: su 登录后可编辑
     del: 删除
     fromTrove: 拾录里的一句
     keptOn: 拾于 {d}

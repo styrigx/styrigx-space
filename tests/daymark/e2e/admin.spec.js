@@ -1,8 +1,8 @@
-// /admin 日刻（前后台分离 v1.2 §六、§十一第 4–6、9 条）：接口用 page.route 假数据，不碰线上。
-// - 列表 /zh/admin/daymark/：句子 / 专题两个标签；每行标题（正文前 20 字 + ——作者）· 状态（公开 / 未公开 / 被分组隐藏）· use 开关；不渲染正文
+// /admin 日刻（前后台分离 v1.2 §六、§十一第 4–6、9–10 条）：接口用 page.route 假数据，不碰线上。
+// - 列表 /zh/admin/daymark/：句子 / 专题两个标签；每行标题（正文前 20 字 + ——作者）· 状态（公开 / 未公开 / 被分组隐藏，打开分组后生效——只这一整句）· use 开关；不渲染正文
 // - 开关点了立刻 PATCH {use}，失败回弹 + toast；专题上移 / 下移 POST /api/collections/reorder（全量 ids）
 // - 句子编辑页（新建 quotes/new/；带 id 的地址线上由 _redirects 200 改写，这里用 route 把 new/ 的页面回给它）：原编辑浮层整页 + use；保存回列表 toast 已保存；删除要确认；设为今日 409 出文案
-// - 专题编辑页：名称 · 简介 · use；删整个专题走 root（whoami root → 不领票）
+// - 专题编辑页：名称 · 简介 · use；专题里的句子上移 / 下移（PATCH {quote_ids} 全量，失败回弹）；没有句子（含新建）不出；删整个专题走 root（whoami root → 不领票）
 // - 没登录（网关注入 data-sgx-lock-session="locked"）：不取数据，打开终端预填 su
 // 测试构建（data-sgx-test-no-api）里 admin.js 默认不取数据：先设 window.__sgxDaymarkApi = true。
 const { test, expect } = require('@playwright/test');
@@ -47,13 +47,13 @@ async function mock(page, opts = {}) {
   return calls;
 }
 
-test('列表：句子 / 专题两个标签；标题 · 状态 · 开关，不渲染正文；被分组隐藏照常可点、旁边标提示', async ({ page }) => {
+test('列表：句子 / 专题两个标签；标题 · 状态 · 开关，不渲染正文；被分组隐藏照常可点，状态只显示整句', async ({ page }) => {
   await mock(page);
   await page.goto('/zh/admin/daymark/');
   await expect(page.locator('[data-adm-tab]')).toHaveText(['句子', '专题']);
   await expect(page.locator('#adm-quotes .dm-adm-title')).toHaveText(['世上本没有路，走的人多了，也便成了路。——鲁迅', 'Stay hungry, stay fo……', '人生如逆旅，我亦是行人。——苏轼']);
-  await expect(page.locator('#adm-quotes .dm-adm-st')).toHaveText(['公开', '未公开', '被分组隐藏']);
-  await expect(page.locator('#adm-quotes .dm-adm-hint')).toHaveText(['被分组隐藏，打开分组后生效']);
+  await expect(page.locator('#adm-quotes .dm-adm-st')).toHaveText(['公开', '未公开', '被分组隐藏，打开分组后生效']);
+  await expect(page.locator('#adm-quotes .dm-adm-row').nth(2).locator('.dm-adm-st, em')).toHaveCount(1); /* 不另标短状态、不另加提示 */
   await expect(page.locator('#adm-quotes .dm-adm-title').first()).toHaveAttribute('href', '/zh/admin/daymark/quotes/aaaaaaaaaaa1/');
   await expect(page.locator('#adm-quotes')).not.toContainText('求知若饥');
   await expect(page.locator('#adm-pane-quotes .sgx-cmd')).toHaveAttribute('href', '/zh/admin/daymark/quotes/new/');
@@ -142,6 +142,7 @@ test('专题：新建（名称 · 简介 · use 默认关）回列表专题标�
   await page.goto('/zh/admin/daymark/collections/new/');
   await expect(page.locator('#edit-title')).toHaveText('新建专题');
   await expect(page.locator('#f-use')).not.toBeChecked();
+  await expect(page.locator('#c-quotes-sec')).toBeHidden();
   await page.locator('#c-name').fill('电影台词');
   await page.locator('#c-intro').fill('看片时记下的');
   await page.locator('#edit-save').click();
@@ -156,6 +157,28 @@ test('专题：新建（名称 · 简介 · use 默认关）回列表专题标�
   await expect(page).toHaveURL(/\/zh\/admin\/daymark\/#collections$/);
   const del = calls.find((c) => c.method === 'DELETE');
   expect(del).toMatchObject({ path: '/collections/cccccccccc01', sudo: '' });
+});
+
+test('专题编辑页：专题里的句子按专题顺序列出（标题同列表），上移 / 下移立刻 PATCH {quote_ids} 全量；失败回弹 + toast', async ({ page }) => {
+  const calls = await mock(page);
+  const three = { ...COLS[0], quote_ids: ['aaaaaaaaaaa3', 'aaaaaaaaaaa1', 'aaaaaaaaaaa2'] };
+  await page.route('**/daymark/api/collections**', (r) => (r.request().method() === 'GET' && new URL(r.request().url()).pathname.endsWith('/api/collections') ? r.fulfill({ json: { ok: true, data: [three, COLS[1]], page: { next_cursor: null } } }) : r.fallback()));
+  await page.goto('/zh/admin/daymark/collections/cccccccccc01/');
+  await expect(page.locator('#c-quotes-sec')).toBeVisible();
+  await expect(page.locator('#c-quotes-h')).toHaveText('句子');
+  await expect(page.locator('#c-quotes .dm-adm-title')).toHaveText(['人生如逆旅，我亦是行人。——苏轼', '世上本没有路，走的人多了，也便成了路。——鲁迅', 'Stay hungry, stay fo……']);
+  await expect(page.locator('#c-quotes .dm-rbtn[data-move="-1"]').first()).toBeDisabled();
+  await expect(page.locator('#c-quotes .dm-rbtn[data-move="1"]').last()).toBeDisabled();
+  await expect(page.locator('#c-quotes .dm-rbtn').first()).toHaveAttribute('aria-label', '上移');
+  await page.locator('#c-quotes .dm-adm-row').nth(2).locator('[data-move="-1"]').click();
+  await expect(page.locator('#c-quotes .dm-adm-title')).toHaveText(['人生如逆旅，我亦是行人。——苏轼', 'Stay hungry, stay fo……', '世上本没有路，走的人多了，也便成了路。——鲁迅']);
+  await expect.poll(() => calls.filter((c) => c.method === 'PATCH').length).toBe(1);
+  expect(calls.find((c) => c.method === 'PATCH')).toMatchObject({ path: '/collections/cccccccccc01', body: { quote_ids: ['aaaaaaaaaaa3', 'aaaaaaaaaaa2', 'aaaaaaaaaaa1'] } });
+  /* 失败回弹 */
+  await page.route('**/daymark/api/collections/cccccccccc01**', (r) => r.fulfill({ status: 500, json: { ok: false, error: { code: 'test.unknown' } } }));
+  await page.locator('#c-quotes .dm-adm-row').first().locator('[data-move="1"]').click();
+  await expect(page.locator('#bk-toast')).toBeVisible();
+  await expect(page.locator('#c-quotes .dm-adm-title').first()).toHaveText('人生如逆旅，我亦是行人。——苏轼');
 });
 
 test('没登录（网关注入 locked）：不取数据，打开终端预填 su ', async ({ page }) => {

@@ -10,8 +10,7 @@
  *   长按复制（toast 已复制）；分享本页并入顶栏 NAVIGATE share。
  * - 拾录：全部句子，新的在前；没有搜索。
  * - 百味：先是自建专题，再是按作者自动分组的「人物」；点进去是该组的句子（页内返回）。
- * - 「未公开」标记（v1.2 §五）：GET /api/me 回 manage（webmaster）时读接口回全部，每条带 use；use 关的句子 / 专题在标题后加锁图标 +「未公开」。访客的响应没有 use，永远看不到。
- * - 不是 webmaster（manage=false）：余响、拾录命令链里多一条 su（#dm-signin，signinHint）。
+ * - 「未公开」标记（v1.2 §五）：GET /api/me 回 manage（webmaster）时读接口回全部，每条带 use；use 关的句子 / 专题、被分组隐藏的句子（use 开但所属专题全关）在标题后加锁图标 +「未公开」。访客的响应没有 use，永远看不到。
  *
  * 数据（API 契约 A4 daymark，信封 {ok, data, page?}）：GET /api/me、/api/quotes、/api/collections（list 跟着 cursor 拉完）、/api/today、/api/days（往前几天）。
  * 纯函数导出给 tests/daymark/daymark.test.mjs。
@@ -155,18 +154,6 @@ var tab = 'echo';
 var group = null;
 var scrolls = { echo: 0, trove: 0, flavors: 0 };
 
-/**
- * 不是 webmaster 时那一条（2c 起是 su 入口，data-sec-open）：没登录 → su；已以 v6 用户登录但不是 webmaster → 无权限句，仍是 su。
- */
-function signinHint(){
-  /* 2d：已经以 v6 用户登录（登录标记 sgx-id=1，同 identity/api.js hasMarker）→ 文字换成站内已上线的无权限句 noPermission */
-  if (v6SignedIn() && T.noPermission) return T.noPermission;
-  return T.signin;
-}
-/** 有没有 v6 登录标记（服务端随 sgx-session 写的 sgx-id=1；不含秘密） */
-function v6SignedIn(){
-  try { return /(?:^|;\s*)sgx-id=1(?:;|$)/.test(doc.cookie || ''); } catch (e) { return false; }
-}
 function copyText(s){
   function fallback(){
     var ta = doc.createElement('textarea');
@@ -199,12 +186,20 @@ function onLongPress(el, fn){
 
 /* ---------- 句子的几种画法 ---------- */
 /* 「未公开」标记（v1.2 §五）：共享图标集的锁（partials/common/icon.html lock）+「未公开」，跟在标题后面同一行、小一档、弱化灰色、不加底色。
-   只有 webmaster 的响应里有 use；use 是 false 才标 */
+   只有 webmaster 的响应里有 use；use 是 false 才标。句子另按 quoteStatus：use 开但所属专题全关（被分组隐藏）同样标（v1.2 §五，Gray 12-10 17:49）——
+   webmaster 的 /api/quotes 每句带 collections，/api/collections 每个带 use；/today、/days 回的句子没带 collections，按 id 到 quotes 里找全的那份 */
 var LOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path stroke-linecap="round" stroke-linejoin="round" d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
-function hiddenMark(x){ return x && x.use === false ? ' <span class="dm-hidden-mark">' + LOCK + esc(T.hidden) + '</span>' : ''; }
+function markHTML(){ return ' <span class="dm-hidden-mark">' + LOCK + esc(T.hidden) + '</span>'; }
+function hiddenMark(x){ return x && x.use === false ? markHTML() : ''; }
+function quoteMark(q){
+  if (!canManage || !q) return '';
+  var full = quotes.filter(function(x){ return x.id === q.id; })[0] || q;
+  if (typeof full.use !== 'boolean') return '';
+  return L.quoteStatus(full, collections) === 'public' ? '' : markHTML();
+}
 function bodyHTML(q){
   var a = L.attribution(q, T.sourceTitle);
-  return '<p class="dm-text"><span class="dm-q">' + esc(q.text) + '</span>' + hiddenMark(q) + '</p>'
+  return '<p class="dm-text"><span class="dm-q">' + esc(q.text) + '</span>' + quoteMark(q) + '</p>'
     + (q.trans ? '<p class="dm-trans">' + esc(q.trans) + '</p>' : '')
     + (a ? '<p class="dm-attr">' + esc(a) + '</p>' : '');
 }
@@ -452,11 +447,6 @@ function boot(){
     quotes = res[1];
     collections = res[2];
     loaded = true;
-    var h = canManage ? null : signinHint();
-    doc.querySelectorAll('[data-dm-signin]').forEach(function(hint){
-      hint.classList.toggle('hidden', canManage);
-      if (h) { var t = hint.querySelector('[data-signin-text]'); if (t) t.textContent = h; }
-    });
     renderAll();
     setTab(tab, { initial: true });
   }).catch(function(e){

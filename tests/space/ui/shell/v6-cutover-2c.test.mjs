@@ -116,7 +116,7 @@ test('守卫：页面标记就地切成 valid（live）→ 补绑自动回锁；
   assert.equal(fetched, 0);
 });
 
-test('奇趣 / 日刻：「登录账号后可编辑」改指向 su（中英文 i18n）；模板入口 su + data-sec-open + #sec；JS 的 su 分支同一套', () => {
+test('奇趣 / 日刻：「登录账号后可编辑」改指向 su（中英文 i18n）；奇趣模板入口 su + data-sec-open + #sec；日刻浏览页的 su 入口连同文案删了（前后台分离 v1.2 §十一第 10 条）', () => {
   for (const site of ['curio', 'daymark']) {
     const zh = rd(`space/web/data/${site}/i18n/zh.yaml`);
     const en = rd(`space/web/data/${site}/i18n/en.yaml`);
@@ -125,8 +125,8 @@ test('奇趣 / 日刻：「登录账号后可编辑」改指向 su（中英文 i
     const z = yaml.load(zh);
     const e = yaml.load(en);
     const flat = (o, out = []) => { for (const v of Object.values(o || {})) { if (v && typeof v === 'object') flat(v, out); else out.push(String(v)); } return out; };
-    assert.ok(flat(z).includes('su 登录后可编辑'), site);
-    assert.ok(flat(e).includes('Sign in with su to edit'), site);
+    assert.equal(flat(z).includes('su 登录后可编辑'), site === 'curio', site);
+    assert.equal(flat(e).includes('Sign in with su to edit'), site === 'curio', site);
     /* 不再存在的 401 account / reauth、403 scope 的文案删了（Gray 11-11 22:46） */
     for (const k of ['needAccount', 'needReauth', 'noScopeErr', 'noScope', 'verifyNow']) assert.ok(!new RegExp('^\\s+' + k + ':', 'm').test(zh) && !new RegExp('^\\s+' + k + ':', 'm').test(en), site + ' ' + k);
     assert.ok(!flat(z).some((v) => /未获账号授权|去验证/.test(v)), site);
@@ -134,11 +134,10 @@ test('奇趣 / 日刻：「登录账号后可编辑」改指向 su（中英文 i
   const cuT = rd('space/web/layouts/partials/curio/signin.html');
   assert.match(cuT, /<a id="cu-signin" class="sgx-cmd hidden" data-sec-open="" href="\{\{ \$home \}\}#sec"><span class="sgx-cmd-k" translate="no">su<\/span>/);
   const dmT = rd('space/web/layouts/daymark/section.html');
-  assert.equal((dmT.match(/data-dm-signin class="sgx-cmd hidden" data-sec-open="" href="\{\{ partial [^}]*\}\}#sec"><span class="sgx-cmd-k" translate="no">su<\/span>/g) || []).length, 2);
-  assert.doesNotMatch(dmT, /data-acct-app="daymark"/);
+  assert.doesNotMatch(dmT, /data-dm-signin|data-acct-app="daymark"/);
+  assert.match(rd('space/web/assets/curio/js/curio.js'), /return T\.signin;/);
   for (const f of ['space/web/assets/curio/js/curio.js', 'space/web/assets/daymark/js/daymark.js']) {
-    const s = rd(f);
-    assert.match(s, /return T\.signin;/, f);
-    assert.doesNotMatch(s, /setAcctOpen|data-acct-open|data-acct-app/, f + '：入口全在模板里');
+    assert.doesNotMatch(rd(f), /setAcctOpen|data-acct-open|data-acct-app/, f + '：入口全在模板里');
   }
+  assert.doesNotMatch(rd('space/web/assets/daymark/js/daymark.js'), /signinHint|T\.signin|data-dm-signin/);
 });

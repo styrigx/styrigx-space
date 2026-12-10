@@ -2,6 +2,7 @@
 {{ $lang := .Lang }}{{ $tr := partialCached "common/tr.html" (dict "lang" $lang "ns" "daymark") (printf "daymark-%s" $lang) }}
 {{ $lp := partial "common/lang-path.html" (dict "path" "/admin/daymark/" "lang" $lang) }}
 {{/* 专题编辑页 /admin/daymark/collections/<id>/、新建 /admin/daymark/collections/new/（v1.2 §六、§十一第 9 条）：名称、简介、use（新建默认关）；
+   专题里的句子（§十一第 10 条）：标题同列表（quoteTitle），上移 / 下移排序（不做拖拽），点了立刻 PATCH {quote_ids: 全量}；专题里没有句子（含新建）不出这一块。
    一张静态页（本页 = new/），带 id 的地址由 static/_redirects 200 改写过来。保存后回列表（专题标签），toast 已保存；删除整个专题 = root + sudo 票，用确认框。 */}}
 <main id="dm-admin" class="dm-main dm-adm dm-adm-edit w-full mx-auto" data-dm-admin="collection" data-dm-base="{{ $lp }}">
   <header class="sgx-ph dm-adm-head"><h1 id="edit-title" class="sgx-ph-title" data-t-new="{{ $tr.index.newCollection }}"></h1></header>
@@ -17,6 +18,10 @@
       </label>
       <p id="edit-err" class="hidden text-sm text-m-error"></p>
     </form>
+    <section id="c-quotes-sec" class="dm-adm-cq hidden" aria-labelledby="c-quotes-h">
+      <h2 id="c-quotes-h" class="dm-adm-cq-h">{{ $tr.admin.quotes }}</h2>
+      <ul id="c-quotes" class="dm-adm-list" role="list"></ul>
+    </section>
     <div class="dm-adm-actions">
       <button id="edit-save" type="button" class="h-12 rounded-full bg-m-primary-fill text-m-on-primary-fill text-[15px] font-bold">{{ $tr.index.save }}</button>
     </div>

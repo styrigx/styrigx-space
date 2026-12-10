@@ -5,7 +5,7 @@
 // - 分区：默认余响，#trove / #flavors 直达，点窗标题改 hash，拾录 / 百味「cd ..」回余响；#d/<日期> 看那天；英文页 Echo / Trove / Flavors
 // - 余响：今日一句；shuf -n1 再抽一句 → cat today 回到今日；长按复制（浏览页只管看，前后台分离 v1.2 §五：没有 set today）
 // - 日期条 / 前后日：/api/days 记下的日子能点（看那天的句子、地址 #d/<日期>），还没到的灰掉；明天是「明天见」
-// - 拾录：全部句子新的在前；不是 webmaster 时命令链「su · su 登录后可编辑」；webmaster（GET /api/me manage）看得到 use 关的句子，标题后「未公开」
+// - 拾录：全部句子新的在前；浏览页没有「su 登录后可编辑」（v1.2 §十一第 10 条）；webmaster（GET /api/me manage）看得到 use 关 / 被分组隐藏的句子，标题后「未公开」
 // - 百味：自建专题在前，再是人物（每位作者一组）；点进分组、页内返回；浏览页没有新建 / 排序 / 删除
 // - /admin/daymark/（v1.2 §六、§十一第 9 条）：句子 / 专题两个标签，标题 · 状态 · use 开关（PATCH {use}，失败回弹）、专题上移 / 下移（reorder）；
 //   句子编辑页（原编辑浮层整页：预览、加译文、作者补全 + 最近作者、出处类型 + 名字补全、归入百味（含就地新建）、标签块、随手一笔、use）→ 回列表 toast 已保存；
@@ -95,7 +95,7 @@ test('账号未登录：余响居中一屏（命令行 · 日期行 · 引句 ·
   await expect(page.locator('#dm-echo-day')).toHaveText('2026 · 10 · 20 · 星期二'); /* 设计稿日期行；星期交给 Intl */
   await expect(page.locator('#dm-echo-body')).toContainText('鲁迅 · 《故乡》');
   await expect(page.locator('#dm-draw')).toHaveText('shuf -n1 ↻再抽一句');
-  await expect(page.locator('#dm-signin')).toBeVisible();
+  await expect(page.locator('#dm-signin, [data-dm-signin]')).toHaveCount(0); /* 浏览页不出 su（v1.2 §十一第 10 条） */
   /* 13 格日期条：今天在中间、主题色描边；后面 6 天还没到（灰、点不了） */
   await expect(page.locator('#dm-dcal .dm-dc')).toHaveCount(13);
   await expect(page.locator('#dm-dcal .dm-dc.is-today')).toHaveText('20');
@@ -208,24 +208,17 @@ test('余响：再抽一句 → 出现回到今日；回到今日恢复今日一
   await expect(page.locator('#bk-toast')).toHaveText('已复制');
 });
 
-test('拾录 · 账号没登录：只有公开句子、没有「未公开」标记，浏览页没有写控件；命令链「su · su 登录后可编辑」打开顶栏终端预填 su （2c，v6 割接）', async ({ page }) => {
+test('拾录 · 账号没登录：只有公开句子、没有「未公开」标记，浏览页没有写控件，也没有「su 登录后可编辑」（v1.2 §十一第 10 条）', async ({ page }) => {
   await mock(page, false);
   await page.goto('/daymark/zh/#trove');
   await expect(page.locator('#dm-list .dm-card')).toHaveCount(3);
   await expect(page.locator('.dm-hidden-mark')).toHaveCount(0);
   await expect(page.locator('#dm-fab, #dm-set-today, #edit-wrap, #col-wrap, #confirm-wrap, #dm-g-tools')).toHaveCount(0);
-  await expect(page.locator('#dm-signin-trove')).toBeVisible();
-  await expect(page.locator('#dm-signin-trove [data-signin-text]')).toHaveText('su 登录后可编辑');
-  /* 2c：点了打开顶栏终端（data-sec-open：没登录预填 su ）；href 是没 JS 的退路（主站本语言首页 #sec）；余响那条同一个入口 */
-  for (const id of ['#dm-signin-trove', '#dm-signin']) {
-    await expect(page.locator(id)).toHaveAttribute('href', 'https://styrigx.com/zh/#sec');
-    await expect(page.locator(id)).toHaveAttribute('data-sec-open', '');
-    await expect(page.locator(id)).not.toHaveAttribute('data-acct-app', /./);
-  }
-  await expect(page.locator('#dm-signin-trove .sgx-cmd-k')).toHaveText('su');
+  await expect(page.locator('#dm-signin-trove, #dm-signin, [data-dm-signin]')).toHaveCount(0);
+  await expect(page.locator('#dm-pane-trove .sgx-cmd')).toHaveCount(1); /* 只剩 cd .. */
 });
 
-test('拾录 · webmaster（GET /api/me manage）：use 关的句子照常显示，标题后「锁 + 未公开」（同一行、小一档、弱化灰、无底色）；点句子不开编辑、没有 su 那条', async ({ page }) => {
+test('拾录 · webmaster（GET /api/me manage）：use 关的句子照常显示，标题后「锁 + 未公开」（同一行、小一档、弱化灰、无底色）；点句子不开编辑', async ({ page }) => {
   await mock(page, true);
   await page.goto('/daymark/zh/#trove');
   await expect(page.locator('#dm-list .dm-card')).toHaveCount(4);
@@ -239,9 +232,20 @@ test('拾录 · webmaster（GET /api/me manage）：use 关的句子照常显示
     return { smaller: parseFloat(a.fontSize) < parseFloat(t.fontSize), bg: a.backgroundColor, sameLine: Math.abs(r.bottom - q.bottom) < 6 };
   });
   expect(st).toEqual({ smaller: true, bg: 'rgba(0, 0, 0, 0)', sameLine: true });
-  await expect(page.locator('#dm-signin-trove')).toBeHidden();
   await page.locator('#dm-list .dm-card').first().click();
   await expect(page).toHaveURL(/\/daymark\/zh\/#trove$/);
+});
+
+test('拾录 · webmaster：use 开但所属专题全关（被分组隐藏）的句子同样标「未公开」；不在专题里、或任一专题开的不标（v1.2 §五，Gray 12-10 17:49）', async ({ page }) => {
+  await mock(page, true);
+  await page.route('**/api/collections**', (r) => r.fulfill({ json: { ok: true, data: [{ ...COLS[0], use: false }], page: { next_cursor: null } } }));
+  await page.goto('/daymark/zh/#trove');
+  await expect(page.locator('#dm-list .dm-card')).toHaveCount(4);
+  /* 晨读（关）里有 1、2、3：1、3 被分组隐藏，2 自己关；4 不在专题里 */
+  for (const id of ['aaaaaaaaaaa1', 'aaaaaaaaaaa2', 'aaaaaaaaaaa3']) {
+    await expect(page.locator('#dm-list .dm-card[data-id="' + id + '"] .dm-text > .dm-hidden-mark')).toHaveText('未公开');
+  }
+  await expect(page.locator('#dm-list .dm-card[data-id="aaaaaaaaaaa4"] .dm-hidden-mark')).toHaveCount(0);
 });
 
 test('百味 · webmaster：专题在前、人物每位作者一组；进分组页内返回；use 关的专题名后「未公开」；浏览页没有新建 / 排序 / 删除', async ({ page }) => {

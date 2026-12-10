@@ -343,7 +343,7 @@ h1, h2, h3 { letter-spacing: -0.02em; }
 .dm-tagchip button { width: 24px; height: 24px; border: 0; border-radius: 999px; background: transparent; color: inherit; font-size: 16px; line-height: 1; cursor: pointer; }
 
 /* ===== /admin 日刻（前后台分离 v1.2 §六、§十一第 9 条；layouts/daymark/admin*.html、js/admin.js）=====
-   列表：每行 标题（单行省略）· 状态 · 被分组隐藏的提示 · use 开关（· 专题的上移 / 下移）；虚线分隔同拾录。编辑页：表单原样搬自浏览页原来的编辑浮层，整页、最宽 720 居中。 */
+   列表：每行 标题（单行省略）· 状态（被分组隐藏时是整句）· use 开关（· 专题的上移 / 下移）；虚线分隔同拾录。编辑页：表单原样搬自浏览页原来的编辑浮层，整页、最宽 720 居中。 */
 .dm-adm .sgx-ph, :root[data-sgx-layout="desktop"] .dm-adm .sgx-ph { padding: 74px 0 0; }
 .dm-adm-bar { margin-top: 18px; }
 .dm-adm-pane[hidden] { display: none !important; }
@@ -354,12 +354,16 @@ h1, h2, h3 { letter-spacing: -0.02em; }
 .dm-adm-title:focus-visible { outline: 2px solid var(--sgx-focus-ring); outline-offset: 2px; }
 .dm-adm-st { flex: none; font-family: var(--sgx-font-mono); font-size: 12px; color: var(--sgx-text-secondary); }
 .dm-adm-st[data-st="hidden"], .dm-adm-st[data-st="groupHidden"] { color: var(--sgx-text-tertiary); }
-.dm-adm-hint { flex: 0 1 auto; min-width: 0; font-style: normal; font-size: 12px; color: var(--sgx-text-tertiary); }
+.dm-adm-st[data-st="groupHidden"] { flex: 0 1 auto; min-width: 0; }
 .dm-adm-sw { flex: none; display: inline-flex; align-items: center; margin-left: auto; cursor: pointer; }
-/* 手机：标题独占一行，状态 · 提示 · 开关（· 排序）在第二行 */
+/* 手机：标题独占一行，状态 · 开关（· 排序）在第二行 */
 :root:not([data-sgx-layout="desktop"]) .dm-adm-title { flex-basis: 100%; }
 .dm-adm-sw input:focus-visible + span { outline: 2px solid var(--sgx-focus-ring); outline-offset: 2px; }
 .dm-adm-order { flex: none; display: inline-flex; gap: 6px; }
+/* 专题编辑页：专题里的句子（标题 · 上移 / 下移），标题同 .dm-field 的小标签 */
+.dm-adm-cq { margin-top: 28px; }
+.dm-adm-cq-h { margin: 0; font-size: 13px; font-weight: 600; color: var(--sgx-text-secondary); }
+.dm-adm-cq .dm-adm-order { margin-left: auto; }
 .dm-adm-edit #adm-body { max-width: 720px; margin: 22px auto 0; }
 .dm-adm-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 20px; }
 .dm-adm-danger { display: flex; justify-content: flex-start; margin-top: 40px; padding-top: 16px; border-top: 1px dashed var(--sgx-term-line); }

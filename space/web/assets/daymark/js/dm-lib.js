@@ -132,7 +132,7 @@ function quoteTitle(q){
 }
 
 /**
- * /admin 句子的状态（v1.2 §三、§六）：'hidden' 未公开（自己 use 关）· 'groupHidden' 被分组隐藏（自己开，但所属专题全关）· 'public' 公开。
+ * 句子的状态（v1.2 §三、§五、§六）：'hidden' 未公开（自己 use 关）· 'groupHidden' 被分组隐藏（自己开，但所属专题全关；/admin 状态列只显示整句「被分组隐藏，打开分组后生效」，浏览页同标「未公开」）· 'public' 公开。
  * 多专题按 OR：任一所属专题开就公开；不属于任何专题只看自己。
  * @param {{use?: boolean, collections?: string[]}} q webmaster 看到的句子（带 use、collections）
  * @param {{id: string, use?: boolean}[]} cols 全部专题（带 use）

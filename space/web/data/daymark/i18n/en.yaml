@@ -29,7 +29,6 @@ index:
   flavors: Flavors
   collections: Collections
   people: People
-  signInToYour: Sign in with su to edit
   preview: Preview
   previewEcho: Preview · Echo
   theLine: The line
@@ -68,16 +67,14 @@ baseof:
   trove: Trove
   flavors: Flavors
 admin:
-  # TODO(Gray 定英文)：「句子 / 专题」标签的英文设计稿没写
-  quotes: "TODO(en): quotes tab"
-  collections: "TODO(en): collections tab"
+  quotes: Lines
+  collections: Collections
 js:
   daymark:
-    # 「未公开」标记与 /admin 状态列（前后台分离 v1.2 §三、§五、§六）。TODO(Gray 定英文)：未公开 / 被分组隐藏 / 被分组隐藏，打开分组后生效 的英文设计稿没写
-    hidden: "TODO(en): hidden"
+    # 「未公开」标记与 /admin 状态列（前后台分离 v1.2 §三、§五、§六、§十一第 10 条）
+    hidden: Hidden
     statusPublic: Public
-    statusGroupHidden: "TODO(en): hidden by group"
-    groupHiddenHint: "TODO(en): hidden by group hint"
+    groupHiddenHint: Hidden by collection, applies once it's on
     saved: Saved.
     add: Save a line
     edit: Edit line
@@ -101,7 +98,6 @@ js:
     previewPh: Your line will show here, just like in Echo.
     up: Move up
     down: Move down
-    signin: Sign in with su to edit
     del: Delete
     fromTrove: From the trove
     keptOn: Kept {d}
