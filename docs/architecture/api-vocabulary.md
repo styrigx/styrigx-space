@@ -3,7 +3,7 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-API-002 |
-| 版本 | 1.10 |
+| 版本 | 1.11 |
 | 日期 | 2026-12-10 |
 | 状态 | 现行（分批落地，进度见 SGX-API-001 第 11 节） |
 
@@ -107,11 +107,11 @@ atlas 本身不是域，它是五个产品域的宿主。
 | `icon` | curio | `GET /curio/api/links/<id>/icon`（`links/<id>` 的单数子资源，一条一个；不套信封；A4 curio 起，原 `icon?id=`） | — | 已定（Gray 2026-12-08 定） |
 | `previews` | curio | `POST /curio/api/previews`（`{url}` → `{url, title, desc, icon}`；抓不到 502 `curio.preview_failed`，`detail.reason`；A4 curio 起，原 `GET preview?url=`） | — | 已定（Gray 2026-12-08 定） |
 | `me` | curio | `GET /curio/api/me`（单例：这位访客在奇趣能做什么 `{use, manage}`；A4 curio 起，代替 links 回答里的 `canManage`、`showPrivate`） | — | 已定（Gray 2026-12-08 定） |
-| `quotes` | daymark | `GET`、`POST /daymark/api/quotes`（list：`?limit`、`?cursor`；私密句子与随手一笔 `note`、所在专题 `collections` 只给 daymark-use）、`PATCH`、`DELETE /daymark/api/quotes/<id>`（A4 daymark 起；原 `PUT`、`DELETE ?id=`；写接口只回这一条，删除回 `{id}`） | 新的在前（`created_at` 降序，同一毫秒按 `id` 降序） | 已定（Gray 2026-12-08 定） |
-| `collections` | daymark | `GET`、`POST /daymark/api/collections`（list：`?limit`、`?cursor`；没有 daymark-use 时 `quote_ids` 只含公开句子，一句公开句子都没有的专题不出）、`PATCH /daymark/api/collections/<id>`（name、intro；`quote_ids` 重设专题里的句子和顺序）、`DELETE /daymark/api/collections/<id>`（root，非 root 带一次性 sudo 票）、`POST /daymark/api/collections/reorder`（`{ids}`，全部专题的新顺序）（A4 daymark 起；原 `PUT`、`DELETE ?id=`，专题顺序原是 `PUT` 的 `sort`） | `sort`、`created_at`、`id` 升序 | 已定（Gray 2026-12-08 定） |
+| `quotes` | daymark | `GET`、`POST /daymark/api/quotes`（list：`?limit`、`?cursor`；未登录与非 webmaster 只回对外可见的句子——`use` 开且不在任何专题或至少在一个 `use` 开的专题里，不带 `note`、`use`、`collections`；webmaster 回全部，带这三项，响应 `Cache-Control: private, no-store`，两种都带 `Vary: Cookie`）、`PATCH`（`{"use": true|false}` 开关对外可见，新建默认关）、`DELETE /daymark/api/quotes/<id>`（U1 起用 `use` 代替 `visibility`；A4 daymark 起；原 `PUT`、`DELETE ?id=`；写接口只回这一条，删除回 `{id}`） | 新的在前（`created_at` 降序，同一毫秒按 `id` 降序） | 已定（Gray 2026-12-08 定） |
+| `collections` | daymark | `GET`、`POST /daymark/api/collections`（list：`?limit`、`?cursor`；未登录与非 webmaster 只回 `use` 开且含对外可见句子的专题，`quote_ids` 只含对外可见的句子，不带 `use`；webmaster 回全部，带 `use`；U1 起）、`PATCH /daymark/api/collections/<id>`（name、intro、`use`；`quote_ids` 重设专题里的句子和顺序）、`DELETE /daymark/api/collections/<id>`（root，非 root 带一次性 sudo 票）、`POST /daymark/api/collections/reorder`（`{ids}`，全部专题的新顺序）（A4 daymark 起；原 `PUT`、`DELETE ?id=`，专题顺序原是 `PUT` 的 `sort`） | `sort`、`created_at`、`id` 升序 | 已定（Gray 2026-12-08 定） |
 | `days` | daymark | `GET /daymark/api/days?from=&to=`（list：`?limit`、`?cursor`；最多 31 天，一般一页；每项 `{picked_on, quote}`）。「一天」按北京时间（Asia/Shanghai，UTC+8，没有夏令时）切，`today`、`days` 同一个时区 | 新的在前（`picked_on` 降序） | 已定（Gray 2026-12-08 定） |
 | `today` | daymark | `GET`、`PUT /daymark/api/today`（单例：今天这一句 `{picked_on, quote}`；PUT body `{quote_id}` 设为今日，对外不可见的句子 409 `daymark.quote_hidden`（U1 由 `quote_private` 改名）；A4 daymark 起删 `?d=` 与 CORS、`OPTIONS`、`HEAD`，原 PUT body `{id}`）、RPC `DaymarkReader.today`（不改名） | — | 已定（Gray 2026-12-08 定） |
-| `me` | daymark | `GET /daymark/api/me`（单例：这位访客在日刻能做什么 `{use, manage}`；A4 daymark 起，代替 quotes、collections 回答里的 `canManage`、`showPrivate`） | — | 已定（Gray 2026-12-08 定） |
+| `me` | daymark | `GET /daymark/api/me`（单例：这位访客在日刻能不能管理 `{manage}`；U1 起去掉 `use`；A4 daymark 起，代替 quotes、collections 回答里的 `canManage`、`showPrivate`） | — | 已定（Gray 2026-12-08 定） |
 | `games` | games | `GET`、`POST /games/api/games`（list：`?limit`、`?cursor`；私密游戏只给 games-use）、`PATCH`、`DELETE /games/api/games/<id>`（删一款连封面，games-manage，不走 sudo 票）、`POST /games/api/games/reorder`（`{ids}`，全部游戏的新顺序）（A4 games 起；原 `POST /games/api/games` 的 op `game.add / edit / del / order`；写接口只回这一条：新建 201，删除回 `{id}`，重排回 `{ids}`） | `pos`、`id` 升序 | 已定（Gray 2026-12-09 定） |
 | `cover` | games | `GET`、`PUT`、`DELETE /games/api/games/<id>/cover`（`games/<id>` 的单数子资源，一款一张；GET 不套信封；PUT 的 body 是图片，PUT、DELETE 都回这一条游戏）（A4 games 起；原 `cover?id=` 的 `GET`、`POST`、`DELETE`） | — | 已定（Gray 2026-12-09 定） |
 | `me` | games | `GET /games/api/me`（单例：这位访客在游戏能做什么 `{use, manage}`；A4 games 起，代替列表与写回答里的 `canManage`、`showPrivate`） | — | 已定（Gray 2026-12-09 定） |
