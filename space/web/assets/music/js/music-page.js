@@ -590,7 +590,6 @@ function renderAlbum(){
   $('#mu-empty').classList.toggle('hidden', all.length > 0);
   ['#mu-covers', '#mu-dots'].forEach(function(s){ $(s).classList.toggle('hidden', !albums.length || !inAlb); });
   doc.querySelector('.mu-head').classList.toggle('hidden', !a || !inAlb);
-  doc.querySelector('.mu-album-acts').classList.toggle('hidden', !a || !canManage || !inAlb);
   $('#mu-album-edit').classList.toggle('hidden', !a || !canManage || !inAlb);
   renderSelBar(a, inAlb);
   $('#mu-tracks').innerHTML = '';
