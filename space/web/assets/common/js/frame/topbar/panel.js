@@ -90,7 +90,8 @@ export function mountIdent(doc, whoami) {
     }, function () { pending = null; set('nobody'); });
     return pending;
   };
-  paint();
+  /* 有标记时首帧提示符留着 layout-mode.js 按标记写的 out，等 whoami 回答再画；没标记当场画访客 */
+  if (!(valid() && whoami)) paint();
   /** 首帧这一问（有标记时）；AI 窗的消息列表等它回答再显示 @type {Promise<any>} */
   let first = valid() && whoami ? refresh() : Promise.resolve();
   const win = doc.defaultView || window;

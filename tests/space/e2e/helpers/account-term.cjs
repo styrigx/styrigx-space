@@ -156,10 +156,10 @@ async function zh(page) {
 }
 
 /**
- * 进页面（默认 /zh/status/）等顶栏就绪。
+ * 进页面（默认 /zh/admin/：终端、账号卡只在管理页，前后台分离 v1.4 §十一第 11 条）等顶栏就绪。
  * @param {import('@playwright/test').Page} page @param {string} [path]
  */
-async function goPage(page, path = '/zh/status/') {
+async function goPage(page, path = '/zh/admin/') {
   await page.goto(path, { waitUntil: 'domcontentloaded' });
   await expect(page.locator('.sgx-topbar')).toBeVisible({ timeout: 15000 });
   await page.waitForFunction(() => document.documentElement.hasAttribute('data-sgx-layout'));
@@ -174,13 +174,11 @@ async function openTerm(page) {
   return d;
 }
 /**
- * 打开账号卡片（只展示）。v6 起有身份时点头像 = 终端预填下一步（定稿 §七 头像 = whoami），卡片走页面入口 [data-acct-open]（同 open ~/account）；
- * 这里插一个没名字的入口点它（两种身份都一样）。
+ * 打开账号卡片（只展示）：管理页顶栏头像点开（[data-acct-open] 入口随浏览页账号卡删了，§十一第 11 条）。
  * @param {import('@playwright/test').Page} page
  */
 async function openCard(page) {
-  await page.evaluate(() => { const a = document.createElement('a'); a.href = '#'; a.setAttribute('data-acct-open', ''); a.id = 'e2e-acct-open'; a.textContent = 'account'; document.body.appendChild(a); });
-  await page.locator('#e2e-acct-open').click();
+  await page.locator('#site-nav .sgx-tb-av').click();
   const d = page.locator('#sgx-acct');
   await expect(d).toHaveAttribute('data-state', 'open');
   await expect(d.locator('.sgx-at')).toBeVisible();
