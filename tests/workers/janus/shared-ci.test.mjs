@@ -55,13 +55,13 @@ test('主站工作流用本地共享 action；必需检查的 job 名（quality�
   for (const j of ['quality', 'passkey-e2e', 'build-and-deploy']) assert.ok(wf.jobs[j], j);
   const uses = (job) => wf.jobs[job].steps.map((s) => s.uses).filter(Boolean);
   /* 2026-11-04 CI 拆分：quality 是汇总作业，检查分在 6 个并行作业里 */
-  const PARTS = ['unit', 'build', 'e2e-lock', 'e2e-sites', 'visual', 'lighthouse'];
+  const PARTS = ['unit', 'build', 'e2e-login', 'e2e-sites', 'visual', 'lighthouse'];
   for (const j of PARTS) {
     assert.ok(wf.jobs[j], j);
     assert.ok(uses(j).includes('./.github/actions/setup-node-deps'), j);
   }
-  for (const j of ['build', 'e2e-lock', 'visual', 'lighthouse']) assert.ok(uses(j).includes('./.github/actions/setup-hugo'), j);
-  for (const j of ['e2e-lock', 'e2e-sites', 'visual']) {
+  for (const j of ['build', 'e2e-login', 'visual', 'lighthouse']) assert.ok(uses(j).includes('./.github/actions/setup-hugo'), j);
+  for (const j of ['e2e-login', 'e2e-sites', 'visual']) {
     const s = wf.jobs[j].steps.find((x) => x.uses === './.github/actions/setup-playwright');
     assert.ok(s, j);
     assert.equal(s.with['cjk-fonts'], 'true', j + '：截图要 CJK 字体');
@@ -73,7 +73,7 @@ test('主站工作流用本地共享 action；必需检查的 job 名（quality�
   assert.match(q.if, /always\(\)/);
   assert.match(q.steps.at(-1).run, /result !== "success"/);
   /* e2e 作业测 build 上传的那份产物，不自己重建生产构建 */
-  for (const j of ['e2e-lock', 'e2e-sites']) assert.equal(wf.jobs[j].needs, 'build', j);
+  for (const j of ['e2e-login', 'e2e-sites']) assert.equal(wf.jobs[j].needs, 'build', j);
   const snap = yaml.load(read('.github/workflows/update-snapshots.yml'));
   const su = snap.jobs.update.steps.map((s) => s.uses).filter(Boolean);
   for (const a of ['setup-hugo', 'setup-node-deps', 'setup-playwright']) assert.ok(su.includes('./.github/actions/' + a), a);

@@ -3,7 +3,7 @@
  * 网关（janus gate.js adminPage）对没登录的人回页面骨架、页面标记 <html data-sgx-lock-session="locked">：
  * 骨架本身就是登录页——登录卡（partials/common/frame/admin-login.html，account/login/card.js）按标记显示、管理页正文隐藏（CSS）。
  * 这里只等页面标记变成 valid（GUI 登录成功后 topbar/admin.js 就地切）就重载当前 URL（深链保留，§十 第 3 条）。
- * 原来的「发 sgx:sudo 唤终端、预填 su 」随锁屏终端退役（§七）。
+ * 原来的「未登录唤终端、预填 su 」随锁屏终端退役（§七）。
  * 页面标记不是 locked（webmaster；本地 / 测试构建没有标记）什么都不做。/admin 日刻页同一条规则在 assets/daymark/js/admin.js。
  */
 

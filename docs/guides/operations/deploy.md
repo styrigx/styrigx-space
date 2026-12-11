@@ -27,7 +27,7 @@
 |---|---|
 | `unit` | 构建 CSS 后 `node --test`：Worker 单测、主站前端单测 |
 | `build` | 旧 secret 名检查；6 个 Worker（`space/workers/` 下每个目录一个）与 passkey 预览合并入口 `tests/space/e2e/helpers/preview-worker.js` 的 `wrangler deploy --dry-run` 打包检查；生成物 `--check`（gen-common、gen-palettes、sync-book-vendor、gen-ui-cookie-contract、gen-csp）；check-layers、check-readme、check-toml-reads、check-frontend；生产构建与产物检查；前端技术名词检查；搜索索引（`site:space`、`site:blog`）；子站单测；check-worker-routes；子站生成物同步；stylelint；产物上传给下游作业 |
-| `e2e-lock` | 对生产构建跑：`SGX_TEST_SUITE=lock`（`lock.spec.js`、`lock-mobile.spec.js`、`lock-flags.spec.js`：入口地址 `?entry=1` / `?entry=sudo` / `?lock=1` 打开终端预填 `su `、访客页不遮挡、访客 `man`、手机上 `su` 的密码态与 ^C，含入口终端基线截图）、`edge`（`edge-flow.spec.js`：真实站点核心 + 线上路由规则 + 虚拟认证器）；最后另构建 lock-gate 关闭的版本跑 `lock-flags.spec.js` |
+| `e2e-login` | 对生产构建跑：`SGX_TEST_SUITE=login`（`login/admin-login.spec.js`、`login/admin-login-mobile.spec.js`、`lock/lock-flags.spec.js`：管理页 GUI 登录卡——未登录骨架显示登录卡、用户名密码 / 首登改密 / Passkey 不支持提示 / 救援形态、会话过期与 `exit` 回登录卡、三画幅布局，含登录卡手机 / 桌面与救援形态基线截图；管理页 GUI 登录设计稿 v1.1 §九，原 `e2e-lock` 作业随锁屏终端退役改名）、`edge`（`edge-flow.spec.js`：真实站点核心 + 线上路由规则 + 虚拟认证器）；最后另构建 lock-gate 关闭的版本跑 `lock-flags.spec.js` |
 | `e2e-sites` | 子站 Playwright，matrix 四路并行：`blog`、`curio`（含音乐与游戏页用例）、`daymark`、`book` |
 | `visual` | 视觉回归，两片并行（`--shard=N/2`）；失败上传 `visual-diff-N` |
 | `lighthouse` | Lighthouse CI（`tests/config/lighthouserc.json`） |
@@ -98,7 +98,7 @@ quality + passkey-e2e
 
 ## 8. 视觉基线
 
-8.1 基线在 `tests/space/e2e/visual/<spec>-snapshots/`。重拍 = 手动 `workflow_dispatch` `update-snapshots.yml`（输入分支），它会重跑全部视觉用例，MUST 先经拥有者确认范围。
+8.1 基线在 `tests/space/e2e/visual/<spec>-snapshots/`，管理页登录卡基线在 `tests/space/e2e/login/admin-login.spec.js-snapshots/`。重拍 = 手动 `workflow_dispatch` `update-snapshots.yml`（输入分支），它会重跑全部视觉用例，MUST 先经拥有者确认范围。
 
 8.2 机器人提交基线后 PR 会被标为未归属改动，需要以作者身份推一个空提交重新触发检查。
 
@@ -106,7 +106,7 @@ quality + passkey-e2e
 
 ```bash
 space/scripts/deploy/ci-local.sh                        # 除 lighthouse 外全部分组
-space/scripts/deploy/ci-local.sh unit build e2e-lock    # 指定分组：unit build e2e-lock e2e-sites visual lighthouse passkey
+space/scripts/deploy/ci-local.sh unit build e2e-login   # 指定分组：unit build e2e-login e2e-sites visual lighthouse passkey
 VISUAL_SHARD=1 space/scripts/deploy/ci-local.sh visual  # 只跑 visual 第 1 片
 ```
 
