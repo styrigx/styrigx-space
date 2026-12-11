@@ -85,26 +85,27 @@ for (const dark of [false, true]) {
     test.use({ viewport: { width: 390, height: 844 } });
 
     for (const path of ['/', '/status/', '/404.html']) { /* 进站 v3 L1：/security/ 已删，短页换 404 */
-      test(`${path}：贴顶通栏（顶栏 v6：字标 · 外观 · 四格 · 音乐 · 盾牌 · | · >_ · 头像；不显示页名），手机按钮 38 × 38；AI 浮钮右下角；按钮颜色按状态`, async ({ page }) => {
+      test(`${path}：贴顶通栏（浏览页顶栏，前后台分离设计稿 v1.4 §十一第 11 条：字标 · 音乐 · 调色板 · 四格 · | · AI · 盾牌；不显示页名），手机按钮 38 × 38；没有 AI 浮钮、>_、头像；按钮颜色按状态`, async ({ page }) => {
         await page.addInitScript(() => { try { localStorage.setItem('sgx-lang', 'zh'); } catch (e) {} });
         await go(page, path, { dark });
         /* 390 宽、桌面 UA、自动：视口 < 720 → 手机布局 */
         await expect(page.locator('html')).toHaveAttribute('data-sgx-layout', 'phone');
-        const [bar, logo, q, sh, g, tm, av, ai] = await Promise.all(['.sgx-topbar', '.sgx-tb-logo', '.sgx-tb-quick', '.sgx-tb-shield', '.sgx-tb-grid', '.sgx-tb-term', '.sgx-tb-av', '.sgx-tb-ai'].map((s) => box(page, s)));
+        const [bar, logo, q, sh, g, ai] = await Promise.all(['.sgx-topbar', '.sgx-tb-logo', '.sgx-tb-quick', '.sgx-tb-shield', '.sgx-tb-grid', '.sgx-tb-ask'].map((s) => box(page, s)));
+        await expect(page.locator('.sgx-tb-ai, .sgx-tb-term, .sgx-tb-av, #sgx-term, #sgx-acct')).toHaveCount(0);
         const mu = await box(page, '.sgx-tb-music');
         /* 通栏：贴顶、全宽；手机布局高 56（2026-11-09 fix/mobile-topbar-56，原 64；只收上下留白） */
         expect(near(bar.x, 0) && near(bar.width, 390), `顶栏 x ${bar.x} 宽 ${bar.width}`).toBe(true);
         expect(near(bar.y, 0) && near(bar.height, 56), `顶栏 y ${bar.y} 高 ${bar.height}`).toBe(true);
-        /* 字标 / 按钮 38 高（顶栏 v6 手机，原 40）、上下居中；按钮 38 宽；字标左缘贴页边距（12 − 4 内缩）、头像右缘贴页边距 12（对齐 PR-B） */
-        for (const b of [logo, q, sh, g, mu, tm, av]) {
+        /* 字标 / 按钮 38 高（顶栏 v6 手机，原 40）、上下居中；按钮 38 宽；字标左缘贴页边距（12 − 4 内缩）、盾牌右缘贴页边距 12（对齐 PR-B） */
+        for (const b of [logo, q, sh, g, mu, ai]) {
           expect(near(b.height, 38), `高 ${b.height}`).toBe(true);
           expect(near(b.y + b.height / 2, bar.y + bar.height / 2), `垂直居中 ${b.y}`).toBe(true);
         }
-        for (const b of [q, sh, g, mu, tm, av]) expect(near(b.width, 38), `按钮宽 ${b.width}`).toBe(true);
+        for (const b of [q, sh, g, mu, ai]) expect(near(b.width, 38), `按钮宽 ${b.width}`).toBe(true);
         expect(near(logo.x, 8), `logo 左 ${logo.x}`).toBe(true);
-        expect(near(av.x + av.width, 390 - 12), `头像右 ${av.x + av.width}`).toBe(true);
-        expect(q.x < g.x && g.x < mu.x && mu.x < sh.x && sh.x < tm.x && tm.x < av.x, '外观 → 四格 → 音乐 → 盾牌 → >_ → 头像').toBe(true);
-        expect(logo.x + logo.width).toBeLessThanOrEqual(q.x + 0.5);
+        expect(near(sh.x + sh.width, 390 - 12), `盾牌右 ${sh.x + sh.width}`).toBe(true);
+        expect(mu.x < q.x && q.x < g.x && g.x < ai.x && ai.x < sh.x, '音乐 → 调色板 → 四格 → AI → 盾牌').toBe(true);
+        expect(logo.x + logo.width).toBeLessThanOrEqual(mu.x + 0.5);
         expect(logo.width, `字标宽 ${logo.width}`).toBeGreaterThan(80);
         /* 2026-11 PR-2（Gray）：❯ + SVG 字标（手机 20px 高，和 ❯、光标上下居中）+ 光标；没有 :~$、窄屏不收 */
         await expect(page.locator('.sgx-tb-logo .sgx-tb-name svg.sgx-wordmark')).toHaveCount(1);
@@ -118,40 +119,26 @@ for (const dark of [false, true]) {
         }
         await expect(page.locator('.sgx-tb-back, [data-go-back], .sgx-tb-more, .sgx-tb-search, #sgx-tb-search, .sgx-tb-nav, .sgx-tb-end, #sgx-drawer')).toHaveCount(0);
         expect(await page.locator('.sgx-topbar > *').evaluateAll((els) => els.map((e) => e.className))).toEqual(['sgx-tb-logo', 'sgx-tb-pill', 'sgx-tb-acts', 'sgx-tb-prog']);
-        expect(await page.locator('.sgx-tb-acts > *').evaluateAll((els) => els.map((e) => e.className.replace(/\s*\bis-busy\b/, '')))).toEqual([ /* 去掉 .is-busy：加载中头像外圈转快（2026-11-09） */'sgx-tb-btn sgx-tb-quick', 'sgx-tb-btn sgx-tb-grid', 'sgx-tb-btn sgx-tb-music', 'sgx-tb-btn sgx-tb-shield', 'sgx-tb-sep', 'sgx-tb-btn sgx-tb-term', 'sgx-tb-av']);
+        expect(await page.locator('.sgx-tb-acts > *').evaluateAll((els) => els.map((e) => e.className.replace(/\s*\bis-busy\b/, '')))).toEqual([ /* 去掉 .is-busy：加载中头像外圈转快（2026-11-09） */'sgx-tb-btn sgx-tb-music', 'sgx-tb-btn sgx-tb-quick', 'sgx-tb-btn sgx-tb-grid', 'sgx-tb-sep', 'sgx-tb-btn sgx-tb-ask', 'sgx-tb-btn sgx-tb-shield']);
         /* 音乐图标：链接到播放器页（当前语言；2c），不是 aria-disabled 的死按钮 */
         await expect(page.locator('.sgx-tb-music')).toHaveAttribute('href', /\/music\/(zh\/)?player\/$/) /* 2c：链接到播放器页 */;
         await expect(page.locator('.sgx-tb-music')).not.toHaveAttribute('aria-disabled', /.*/);
         /* 页名胶囊：标记在、只放页名，顶栏不显示 */
         expect(await page.locator('#site-nav .sgx-tb-pill > *').evaluateAll((els) => els.map((e) => e.className))).toEqual(['sgx-tb-title']);
         await expect(page.locator('#site-nav .sgx-tb-pill')).toBeHidden();
-        for (const s of ['.sgx-tb-quick', '.sgx-tb-grid', '.sgx-tb-music', '.sgx-tb-shield', '.sgx-tb-term']) {
+        for (const s of ['.sgx-tb-quick', '.sgx-tb-grid', '.sgx-tb-music', '.sgx-tb-shield', '.sgx-tb-ask']) {
           await expect(page.locator(s + ' svg')).toHaveCount(1);
           const sv = await box(page, s + ' svg');
           expect(near(sv.width, 20) && near(sv.height, 20), `${s} 图标 20px`).toBe(true);
         }
-        /* 头像 30px 圆；分隔线 1 × 22 */
-        const img = await box(page, '.sgx-tb-av img');
-        expect(near(img.width, 30) && near(img.height, 30), `头像 ${img.width}`).toBe(true);
+        /* 分隔线 1 × 22 */
         const sep = await box(page, '.sgx-tb-sep');
         expect(near(sep.width, 1) && near(sep.height, 22), `分隔 ${sep.width}×${sep.height}`).toBe(true);
-        /* AI 浮钮：右下角 56 × 56（手机边距 16），主题实色 */
-        expect(near(ai.width, 56) && near(ai.height, 56), `AI 浮钮 ${ai.width}`).toBe(true);
-        /* 2026-11-08 PR-A：离底抬到 28（右边距仍 16）；页脚露出时再往上让，见 layout/touch-scroll-fab.spec.js */
-        {
-          /* 短页（/404.html）页脚一进来就在视口里：浮钮停在页脚上沿之上 28 */
-          const footTop = await page.evaluate(() => document.querySelector('.sgx-foot').getBoundingClientRect().top);
-          const fabB = Math.min(844, footTop) - 28;
-          expect(near(ai.x + ai.width, 390 - 16) && near(ai.y + ai.height, fabB), `AI 浮钮位置 ${ai.x},${ai.y}（页脚上沿 ${footTop}）`).toBe(true);
-        }
-        /* 颜色：外观 / >_ 平时透明，打开 = 选中衬底（--sgx-surface-container-high，2026-11 PR-A 照稿）；AI 浮钮平时实色（primary-fill），打开浅一档（primary-container） */
+        /* 颜色：顶栏按钮（含 AI，普通顶栏按钮的状态）平时透明，打开 = 选中衬底（--sgx-surface-container-high，2026-11 PR-A 照稿） */
         const sel = await roleColor(page, '--sgx-surface-container-high') /* 2026-11 PR-A 照稿 .ic a.on：#2a2522 */;
-        const fill = await roleColor(page, '--sgx-primary-fill');
-        const cont = await roleColor(page, '--sgx-primary-container');
         expect(await bg(page, '.sgx-tb-grid')).toBe('rgba(0, 0, 0, 0)');
         expect(await bg(page, '.sgx-tb-quick')).toBe('rgba(0, 0, 0, 0)');
-        expect(await bg(page, '.sgx-tb-term')).toBe('rgba(0, 0, 0, 0)');
-        expect(await bg(page, '.sgx-tb-ai')).toBe(fill);
+        expect(await bg(page, '.sgx-tb-ask')).toBe('rgba(0, 0, 0, 0)');
         await page.locator('.sgx-tb-quick').click();
         await expect(page.locator('.sgx-tb-quick')).toHaveAttribute('aria-expanded', 'true');
         await animationsDone(page);
@@ -162,10 +149,10 @@ for (const dark of [false, true]) {
         await animationsDone(page);
         expect(await bg(page, '.sgx-tb-grid'), 'NAVIGATE 打开').toBe(sel);
         await page.keyboard.press('Escape');
-        await page.locator('.sgx-tb-ai').click();
-        await expect(page.locator('.sgx-tb-ai')).toHaveAttribute('aria-expanded', 'true');
+        await page.locator('.sgx-tb-ask').click();
+        await expect(page.locator('.sgx-tb-ask')).toHaveAttribute('aria-expanded', 'true');
         await animationsDone(page);
-        expect(await bg(page, '.sgx-tb-ai'), 'AI 窗口打开').toBe(cont);
+        expect(await bg(page, '.sgx-tb-ask'), 'AI 窗口打开').toBe(sel);
         await page.keyboard.press('Escape');
         /* 材质：通栏 = 悬浮层磨砂、底边 1px 线、没有圆角；图标组本身透明 */
         const st = await page.evaluate(() => {
@@ -254,20 +241,15 @@ test.describe('390×844 行为', () => {
     await expect(page.locator('.sgx-topbar a[href$="' + '/' + 'settings' + '/' + '"]')).toHaveCount(0);
   });
 
-  test('盾牌 / 头像的链接（盾牌 /zh/#sec——进站 v3 L1 安全页删了；v5 S5 起普通点击打开终端；头像没 JS 时去 /zh/account/ → 301 首页 #acct，2026-11-08）、字标回首页', async ({ page }) => {
+  test('盾牌的链接（前后台分离设计稿 v1.4 §十一第 11 条：普通链接去 /zh/admin/，不开终端）、字标回首页；浏览页没有头像', async ({ page }) => {
     await page.addInitScript(() => { try { localStorage.setItem('sgx-lang', 'zh'); } catch (e) {} });
     await go(page, '/zh/status/');
-    await expect(page.locator('.sgx-tb-shield')).toHaveAttribute('href', '/zh/#sec');
-    await expect(page.locator('.sgx-tb-shield')).toHaveAccessibleName('站点安全');
-    await expect(page.locator('.sgx-tb-av')).toHaveAttribute('href', '/zh/account/');
-    await expect(page.locator('.sgx-tb-av')).toHaveAccessibleName('账号');
+    await expect(page.locator('.sgx-tb-shield')).toHaveAttribute('href', '/zh/admin/');
+    await expect(page.locator('.sgx-tb-shield')).not.toHaveAttribute('aria-controls', /.*/);
+    await expect(page.locator('.sgx-tb-av, #sgx-term, #sgx-sec')).toHaveCount(0);
     await expect(page.locator('.sgx-tb-logo')).toHaveAttribute('href', '/zh/');
-    /* v5 S5：盾牌下拉删了，普通点击打开终端（钥匙命令见 shield.spec.js） */
-    await expect(page.locator('.sgx-tb-shield')).toHaveAttribute('aria-controls', 'sgx-term');
-    await page.locator('.sgx-tb-shield').click();
-    await expect(page.locator('#sgx-term')).toHaveAttribute('open', '');
-    await expect(page.locator('#sgx-sec')).toHaveCount(0);
   });
+;
 
   for (const path of ['/', '/404.html', '/status/']) { /* 进站 v3 L1：/security/ 已删 */
     test(`${path}：正文从顶栏下方 16px 开始（--sgx-content-top，全站同一个值）`, async ({ page }) => {
@@ -288,7 +270,7 @@ test.describe('390×844 行为', () => {
     await go(page, '/zh/'); /* 主页够长（首屏 + 四节），手机上能滚；v5 S7 旷野页只剩两窗、不够长（对齐 PR-C 前是风格页） */
     const prog = page.locator('#site-nav .sgx-tb-prog');
     await expect(prog).toHaveAttribute('data-empty', '');
-    const before = await Promise.all(['.sgx-tb-quick', '.sgx-tb-logo', '.sgx-tb-grid', '.sgx-tb-ai'].map((s) => box(page, s)));
+    const before = await Promise.all(['.sgx-tb-quick', '.sgx-tb-logo', '.sgx-tb-grid', '.sgx-tb-ask'].map((s) => box(page, s)));
     const max = await page.evaluate(() => document.scrollingElement.scrollHeight - innerHeight);
     expect(max, '页面要能滚').toBeGreaterThan(200);
     const y = Math.round(max / 2);
@@ -303,7 +285,7 @@ test.describe('390×844 行为', () => {
     const bar = await box(page, '.sgx-topbar');
     expect(near(half.bar.left, 0) && near(half.bar.width, 390) && near(half.bar.height, 3)).toBe(true);
     expect(near(half.bar.bottom, bar.y + bar.height, 1.5)).toBe(true);
-    const after = await Promise.all(['.sgx-tb-quick', '.sgx-tb-logo', '.sgx-tb-grid', '.sgx-tb-ai'].map((s) => box(page, s)));
+    const after = await Promise.all(['.sgx-tb-quick', '.sgx-tb-logo', '.sgx-tb-grid', '.sgx-tb-ask'].map((s) => box(page, s)));
     for (let i = 0; i < 4; i++) expect(near(after[i].x, before[i].x) && near(after[i].y, before[i].y)).toBe(true);
     await page.evaluate(() => window.scrollTo(0, document.scrollingElement.scrollHeight));
     await scrolledTo(page);
@@ -331,13 +313,13 @@ test.describe('390×844 行为', () => {
     expect(names).toEqual({ bar: 'sgx-topbar', nav: 'none' });
   });
 
-  test('AI 窗口（AI 浮钮打开）头部（2026-11 PR-5 按设计稿 ai-v1）：G 徽标 · Gray AI / 副标题 · 模型胶囊 · 新对话 · 历史 · ×；底部「回答可能出错 · 仅公开内容」+ 邮箱', async ({ page }) => {
+  test('AI 窗口（顶栏 AI 按钮打开）头部（2026-11 PR-5 按设计稿 ai-v1）：G 徽标 · Gray AI / 副标题 · 模型胶囊 · 新对话 · 历史 · ×；底部「回答可能出错 · 仅公开内容」+ 邮箱', async ({ page }) => {
     /* 固定中文：不设 sgx-lang 时语言跟随浏览器（en-US）会停在英文 /（P4-3 PR-4c：中文在 /zh/） */
     await page.addInitScript(() => { try { localStorage.setItem('sgx-lang', 'zh'); } catch (e) {} });
     await go(page, '/zh/');
     /* 拦外部请求之后再注册（后注册的路由先匹配） */
     await page.route('**/api/{answers,models}', (r) => (r.request().method() === 'GET' ? r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, data: { default: 'gemma-4', can_choose: false, models: [{ id: 'gemma-4', label: 'Gemma 4' }] } }) }) : r.continue()));
-    await page.locator('.sgx-tb-ai').click();
+    await page.locator('.sgx-tb-ask').click();
     const dlg = page.locator('#sgx-ai');
     await expect(dlg).toBeVisible();
     await animationsDone(page);
@@ -395,10 +377,9 @@ test.describe('390×844 行为', () => {
     const order = await nav.locator('.sgx-qp-sheet > *').evaluateAll((els) => els.map((e) => e.className));
     expect(order).toEqual(['sgx-nav-h', '', 'sgx-nav-pf', 'sgx-nav-st', 'sgx-nav-f']);
     await expect(nav.locator('.sgx-nav-pfk')).toHaveText(['lang', 'layout']);
-    /* 2026-11 PR-A 照稿：share / lock 两颗；v5 S6 去掉 lock（上锁走终端 lock / 已进站点盾牌）；终端（PR-2 的功能）在页脚一行「Ctrl K 终端 ›」，顶栏另有 >_ */
+    /* 2026-11 PR-A 照稿：share / lock 两颗；v5 S6 去掉 lock；浏览页不挂终端（前后台分离设计稿 v1.4 §十一第 11 条）：页脚没有「Ctrl K 终端 ›」，管理页才有 */
     await expect(nav.locator('.sgx-nav-act, [data-qp="share"]')).toHaveCount(0);
-    await expect(nav.locator('.sgx-nav-f [data-qp="term"]')).toHaveText('Ctrl K 终端 ›');
-    await expect(nav.locator('.sgx-nav-f [data-qp="term"]')).toHaveAccessibleName('终端');
+    await expect(nav.locator('.sgx-nav-f [data-qp="term"]')).toHaveCount(0);
     await expect(nav.locator('[data-st]')).toHaveCount(5);
     await expect(nav.locator('[data-st] span')).toHaveText(['space', 'atlas', 'account', 'proxy', 'gray-ai']); /* P4 R-07 */
     /* 没有 /api/status 数据（测试静态站没有接口）：延迟空着、点是灰的（2026-11 PR-A 接真数据，见 nav-status.spec） */
@@ -519,7 +500,7 @@ test.describe('1280×800', () => {
       const bar = await box(page, '.sgx-topbar');
       expect(near(bar.x, 0) && near(bar.width, w), `通栏 ${bar.x} / ${bar.width}`).toBe(true);
       expect(near(bar.height, desktop ? 64 : 56), `顶栏高 ${bar.height}`).toBe(true);
-      const [logo, q, av, acts] = await Promise.all(['.sgx-tb-logo', '.sgx-tb-quick', '.sgx-tb-av', '.sgx-tb-acts'].map((s) => box(page, s)));
+      const [logo, q, av, acts] = await Promise.all(['.sgx-tb-logo', '.sgx-tb-quick', '.sgx-tb-shield', '.sgx-tb-acts'].map((s) => box(page, s)));
       const bw = desktop ? 40 : 38;
       expect(near(q.width, bw) && near(av.width, bw) && near(logo.height, bw), `按钮 ${q.width} / ${av.width} / logo 高 ${logo.height}`).toBe(true);
       const p = pad(w);
@@ -529,11 +510,9 @@ test.describe('1280×800', () => {
     });
   }
 
-  test('1280：AI 浮钮右下角（桌面右 32、离底 40），NAVIGATE 宽 360 落在 >_ 下面', async ({ page }) => {
-    /* v6 P4-2：旷野拿掉 #screen-time 后 1280×800 一屏装得下，页脚露出来浮钮会让位（--sgx-foot-lift），改测比一屏长的主页 */
+  test('1280：没有 AI 浮钮；NAVIGATE 宽 360、右缘离内容区右缘 44', async ({ page }) => {
     await go(page, '/');
-    const ai = await box(page, '.sgx-tb-ai');
-    expect(near(ai.x + ai.width, 1280 - 32) && near(ai.y + ai.height, 800 - 40), `AI 浮钮 ${ai.x},${ai.y}`).toBe(true);
+    await expect(page.locator('.sgx-tb-ai')).toHaveCount(0);
     await page.locator('.sgx-tb-grid').click();
     await expect(page.locator('#sgx-nav')).toHaveAttribute('data-state', 'open');
     await animationsDone(page);

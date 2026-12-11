@@ -115,13 +115,15 @@ function legacyOf(method, path, body) {
  * 记下的请求体里 action 写成 '<入口>/<action>'（比如 'devices/revoke'、'identity/passkey-delete'；whoami 不记）。
  * 没写的：devices/list、identity/passkey-list 回空列表，其余 400。
  * @param {import('@playwright/test').Page} page
- * @param {{user?: any, handlers?: Record<string, any>}} [o]
+ * 有身份（user 不是 null）时默认给每个页面打上网关的 valid 标记（mark: false 不打）：前后台分离设计稿 v1.4 §十一第 11 条起只在 valid 时问 whoami。
+ * @param {{user?: any, handlers?: Record<string, any>, mark?: boolean}} [o]
  * @returns {Promise<Array<any>>} 记录的请求体
  */
 async function mockAccount(page, o = {}) {
   const calls = [];
   const user = o.user === undefined ? V6_USER('root') : o.user;
   if (user) await page.addInitScript(() => { try { document.cookie = 'sgx-id=1; Path=/'; } catch (e) {} });
+  if (user && o.mark !== false) await markPage(page, null, 'valid');
   const defaults = {
     'devices/list': [200, { ok: true, devices: [] }],
     'identity/passkey-list': [200, { ok: true, passkeys: [] }],
@@ -151,11 +153,11 @@ async function mockAccount(page, o = {}) {
 
 /**
  * 给页面打上网关的会话标记 <html data-sgx-lock-session="valid|locked">（测试构建没有网关；本地与测试模拟登录自己注入 valid，
- * 前后台分离设计稿 v1.4 §十一第 11 条：三档身份只在 valid 时问 whoami）。只改 path 这一页的 HTML。
- * @param {import('@playwright/test').Page} page @param {string} path @param {'valid'|'locked'} state
+ * 前后台分离设计稿 v1.4 §十一第 11 条：三档身份只在 valid 时问 whoami）。只改 path 这一页的 HTML（path = null：每个页面）。
+ * @param {import('@playwright/test').Page} page @param {string|null} path @param {'valid'|'locked'} state
  */
 async function markPage(page, path, state) {
-  await page.route((u) => u.pathname === path, async (route) => {
+  await page.route((u) => path === null || u.pathname === path, async (route) => {
     if (route.request().resourceType() !== 'document') return route.fallback();
     const res = await route.fetch();
     const html = (await res.text()).replace(/<html([^>]*)>/, (m, a) => '<html' + a.replace(/\sdata-sgx-lock-session="[^"]*"/, '') + ' data-sgx-lock-session="' + state + '">');

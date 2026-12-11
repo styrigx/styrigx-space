@@ -21,7 +21,7 @@ async function go(page, o = {}) {
   const path = o.path || '/zh/status/';
   await page.addInitScript((l) => { try { localStorage.setItem('sgx-lang', l); } catch (e) {} }, path.startsWith('/zh/') ? 'zh' : 'en');
   const asks = [];
-  const calls = await A.mockAccount(page, { user: o.user === undefined ? A.V6_USER('styrigx') : o.user });
+  const calls = await A.mockAccount(page, { user: o.user === undefined ? A.V6_USER('styrigx') : o.user, mark: false });
   /* 记下 whoami（后注册的 route 先跑：记一笔再交给 mockAccount 的替身；o.whoami 可以自己回） */
   await page.route(/\/api\/identity\/?(\?.*)?$/, async (r) => {
     if (((r.request().postDataJSON() || {}).action) === 'whoami') { asks.push(1); if (o.whoami) return o.whoami(r); }

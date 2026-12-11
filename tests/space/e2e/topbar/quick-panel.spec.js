@@ -116,17 +116,17 @@ test.describe('外观面板：开合', () => {
         const hitOf = (sel) => { const b = r(document.querySelector(sel)); const h = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return !!h && !!h.closest(sel); };
         const d = document.getElementById('sgx-qp');
         return { iconHit: !!hit && q.contains(hit),
-          logoHit: hitOf('.sgx-tb-logo'), aiHit: hitOf('.sgx-tb-ai'), gridHit: hitOf('.sgx-tb-grid'), shieldHit: hitOf('.sgx-tb-shield'), avHit: hitOf('.sgx-tb-av'),
+          logoHit: hitOf('.sgx-tb-logo'), aiHit: hitOf('.sgx-tb-ask'), gridHit: hitOf('.sgx-tb-grid'), shieldHit: hitOf('.sgx-tb-shield'), musicHit: hitOf('.sgx-tb-music'),
           tb: r(document.querySelector('.sgx-topbar')), dlg: r(d), sheet: r(d.querySelector('.sgx-qp-sheet')),
           scrim: getComputedStyle(d).backgroundColor, rad: getComputedStyle(d.querySelector('.sgx-qp-sheet')).borderTopLeftRadius };
       });
-      /* 顶栏在最上面：图标、logo、盾牌、>_、头像、AI 浮钮都还点得到 */
+      /* 顶栏在最上面：图标、logo、音乐、四格、AI、盾牌都还点得到（浏览页顶栏，前后台分离设计稿 v1.4 §十一第 11 条） */
       expect(g.iconHit, '外观图标中心被盖住了').toBe(true);
       expect(g.logoHit).toBe(true);
       expect(g.aiHit).toBe(true);
       expect(g.gridHit).toBe(true);
       expect(g.shieldHit).toBe(true);
-      expect(g.avHit).toBe(true);
+      expect(g.musicHit).toBe(true);
       /* 2026-11 PR-A 照设计稿（tb4.html pop=1）：不压暗页面——dialog 透明（只接「点外面关」），上沿 = 顶栏下沿 */
       expect(g.scrim).toBe('rgba(0, 0, 0, 0)');
       expect(Math.abs(g.dlg.top - g.tb.bottom)).toBeLessThanOrEqual(1);
@@ -207,18 +207,18 @@ test.describe('外观面板：开合', () => {
     await expect(page.locator('.sgx-tb-quick')).toBeFocused();
   });
 
-  test('互斥：面板开着点 AI 浮钮 → 先关面板，再打开 AI 窗口；反过来也一样；NAVIGATE 同样互斥；都不在历史里留哨兵', async ({ page }) => {
+  test('互斥：面板开着点 AI 按钮 → 先关面板，再打开 AI 窗口；反过来也一样；NAVIGATE 同样互斥；都不在历史里留哨兵', async ({ page }) => {
     await go(page, '/status/');
     const ai = page.locator('#sgx-ai');
     await openQp(page);
-    await page.locator('.sgx-tb-ai').click();
+    await page.locator('.sgx-tb-ask').click();
     await expectClosed(page);
     await expect(ai).toHaveAttribute('data-state', 'open');
-    await expect(page.locator('.sgx-tb-ai')).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('.sgx-tb-ask')).toHaveAttribute('aria-expanded', 'true');
     await expect(page.locator('#sgx-qp[open], #sgx-ai[open]')).toHaveCount(1);
     await page.locator('.sgx-tb-quick').click();
     await expect(ai).toBeHidden();
-    await expect(page.locator('.sgx-tb-ai')).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('.sgx-tb-ask')).toHaveAttribute('aria-expanded', 'false');
     await expect(qp(page)).toHaveAttribute('data-state', 'open');
     await expect(page.locator('#sgx-qp[open], #sgx-ai[open]')).toHaveCount(1);
     await page.keyboard.press('Escape');
@@ -323,13 +323,13 @@ test.describe('外观面板：开合', () => {
     await expectClosed(page);
   });
 
-  test('AI 窗口照常工作（共用状态机）：开、Esc 关、焦点回到 AI 浮钮', async ({ page }) => {
+  test('AI 窗口照常工作（共用状态机）：开、Esc 关、焦点回到 AI 按钮', async ({ page }) => {
     await go(page, '/status/');
-    await page.locator('.sgx-tb-ai').click();
+    await page.locator('.sgx-tb-ask').click();
     await expect(page.locator('#sgx-ai')).toHaveAttribute('data-state', 'open');
     await page.keyboard.press('Escape');
     await expect(page.locator('#sgx-ai')).toBeHidden();
-    await expect(page.locator('.sgx-tb-ai')).toBeFocused();
+    await expect(page.locator('.sgx-tb-ask')).toBeFocused();
     await openQp(page);
     await page.keyboard.press('Escape');
     await expectClosed(page);
@@ -674,7 +674,7 @@ test.describe('AI 窗口（2026-11-04 P5-1，方案 5.5）', () => {
     page.route = (url, handler, opts) => orig(url, url === '**/api/{answers,models}' ? (r, req) => (r.request().method() === 'GET' ? r.fulfill({ status: 404, body: '' }) : handler(r, req)) : handler, opts);
   });
   async function openAi(page) {
-    await page.locator('.sgx-tb-ai').click();
+    await page.locator('.sgx-tb-ask').click();
     await expect(ai(page)).toHaveAttribute('data-state', 'open');
     await page.waitForFunction(() => document.getElementById('sgx-ai').getAnimations({ subtree: true }).every((a) => a.playState !== 'running'));
   }
@@ -682,7 +682,7 @@ test.describe('AI 窗口（2026-11-04 P5-1，方案 5.5）', () => {
   const sse = (hits, deltas) => (hits && hits.length ? ['event: hits\ndata: ' + JSON.stringify({ hits }) + '\n\n'] : [])
     .concat(deltas.map((t) => 'event: delta\ndata: ' + JSON.stringify({ text: t }) + '\n\n'), ['event: done\ndata: {}\n\n']).join('');
 
-  test('手机悬浮卡（2026-11-08 起从浮钮展开，展开过程见 ai-open.spec.js；非模态）：顶栏下 12、左右 12；标题 Gray AI、开场白、新对话 / 历史 / 联系、输入框、范围小字', async ({ page }) => {
+  test('手机悬浮卡（从顶部轻落，见 ai-open.spec.js；非模态）：顶栏下 12、左右 12；标题 Gray AI、开场白、新对话 / 历史 / 联系、输入框、范围小字', async ({ page }) => {
     await go(page, '/status/');
     await openAi(page);
     expect(await ai(page).evaluate((el) => el.open && !el.matches(':modal'))).toBe(true);
@@ -694,7 +694,7 @@ test.describe('AI 窗口（2026-11-04 P5-1，方案 5.5）', () => {
     expect(Math.abs(g.top - g.tbBottom - 12)).toBeLessThanOrEqual(1);
     expect(Math.abs(g.left - 12)).toBeLessThanOrEqual(1); /* 对齐 PR-B：手机页边距 12 */
     expect(Math.abs(g.vw - g.right - 12)).toBeLessThanOrEqual(1);
-    expect(Math.abs(g.vh - g.bottom - 12)).toBeLessThanOrEqual(1); /* 悬浮卡下沿离底 12（盖住浮钮位置，浮钮淡出） */
+    expect(Math.abs(g.vh - g.bottom - 12)).toBeLessThanOrEqual(1); /* 悬浮卡下沿离底 max(12, 底部安全区)（§十一第 11 条共用外框） */
     await expect(ai(page).locator('.sgx-ai-title')).toHaveText('Gray AI');
     /* 空态 = 开场白（助手气泡样式、不带操作行），没有旧的空态文案 */
     const greet = ai(page).locator('.sgx-ai-msg[data-greet]');
@@ -715,33 +715,20 @@ test.describe('AI 窗口（2026-11-04 P5-1，方案 5.5）', () => {
     expect(await page.evaluate(() => document.getElementById('sgx-ai').contains(document.activeElement))).toBe(true);
   });
 
-  test('tty4（终端统一 T6c；v5 S5 AI 窗口不动）：$ 开头 = 命令，走终端的命令表，不发 /api/answers、不进 AI 历史；↑ 翻命令历史（sgx-term-hist-4）；Tab 补全；clear 清掉命令输出', async ({ page }) => {
+  test('AI 删了 $ 命令与 tty4（前后台分离设计稿 v1.4 §十一第 11 条）：$ 开头按普通问题原文送 /api/answers，不跑命令、不写 sgx-term-hist-4', async ({ page }) => {
     await go(page, '/status/');
-    let posts = 0;
-    await page.route('**/api/{answers,models}', async (route) => { if (route.request().method() === 'POST') posts++; await route.fallback(); });
+    let body = null;
+    await page.route('**/api/{answers,models}', async (route) => {
+      if (route.request().method() === 'POST') body = route.request().postDataJSON();
+      await route.fulfill({ status: 200, headers: { 'Content-Type': 'text/event-stream; charset=utf-8' }, body: sse([], ['好的']) });
+    });
     await openAi(page);
     const inp = ai(page).locator('[data-ai-in]');
     await inp.fill('$ pwd');
     await inp.press('Enter');
-    await expect(ai(page).locator('.sgx-ai-msg[data-term][data-role="user"]').last()).toHaveText('$ pwd');
-    await expect(ai(page).locator('.sgx-ai-msg[data-term][data-role="assistant"]').last()).toHaveText('~');
-    /* 要输入 / 验证的命令（su …；v6 P4 起旧 sudo styrigx 删了）在 AI 窗口里不跑，提示去终端 */
-    await inp.fill('$ su styrigx');
-    await inp.press('Enter');
-    await expect(ai(page).locator('.sgx-ai-msg[data-term][data-role="assistant"]').last()).toHaveText('su styrigx：请在终端里运行（Ctrl K）');
-    await inp.fill('$');
-    await inp.press('ArrowUp');
-    await expect(inp).toHaveValue('$ su styrigx');
-    await inp.fill('$ pw');
-    await inp.press('Tab');
-    await expect(inp).toHaveValue('$ pwd');
-    await inp.fill('$ clear');
-    await inp.press('Enter');
+    await expect.poll(() => body && body.q).toBe('$ pwd');
     await expect(ai(page).locator('[data-term]')).toHaveCount(0);
-    expect(posts).toBe(0);
-    const h = await page.evaluate(() => [sessionStorage.getItem('sgx-term-hist-4'), localStorage.getItem('sgx-ai-history')]);
-    expect(JSON.parse(h[0])).toEqual(['pwd', 'su styrigx', 'clear']);
-    expect(h[1] || '').not.toContain('pwd');
+    expect(await page.evaluate(() => sessionStorage.getItem('sgx-term-hist-4'))).toBeNull();
   });
 
   test('问一句：POST /api/answers（问题 + 语言 + 历史），流式回答（不显示来源卡片，旧服务端发了 hits 也不显示）；范围按响应头；历史只存本地 sgx-ai-history', async ({ page }) => {
