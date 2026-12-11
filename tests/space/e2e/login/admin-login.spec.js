@@ -89,7 +89,7 @@ test.describe('管理页 GUI 登录（§九 1–9）', () => {
     const reloaded = page.waitForEvent('load');
     await page.locator(SEL.go).click();
     await reloaded;
-    await expect(page).toHaveURL(new RegExp(url.replace(/\//g, '\\/') + '$'));
+    await expect(page).toHaveURL((u) => u.pathname === url && !u.search);
     await expect(page.locator('html')).toHaveAttribute('data-sgx-lock-session', 'valid');
     await expect(page.locator(SEL.card)).toBeHidden();
     await expect(page.locator('#dm-admin')).toBeVisible();
