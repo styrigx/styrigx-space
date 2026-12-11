@@ -41,16 +41,9 @@ test('账号卡片的行 → 终端预填的命令（S9）；profile set 的字�
   assert.match(w, /data-at-run=/);
 });
 
-test('入口名 → 在终端里怎么开（旧地址 #acct=<子页>、[data-acct-open]；子页 = 预填命令；v6 P4：旧 reset / reauth 入口删了，开卡片）', () => {
-  assert.deepEqual(C.layerFromPath(''), { cmd: '' });
-  assert.deepEqual(C.layerFromPath('profile'), { cmd: 'profile' });
-  assert.deepEqual(C.layerFromPath('devices'), { cmd: 'device' });
-  assert.deepEqual(C.layerFromPath('security'), { cmd: 'passkey' });
-  assert.deepEqual(C.layerFromPath('apps'), { cmd: '' }, '应用授权删了（定稿 v5.3 §十二）：旧 #acct=apps 开卡片');
-  assert.deepEqual(C.layerFromPath('reset'), { cmd: '' }, '旧 /account/reset/ 删了（Gray 11-11 17:47）：不预填');
-  assert.deepEqual(C.layerFromPath('reauth'), { cmd: '' });
-  assert.deepEqual(C.layerFromPath('sync'), { cmd: '' }, '云同步子页删了，开卡片');
-  assert.equal(W.layerFromPath, C.layerFromPath);
+test('旧账号入口名映射（#acct=<子页>、[data-acct-open]）删了：浏览页不挂账号卡，管理页头像直接开卡片（前后台分离 v1.4 §十一第 11 条）', () => {
+  assert.equal(C.layerFromPath, undefined);
+  assert.equal(W.layerFromPath, undefined);
 });
 
 test('设备「上次活动」相对时间；会话开始时间', () => {
@@ -135,31 +128,19 @@ test('后端名字只在 api.js：入口、action 名、请求字段、状态字
   }
 });
 
-test('旧账号整页删干净；/account/*（reset 除外）都 301 到本语言首页 #acct=<层>；奇趣 / 日刻入口指向 su（2c）', () => {
+test('旧账号整页删干净；/account/*、/security/* 跳转删了（直接 404）；奇趣 / 日刻浏览页没有 su 入口（前后台分离 v1.4 §十一第 11 条）', () => {
   for (const p of ['layouts/_default/account.html', 'layouts/_default/account-security.html', 'layouts/_default/account-devices.html', 'layouts/_default/account-apps.html',
     'layouts/_default/account-profile.html', 'layouts/_default/account-reset.html', 'content/account.md', 'content/zh/account.md', 'assets/common/js/frame/apps/account.js',
-    'assets/common/js/frame/apps/account-security.js', 'assets/common/js/frame/apps/entries/entry-account.js', 'assets/common/js/shell/account-term.js', 'layouts/partials/sgx-account-card.html']) {
+    'assets/common/js/frame/apps/account-security.js', 'assets/common/js/frame/apps/entries/entry-account.js', 'assets/common/js/shell/account-term.js', 'layouts/partials/sgx-account-card.html',
+    'layouts/partials/curio/signin.html']) {
     assert.equal(existsSync(path.join(REPO, 'space/web', p)), false, p);
   }
   const red = rd('space/web/static/_redirects');
-  for (const [pre, sub, h] of [['', '', '#acct'], ['', 'profile/', '#acct=profile'], ['', 'devices/', '#acct=devices'], ['', 'security/', '#acct=security'],
-    ['/zh', '', '#acct'], ['/zh', 'security/', '#acct=security']]) {
-    assert.match(red, new RegExp('^' + pre + '/account/' + sub + '\\s+' + pre + '/' + h + '\\s+301$', 'm'), pre + '/account/' + sub);
-  }
-  /* v6 P4（定稿 v5.5 §十二 应用授权整套删除）：/account/apps/ 跳转删除 */
-  assert.doesNotMatch(red, /^(?:\/zh)?\/account\/apps\//m, '/account/apps/ 不再 301');
-  /* v6 P4（定稿 §十三，Gray 11-11 17:47）：旧地址 /account/reset/ 直接删——不跳转、不预填，同任何不存在的路径 404 */
-  assert.doesNotMatch(red, /^(?:\/zh)?\/account\/reset\//m, '/account/reset/ 不再 301');
+  assert.doesNotMatch(red, /^(?:\/zh)?\/(?:account|security|owner)\//m, '旧账号 / 安全 / owner 地址不再跳转');
   const tp = rd('space/web/assets/common/js/frame/topbar/panel.js');
-  assert.match(tp, /\/\^#acct\(\?:=\(\[a-z\]\*\)\)\?\$\//, '#acct=<层>（&app= 随应用授权删除，v6 P4）');
-  assert.doesNotMatch(tp, /&app=\(/);
-  assert.match(tp, /closest\('\[data-acct-open\]'\)/);
-  /* 2c（v6 割接）：奇趣 / 日刻「su 登录后可编辑」入口改指向 su（data-sec-open，打开终端预填 su ）；旧账号授权同意那层只剩「未获授权」分支（JS 换回 data-acct-open） */
-  const cu = rd('space/web/layouts/partials/curio/signin.html');
-  assert.match(cu, /id="cu-signin" class="sgx-cmd hidden" data-sec-open=""/);
-  assert.match(cu, />su</);
+  assert.doesNotMatch(tp, /#acct|#sec|data-acct-open|data-sec-open|\?entry=|\?lock=/);
   const dm = rd('space/web/layouts/daymark/section.html');
   assert.doesNotMatch(dm, /data-dm-signin/, '日刻浏览页的 su 入口删了（前后台分离 v1.2 §十一第 10 条）');
-  assert.doesNotMatch(dm + cu, />sudo login</);
+  assert.doesNotMatch(rd('space/web/layouts/curio/baseof.html') + rd('space/web/layouts/partials/curio/finds-main.html'), /cu-signin|data-sec-open/);
   assert.doesNotMatch(rd('space/web/assets/curio/js/curio.js') + rd('space/web/assets/daymark/js/daymark.js'), /\?return=|\/account\//);
 });

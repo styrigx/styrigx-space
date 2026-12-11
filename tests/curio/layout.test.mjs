@@ -24,7 +24,7 @@ const finds = index + '\n' + findsMain;
 const games = read('space/web/layouts/games/section.html'), gamesBase = read('space/web/layouts/games/baseof.html');
 /* music 搬家第 3 步：音乐页搬到第四个子站 layouts/music/（页头 / 弹层 / curio.js 照旧借奇趣的） */
 const music = read('space/web/layouts/music/section.html'), musicBase = read('space/web/layouts/music/baseof.html');
-const parts = ['common', 'signin', 'page-head', 'list'].map(part).join('\n');
+const parts = ['common', 'page-head', 'list'].map(part).join('\n');
 /** 部件 id 在模板源码里：直接写的 id="…"，或 page-head 命令链 / list 的 dict "id" "…"、id 前缀 pre "…" */
 const hasId = (src, id) => new RegExp('id="' + id + '"|"id" "' + id + '"').test(src) || (/^(cu|dv|gm|mv)-(chips|list|empty)$/.test(id) && new RegExp('"pre" "' + id.split('-')[0] + '"').test(src));
 
@@ -77,7 +77,7 @@ test('导航：九宫格导航面板（PR-4b；原快捷面板第 1 页）用主
   const trZh = /** @type {any} */ (yaml.load(readFileSync(path.join(REPO, 'space/web/data/common/frame/i18n/zh.yaml'), 'utf8')));
   assert.deepEqual(nav.items.map((i) => trZh.nav[i.id].title), ['主页', '博客', '日刻', '音乐', '奇趣', '游戏', '书库']); /* 顶栏 v3 NAVIGATE 00–06（Gray 2026-11-21：加音乐、重排，编号从 00 起；奇趣重组 PR 2 追加 05 游戏；06 书库接在最后） */
   assert.deepEqual(nav.footer, []);
-  assert.equal(nav.me.href, 'https://styrigx.com/account/');
+  assert.equal(nav.me.href, undefined, '账号页地址删了（/account/* 直接 404，§十一第 11 条）');
   assert.match(base, /\{\{ \$frameNav := hugo\.Data\.common\.frame\.nav \}\}/); /* 合站：直接读主站 data/common/frame/nav.json，没有副本 */
   assert.match(base, /"nav" \$frameNav\n/);
   assert.match(base, /"mainOrigin" "https:\/\/styrigx\.com"/);
@@ -137,19 +137,18 @@ test('首页（2026-11 对齐 PR-C2，设计稿 pg=curio）：就是「发现」
   }
 });
 
-test('发现：分类 chips、封面卡网格、分页条（排序 最近收藏 / 我的顺序 / 名称）、页头命令链（收藏 / 管理分类 / 导入 / 导出）、编辑弹层、确认；没有「⋯」菜单和浮动按钮；加载 curio.js → curio-list.js', () => {
-  for (const id of ['cu-chips', 'cu-list', 'cu-empty', 'cu-fab', 'menu-cats', 'menu-import', 'menu-export',
+test('发现：分类 chips、封面卡网格、分页条（排序 最近收藏 / 我的顺序 / 名称）、页头命令链（收藏 / 管理分类；导入 / 导出随浏览页 root 写入口删了，§十一第 11 条）、编辑弹层、确认；没有「⋯」菜单和浮动按钮；加载 curio.js → curio-list.js', () => {
+  for (const id of ['cu-chips', 'cu-list', 'cu-empty', 'cu-fab', 'menu-cats',
     'f-url', 'f-fill', 'f-name', 'f-name2', 'f-desc', 'f-desc2', 'f-cats', 'f-cat-name', 'f-icon', 'f-private', 'f-up', 'f-down', 'edit-del', 'edit-save',
-    'cats-list', 'cats-new', 'imp-file', 'imp-private', 'imp-go']) {
+    'cats-list', 'cats-new']) {
     assert.ok(hasId(finds, id), id);
   }
+  for (const id of ['menu-import', 'menu-export', 'imp-file', 'imp-private', 'imp-go', 'cu-signin']) assert.ok(!hasId(finds + parts, id), '删了：' + id);
   assert.doesNotMatch(finds, /cu-menu-btn|menu-wrap|class="cu-fab/);
   assert.match(parts, /id="confirm-ok"/);
   assert.match(parts, /id="bk-toast"/);
   assert.match(findsMain, /\(dict "id" "cu-fab" "k" "touch curio\/ \+" "d" \$tr\.cmd\.addFind\)/);
-  assert.match(findsMain, /\(dict "id" "menu-export" "k" "export" "d" \$tr\.cmd\.export "href" \(printf "%s\?lang=%s" \("curio\/api\/links\/export" \| relURL\) \$lang\) "dl" true\)/);
   assert.match(findsMain, /"sorts" \(slice\s+\(dict "v" "recent" "label" \$tr\.sort\.recent\) \(dict "v" "order" "label" \$tr\.sort\.order\) \(dict "v" "name" "label" \$tr\.sort\.name\)/);
-  assert.match(finds, /id="imp-private"[^>]*checked/);
   assert.match(finds, /<section id="cu-pane-finds" class="cu-pane" aria-label="\{\{ \$tr\.finds\.finds \}\}">/);
   assert.deepEqual([strings('curio', 'en').finds.finds, strings('curio', 'zh').finds.finds], ['Finds', '发现']);
   assert.ok(finds.indexOf('js/curio.js') > 0 && finds.indexOf('js/curio.js') < finds.indexOf('js/curio-list.js'));
@@ -229,12 +228,13 @@ test('弹出播放器页（音乐第二步 2b；2026-11 第 7 步进 Framework�
     const c = read('space/web/content/music/' + f);
     assert.match(c, /^type: common$/m); assert.match(c, /^layout: player$/m); assert.match(c, /^navSite: music$/m);
   }
-  for (const id of ['mp-app', 'mp-cover', 'mp-title', 'mp-artist', 'mp-album', 'mp-year', 'mp-note', 'mp-signin', 'mp-lyrics', 'mp-line', 'mp-seek', 'mp-time', 'mp-dur',
+  for (const id of ['mp-app', 'mp-cover', 'mp-title', 'mp-artist', 'mp-album', 'mp-year', 'mp-note', 'mp-lyrics', 'mp-line', 'mp-seek', 'mp-time', 'mp-dur',
     'mp-shuffle', 'mp-prev', 'mp-toggle', 'mp-next', 'mp-speed', 'mp-mute', 'mp-volume', 'mp-audio',
     /* 打磨 6.4：两页 + 页点、顶行选歌 / ⋯、队列键、歌词页小播放条、两个悬浮卡片 */
     'mp-pager', 'mp-dots', 'mp-pg-player', 'mp-pg-lyrics', 'mp-pick', 'mp-more-btn', 'mp-queue-btn', 'mp-d-toggle', 'mp-queue', 'mp-q-list', 'mp-q-mode', 'mp-more', 'mp-m-list']) {
     assert.ok(hasId(player, id), id);
   }
+  assert.ok(!hasId(player, 'mp-signin'), '播放器「登录」按钮删了（§十一第 11 条，浏览页不给登录入口）');
   assert.match(player, /id="mp-app" class="mp-app hidden"/);
   /* 打磨 6.4（v2 稿）：播放器没有曲目列表、没有专辑列表（选歌只在 /music/） */
   for (const id of ['mp-tracks', 'mp-albums-btn', 'mp-albums']) assert.ok(!hasId(player, id), '播放器不选歌：' + id);

@@ -29,9 +29,10 @@ test('NAVIGATE #sgx-nav（顶栏 v3；v5 S6 顶栏 E）：四格按钮（类名�
   assert.match(js, /tg\.closest\('\[data-nav-close\]'\)/);
   assert.match(js, /tg\.closest\('\[data-qp-lang\]'\)/);
   assert.match(js, /tg\.closest\('\[data-qp-seg="layout"\] button'\)/);
-  /* v5 S5：盾牌下拉删了（sec / openShield 没了），终端视图 termView、身份 who 交出去 */
-  assert.match(js, /return \{ nav: nav && nav\.ms, qp: qp && qp\.ms, ai: ai && ai\.ms, acct: acct && acct\.ms, mu: mu && mu\.ms, openAccount: function \(\) \{ openAcct\(\); \}, term: termSheet, termShell: term, termView: view, who: who, paint: paint, paintNav: paintNav \};/);
-  /* 2026-11 PR-2：NAVIGATE「$ terminal」→ 关面板后打开终端 */
+  /* 浏览页交出去的只有面板与三档身份；终端 / 账号卡由管理页 o.admin（topbar/admin.js）挂上（§十一第 11 条） */
+  assert.match(js, /const out = \{ nav: nav && nav\.ms, qp: qp && qp\.ms, ai: ai && ai\.ms, mu: mu && mu\.ms, ident: ident, paint: paint, paintNav: paintNav \};/);
+  assert.match(js, /if \(o\.admin\) \{\s*Object\.assign\(out, o\.admin\(/);
+  /* NAVIGATE「$ terminal」（只在管理页出）→ 关面板后打开终端 */
   assert.match(js, /if \(id === 'term'\) \{ ms\.close\(function \(\) \{ window\.setTimeout\(openTerm, 0\); \}\); return; \}/);
 });
 
@@ -56,28 +57,18 @@ test('子站布局 / 语言写端（prefs-write.js）：四个入口都把 langP
   }
 });
 
-test('v5 S6 顶栏 E：头像访客态（v6 割接起点了预填 su → R-33 起弹登录小展示卡；有网关标记才判）、>_ 开合终端、盾牌分两态；v5 S7 主页 neofetch 提示符跟身份', () => {
+test('顶栏重排（前后台分离 v1.4 §十一第 11 条）：>_ 与头像只在管理页（topbar/admin.js）；浏览页盾牌是普通链接、只写三档徽章；主页 neofetch 提示符跟三档身份', () => {
   const js = rd('space/web/assets/common/js/frame/topbar/panel.js');
-  /* 头像：同步看终端身份；页面没有网关标记（本地 / 测试构建）不当访客；v6 普通用户（u:<名>）不算访客 */
-  assert.match(js, /const avGuest = function \(\) \{\s*if \(!who\) return false;\s*const pg = doc\.documentElement\.getAttribute\('data-sgx-lock-session'\);\s*if \(pg !== 'valid' && pg !== 'locked'\) return false;\s*return who\.get\(\)\.indexOf\('u:'\) !== 0;\s*\};/, 'v6：只有 v6 身份（u:<名>）不算访客（v6 P4 旧身份删了）');
-  assert.doesNotMatch(js, /acctBtn\.addEventListener\('click'/, 'R-33：访客点头像不再直接开终端，冒泡给 wire 开登录卡');
-  assert.doesNotMatch(js, /avDead/, '割接：访客头像不再是死按钮');
-  assert.doesNotMatch(js, /avDecor/, 'R-33：普通用户头像也可点，开只有 lock 的小展示卡');
-  /* >_：开合终端（同 Ctrl / ⌘ K）；终端窗口的 opener 是它 */
-  assert.match(js, /const termBtn = \/\*\* @type \{HTMLElement\|null\} \*\/ \(doc\.querySelector\('#site-nav \.sgx-tb-term'\)\);/);
-  assert.match(js, /const opener = termBtn \|\| navBtn \|\|/);
-  /* 盾牌 = 身份徽章（P4-3，定稿 v5.5 §七）：站长 / root 进 /admin/（地址读 data-sgx-admin，前后台分离 v1.2 §六），其余按档预填；旧地址 #sec / [data-sec-open] 走 openShield（不问退出） */
-  assert.match(js, /const adminAttr = secBtn \? secBtn\.getAttribute\('data-sgx-admin'\) \|\| '' : '';/);
-  assert.match(js, /const adminM = \/\^\(https:/, 'data-sgx-admin 只认主站 \/admin\/ 与 \/zh\/admin\/');
-  assert.match(js, /const c = shieldCmd\(t\);\s*if \(c && !view\.input\.value\) view\.prefill\(c\);\s*\}\);\s*\}\);\s*\};/);
-  assert.match(js, /window\.setTimeout\(openShield, 0\);/);
-  /* 主页 neofetch 的提示符：[data-sgx-ps] = ps1(身份, '~') */
-  assert.match(js, /el\.textContent = T\.ps1\(who\.get\(\), '~'\);/);
+  assert.doesNotMatch(js, /sgx-tb-term|acctBtn|avGuest|shieldCmd|openShield|data-sgx-admin|T\.ps1|keydown[^\n]*Ctrl/, '浏览页顶栏不碰终端 / 头像 / 盾牌点击');
+  assert.match(js, /if \(shield\) shield\.setAttribute\('data-sgx-tier', SHIELD_TIER\[tier\]\);/);
+  assert.match(js, /doc\.querySelectorAll\('\[data-sgx-ps\]'\)\.forEach\(function \(el\) \{ el\.textContent = psOf\(tier\); \}\);/);
+  const adm = rd('space/web/assets/common/js/frame/topbar/admin.js');
+  assert.match(adm, /const termBtn = \/\*\* @type \{HTMLElement\|null\} \*\/ \(doc\.querySelector\('#site-nav \.sgx-tb-term'\)\);/);
+  assert.match(adm, /const opener = termBtn \|\| ctx\.navBtn \|\|/);
   assert.match(rd('space/web/assets/common/js/frame/term/terminal.js'), /export \{ DIRS, normDir, cwdPath, fill, parse, createWho, ps1 \};/);
   const home = rd('space/web/layouts/index.html');
   assert.match(home, /<div id="about" class="sgx-term sgx-term--static trm-win home-about"/);
   assert.match(home, /<span class="sgx-term-pp" data-sgx-ps>nobody@space:~\$<\/span> neofetch/);
   assert.doesNotMatch(home, /data-sgx-term="home"/, '主页不再嵌终端');
-  /* 子站图标表（nav.json）里有 tb-grid */
   assert.match(rd('space/web/data/common/frame/nav.json'), /"tb-grid": "<svg/);
 });

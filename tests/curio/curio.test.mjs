@@ -113,10 +113,9 @@ test('normalizeUrl：没写协议补 https；只收 http(s)', () => {
   assert.equal(C.normalizeUrl(''), '');
 });
 
-test('importSummary：文案走字符串表 js.curio.imp*，复数按语言', () => {
-  assert.equal(C.importSummary({ added: 12, categories_added: 2, skipped: 3 }, trOf('curio', 'zh')), '新增 12 条、2 个分类，3 条已经有了。');
-  assert.equal(C.importSummary({ added: 1, categories_added: 0, skipped: 0 }, trOf('curio', 'en')), 'Added 1 link.');
-  assert.equal(C.importSummary({ added: 2, categories_added: 1, skipped: 4 }, trOf('curio', 'en')), 'Added 2 links, 1 new category; 4 already here.');
+test('浏览页 root 写入口删了（§十一第 11 条）：奇趣导入 / 导出与 sudoTicket 领票路径都没有', () => {
+  assert.equal(C.importSummary, undefined);
+  assert.equal(C.sudoTicket, undefined);
 });
 
 /* ===== 音乐（music/js/music-page.js，music 搬家第 3 步前 curio-music.js）；设备 curio-items.js、首页旧 hash curio-home.js、电影 curio-movies.js 奇趣重组 PR 3 删了 ===== */

@@ -215,7 +215,7 @@ describe('网址回归（图志 /blog/ 下）', () => {
     assert.match(html, /href="?https:\/\/x\.com\/intent\/post\?text=/);
   });
 
-  it('NAVIGATE（顶栏 v3）：主页 / 博客 / 日刻 / 音乐 / 奇趣 / 游戏 / 书库（Gray 2026-11-21；奇趣重组 PR 2 追加游戏；书库接在最后；主站项绝对地址、子站之间相对 /<站>/），博客「开」态；头像在顶栏最右（没 JS 时去主站旧账号地址，301 → 首页 #acct；点开是账号终端）；没有搜索框', async () => {
+  it('NAVIGATE（顶栏 v3）：主页 / 博客 / 日刻 / 音乐 / 奇趣 / 游戏 / 书库（Gray 2026-11-21；奇趣重组 PR 2 追加游戏；书库接在最后；主站项绝对地址、子站之间相对 /<站>/），博客「开」态；浏览页没有头像 / 账号卡，最右是盾牌（直达主站 /admin/，§十一第 11 条）；没有搜索框', async () => {
     const html = await (await fetch(base + '/blog/')).text();
     const hrefs = [...html.matchAll(/class="sgx-nav-tile" href="([^"]+)"/g)].map((m) => m[1]);
     /* 2026-11-12：05 旷野删除；logo 回主站首页 /，STATUS 区按钮去主站状态页 */
@@ -223,9 +223,8 @@ describe('网址回归（图志 /blog/ 下）', () => {
     assert.match(html, /<a class="sgx-tb-logo" href="\/"/, 'logo 回主站首页');
     assert.match(html, /<a href="https:\/\/styrigx\.com\/status\/" class="sgx-nav-st-go"/, 'STATUS 跳转按钮');
     assert.match(html, /class="sgx-nav-tile" href="\/blog\/" data-nav="blog" aria-current="page"/);
-    /* 2026-11-08 账号 UI 改版：账号下拉 = 账号终端（内容由 shell/account/term.js 画），模板里只有骨架 */
-    assert.match(html, /<dialog id="sgx-acct" class="sgx-qp sgx-pop sgx-acct"/);
-    assert.match(html, /<a class="sgx-tb-av" href="https:\/\/styrigx\.com\/account\/"/, '顶栏头像去主站账号页');
+    assert.doesNotMatch(html, /id="sgx-acct"|class="sgx-tb-av"|id="sgx-term"/, '浏览页没有账号卡 / 头像 / 终端');
+    assert.match(html, /<a class="sgx-tb-btn sgx-tb-shield" href="https:\/\/styrigx\.com\/admin\/" data-sgx-tier="guest"/, '盾牌直达主站 /admin/');
     assert.doesNotMatch(html, /sgx-drawer|sgx-tb-nav\b/, '抽屉和九宫格删了');
     assert.doesNotMatch(html, /book\.styrigx\.com/, '书库已下线');
     assert.doesNotMatch(html, /atlas\.styrigx\.com/, '合并 PR3：不再有旧图志域名');
@@ -234,7 +233,7 @@ describe('网址回归（图志 /blog/ 下）', () => {
     assert.deepEqual(zhHrefs, ['https://styrigx.com/zh/', '/blog/zh/', '/daymark/zh/', '/music/zh/', '/curio/zh/', '/games/zh/', '/book/zh/']);
     assert.match(zh, /<a class="sgx-tb-logo" href="\/zh\/"/, '中文 logo 回 /zh/');
     assert.match(zh, /<a href="https:\/\/styrigx\.com\/zh\/status\/" class="sgx-nav-st-go"/, '中文 STATUS 跳转按钮');
-    assert.match(zh, /<a class="sgx-tb-av" href="https:\/\/styrigx\.com\/zh\/account\/"/);
+    assert.match(zh, /<a class="sgx-tb-btn sgx-tb-shield" href="https:\/\/styrigx\.com\/zh\/admin\/"/, "中文盾牌直达 /zh/admin/");
   });
 
   it('文章页：长条只有页名（文章标题）（阅读进度 R-10 起画在顶栏底边，按正文算），没有页签；v6 P4 起 NAVIGATE 没有分享本页；正文里没有内联目录；顶栏不放目录（窄屏目录入口暂不放，宽屏目录卡照旧）', async () => {

@@ -29,7 +29,7 @@ const CALLERS = {
   /* 书库 /book/ 自己的 baseof（同 games） */
   book: 'space/web/layouts/book/baseof.html',
 };
-const REQUIRED = ['lang', 'tr', 'langs', 'home', 'center', 'nav', 'site', 'icons', 'wordmark', 'acct', 'avatar', 'pal', 'security', 'status'];
+const REQUIRED = ['lang', 'tr', 'langs', 'home', 'center', 'nav', 'site', 'icons', 'wordmark', 'avatar', 'pal', 'status'];
 
 /** 取 `partial "...topbar.html" (dict ... )` 的参数段 */
 function callArgs(site) {
@@ -59,15 +59,15 @@ test('四个调用点：必需参数都传；site 是本站；PR-4b 起快捷面
     if (site === 'atlas') assert.match(a, /"site" \$navSite/, 'atlas: 当前项');
     else assert.match(a, new RegExp(`"site" "${site}"`), `${site}: 当前站`);
     assert.doesNotMatch(a, /"tiles" |\n\s*"layout" /, `${site}: 不按站开关磁贴`);
+    assert.doesNotMatch(a, /\n\s*"(?:acct|security)" /, `${site}: 不再传 acct / security（§十一第 11 条）`);
   }
   assert.doesNotMatch(rd(CALLERS.atlas), /\$tbTiles/);
 });
 
-test('子站地址：主站项 / 账号 / 头像走 https://styrigx.com，中文账号页 /zh/account/（lang-path.html，P4-3 PR-4c）；主站自己全是同源相对', () => {
+test('子站地址：主站项 / 盾牌（/admin/）/ 头像走 https://styrigx.com；主站自己全是同源相对', () => {
   for (const s of SUBS) {
     const a = callArgs(s);
     assert.match(a, /"mainOrigin" "https:\/\/styrigx\.com"/, s);
-    assert.match(a, /"acct" \(partial "common\/lang-path\.html" \(dict "path" \$\w+\.me\.href "lang" (\.Lang|\$lang)\)\)/, s);
     assert.match(a, /"avatar" \$\w+\.me\.avatar/, s);
     assert.match(a, /"langHref" \$langHref/, s + '：语言磁贴去另一种语言的同一页');
   }
@@ -85,8 +85,8 @@ const built = Object.values(PUB).every((d) => existsSync(path.join(REPO, d, 'ind
 function skeleton(html) {
   const h = html.replace(/"/g, '');
   const hdr = h.slice(h.indexOf('<header id=site-nav'), h.indexOf('</header>'));
-  /* 顶栏 v6（Gray 2026-11-13）：右侧 调色盘 · 九宫格 · 音乐 · 盾牌 · | · >_ · 头像（原 v5 S6：盾牌 · 调色盘 · 九宫格 · | · >_ · 头像） */
-  const order = ['sgx-topbar', 'sgx-tb-logo', 'sgx-tb-cu', 'sgx-tb-pill', 'sgx-tb-acts', 'sgx-tb-quick', 'sgx-tb-grid', 'sgx-tb-music', 'sgx-tb-shield', 'sgx-tb-sep', 'sgx-tb-term', 'sgx-tb-av', 'sgx-tb-prog', 'sgx-tb-ai'];
+  /* 浏览页（前后台分离 v1.4 §十一第 11 条）：右侧 音乐 · 调色盘 · 九宫格 · | · AI · 盾牌；没有 >_、头像、AI 浮钮 */
+  const order = ['sgx-topbar', 'sgx-tb-logo', 'sgx-tb-cu', 'sgx-tb-pill', 'sgx-tb-acts', 'sgx-tb-music', 'sgx-tb-quick', 'sgx-tb-grid', 'sgx-tb-sep', 'sgx-tb-ask', 'sgx-tb-shield', 'sgx-tb-prog'];
   const pos = order.map((c) => hdr.search(new RegExp(`class=[^>]*\\b${c}\\b`)));
   order.forEach((c, n) => assert.ok(pos[n] >= 0, '顶栏有 ' + c));
   const qp = h.slice(h.indexOf('<dialog id=sgx-qp'), h.indexOf('</dialog>', h.indexOf('<dialog id=sgx-qp')));
@@ -107,11 +107,11 @@ function skeleton(html) {
     status: [...nav.matchAll(/data-st=([a-z-]+)/g)].map((x) => x[1]),
     modes: [...qp.matchAll(/data-qp-mode=([a-z]+)/g)].map((x) => x[1]),
     swatches: (qp.match(/class=sgx-th-pal /g) || []).length,
-    /* 2026-11 PR-5：头像在顶栏最右（点开账号下拉 #sgx-acct）；AI 窗口头部不再有头像 */
-    me: /class=sgx-tb-av/.test(hdr) && !/class=sgx-ai-me/.test(ai) && /id=sgx-acct/.test(h),
+    /* 浏览页没有头像、账号卡、>_、AI 浮钮（§十一第 11 条） */
+    me: !/class=sgx-tb-av\b/.test(hdr) && !/class=sgx-ai-me/.test(ai) && !/id=sgx-acct\b/.test(h) && !/sgx-tb-term|sgx-tb-ai\b/.test(hdr),
     /* 2026-11 PR-2：字标是 SVG（四站都传 wordmark）；终端抽屉四站都有 */
     wordmark: /class=sgx-tb-name[^>]*><svg class=sgx-wordmark/.test(hdr),
-    term: /<dialog id=sgx-term /.test(h) && /data-sgx-term=drawer/.test(h),
+    term: !/<dialog id=sgx-term /.test(h) && !/data-sgx-term=drawer/.test(h),
     win: [...foot.matchAll(/data-win=([a-z]+)/g)].map((x) => x[1]),
     winCur: [...foot.matchAll(/data-win=([a-z]+) aria-current=page/g)].map((x) => x[1]),
     ai: ['data-ai-list', 'data-ai-form', 'data-ai-in', 'data-ai-scope', 'data-ai-clear', 'data-ai-history', 'data-ai-hist', 'data-ai-contact'].every((k) => ai.includes(k)),
@@ -119,7 +119,7 @@ function skeleton(html) {
   };
 }
 
-test('真实构建：四站首页（中英）顶栏 v3 骨架一致 —— 字标 · 调色盘 · 九宫格 · 音乐 · 盾牌 · | · >_ · 头像 · 进度条 · AI 浮钮；NAVIGATE 七项同序（00 主页 01 博客 02 日刻 03 音乐 04 奇趣 05 游戏 06 书库；奇趣重组 PR 2 加游戏子站，书库接在最后）、logo 回主站首页、STATUS 有跳转按钮且当前项「开」态；外观面板同一套；tmux 页脚当前窗口', (t) => {
+test('真实构建：四站首页（中英）浏览页顶栏骨架一致 —— 字标 · 音乐 · 调色盘 · 九宫格 · | · AI · 盾牌 · 进度条（§十一第 11 条）；NAVIGATE 七项同序（00 主页 01 博客 02 日刻 03 音乐 04 奇趣 05 游戏 06 书库；奇趣重组 PR 2 加游戏子站，书库接在最后）、logo 回主站首页、STATUS 有跳转按钮且当前项「开」态；外观面板同一套；tmux 页脚当前窗口', (t) => {
   if (!built) { t.skip('还没构建（先 npm run build）'); return; }
   const CUR = { atlas: 'home', blog: 'blog', curio: 'curio', daymark: 'daymark', music: 'music', games: 'games', book: 'book' };
   /* Gray 2026-11-21：编号从 00 起，= 主页分节 [01]–[06] = 页脚窗口 0–6（奇趣重组 PR 2 追加 05 游戏，06 书库接在最后） */
@@ -129,14 +129,14 @@ test('真实构建：四站首页（中英）顶栏 v3 骨架一致 —— 字�
       const sk = skeleton(readFileSync(path.join(REPO, PUB[site], f), 'utf8'));
       const at = `${site}/${f}`;
       assert.ok(sk.sorted, at + '：顶栏顺序');
-      assert.ok(sk.me, at + '：头像在顶栏最右、账号下拉在（AI 窗口头部没有头像）');
+      assert.ok(sk.me, at + '：浏览页没有头像 / 账号卡 / >_ / AI 浮钮');
       assert.deepEqual(sk.nav, ['home', 'blog', 'daymark', 'music', 'curio', 'games', 'book'], at);
       assert.deepEqual(sk.nos, ['00', '01', '02', '03', '04', '05', '06'], at + '：面板编号从 00 起');
       assert.deepEqual(sk.current, [CUR[site]], at + '：当前项高亮');
       assert.equal(sk.count, NO[CUR[site]] + '/06', at + '：计数');
       assert.deepEqual(sk.langs, ['en', 'system', 'zh'], at + '：lang EN / Auto / 中文（2026-11-09 Auto 在中间）');
       assert.deepEqual(sk.layout, ['phone', 'auto', 'desktop'], at + '：layout Mobile / Auto / DeX（2026-11-09 Auto 在中间）');
-      assert.deepEqual(sk.acts, ['term'], at + '：terminal（v5 S6 去掉 lock；v6 P4 拿掉分享磁贴，Gray 11-11 17:47）');
+      assert.deepEqual(sk.acts, [], at + '：浏览页 NAVIGATE 没有「$ terminal」');
       assert.deepEqual(sk.status, ['space', 'atlas', 'account', 'proxy', 'gray-ai'], at + '：STATUS 五个单元（P4 状态页五格）');
       assert.deepEqual(sk.modes, [], at + '：没有 MODE（调色板 v4：每套一个模式，2026-11-12）');
       assert.equal(sk.swatches, 25, at + '：25 套色板');
@@ -147,8 +147,23 @@ test('真实构建：四站首页（中英）顶栏 v3 骨架一致 —— 字�
       assert.ok(sk.ai, at + '：AI 窗口齐全');
       assert.equal(sk.legacy, false, at + '：没有旧导航抽屉 / 右圆分享 / :~$ / 旧磁贴');
       assert.ok(sk.wordmark, at + '：字标是 SVG（❯ Styrigx _）');
-      assert.ok(sk.term, at + '：全站终端抽屉 #sgx-term');
+      assert.ok(sk.term, at + '：浏览页不出终端 DOM');
     }
+  }
+});
+
+test('真实构建：管理页（/admin/、/zh/admin/、/admin/daymark/）顶栏 —— 九宫格 · >_ | AI · 头像；有终端 #sgx-term、账号卡 #sgx-acct、NAVIGATE「$ terminal」；没有盾牌 / 调色盘 / 音乐', (t) => {
+  if (!built) { t.skip('还没构建（先 npm run build）'); return; }
+  for (const f of ['admin/index.html', 'zh/admin/index.html', 'admin/daymark/index.html']) {
+    const h = readFileSync(path.join(REPO, 'space/web/public', f), 'utf8').replace(/"/g, '');
+    const hdr = h.slice(h.indexOf('<header id=site-nav'), h.indexOf('</header>'));
+    const order = ['sgx-tb-grid', 'sgx-tb-term', 'sgx-tb-sep', 'sgx-tb-ask', 'sgx-tb-av'];
+    const pos = order.map((c) => hdr.search(new RegExp(`class=[^>]*\\b${c}\\b`)));
+    assert.ok(pos.every((x, n) => x >= 0 && (n === 0 || x > pos[n - 1])), f + '：' + order.join(' → '));
+    assert.doesNotMatch(hdr, /sgx-tb-shield|sgx-tb-quick|sgx-tb-music|sgx-tb-ai\b/, f);
+    assert.match(h, /<dialog id=sgx-term /, f);
+    assert.match(h, /<dialog id=sgx-acct /, f);
+    assert.match(h, /data-qp=term/, f);
   }
 });
 

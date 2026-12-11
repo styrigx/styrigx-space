@@ -45,13 +45,15 @@ for (const f of ['space/web/assets/common/css/input.css', 'space/web/assets/comm
   });
 }
 
-test('<html data-sgx-account-session>：首帧没有登录标记 nobody、有标记 out；whoami 后访客 nobody / <名> out（名字写 --sgx-ps-user 与 .sgx-envps-u）/ root in', () => {
+test('<html data-sgx-account-session>：首帧只读页面标记（data-sgx-lock-session=valid → out，否则 nobody，不读 sgx-id cookie）；轻量 whoami 后三档 nobody / styrigx out / root in（§十一第 11 条）', () => {
   const lm = read('space/web/assets/common/js/ui/layout-mode.js');
   assert.doesNotMatch(lm, /sgx-account-signed-in=1\(/, '旧标记的正则没了');
-  assert.match(lm, /setAttribute\('data-sgx-account-session',\/\(\?:\^\|;\\s\*\)sgx-id=1\(\?:;\|\$\)\/\.test\(document\.cookie\|\|''\)\?'out':'nobody'\)/);
+  assert.match(lm, /d\.setAttribute\('data-sgx-account-session',d\.getAttribute\('data-sgx-lock-session'\)==='valid'\?'out':'nobody'\)/);
+  assert.doesNotMatch(lm.replace(/\/\*[\s\S]*?\*\//g, ''), /sgx-id=1/, '首帧不读 sgx-id cookie');
   const tp = read('space/web/assets/common/js/frame/topbar/panel.js');
-  assert.match(tp, /de\.setAttribute\('data-sgx-account-session', !nm \? 'nobody' : nm === 'root' \? 'in' : 'out'\);/);
-  assert.match(tp, /de\.style\.setProperty\('--sgx-ps-user', '"' \+ nm \+ '"'\);/);
+  assert.match(tp, /de\.setAttribute\('data-sgx-account-session', tier === 'root' \? 'in' : tier === 'styrigx' \? 'out' : 'nobody'\);/);
+  assert.match(tp, /de\.style\.setProperty\('--sgx-ps-user', '"styrigx"'\);/);
   assert.match(tp, /querySelectorAll\('\.sgx-envps-u'\)/);
-  assert.match(tp, /who\.on\(paintEnvPs\);\n\s+if \(who\.v6Hinted\(\)\) who\.refresh\(\)\.then\(function \(\) \{ paintEnvPs\(who\.get\(\)\); \}/);
+  assert.match(tp, /const valid = function \(\) \{ return doc\.documentElement\.getAttribute\('data-sgx-lock-session'\) === 'valid'; \};/);
+  assert.match(tp, /if \(!valid\(\) \|\| !whoami\) \{ set\('nobody'\); return Promise\.resolve\(\); \}/, '没标记不发 whoami');
 });

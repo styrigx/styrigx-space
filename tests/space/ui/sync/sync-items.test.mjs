@@ -81,14 +81,13 @@ test('P4-2d：AI 模型 sgx-ai-model 进云同步白名单（syncKeys + sync-ite
   assert.match(rd('space/web/assets/common/js/frame/ai/panel.js'), /export const MODEL_KEY = 'sgx-ai-model';/);
 });
 
-test('2026-11-08：云同步子页删除——模板 / 入口 / 页面脚本 / content 都没有，_redirects 301 到账号页（中英）；账号页与账号下拉没有云同步一行', () => {
+test('2026-11-08：云同步子页删除——模板 / 入口 / 页面脚本 / content 都没有，旧地址直接 404；账号页与账号下拉没有云同步一行', () => {
   const ex = (p) => { try { rd(p); return true; } catch (e) { return false; } };
   for (const p of ['space/web/layouts/_default/account-sync.html', 'space/web/assets/common/js/frame/apps/entries/entry-account-sync.js', 'space/web/assets/common/js/frame/apps/account-sync.js',
     'space/web/assets/common/js/lib/sync-items.js', 'space/web/content/account-sync.md', 'space/web/content/zh/account-sync.md']) assert.equal(ex(p), false, p);
   const red = rd('space/web/static/_redirects');
-  /* 同日账号整页也删了：/account/sync/ 跟 /account/ 一样 301 到本语言首页 #acct（打开账号终端） */
-  assert.match(red, /^\/account\/sync\/\s+\/#acct\s+301$/m);
-  assert.match(red, /^\/zh\/account\/sync\/\s+\/zh\/#acct\s+301$/m);
+  /* 旧 /account/* 跳转删了（前后台分离 v1.4 §十一第 11 条，直接 404） */
+  assert.doesNotMatch(red, /^(?:\/zh)?\/account\//m);
   assert.doesNotMatch(rd('space/web/layouts/_default/baseof.html'), /account-sync/);
   assert.equal(ex('space/web/layouts/_default/account.html'), false);
   assert.doesNotMatch(rd('space/web/layouts/partials/common/frame/topbar.html'), /"sync\/"|data-acct-v="sync"/);

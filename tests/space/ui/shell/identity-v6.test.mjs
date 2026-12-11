@@ -110,8 +110,6 @@ test('命令分流：sudo <管理命令> → 身份层（每次验自己的凭�
     assert.match(r.out[0].seg.map((x) => x[1]).join(''), /sudo useradd/, line + ' 的用法行是 v6 写法');
   }
   assert.equal(L2.calls.length, 0, '旧写法不进任何层');
-  /* AI 窗口（没有层）：要在终端里跑 */
-  assert.equal((await run(sh, 'sudo who')).flow, undefined);
 });
 
 test('命令分流：exit / lock / passwd 转身份层；su / whoami / groups / who / useradd / userdel / usermod 查参数', async () => {
@@ -214,22 +212,22 @@ test('前台空闲计时（Page Visibility）：可见时累计、隐藏不计�
   assert.equal(fired, 2);
 });
 
-test('接线：头像 = whoami（R-33 起谁点都开账号小展示卡，不再直接预填 su 、普通用户不再只作装饰；root 叠 #、站长叠 $ 角标）；身份层进终端的 layers；登录标记首帧问 whoami', () => {
-  const tp = rd('space/web/assets/common/js/frame/topbar/panel.js');
+test('接线（管理页顶栏 topbar/admin.js，前后台分离 v1.4 §十一第 11 条）：头像开账号小展示卡；root 叠 #、站长叠 $ 角标；身份层进终端的 layers；页面标记 valid 首帧问 whoami', () => {
+  const tp = rd('space/web/assets/common/js/frame/topbar/admin.js');
   assert.doesNotMatch(tp, /avV6Cmd|avDecor/, 'R-33：头像不再分访客预填 / 普通用户装饰，都开账号卡');
   assert.doesNotMatch(tp, /return u\.wheel \? 'su root' : 'profile'/);
   assert.doesNotMatch(tp, /'\/avatar\/u' \+ u\.uid/, 'P4-3：头像一份，归站长（定稿 v5.5 §七），不再按 uid 取');
   assert.match(tp, /mark\.className = 'sgx-tb-av-mark';/);
   assert.match(tp, /const ch = u \? \(u\.root \? '#' : u\.webmaster === true \? '\$' : ''\) : '';/, '角标：root #、站长 $、其余不加');
   assert.match(tp, /return \{ acct: acctTerm, ident: ident \};/);
-  assert.match(tp, /if \(who && who\.v6Hinted\(\)\) who\.refresh\(\);/);
-  const qp = rd('space/web/assets/common/js/frame/topbar/quick-panel.js');
-  assert.match(qp, /identityTerm: mountIdentityLayer,/);
+  assert.match(tp, /if \(who\.v6Hinted\(\)\) who\.refresh\(\);/);
+  assert.match(tp, /v6Hint: function \(\) \{ return doc\.documentElement\.getAttribute\('data-sgx-lock-session'\) === 'valid'; \},/, '首帧标记只认页面标记 valid');
+  assert.doesNotMatch(rd('space/web/assets/common/js/frame/topbar/quick-panel.js'), /mountIdentityLayer|mountAccountLayer/, '浏览页宿主不带身份层 / 账号层');
   assert.match(rd('space/web/assets/common/css/input.css'), /\.sgx-tb-av-mark \{/);
   /* 身份层只经 ./api.js 发请求；不写 Domain、不读密码之外的东西 */
   const layer = rd('space/web/assets/common/js/frame/account/identity/layer.js');
   assert.doesNotMatch(layer, /fetch\(/);
-  assert.match(rd('space/web/assets/common/js/frame/account/identity/api.js'), /export const IDENTITY_API = '\/api\/identity';/);
+  assert.match(rd('space/web/assets/common/js/frame/account/identity/whoami.js'), /export const IDENTITY_API = '\/api\/identity';/);
 });
 
 /* ---------- 终端会话作废后身份同步 + 「无权限命令 = 找不到命令」（组权限 v1.1 §九，Gray 2026-11-21 01:43–02:24） ---------- */

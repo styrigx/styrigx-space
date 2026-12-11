@@ -80,13 +80,12 @@ test('第 3 项：lock（不带参数）清 v6 身份栈；带参数一律用法
   const L = layers();
   assert.equal(sh('u:styrigx').exec('lock', L.v).flow, true);
   assert.deepEqual(L.calls, [['ident.cmdLock']]);
-  assert.equal(text(sh('u:styrigx').exec('lock --all', {}).out[0]), 'usage: lock');
-  assert.equal(text(sh('u:styrigx').exec('lock', {}).out[0]), 'lock: run it in the terminal (Ctrl K)');
+  assert.equal(text(sh('u:styrigx').exec('lock --all', L.v).out[0]), 'usage: lock');
   assert.equal(text(sh('u:styrigx').exec('lock x', L.v).out[0]), 'usage: lock');
 });
 
 test('#406 未决 3：passkey 用法行带 ls（v6 P4 起只有这一种）', () => {
-  const v6 = { v: { acct: { inReset: false } } };
+  const v6 = { v: { acct: { inReset: false }, ident: {} } };
   assert.equal(text(sh('u:styrigx').exec('passkey rm x', v6.v).out[0]), 'usage: passkey [ls | add | rm <n>]');
   assert.equal(text(sh('u:styrigx', ZH.term).exec('passkey foo', v6.v).out[0]), '用法：passkey [ls | add | rm <n>]');
   assert.equal(TERM_EN.usagePasskey, undefined, '旧用法行删了');

@@ -139,7 +139,8 @@ test('音乐页不出声（搬家设计稿 v1.1 3.3）：不建播放器、不�
   assert.doesNotMatch(code, /\.play\(\)|playbackRate/, '本页不出声');
   assert.doesNotMatch(code, /postMessage|BroadcastChannel/, '本页不再自己发 remote-cmd（顶栏 reach() 握手后发，带 to）');
   assert.match(code, /new CustomEvent\('sgx-music-open', \{ detail: \{ url: url, cmd: playCmd\(o\) \}, cancelable: true \}\)/, '发可取消的 sgx-music-open {url, cmd}，顶栏 mountMusic reach() 接');
-  assert.match(code, /if \(viewOnly\) return askSudo\(\);/, '只看模式点播放发 sgx:sudo，不开播放器');
+  assert.match(code, /if \(viewOnly\) return needLogin\(\);/, '只看模式点播放提示「登录后可用」，不开播放器、不发 sgx:sudo（§十一第 11 条）');
+  assert.doesNotMatch(code, /askSudo|sgx:sudo|sudoTicket/);
   const tpl = readFileSync(new URL('../../space/web/layouts/music/section.html', import.meta.url), 'utf8').replace(/\{\{\/\*[\s\S]*?\*\/\}\}/g, '');
   for (const id of ['mu-player', 'mu-audio', 'mu-lyrics', 'mu-seek', 'mu-toggle', 'mu-speed', 'mu-shuffle', 'mu-prev', 'mu-next', '<audio']) assert.ok(!tpl.includes(id), '模板没有 ' + id);
   const core = readFileSync(new URL('../../space/web/assets/common/js/music/music-core.js', import.meta.url), 'utf8');
@@ -397,14 +398,14 @@ test('切回顺序：从正在播的这首按曲序往下，不跳回第一首�
   assert.equal(p.state.order.length, 5);
 });
 
-test('播放器页纯函数：?album= 取专辑；签令牌失败分 登录过期（401）/ 没权限（403）/ 出错；Media Session 封面只在有封面时给', () => {
+test('播放器页纯函数：?album= 取专辑；签令牌失败分 会话已没（401，降回访客「登录后可用」）/ 没权限（403「当前身份无权限」）/ 出错；Media Session 封面只在有封面时给', () => {
   const MP = require('../../space/web/assets/common/js/music/music-player.js');
   assert.equal(MP.albumOf('?album=12'), '12', '记录 id 是字符串（SGX-API-001 §6.3）');
   assert.equal(MP.albumOf('?x=1&album=3'), '3');
   assert.equal(MP.albumOf('?album=abc'), '');
   assert.equal(MP.albumOf(''), '');
-  assert.equal(MP.failKind({ sgxLocked: true }), 'expired');
-  assert.equal(MP.failKind({ status: 401 }), 'expired');
+  assert.equal(MP.failKind({ sgxLocked: true }), 'locked');
+  assert.equal(MP.failKind({ status: 401 }), 'locked');
   assert.equal(MP.failKind({ code: 'common.forbidden', status: 403 }), 'noPermission');
   assert.equal(MP.failKind(new Error('x')), 'failed');
   assert.deepEqual(MP.artworkOf({ id: '4', cover: true }), [{ src: '/music/api/albums/4/cover', sizes: '512x512' }]);

@@ -320,7 +320,7 @@ test('门槛（cmds/keys/gate.js，只是提示，真拦截在服务端）：访
   assert.deepEqual(calls, [], '没过门槛的不进流程');
 });
 
-test('要输入 / 验证的命令交给两层上下文（flow，输出和输入模式归那一层）；没有那一层（AI 窗口里的 $ 命令）提示去终端跑', () => {
+test('要输入 / 验证的命令交给两层上下文（flow，输出和输入模式归那一层）；终端只在管理页，层总在（AI 的 $ 命令与 tty4 删了）', () => {
   const { act } = fakeAct();
   const { v, calls } = fakeLayers();
   const sh = (w) => createShell({ act, storage: mem(), who: fixedWho(w) });
@@ -348,9 +348,7 @@ test('要输入 / 验证的命令交给两层上下文（flow，输出和输入�
   for (const l of ['profile set', 'profile set name', 'profile set age 3', 'profile avatar x', 'profile x']) assert.equal(text(sh('u:root').exec(l, v).out[0]), TERM_EN.usageProfile, l);
   assert.deepEqual(calls, []);
   assert.equal(text(sh('nobody').exec('sudo nope', v).out[0]), TERM_EN.usageSudo);
-  /* AI 窗口（tty4）里的 $ 命令没有两层上下文 */
-  assert.equal(text(sh('u:root').exec('sudo who').out[0]), 'sudo who: run it in the terminal (Ctrl K)');
-  assert.equal(text(sh('u:root').exec('device').out[0]), 'device: run it in the terminal (Ctrl K)');
+  assert.equal(TERM_EN.notHere, undefined, 'notHere 删了（AI 不再跑 $ 命令）');
 });
 
 test('exit（v6 P4）：有 v6 会话交给身份层弹一层；没有就关掉终端窗口（旧 reset 层 / root@account 退出删了）', () => {
@@ -390,7 +388,7 @@ test('历史：↑ 从最近一条往前，↓ 回到正在打的草稿；连续
   assert.equal(JSON.parse(store.getItem('sgx-term-hist')).length, 50);
 });
 
-test('一个会话一份历史：缺省键 sgx-term-hist；AI 窗口里的 $ 命令换自己的键（sgx-term-hist-4）；history 列出本会话的命令', () => {
+test('一个会话一份历史：键 sgx-term-hist（AI 的 tty4 与 sgx-term-hist-4 删了）；history 列出本会话的命令', () => {
   const st = mem();
   const { act } = fakeAct();
   const a = createShell({ act, storage: st });
@@ -400,8 +398,8 @@ test('一个会话一份历史：缺省键 sgx-term-hist；AI 窗口里的 $ 命
   assert.deepEqual(b.exec('history').out.map(text), ['1  pwd', '2  history']);
   const t4 = createShell({ act, storage: st, histKey: 'sgx-term-hist-4' });
   t4.exec('ls');
-  assert.deepEqual(JSON.parse(st.getItem('sgx-term-hist-4')), ['ls']);
-  assert.deepEqual(JSON.parse(st.getItem('sgx-term-hist')), ['pwd', 'history']);
+  assert.equal(st.getItem('sgx-term-hist-4'), null, 'histKey 不再认');
+  assert.deepEqual(JSON.parse(st.getItem('sgx-term-hist')), ['pwd', 'history', 'ls']);
 });
 
 test('文案：外壳字符串表 en / zh 都有 term 节，键和引擎英文底一一对应', () => {
@@ -415,17 +413,17 @@ test('文案：外壳字符串表 en / zh 都有 term 节，键和引擎英文�
   assert.equal(text(sh.exec('cd x').out[0]), 'cd: 没有这个目录：x');
 });
 
-test('共享外壳约束：terminal.js 只 import shell/term/**（终端统一 T1）、不写 innerHTML；四个顶栏入口都把它传给 mountTopbar', () => {
+test('共享外壳约束：terminal.js 只 import shell/term/**（终端统一 T1）、不写 innerHTML；只有管理页顶栏 topbar/admin.js 加载它，浏览页宿主一个都不 import（前后台分离 v1.4 §十一第 11 条）', () => {
   const src = readFileSync(path.join(REPO, 'space/web/assets/common/js/frame/term/terminal.js'), 'utf8');
   const imports = src.match(/^\s*import\s[^;]*;/gm) || [];
   assert.ok(imports.length > 0);
   for (const l of imports) assert.match(l.trim(), /from '\.\/[a-z0-9/-]+\.js';$/, l);
   assert.doesNotMatch(src.replace(/\/\*[\s\S]*?\*\//g, ''), /\bimport\s*\(/);
   assert.doesNotMatch(src.replace(/\/\*[\s\S]*?\*\//g, ''), /innerHTML/);
-  for (const f of ['space/web/assets/common/js/frame/topbar/quick-panel.js', 'space/web/assets/curio/js/sgx/topbar-host.js', 'space/web/assets/daymark/js/sgx/topbar-host.js', 'space/web/assets/blog/js/entries/topnav.ts']) {
+  assert.match(readFileSync(path.join(REPO, 'space/web/assets/common/js/frame/topbar/admin.js'), 'utf8'), /import \* as T from '\.\.\/term\/terminal\.js';/);
+  for (const f of ['space/web/assets/common/js/frame/topbar/quick-panel.js', 'space/web/assets/common/js/frame/topbar/panel.js', 'space/web/assets/curio/js/sgx/topbar-host.js', 'space/web/assets/daymark/js/sgx/topbar-host.js', 'space/web/assets/book/js/sgx/topbar-host.js', 'space/web/assets/blog/js/entries/topnav.ts']) {
     const s = readFileSync(path.join(REPO, f), 'utf8');
-    assert.match(s, /import \* as terminal from '[./]+(?:(?:common\/)?js\/)?(?:frame\/)?term\/terminal\.js';/, f);
-    assert.match(s, /\n\s+terminal,\n/, f);
+    assert.doesNotMatch(s, /term\/terminal\.js'|topbar\/admin\.js'|account\/window\.js'/, f + ' 不 import 终端 / 账号卡');
   }
 });
 

@@ -91,7 +91,7 @@ test('建议关键词：音乐 / 博客 / 游戏，Music / Blog / Games（Gray 2
   assert.deepEqual([zh.fsug1, zh.fsug2, zh.fsug3], ['音乐', '博客', '游戏']);
   assert.deepEqual([en.fsug1, en.fsug2, en.fsug3], ['Music', 'Blog', 'Games']);
   assert.equal(zh.findLabel, '站内搜索（不经 AI）');
-  assert.equal(zh.findGuest, '站内搜索，不经 AI。su 登录后可问 AI');
+  assert.equal(zh.findGuest, '站内搜索，不经 AI。登录后可用', '不再叫人 su（§十一第 11 条）');
   assert.equal(zh.findNoAi, '站内搜索，不经 AI。这个账号没有 AI 权限');
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort());
 });

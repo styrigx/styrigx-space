@@ -79,13 +79,9 @@ test('space-cats.yaml ↔ content url 一致；没有 settings 一层（数字�
   /* 顶栏没有标签了（页名胶囊只显示页名，Gray 2026-11-07）：topbar-tabs 数据 / 模板删除 */
   assert.ok(!existsSync(path.join(REPO, 'space/web/data/topbar-tabs.yaml')), 'topbar-tabs.yaml 已删');
   assert.ok(!existsSync(path.join(REPO, 'space/web/layouts/partials/topbar-tabs.html')), 'topbar-tabs.html 已删');
-  /* _redirects：/owner/ 和旧安全页指向盾牌的层（进站 v3 L1）；没有任何一条跳到旧设置层 */
+  /* _redirects：/owner/、旧安全页跳转删了（前后台分离 v1.4 §十一第 11 条，直接 404）；没有任何一条跳到旧设置层 */
   const red = rd('space/web/static/_redirects');
-  assert.match(red, /^\/owner\/\s+\/#sec=keys\s+301$/m);
-  for (const [old, layer] of [['security/', 'sec'], ['security/lock/', 'sec=keys']]) {
-    assert.match(red, new RegExp(`^/${old}\\s+/#${layer}\\s+301$`, 'm'), '/' + old);
-    assert.match(red, new RegExp(`^/zh/${old}\\s+/zh/#${layer}\\s+301$`, 'm'), '/zh/' + old);
-  }
+  assert.doesNotMatch(red, /^(?:\/zh)?\/(?:owner|security)\//m, '/owner/、/security/* 不再跳转');
   /* #300–#400 偏离收尾定稿 v3.2 R-29：临时钥匙已删，/security/tempkeys/ 的 301 一并删掉（访问回 404） */
   assert.doesNotMatch(red, /tempkeys/);
   assert.ok(!urls.some((u) => /\/security\//.test(u)), 'content 里没有 /security/ 页面');
