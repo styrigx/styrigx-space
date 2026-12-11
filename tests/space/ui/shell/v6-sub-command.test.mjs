@@ -64,7 +64,8 @@ test('访客：所有要身份的命令提示先 su <用户>（同身份层 notS
     assert.equal(t.term.needSu.replace('{x}', 'su ' + t.term.suUser), t.identity.notSignedIn, lang + '：终端访客提示 = 身份层 notSignedIn');
     assert.equal(t.account.v6.notSignedIn, t.identity.notSignedIn, lang);
     assert.equal(t.account.v6.forbidden, t.term.needRoot6, lang);
-    assert.equal(t.term.exitFirst.replace('{x}', 'exit'), t.identity.exitFirst, lang);
+    assert.equal(t.term.exitFirst, undefined, lang + '：exitFirst 只给终端访客 su / rescue 用，随之删（GUI 登录设计稿 v1.1 §七）');
+    assert.equal(t.identity.exitFirst, undefined, lang);
   }
 });
 

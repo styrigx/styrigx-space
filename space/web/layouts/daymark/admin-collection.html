@@ -4,7 +4,8 @@
 {{/* 专题编辑页 /admin/daymark/collections/<id>/、新建 /admin/daymark/collections/new/（v1.2 §六、§十一第 9 条）：名称、简介、use（新建默认关）；
    专题里的句子（§十一第 10 条）：标题同列表（quoteTitle），上移 / 下移排序（不做拖拽），点了立刻 PATCH {quote_ids: 全量}；专题里没有句子（含新建）不出这一块。
    一张静态页（本页 = new/），带 id 的地址由 static/_redirects 200 改写过来。保存后回列表（专题标签），toast 已保存；删除整个专题 = root + sudo 票，用确认框。 */}}
-<main id="dm-admin" class="dm-main dm-adm dm-adm-edit w-full mx-auto" data-dm-admin="collection" data-dm-base="{{ $lp }}">
+{{ partial "common/frame/admin-login.html" (dict "tr" $tr.frame) }}
+<main id="dm-admin" data-sgx-admin-body class="dm-main dm-adm dm-adm-edit w-full mx-auto" data-dm-admin="collection" data-dm-base="{{ $lp }}">
   <header class="sgx-ph dm-adm-head"><h1 id="edit-title" class="sgx-ph-title" data-t-new="{{ $tr.index.newCollection }}"></h1></header>
   <p id="adm-note" class="dm-note">{{ $tr.index.loading }}</p>
   <div id="adm-body" hidden>

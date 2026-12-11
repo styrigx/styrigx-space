@@ -1,6 +1,7 @@
 /**
- * 割接（v6 cutover）前端，按前后台分离 v1.4 §十一第 11 条改：终端只在管理页，上锁（sgx:sudo）预填 GUEST_LINE「su 」；浏览页不叫人 su。
- * - su root / su <用户> 的提示是「Password:」；sudo 才是「[sudo] password for <自己>:」
+ * 割接（v6 cutover）前端，按前后台分离 v1.4 §十一第 11 条改：终端只在管理页；浏览页不叫人 su。
+ * 管理页 GUI 登录设计稿 v1.1 §七：上锁不再唤终端预填 GUEST_LINE「su 」（锁屏终端退役，没登录的骨架就是登录卡），sgx:sudo 只剩 sudo 票（detail.line）。
+ * - su root 的提示是「Password:」；sudo 才是「[sudo] password for <自己>:」
  * - 浏览页文案：状态页锁卡、AI 窗口「登录后可用」/「当前身份无权限」
  * 运行：node --test tests/space/ui/shell/v6-cutover.test.mjs
  */
@@ -14,10 +15,13 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.
 const rd = (p) => readFileSync(path.join(REPO, p), 'utf8');
 const yaml = (p) => rd(p);
 
-test('管理页（topbar/admin.js）上锁预填 GUEST_LINE = 「su 」；浏览页没有终端、没有盾牌预填 / 头像卡（前后台分离 v1.4 §十一第 11 条）', () => {
+test('管理页（topbar/admin.js）不再有 GUEST_LINE：sgx:sudo 只接带 line 的 sudo 票，上锁 = 登录卡；浏览页没有终端、没有盾牌预填 / 头像卡（前后台分离 v1.4 §十一第 11 条；GUI 登录设计稿 v1.1 §七）', () => {
   const js = rd('space/web/assets/common/js/frame/topbar/admin.js');
-  assert.match(js, /export const GUEST_LINE = 'su ';/);
-  assert.match(js, /showTerm\(function \(\) \{ if \(view\) view\.prefill\(GUEST_LINE\); \}\);/, 'sgx:sudo 不带 line → 预填 su ');
+  assert.doesNotMatch(js, /GUEST_LINE|'su '/, '锁屏终端退役：不预填 su ');
+  assert.match(js, /if \(!want \|\| !termAllowed\(\)\) return;\s*showTerm\(function \(\) \{ if \(view\) view\.prefill\(want\); \}\);/, 'sgx:sudo 不带 line → 不理');
+  assert.match(js, /login = mountLoginCard\(\{/);
+  assert.doesNotMatch(rd('space/web/assets/common/js/frame/apps/admin-gate.js'), /askSudo|sgx:sudo|SUDO_EVENT/, '未登录骨架不再唤终端');
+  assert.doesNotMatch(rd('space/web/assets/daymark/js/dm-lib.js'), /askSudo|new CustomEvent\('sgx:sudo'\)\)/, '日刻管理页 401 不再唤终端（改发 sgx:expired）');
   assert.equal([...js.matchAll(/\bSUDO_LINE\b/g)].length, 0, 'SUDO_LINE 删了');
   const tp = rd('space/web/assets/common/js/frame/topbar/panel.js');
   assert.doesNotMatch(tp, /GUEST_LINE|shieldCmd|shieldAdmin|prefill\(|\?entry=|SUDO_EVENT/, '浏览页顶栏：盾牌是普通链接，不预填、不接 sgx:sudo');
@@ -32,7 +36,7 @@ test('su 的密码提示 = 「Password:」（su root 也是，输的是 root 的
   const su = js.slice(js.indexOf('C.cmdSu = function'), js.indexOf('/* ---------- ', js.indexOf('C.cmdSu = function') + 10));
   assert.ok(su.length > 100);
   assert.doesNotMatch(su, /pwFor/, 'su 不再用 [sudo] password for');
-  assert.equal([...su.matchAll(/proofOf\(t\('pwPrompt'\), 'su-challenge'/g)].length, 2, 'su root 与 su <用户>');
+  assert.equal([...su.matchAll(/proofOf\(t\('pwPrompt'\), 'su-challenge'/g)].length, 1, '只剩 su root（su <用户> 随终端访客登录退役，GUI 登录设计稿 v1.1 §七）');
   assert.match(js, /proofOf\(t\('pwFor', \{ u: u\.name \}\), 'sudo-challenge'/, 'sudo 输自己的凭据');
   for (const l of ['en', 'zh']) {
     const y = yaml('space/web/data/common/frame/i18n/' + l + '.yaml');

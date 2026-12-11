@@ -156,15 +156,19 @@ export function createWho(o) {
     },
     /** v6 会话的身份（whoami 的 user；null = 没有） */
     v6: function () { return v6; },
-    /** v6 命令（su / exit / lock / idle）回来的 user（null = 回到访客） @param {any} u */
-    setV6: function (u) {
+    /**
+     * v6 命令（su / exit / lock / idle）回来的 user（null = 没有身份）。
+     * why = 'expired'：服务端说会话没了（接口 401），不是自己 exit / lock——管理页登录卡顶上出「会话已过期」（GUI 登录设计稿 v1.1 §五）
+     * @param {any} u @param {'expired'} [why]
+     */
+    setV6: function (u, why) {
       v6 = u && u.name ? u : null;
       emit();
-      /* 2c：su / exit / lock 之后页面标记就地切（宿主 topbar/panel.js 订阅）；只在 v6 命令之后，不在 refresh 里（网络错不误锁） */
+      /* 2c：su / exit / lock 之后页面标记就地切（宿主 topbar/admin.js 订阅）；只在 v6 命令之后，不在 refresh 里（网络错不误锁） */
       const st = pageStateFor(v6);
-      v6Subs.forEach(function (f) { try { f(st); } catch (e) {} });
+      v6Subs.forEach(function (f) { try { f(st, why); } catch (e) {} });
     },
-    /** 订阅 v6 命令之后的页面标记 @param {(s: 'valid'|'locked') => void} f */
+    /** 订阅 v6 命令之后的页面标记（第二个参数 = setV6 的 why） @param {(s: 'valid'|'locked', why?: string) => void} f */
     onV6: function (f) { v6Subs.push(f); },
     /** 首帧有 v6 登录标记：要问一次 whoami */
     v6Hinted: function () { return !!(o.v6Hint && o.v6Hint()); },

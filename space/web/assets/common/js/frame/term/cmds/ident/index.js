@@ -1,9 +1,9 @@
 import { layer, FLOW } from '../keys/gate.js';
 import { parseUseradd, parseUsermod } from '../../core/ident-args.js';
-import { isV6 } from '../../core/who.js';
 
 /**
- * v6 身份命令（P2b，定稿 v4 §六 / §八）：whoami · su · groups · who · useradd · userdel · usermod；P3 救援入口 rescue（§九）。
+ * v6 身份命令（P2b，定稿 v4 §六 / §八）：whoami · su root · groups · who · useradd · userdel · usermod。
+ * 访客 su <用户> 与救援入口 rescue 随锁屏终端退役，改由管理页 GUI 登录卡（管理页 GUI 登录设计稿 v1.1 §四、§七）。
  * 流程在身份层（identity/layer.js，终端里的 x.v.ident）；这里只查参数。真正的权限判断在服务端（permits）。
  * man 索引只给 v6 身份列（user = v6 普通用户，root6 = v6 root；core/who.js kindOf），没有 v6 会话时四种旧身份的 man 不变（分步割接）。
  * sudo / exit / lock / passwd 沿用原命令名：有 v6 会话或 v6 写法时转到这里（keys/sudo.js、base/exit.js、keys/lock.js、acct/index.js）。
@@ -35,8 +35,7 @@ const whoami = {
 const su = {
   name: 'su',
   args: ['root'],
-  /* 补全 / 影子按身份：访客往上是进站（styrigx），已登录往上是 root（Gray 11-12 00:32） @param {any} w */
-  argsFor: function (w) { return isV6(w) ? ['root'] : ['styrigx']; },
+  /* 登录在 GUI 登录卡（GUI 登录设计稿 v1.1 §七）：su 只剩 su root */
   takesArgs: true,
   audience: /** @type {any} */ (['user']),
   /** @param {any} p @param {any} x */
@@ -120,20 +119,4 @@ const usermod = {
   },
 };
 
-/* v6 P3 救援入口（定稿 v5.2 §九；命令名 rescue，Gray 11-11 13:17 定）：访客输恢复钥匙 → 15 分钟一次性 root 会话。
-   man 索引 / Tab 补全不列（audience 空：同 su 现在也不在访客索引里；要不要在访客索引里列待 Gray 定），man rescue 照常有页。
-   能不能救援、救援里能做什么都由服务端判（白名单在 permits / precedence 一处） */
-const rescue = {
-  name: 'rescue',
-  audience: /** @type {any} */ ([]),
-  /** @param {any} p @param {any} x */
-  run: function (p, x) {
-    if (p.args.length) return usage(x, 'usageRescue');
-    const r = ident(x);
-    if (!r.I) return r.no;
-    r.I.cmdRescue();
-    return FLOW;
-  },
-};
-
-export const IDENT_CMDS = [whoami, su, groups, who, useradd, userdel, usermod, rescue];
+export const IDENT_CMDS = [whoami, su, groups, who, useradd, userdel, usermod];

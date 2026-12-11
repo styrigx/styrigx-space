@@ -1,0 +1,445 @@
+/**
+ * @fileoverview 管理页 GUI 登录卡（管理页 GUI 登录设计稿 v1.1：§三 页面、§四 三条登录路、§五 退出与过期、§六 救援落点）。
+ *
+ * 标记在 layouts/partials/common/frame/admin-login.html（网关守卫的管理页布局都 include）；显示由 CSS 按 <html data-sgx-lock-session="locked"> 切，
+ * 本文件只管交互。四个形态（<html data-sgx-login>）：
+ * - signin：用户名 + 密码（真 <form>，autocomplete username / current-password）、Passkey、救援入口；
+ * - newpw：首登改密（账号 Worker 回 account.must_change_password，§四第 1 条）；
+ * - rescue：输恢复钥匙（§四第 3 条，卡片原地切换，§十 第 2 条）；
+ * - rescued：救援会话卡（root · 剩 mm:ss、打开终端、结束救援；终端自动打开一次，只有白名单命令能成功——服务端拦，§六）。
+ * 全部走现有 POST /api/identity（su / su-challenge / rescue / exit / whoami，account/identity/api.js）：不新增签发者、会话类型、接口；
+ * 审计、限速、同源校验都是现有路径自带的。登录失败不说错在哪（§一第 6 条）。
+ *
+ * 登录成功 = 终端身份 who.setV6(user)：宿主 topbar/admin.js 订阅 onV6 就地切页面标记 valid，apps/admin-gate.js（日刻页 daymark/js/admin.js）随之重载当前 URL
+ * （深链保留，§十 第 3 条）；会话在页面上过期后的重新登录（首帧不是 locked，没有那两处的重载监听）由这里重载。
+ *
+ * 只 import auth/、core/、term/core/ 与本组（account/）。文案在外壳字符串表 login 节（frame/i18n），英文底 LOGIN_EN。
+ */
+import { post, passkeyProof } from '../identity/api.js';
+import { whoami } from '../identity/whoami.js';
+import { frameSection } from '../../term/core/strings.js';
+import { EXPIRED_EVENT } from '../../../auth/sudo.js';
+
+/** 英文底（源文本）；页面上以 #sgx-i18n-frame 的 login 节为准（同 term/terminal.js TERM_EN） */
+export const LOGIN_EN = Object.freeze({
+  title: 'Sign in',
+  subtitle: 'Sign in to the Styrigx admin.',
+  username: 'Username',
+  password: 'Password',
+  showPassword: 'Show password',
+  hidePassword: 'Hide password',
+  signIn: 'Sign in',
+  or: 'or',
+  passkey: 'Sign in with a passkey',
+  rescueLink: 'Rescue sign-in',
+  rescueTitle: 'Rescue',
+  recoveryKey: 'Recovery key',
+  enterRescue: 'Enter rescue',
+  backToSignIn: 'Back to sign in',
+  newPasswordTitle: 'Set a new password',
+  newPasswordNote: 'First sign-in: set a new password.',
+  newPassword: 'New password',
+  newPasswordAgain: 'Type it again',
+  saveAndSignIn: 'Save and sign in',
+  mismatch: 'The passwords don’t match',
+  weak: 'Too weak: at least 8 characters, not the username or the old password',
+  badCredentials: 'Wrong username or password',
+  rateLimited: 'Too many tries · try again later',
+  rateLimitedFor: 'Too many tries · try again in {s} s',
+  unavailable: 'Can’t sign in right now · try again later',
+  expired: 'Your session has expired · sign in again',
+  passkeyNeedUser: 'Enter your username first',
+  passkeyUnavailable: 'Passkey isn’t available',
+  passkeyCancelled: 'Cancelled',
+  rescueSession: 'Rescue session · root',
+  rescueLeft: '{t} left',
+  rescueOnly: 'Only resets the webmaster’s credentials: passwd styrigx, passkeys',
+  openTerminal: 'Open terminal',
+  endRescue: 'End rescue',
+  busy: 'Signing in…',
+});
+
+/** 软键盘弹起时卡片下沿离键盘上沿的距离（同终端 topbar/admin.js KB_GAP） */
+export const KB_GAP = 12;
+
+/** 登录卡的形态 */
+export const VIEWS = Object.freeze(['signin', 'newpw', 'rescue', 'rescued']);
+
+/**
+ * 服务端回答 → 卡片里的一句（不分原因：凭据错与钥匙错同一句；限速有 retry_after_ms 才写秒数；其余一律「暂时登录不了」）。纯函数，单测用。
+ * @param {{s: number, j: any}|null} r @param {Record<string, string>} S
+ * @returns {string}
+ */
+export function errorText(r, S) {
+  const j = (r && r.j) || {};
+  const e = typeof j.error === 'string' ? j.error : '';
+  if (e === 'account.bad_credentials') return S.badCredentials;
+  if (e === 'common.rate_limited' || (r && r.s === 429)) {
+    const ms = Number(j.retry_after_ms);
+    return ms > 0 ? S.rateLimitedFor.split('{s}').join(String(Math.max(1, Math.ceil(ms / 1000)))) : S.rateLimited;
+  }
+  if (e === 'account.weak_password') return S.weak;
+  return S.unavailable;
+}
+
+/** 剩余毫秒 → mm:ss（向上取整到秒；负数按 0） @param {number} ms */
+export function mmss(ms) {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return (m < 10 ? '0' : '') + m + ':' + (r < 10 ? '0' : '') + r;
+}
+
+/** 页面上有没有 v6 登录标记 cookie sgx-id=1（非 HttpOnly、不含秘密；同 auth/guard.js hasV6Marker） @param {Document} doc */
+export function hasIdMarker(doc) {
+  try { return /(?:^|;\s*)sgx-id=1(?:;|$)/.test(doc.cookie || ''); } catch (e) { return false; }
+}
+
+/**
+ * 挂到 #sgx-login 上（没有就什么都不做，回 null）。
+ * @param {{
+ *   doc?: Document,
+ *   who: any,
+ *   openTerm: () => void,
+ *   closeTerm: (after?: () => void) => void,
+ *   setLocked: () => void,
+ *   reload?: () => void,
+ *   setLang?: (code: string) => string,
+ *   navigate?: (url: string) => void,
+ *   keyboard?: (cb: (h: number) => void) => (() => void),
+ *   now?: () => number,
+ * }} o
+ */
+export function mountLoginCard(o) {
+  const doc = o.doc || document;
+  const root = /** @type {HTMLElement|null} */ (doc.getElementById('sgx-login'));
+  if (!root) return null;
+  const de = doc.documentElement;
+  const who = o.who;
+  const now = o.now || function () { return Date.now(); };
+  const reload = o.reload || function () { location.reload(); };
+  const S = /** @type {Record<string, string>} */ (Object.assign({}, LOGIN_EN, frameSection(doc, 'login')));
+  const locked = function () { return de.getAttribute('data-sgx-lock-session') === 'locked'; };
+  /* 首帧就是 locked：登录成功后由 apps/admin-gate.js / daymark admin.js 的监听重载；首帧是 valid（会话在页面上过期）就由这里重载 */
+  const lockedAtBoot = locked();
+  const fine = function () { try { return window.matchMedia('(pointer: fine)').matches; } catch (e) { return false; } };
+
+  /** @param {string} sel @returns {any} */
+  const q = function (sel) { return root.querySelector(sel); };
+  const views = /** @type {Record<string, HTMLElement>} */ ({});
+  VIEWS.forEach(function (v) { const el = q('[data-login-view="' + v + '"]'); if (el) views[v] = el; });
+  const user = /** @type {HTMLInputElement} */ (q('#sgx-login-user'));
+  const pw = /** @type {HTMLInputElement} */ (q('#sgx-login-pw'));
+  const eye = /** @type {HTMLButtonElement} */ (q('[data-login-eye]'));
+  const fSignin = /** @type {HTMLFormElement} */ (q('form[data-login-form="signin"]'));
+  const go = /** @type {HTMLButtonElement} */ (q('[data-login-submit]'));
+  const errEl = /** @type {HTMLElement} */ (q('[data-login-err="signin"]'));
+  const pkBtn = /** @type {HTMLButtonElement} */ (q('[data-login-passkey]'));
+  const pkNote = /** @type {HTMLElement} */ (q('[data-login-pknote]'));
+  const expEl = /** @type {HTMLElement} */ (q('[data-login-expired]'));
+  const fNew = /** @type {HTMLFormElement} */ (q('form[data-login-form="newpw"]'));
+  const np1 = /** @type {HTMLInputElement} */ (q('#sgx-login-np1'));
+  const np2 = /** @type {HTMLInputElement} */ (q('#sgx-login-np2'));
+  const npUser = /** @type {HTMLInputElement} */ (q('#sgx-login-np-user'));
+  const npErr = /** @type {HTMLElement} */ (q('[data-login-err="newpw"]'));
+  const fRescue = /** @type {HTMLFormElement} */ (q('form[data-login-form="rescue"]'));
+  const key = /** @type {HTMLTextAreaElement|HTMLInputElement} */ (q('#sgx-login-key'));
+  const rErr = /** @type {HTMLElement} */ (q('[data-login-err="rescue"]'));
+  const left = /** @type {HTMLElement} */ (q('[data-login-left]'));
+
+  /** @type {string} */ let cur = '';
+  /** 首帧问 whoami 中（有 sgx-id）：这时身份变成救援 = 刷新进来的救援会话，终端自动打开一次（§六） */
+  let probing = false;
+  let busy = false;
+  /** 首登改密时记住的用户名与旧密码（只在内存里，换形态即清） */
+  let pending = { user: '', password: '' };
+  let tick = 0;
+
+  /** @param {HTMLElement|null} el @param {string} s */
+  const say = function (el, s) { if (el) el.textContent = s || ''; };
+  const clearErrs = function () { say(errEl, ''); say(pkNote, ''); say(npErr, ''); say(rErr, ''); };
+  const paintGo = function () { if (go) go.disabled = busy || !(user && user.value.trim() && pw && pw.value); };
+  /** @param {boolean} on */
+  const setBusy = function (on) {
+    busy = on;
+    root.toggleAttribute('data-busy', on);
+    root.querySelectorAll('button[type="submit"], [data-login-passkey]').forEach(function (b) {
+      /** @type {HTMLButtonElement} */ (b).setAttribute('aria-busy', on ? 'true' : 'false');
+      if (b !== go) /** @type {HTMLButtonElement} */ (b).disabled = on;
+    });
+    paintGo();
+  };
+  const stopTick = function () { if (tick) { window.clearInterval(tick); tick = 0; } };
+
+  /**
+   * 换形态（同一时刻只显示一张）。focus = 要不要把焦点放进去（触屏不自动聚焦、不弹键盘，§三）
+   * @param {string} v @param {boolean} [focus]
+   */
+  function show(v, focus) {
+    if (!views[v]) return;
+    if (v !== 'rescued') stopTick();
+    if (v !== 'newpw') { pending = { user: '', password: '' }; if (np1) np1.value = ''; if (np2) np2.value = ''; }
+    if (v !== 'rescue' && key) key.value = '';
+    cur = v;
+    VIEWS.forEach(function (n) { if (views[n]) views[n].hidden = n !== v; });
+    de.setAttribute('data-sgx-login', v);
+    root.setAttribute('aria-labelledby', 'sgx-login-h-' + v);
+    if (!focus) return;
+    const first = v === 'signin' ? (user && !user.value ? user : pw) : v === 'newpw' ? np1 : v === 'rescue' ? key : /** @type {HTMLElement|null} */ (q('[data-login-open-term]'));
+    if (first) { try { first.focus({ preventScroll: true }); } catch (e) {} }
+  }
+
+  /** 回到普通登录（清掉密码与报错；用户名留着） @param {boolean} [focus] */
+  function toSignin(focus) {
+    clearErrs();
+    if (pw) pw.value = '';
+    setEye(false);
+    setBusy(false);
+    show('signin', focus);
+    paintGo();
+  }
+
+  /** 登录成功：同步终端身份（topbar/admin.js 就地切页面标记 valid → 重载）；首帧不是 locked 的页面由这里重载 @param {any} u */
+  function signedIn(u) {
+    if (who && typeof who.setV6 === 'function') who.setV6(u);
+    if (!lockedAtBoot) reload();
+  }
+
+  /* ---------- 用户名密码（§四第 1 条） ---------- */
+  /** @param {{user: string, password?: string, cid?: string, credential?: any, new_password?: string}} body @param {'signin'|'newpw'} from */
+  function su(body, from) {
+    setBusy(true);
+    return post('su', body).then(function (r) {
+      setBusy(false);
+      if (r.j && r.j.ok) { signedIn(r.j.user); return; }
+      const e = r.j && r.j.error;
+      if (e === 'account.must_change_password' && typeof body.password === 'string') {
+        pending = { user: body.user, password: body.password };
+        clearErrs();
+        if (npUser) npUser.value = body.user;
+        show('newpw', true);
+        return;
+      }
+      if (from === 'newpw' && e === 'account.weak_password') { say(npErr, S.weak); if (np1) { np1.value = ''; np2.value = ''; np1.focus(); } return; }
+      if (from === 'newpw' && e !== 'account.bad_credentials') { say(npErr, errorText(r, S)); return; }
+      /* 凭据错（含改密时旧密码已不对）：一句不分原因，清空密码、焦点回密码框 */
+      if (from === 'newpw') show('signin');
+      say(errEl, errorText(r, S));
+      if (e === 'account.bad_credentials' && pw) { pw.value = ''; paintGo(); try { pw.focus(); } catch (x) {} }
+    }, function () {
+      setBusy(false);
+      say(from === 'newpw' ? npErr : errEl, S.unavailable);
+    });
+  }
+  if (fSignin) fSignin.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (busy) return;
+    const u = user.value.trim();
+    const p = pw.value;
+    if (!u || !p) { paintGo(); return; }
+    clearErrs();
+    su({ user: u, password: p }, 'signin');
+  });
+  /* 两项都填才亮；程序化填充（浏览器 / Samsung Pass 触发 input / change）同样点亮 */
+  ['input', 'change'].forEach(function (ev) {
+    if (user) user.addEventListener(ev, function () { paintGo(); if (pkNote && pkNote.textContent && user.value.trim()) say(pkNote, ''); });
+    if (pw) pw.addEventListener(ev, paintGo);
+  });
+  /** 显示 / 隐藏密码 @param {boolean} on */
+  function setEye(on) {
+    if (!eye || !pw) return;
+    pw.type = on ? 'text' : 'password';
+    eye.setAttribute('aria-pressed', on ? 'true' : 'false');
+    eye.setAttribute('aria-label', on ? S.hidePassword : S.showPassword);
+    eye.title = on ? S.hidePassword : S.showPassword;
+  }
+  if (eye) eye.addEventListener('click', function () { setEye(pw.type === 'password'); });
+
+  /* ---------- 首登改密 ---------- */
+  if (fNew) fNew.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (busy) return;
+    say(npErr, '');
+    const a = np1.value;
+    const b = np2.value;
+    if (!a || !b) return;
+    if (a !== b) { say(npErr, S.mismatch); np2.value = ''; try { np2.focus(); } catch (x) {} return; }
+    su({ user: pending.user, password: pending.password, new_password: a }, 'newpw');
+  });
+
+  /* ---------- Passkey（§四第 2 条；用户名必填，§十 第 1 条） ---------- */
+  if (pkBtn) pkBtn.addEventListener('click', function () {
+    if (busy) return;
+    clearErrs();
+    const u = user.value.trim();
+    if (!u) { say(pkNote, S.passkeyNeedUser); try { user.focus(); } catch (e) {} return; }
+    if (!(/** @type {any} */ (window)).PublicKeyCredential || !navigator.credentials || typeof navigator.credentials.get !== 'function') { say(pkNote, S.passkeyUnavailable); return; }
+    setBusy(true);
+    passkeyProof('su-challenge').then(function (proof) {
+      setBusy(false);
+      su(Object.assign({ user: u }, proof), 'signin');
+    }, function (/** @type {any} */ e) {
+      setBusy(false);
+      if (e && e.res) { say(errEl, errorText(e.res, S)); return; }
+      say(pkNote, e && e.cancelled ? S.passkeyCancelled : S.passkeyUnavailable);
+    });
+  });
+
+  /* ---------- 救援（§四第 3 条、§六） ---------- */
+  const toRescue = q('[data-login-to-rescue]');
+  if (toRescue) toRescue.addEventListener('click', function () { clearErrs(); show('rescue', true); });
+  const back = q('[data-login-back]');
+  if (back) back.addEventListener('click', function () { toSignin(true); });
+  if (fRescue) fRescue.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (busy) return;
+    say(rErr, '');
+    const k = key.value;
+    if (!k.trim()) return;
+    setBusy(true);
+    post('rescue', { key: k }).then(function (r) {
+      setBusy(false);
+      if (r.j && r.j.ok && r.j.user) {
+        key.value = '';
+        /* 先换形态（sync 看到已是 rescued 就不重复），再同步终端身份（提示符 root@space:~#）；不重载（§六） */
+        rescued(r.j.user, true);
+        if (who && typeof who.setV6 === 'function') who.setV6(r.j.user);
+        return;
+      }
+      say(rErr, errorText(r, S));
+      key.value = '';
+      try { key.focus(); } catch (x) {}
+    }, function () { setBusy(false); say(rErr, S.unavailable); });
+  });
+
+  /**
+   * 救援形态：救援卡 + 倒计时（layerExpiresAt），终端自动打开一次（§六）。到期回登录卡。
+   * @param {any} u whoami / rescue 回来的 user（rescue: true） @param {boolean} open 自动打开终端
+   */
+  function rescued(u, open) {
+    clearErrs();
+    const until = Number(u && u.layerExpiresAt) || now() + 15 * 60 * 1000;
+    const paint = function () {
+      const ms = until - now();
+      if (left) left.textContent = S.rescueLeft.split('{t}').join(mmss(ms));
+      if (ms <= 0) {
+        /* 到期：服务端会话已结束，本地身份清掉、关终端、回登录卡 */
+        stopTick();
+        if (who && typeof who.drop === 'function') who.drop();
+        o.closeTerm();
+        toSignin(fine());
+      }
+    };
+    show('rescued', !open && fine());
+    stopTick();
+    paint();
+    if (cur === 'rescued') tick = window.setInterval(paint, 1000);
+    if (open && cur === 'rescued') o.openTerm();
+  }
+  const openBtn = q('[data-login-open-term]');
+  if (openBtn) openBtn.addEventListener('click', function () { o.openTerm(); });
+  const endBtn = q('[data-login-end-rescue]');
+  if (endBtn) endBtn.addEventListener('click', function () {
+    if (busy) return;
+    /* 结束救援 = exit（§六）；网络错也回登录卡（救援会话 15 分钟后自己到期） */
+    setBusy(true);
+    const done = function () { setBusy(false); if (who && typeof who.setV6 === 'function') who.setV6(null); o.closeTerm(); toSignin(fine()); };
+    post('exit').then(done, done);
+  });
+
+  /* ---------- 语言切换（locked 顶栏只留站标与语言，§三）：保存偏好再去另一种语言的同一页 ---------- */
+  const langA = /** @type {HTMLAnchorElement|null} */ (doc.querySelector('#site-nav .sgx-tb-lang'));
+  if (langA) langA.addEventListener('click', function (e) {
+    const me = /** @type {MouseEvent} */ (e);
+    if (me.button !== 0 || me.metaKey || me.ctrlKey || me.shiftKey || me.altKey) return;
+    const code = langA.getAttribute('data-lang') || '';
+    if (!code || !o.setLang) return;
+    e.preventDefault();
+    let url = '';
+    try { url = o.setLang(code) || ''; } catch (x) { url = ''; }
+    const href = url || langA.href;
+    if (o.navigate) o.navigate(href); else location.replace(href);
+  });
+
+  /* ---------- 身份变了（终端 exit / lock / 救援里 exit、救援到期）：页面是 locked 就按身份换形态 ---------- */
+  function sync() {
+    if (!locked()) return;
+    const u = who && typeof who.v6 === 'function' ? who.v6() : null;
+    if (u && u.rescue === true) { if (cur !== 'rescued') rescued(u, probing); return; }
+    if (cur === 'rescued' || cur === '') { o.closeTerm(); toSignin(fine()); }
+  }
+  if (who && typeof who.on === 'function') who.on(sync);
+
+  /**
+   * 页面从 valid 切到 locked（终端 exit / lock 到没有身份、接口 401 会话过期）：关终端、显示登录卡（§五）
+   * @param {boolean} [expired] 会话过期（卡顶一行淡字）
+   */
+  function lock(expired) {
+    if (expired && expEl) expEl.hidden = false;
+    o.closeTerm();
+    toSignin(fine());
+  }
+  /* 管理页接口 401（daymark/js/dm-lib.js 管理页模式发 sgx:expired）：切 locked、关终端、登录卡 + 「会话已过期」 */
+  doc.addEventListener(EXPIRED_EVENT, function () {
+    if (who && typeof who.drop === 'function') who.drop();
+    o.setLocked();
+    lock(true);
+  });
+
+  /* ---------- 触屏软键盘（§三：卡片上移，下沿停在键盘上方 KB_GAP，同终端几何） ---------- */
+  const card = /** @type {HTMLElement|null} */ (root.querySelector('.sgx-login-card'));
+  /** @type {(() => void)|null} */ let kbStop = null;
+  let lift = 0;
+  /** @param {number} h 键盘高度（0 = 收起） */
+  const fitKb = function (h) {
+    if (!card) return;
+    let next = 0;
+    if (h > 0) {
+      const r = card.getBoundingClientRect();
+      const bottom = r.bottom + lift;
+      const target = window.innerHeight - h - KB_GAP;
+      next = Math.max(0, Math.min(bottom - target, r.top + lift - 8));
+    }
+    lift = Math.round(next);
+    card.style.setProperty('--sgx-login-lift', lift + 'px');
+  };
+  const coarse = function () { try { return window.matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } };
+  root.addEventListener('focusin', function (e) {
+    const t = /** @type {any} */ (e.target);
+    if (kbStop || !o.keyboard || !coarse() || !t || t.tagName !== 'INPUT') return;
+    try { kbStop = o.keyboard(fitKb) || null; } catch (x) { kbStop = null; }
+  });
+  root.addEventListener('focusout', function (e) {
+    const n = /** @type {any} */ (e.relatedTarget);
+    if (n && n.tagName === 'INPUT' && root.contains(n)) return;
+    const st = kbStop;
+    kbStop = null;
+    if (st) { try { st(); } catch (x) {} }
+    fitKb(0);
+  });
+
+  /* ---------- 首帧 ---------- */
+  setEye(false);
+  paintGo();
+  /* 首帧：精确指针自动聚焦用户名；触屏不聚焦、不弹键盘（§三） */
+  show('signin', locked() && fine());
+  if (locked() && hasIdMarker(doc)) {
+    /* 有标记 cookie（浏览器里可能有会话）：问一次 whoami（public，在救援白名单）；是救援 → 救援形态（终端自动打开一次），否则留在登录卡。
+       没有标记不问（不给每个访客多一次请求，§六、§十 第 5 条） */
+    probing = true;
+    const ask = who && typeof who.refresh === 'function' ? who.refresh().then(function () { return who.v6(); }) : whoami();
+    ask.then(function (/** @type {any} */ u) {
+      probing = false;
+      if (u && u.rescue === true && cur !== 'rescued') rescued(u, true);
+    }, function () { probing = false; });
+  }
+
+  return {
+    /** 现在的形态 */
+    view: function () { return cur; },
+    /** 页面切到 locked 之后（宿主在 onV6 里调） @param {boolean} [expired] */
+    lock: lock,
+    /** 现在是不是救援形态（>_ / Ctrl K 只在这时可用） */
+    rescue: function () { return cur === 'rescued' && locked(); },
+  };
+}

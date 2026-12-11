@@ -2,8 +2,8 @@
  * 三站锁屏 / 解锁 / 回跳的端到端回归（真实网关 + 线上路由规则 + 真实域名 + 虚拟认证器）。
  * 测试台见 edge-harness.cjs。每条对应一次真实的用户报告（2026-10-21，三星浏览器录屏）：
  * v5 S3（整站放开）：页面对没进站的人也照常给（网关只注入 data-sgx-lock-session="locked"，不 302 锁屏）；
- *  锁屏界面删了；前后台分离设计稿 v1.4 §十一第 11 条起终端只在管理页（旧 ?entry / ?lock 删了），没登录的管理页骨架打开终端、预填 su 。
- *  下面「锁屏出现」= 终端输入行被预填了（访客入口），「锁屏不出现」= 一次都没预填。
+ *  锁屏界面删了；前后台分离设计稿 v1.4 §十一第 11 条起终端只在管理页（旧 ?entry / ?lock 删了）；管理页 GUI 登录设计稿 v1.1 起没登录的管理页骨架就是 GUI 登录卡
+ *  （锁屏终端退役，§七）。下面「锁屏出现」= 登录卡出现过（<html data-sgx-login> + #sgx-login 可见），「锁屏不出现」= 一次都没出现。
  *
  *  R1 直接打开 blog / daymark → 主站锁屏（带 return）→ 通行密钥 / 分享链接（v5 S1 起取代临时钥匙）都进不去、回不到子站
  *  R2 主站解锁后刷新又出现锁屏
@@ -77,7 +77,7 @@ test.beforeEach(async ({ context }) => {
       const m = document.getElementById('acct-main');
       if ((m && !m.hidden) || document.querySelector('#sgx-acct .sgx-at[data-at-layer="home"]')) window.__sawMain = true;
     };
-    const sudoPrefilled = () => Array.prototype.some.call(document.querySelectorAll('[data-term-in]'), (el) => el.value === 'su ');
+    const sudoPrefilled = () => { const c = document.getElementById('sgx-login'); return !!c && !!document.documentElement.getAttribute('data-sgx-login') && c.getClientRects().length > 0; };
     new MutationObserver(seen).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'data-at-layer'] });
     setInterval(() => { if (sudoPrefilled()) window.__sawLock = true; }, 50);
   });
@@ -113,10 +113,11 @@ const isWhoami = (r) => r.method() === 'POST' && IDENTITY_PATH.test(new URL(r.ur
 /** 管理页终端 #sgx-term（浏览页不挂终端，前后台分离设计稿 v1.4 §十一第 11 条） */
 const termIn = (page) => page.locator('#sgx-term[open] #sgx-term-in');
 
-/* v5 S5：旧锁屏地址 = 打开终端、预填 su （不替人回车），等输入行可用 */
+/* 管理页没登录 = GUI 登录卡（管理页 GUI 登录设计稿 v1.1 §三）：等登录卡出来、用户名框可用；终端不开 */
 async function openMethods(page) {
-  await expect(termIn(page)).toHaveValue('su ', { timeout: 15000 });
-  await expect(termIn(page)).toBeEditable({ timeout: 15000 });
+  await expect(page.locator('#sgx-login')).toBeVisible({ timeout: 15000 });
+  await expect(page.locator('#sgx-login-user')).toBeEditable({ timeout: 15000 });
+  await expect(termIn(page)).toHaveCount(0);
   await expect(page.locator('#sgx-entry')).toHaveCount(0);
 }
 
@@ -134,7 +135,7 @@ async function lockShownWhenSettled(page) {
       return ['（换文档中）' + String(e && e.message).slice(0, 80)];
     }
   }, { timeout: 15000 }).toEqual([]);
-  return page.evaluate(() => window.__sawLock === true || Array.prototype.some.call(document.querySelectorAll('[data-term-in]'), (el) => el.value === 'su '));
+  return page.evaluate(() => { const c = document.getElementById('sgx-login'); return window.__sawLock === true || (!!c && c.getClientRects().length > 0); });
 }
 
 test('R1 子站首页带任意查询串也过网关（v5 S3：公开页照常给，带网关注入的 locked 标记、不 302、不出锁屏）', async ({ page }) => {
@@ -202,7 +203,7 @@ test('R3b 标记还在、服务端会话没了（别处删了会话行、标记�
 
 test('R7 账号 Worker（账号拆分 PR3 起没有公开路由）：头像 / 名片 / 云同步经网关转发到 styrigx-account（数字健康 v6 P4 删除），页面和其他接口仍走网关', async ({ page, context }) => {
   edge.log.length = 0;
-  /* 锁着（管理页没登录 = 网关回骨架、标记 locked，终端预填 su ；前后台分离设计稿 v1.4 §十一第 11 条）：头像照常出来（公开），网关转发、由账号 Worker 回（X-SGX-Runtime 保留 account） */
+  /* 锁着（管理页没登录 = 网关回骨架、标记 locked，骨架就是 GUI 登录卡；管理页 GUI 登录设计稿 v1.1 §三）：头像照常出来（公开），网关转发、由账号 Worker 回（X-SGX-Runtime 保留 account） */
   await page.goto(MAIN + '/zh/admin/');
   await openMethods(page);
   const av = await page.evaluate(() => fetch('/avatar/96.webp', { cache: 'no-store' }).then((r) => [r.status, r.headers.get('x-sgx-runtime'), r.headers.get('etag')]));

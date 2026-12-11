@@ -65,13 +65,12 @@ export const TERM_EN = {
   usagePasskey6: 'usage: passkey [ls | add | rm <n>]',
   usageDevice: 'usage: device [rm <n> | rm --all]',
   usageProfile: 'usage: profile [set name | nick | sign | email <value> | avatar]',
-  usageSu: 'usage: su <user> | su root',
+  usageSu: 'usage: su root',
   usageGroups: 'usage: groups [user]',
   usageWho: 'usage: who',
   usageUseradd: 'usage: useradd <name> [-e YYYY-MM-DD] [-G group,group]',
   usageUserdel: 'usage: userdel <name>',
   usageUsermod: 'usage: usermod -aG | -rG <group[,group]> <name>',
-  usageRescue: 'usage: rescue',
   themeSet: 'theme → {x}',
   asking: 'asking Gray AI …',
   fetching: 'fetching {x}…',
@@ -88,7 +87,6 @@ export const TERM_EN = {
   needRoot6: 'permission denied · run {x} first',
   needSu: 'not signed in · {x} first',
   suUser: '<user>',
-  exitFirst: 'signed in as {u} · {x} first',
 };
 
 /**

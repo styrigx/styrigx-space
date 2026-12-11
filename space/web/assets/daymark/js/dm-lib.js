@@ -208,15 +208,16 @@ var SUDO_GRANT_KEY = '__sgxSudoGrant', SUDO_HEADER = 'X-Sgx-Sudo';
 
 /**
  * 接口请求与页面小件（G = window），按模式分（前后台分离设计稿 v1.4 §十一第 11 条）：
- * - opts.admin（/admin 日刻）：读写接口回 401 = 没进站 → 发 sgx:sudo，管理页终端（topbar/admin.js）唤起登录；带 sudoTicket（删专题）。
+ * - opts.admin（/admin 日刻）：读写接口回 401 = 会话在页面上过期 → 发 sgx:expired（= common/js/auth/sudo.js EXPIRED_EVENT），
+ *   管理页登录卡（account/login/card.js）切 locked、关终端、显示登录卡「会话已过期」（管理页 GUI 登录设计稿 v1.1 §五）；带 sudoTicket（删专题）。
  * - 浏览页（不传）：读接口公开不锁；写接口回 401 = 会话已没 → 页面标记降成 locked、发 window 'sgx:session' { ok: false, live: true }，
  *   顶栏三档身份当场降回访客（不弹终端、不发 sgx:sudo）；没有 sudoTicket。
  */
 function web(G, opts){
   var admin = !!(opts && opts.admin);
   var doc = G.document;
-  /** 管理页：请人进站（topbar/admin.js 接 sgx:sudo：打开终端、预填 su ，= common/js/auth/sudo.js SUDO_EVENT） */
-  function askSudo(){ try { doc.dispatchEvent(new CustomEvent('sgx:sudo')); } catch (e) {} }
+  /** 管理页：会话过期（登录卡接 sgx:expired：切 locked、关终端、显示登录卡；= common/js/auth/sudo.js EXPIRED_EVENT） */
+  function expired(){ try { doc.dispatchEvent(new CustomEvent('sgx:expired')); } catch (e) {} }
   /** 浏览页：会话已没，降回访客（同 topbar/panel.js mountIdent 接的 sgx:session） */
   function dropGuest(){
     var de = doc.documentElement;
@@ -225,8 +226,8 @@ function web(G, opts){
     de.setAttribute('data-sgx-lock-session', 'locked');
     try { G.dispatchEvent(new CustomEvent('sgx:session', { detail: { ok: false, live: true } })); } catch (e) {}
   }
-  /** 401 怎么办：管理页唤终端登录，浏览页降回访客 */
-  function onLocked(){ if (admin) askSudo(); else dropGuest(); }
+  /** 401 怎么办：管理页出登录卡（会话已过期），浏览页降回访客 */
+  function onLocked(){ if (admin) expired(); else dropGuest(); }
   function whoIsRoot(){
     return G.fetch('/api/identity', { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: '{"action":"whoami"}' })
       .then(function(r){ return r.json(); }).then(function(j){ return !!(j && j.ok && j.data && j.data.user && j.data.user.root); }, function(){ return false; }); /* A2 起是信封 data.user */
@@ -248,11 +249,11 @@ function web(G, opts){
     var e = j && j.error && typeof j.error === 'object' ? j.error : {};
     return Object.assign(new Error(e.code || ('HTTP ' + status)), { code: e.code || '', detail: e.detail || null });
   }
-  /** GET 一个接口 → 信封（data、page）；管理页 401 = 没进站（发 sgx:sudo）；浏览页读接口公开，401 照普通错误 @param {string} path */
+  /** GET 一个接口 → 信封（data、page）；管理页 401 = 会话过期（发 sgx:expired）；浏览页读接口公开，401 照普通错误 @param {string} path */
   function getJSON(path){
     return G.fetch(API + path, { credentials: 'same-origin', cache: 'no-store' }).then(function(r){
       return r.json().catch(function(){ return {}; }).then(function(j){
-        if (admin && isLockedReply(r.status)) { askSudo(); throw Object.assign(new Error('locked'), { sgxLocked: true }); }
+        if (admin && isLockedReply(r.status)) { expired(); throw Object.assign(new Error('locked'), { sgxLocked: true }); }
         if (!r.ok || !j.ok) throw apiError(j, r.status);
         return j;
       });
@@ -269,7 +270,7 @@ function web(G, opts){
     }
     return next('');
   }
-  /** 写请求 → 信封的 data；401：管理页唤终端登录，浏览页降回访客 */
+  /** 写请求 → 信封的 data；401：管理页出登录卡（会话已过期），浏览页降回访客 */
   function send(method, path, body, ticket){
     return G.fetch(API + path, {
       method: method, credentials: 'same-origin',
@@ -295,7 +296,7 @@ function web(G, opts){
   }
   function haptic(){ try { if (G.navigator && typeof G.navigator.vibrate === 'function') G.navigator.vibrate(12); } catch (e) {} }
   var out = { getJSON: getJSON, getAll: getAll, send: send, toast: toast, haptic: haptic };
-  if (admin) { out.askSudo = askSudo; out.sudoTicket = sudoTicket; }
+  if (admin) { out.sudoTicket = sudoTicket; }
   return out;
 }
 

@@ -41,17 +41,17 @@ jobs:
           cjk-fonts: 'true'
       - name: Build CSS
         run: node space/scripts/build/build-css.cjs --minify
-      - name: Update lock screen baseline (生产构建，锁屏启用；同 deploy.yml 的锁屏截图步骤)
+      - name: Update login card baseline (生产构建，lock-gate 开；同 deploy.yml e2e-login 的「Login baseline screenshot」)
         run: |
           hugo --minify -s space/web
-          SGX_TEST_SUITE=lock npx playwright test --config=tests/config/playwright.config.js --grep "baseline screenshot" --update-snapshots
+          SGX_TEST_SUITE=login npx playwright test --config=tests/config/playwright.config.js --grep "baseline screenshot" --update-snapshots
         env:
-          # 和 deploy.yml 的生产构建一样带构建 SHA：页脚的「build <sha>」只在有 SHA 时出现，不带就和 e2e-lock 对比的那份构建布局不同（截图里那段由 lock.spec.js 遮罩）
+          # 和 deploy.yml 的生产构建一样带构建 SHA：页脚的「build <sha>」只在有 SHA 时出现，不带就和 e2e-login 对比的那份构建布局不同（截图里那段由 login/admin-login.spec.js 遮罩）
           SGX_BUILD_SHA: ${{ github.sha }}
       - name: Update book snapshots (书库视觉基线；同 deploy.yml 的 e2e-sites (book)，对着生产构建)
         # e2e-sites (book) 比对的是 build 上传的生产构建（site-production），基线也得从生产构建生成：
         # 测试构建（SGX_TEST_NO_LOCK 等）在 book-manage 状态下的手机布局与生产构建不同，会差出一块。
-        # 上一步锁屏基线用的就是同一份生产构建（带构建 SHA），这里直接接着用。接口由 spec 用 page.route 转给真的 atlas 书库代码（内存 D1 / R2）。
+        # 上一步登录卡基线用的就是同一份生产构建（带构建 SHA），这里直接接着用。接口由 spec 用 page.route 转给真的 atlas 书库代码（内存 D1 / R2）。
         # SGX_SHOTS=1：基线目录还不存在时也截图（平时 e2e-sites 只在有基线目录时比对截图）
         run: |
           npx playwright test --config=tests/book/config/playwright.e2e.config.js book-visual.spec.mjs --update-snapshots
@@ -78,7 +78,7 @@ jobs:
           # 只 add 存在的（或仓库里还跟踪着的）基线目录：截图开关 SHOTS=false / 某组还没生成基线时目录不存在，
           # 直接 git add 会 "pathspec did not match" 退出 128（run 42478955025）。-A 让整组被删的基线也记成删除。
           paths=()
-          for p in tests/space/e2e/visual/visual.spec.js-snapshots tests/space/e2e/visual/lock.spec.js-snapshots tests/blog/e2e/blog-visual.spec.js-snapshots tests/book/e2e/book-visual.spec.mjs-snapshots; do
+          for p in tests/space/e2e/visual/visual.spec.js-snapshots tests/space/e2e/login/admin-login.spec.js-snapshots tests/blog/e2e/blog-visual.spec.js-snapshots tests/book/e2e/book-visual.spec.mjs-snapshots; do
             if [ -e "$p" ] || [ -n "$(git ls-files -- "$p")" ]; then paths+=("$p"); else echo "跳过 $p（没有生成、仓库里也没有）"; fi
           done
           if [ "${#paths[@]}" -eq 0 ]; then echo "没有任何基线目录（截图开关都关着？），不提交"; exit 0; fi

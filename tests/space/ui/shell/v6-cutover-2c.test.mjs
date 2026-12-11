@@ -81,7 +81,9 @@ test('switchPageSession：locked → valid 就地切并发 live 事件；没变�
 
 test('源码约定：管理页顶栏订阅 who.onV6 → switchPageSession（登录了重取 NAVIGATE STATUS）；守卫 / AI 窗口 / 服务状态页 / 云同步接 live 事件', () => {
   const tp = rd('space/web/assets/common/js/frame/topbar/admin.js');
-  assert.match(tp, /who\.onV6\(function \(\/\*\* @type \{'valid'\|'locked'\} \*\/ st\) \{\s*if \(switchPageSession\(doc, st\) && st === 'valid' && ctx\.status\) ctx\.status\(\);/);
+  assert.match(tp, /who\.onV6\(function \(\/\*\* @type \{'valid'\|'locked'\} \*\/ st, \/\*\* @type \{string\|undefined\} \*\/ why\) \{\s*const moved = switchPageSession\(doc, st\);\s*if \(moved && st === 'valid' && ctx\.status\) ctx\.status\(\);/);
+  /* GUI 登录设计稿 v1.1 §五：切到 locked（exit / lock / 401 会话过期）→ 登录卡（关终端在 login.lock 里）；救援会话由登录卡自己换形态 */
+  assert.match(tp, /if \(moved \|\| why === 'expired' \|\| login\.view\(\) === 'rescued'\) login\.lock\(why === 'expired'\);/);
   assert.doesNotMatch(rd('space/web/assets/common/js/frame/topbar/panel.js'), /switchPageSession|onV6/, '浏览页顶栏不切标记（只接 sgx:session）');
   const g = rd('space/web/assets/common/js/auth/guard.js');
   assert.match(g, /addEventListener\(SESSION_EVENT, function \(\/\*\* @type \{any\} \*\/ e\) \{ if \(e && e\.detail && e\.detail\.live && e\.detail\.ok\) bindAutoLock\(\); \}\)/);

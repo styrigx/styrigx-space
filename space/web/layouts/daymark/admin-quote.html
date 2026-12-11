@@ -4,7 +4,8 @@
 {{/* 句子编辑页 /admin/daymark/quotes/<id>/、新建 /admin/daymark/quotes/new/（v1.2 §六、§十一第 5、9 条）：一张静态页（本页 = new/），带 id 的地址由 static/_redirects 200 改写过来，admin.js 从路径取 id。
    表单原样搬自浏览页原来的编辑浮层（预览、正文、译文、作者联想 + 最近作者、出处类型 / 标题联想、归入百味（可就地新建专题）、标签、随手一笔），加 use 开关（新建默认关）。
    「设为今日」只在已有的句子上（PUT /api/today；对外不可见回 409 daymark.quote_hidden）。保存（含新建）后回列表，toast 已保存；删除在底部，用确认框（manage）。 */}}
-<main id="dm-admin" class="dm-main dm-adm dm-adm-edit w-full mx-auto" data-dm-admin="quote" data-dm-base="{{ $lp }}">
+{{ partial "common/frame/admin-login.html" (dict "tr" $tr.frame) }}
+<main id="dm-admin" data-sgx-admin-body class="dm-main dm-adm dm-adm-edit w-full mx-auto" data-dm-admin="quote" data-dm-base="{{ $lp }}">
   <header class="sgx-ph dm-adm-head"><h1 id="edit-title" class="sgx-ph-title"></h1></header>
   <p id="adm-note" class="dm-note">{{ $tr.index.loading }}</p>
   <div id="adm-body" hidden>

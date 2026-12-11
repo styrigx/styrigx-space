@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# 本地按 CI 的分组跑一遍（.github/workflows/deploy.yml 的 unit / build / e2e-lock / e2e-sites / visual / lighthouse / passkey-e2e）。
+# 本地按 CI 的分组跑一遍（.github/workflows/deploy.yml 的 unit / build / e2e-login / e2e-sites / visual / lighthouse / passkey-e2e）。
 # 出补丁前跑；某一组红了照样往下跑，最后一行汇总各组结果，红了退出码非 0。
 #
 # 用法：space/scripts/deploy/ci-local.sh [组 ...]
-#   组：unit build e2e-lock e2e-sites visual lighthouse passkey；不写 = 除 lighthouse 外全部（lighthouse 要 Chrome，按需加）。
+#   组：unit build e2e-login e2e-sites visual lighthouse passkey；不写 = 除 lighthouse 外全部（lighthouse 要 Chrome，按需加）。
 #   VISUAL_SHARD=1 或 2（可选）：visual 组只跑 CI 的那一片（--shard=N/2），复现 visual (1) / visual (2)；不设 = 整组跑。
 # 前提：Node 22（node:sqlite）、已 npm ci、hugo 在 PATH 上（版本见 .github/actions/setup-hugo）。
 # 不碰 Cloudflare：passkey 组走本地模拟器（tests/space/e2e/helpers/preview-emulator.cjs），凭证每次现生成。
-# 构建顺序和 CI 一致：build 组做一次生产构建（主站和各子站同一个 Hugo 站，产物就是 space/web/public/）；e2e-lock 用这份生产构建，gate 关的构建放最后；
+# 构建顺序和 CI 一致：build 组做一次生产构建（主站和各子站同一个 Hugo 站，产物就是 space/web/public/）；e2e-login 用这份生产构建，gate 关的构建放最后；
 # visual / lighthouse 各自再做测试构建（SGX_TEST_NO_LOCK=1 SGX_TEST_NO_WEATHER=1）；passkey 做普通构建。
 set -uo pipefail
 cd "$(dirname "$0")/../../.."
@@ -16,7 +16,7 @@ export NO_PROXY="localhost,127.0.0.1,::1${NO_PROXY:+,$NO_PROXY}" no_proxy="local
 # 本机测试服务器一律直连：机器上设了 HTTP(S)_PROXY 时，Playwright 的 webServer 就绪检查会走代理拿到 404，干等到超时
 export NO_PROXY="localhost,127.0.0.1,::1${NO_PROXY:+,$NO_PROXY}" no_proxy="localhost,127.0.0.1,::1${no_proxy:+,$no_proxy}"
 
-ALL=(unit build e2e-lock e2e-sites visual passkey)
+ALL=(unit build e2e-login e2e-sites visual passkey)
 if [ $# -gt 0 ]; then GROUPS_TO_RUN=("$@"); else GROUPS_TO_RUN=("${ALL[@]}"); fi
 
 declare -A RESULT
@@ -34,10 +34,10 @@ preflight() {
   local bad=0
   node -e "require('node:sqlite')" 2>/dev/null || { echo "!! 没有 node:sqlite（需要 Node 22）"; bad=1; }
   [ -d node_modules ] || { echo "!! 没有 node_modules，先 npm ci"; bad=1; }
-  if want build || want e2e-lock || want visual || want lighthouse || want passkey; then
+  if want build || want e2e-login || want visual || want lighthouse || want passkey; then
     command -v hugo >/dev/null || { echo "!! hugo 不在 PATH 上"; bad=1; }
   fi
-  if want e2e-lock || want e2e-sites || want visual || want passkey; then
+  if want e2e-login || want e2e-sites || want visual || want passkey; then
     # 浏览器装了但系统库缺（例如 libatk-1.0.so.0）时，launch 会以 127 退出：真起一次 headless shell 才算数
     if ! node -e "require('@playwright/test').chromium.launch().then(b=>b.close()).catch(e=>{console.error(String(e).split('\n')[0]);process.exit(1)})"; then
       echo "!! Playwright Chromium 起不来：npx playwright install --only-shell chromium；缺系统库再 sudo npx playwright install-deps chromium"
@@ -72,14 +72,14 @@ if want build; then
 fi
 
 PW="npx playwright test --config=tests/config/playwright.config.js"
-if want e2e-lock; then
-  begin e2e-lock
+if want e2e-login; then
+  begin e2e-login
   # 没跑 build 组就自己做一次生产构建
-  if ! want build; then step e2e-lock "build-css + 主站生产构建" bash -c 'node space/scripts/build/build-css.cjs --minify >/dev/null && hugo --minify -s space/web >/dev/null'; fi
-  step e2e-lock "lock" bash -c "SGX_TEST_SUITE=lock $PW --grep-invert 'baseline screenshot' --reporter=line"
-  step e2e-lock "edge" bash -c "SGX_TEST_SUITE=edge $PW --reporter=line"
-  step e2e-lock "lock baseline" bash -c "SGX_TEST_SUITE=lock $PW --grep 'baseline screenshot' --reporter=line"
-  step e2e-lock "lock-gate 关" bash -c "SGX_TEST_LOCK_GATE=0 hugo --minify -s space/web >/dev/null && SGX_TEST_SUITE=lock SGX_TEST_FLAGS=gate-off $PW lock-flags.spec.js --reporter=line"
+  if ! want build; then step e2e-login "build-css + 主站生产构建" bash -c 'node space/scripts/build/build-css.cjs --minify >/dev/null && hugo --minify -s space/web >/dev/null'; fi
+  step e2e-login "login" bash -c "SGX_TEST_SUITE=login $PW --grep-invert 'baseline screenshot' --reporter=line"
+  step e2e-login "edge" bash -c "SGX_TEST_SUITE=edge $PW --reporter=line"
+  step e2e-login "login baseline" bash -c "SGX_TEST_SUITE=login $PW --grep 'baseline screenshot' --reporter=line"
+  step e2e-login "lock-gate 关" bash -c "SGX_TEST_LOCK_GATE=0 hugo --minify -s space/web >/dev/null && SGX_TEST_SUITE=login SGX_TEST_FLAGS=gate-off $PW lock-flags.spec.js --reporter=line"
 fi
 
 if want e2e-sites; then

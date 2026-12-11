@@ -5,10 +5,10 @@
  *   个人资料 › · 设备 › · 退出登录 lock（定稿 v5.5 §七「账号页只留个人信息卡、设备卡、一个退出按钮 lock（回访客、清整栈）……沿用现有账号页，去掉账号安全卡，
  *   原 exit 按钮改成 lock」，Gray 2026-11-11 20:10 / 20:20；行和外观同 v5 卡片；应用授权行随应用授权删除，定稿 v5.3 §十二）。
  * 普通用户（uid 1001 起，R-33 Gray 2026-11-14 22:40）：小展示卡——站点头像 · 自己的用户名 · 已登录，只一行「退出登录 lock」，没有编辑类内容（不显示编辑、个人资料、设备）。
- * 没登录（访客，R-33）：点头像弹登录小展示卡——站点头像 · 站长名片（GET /api/profile 公开，访客在卡片打开时才问，回来后经 PROFILE_EVENT 重画）· 访客，一行「登录 su 」；
- *   点了仍是收起卡片、打开终端预填命令，不做 GUI 登录页（Gray 2026-11-14 23:06）。预填同原先访客点头像的「su 」（定稿 v5.2 §七）。
+ * 没登录（访客）：只剩站点头像 · 站长名片（GET /api/profile 公开，卡片打开时才问，回来后经 PROFILE_EVENT 重画）· 访客，没有行。
+ *   原来的「登录 su 」行随终端访客登录退役：登录在管理页 GUI 登录卡（管理页 GUI 登录设计稿 v1.1 §七）；管理页没登录时顶栏不显示头像，这张卡只在没经过网关的本地 / 测试构建里见得到。
  * 卡片里没有命令行：点一行（或头像 / 编辑）= 收起卡片、打开全站终端、输入行预填对应的命令（不替人回车）：
- *   个人资料 → profile · 设备 → device（站长直读，定稿 v5.5 §七）· 退出登录 → lock · 登录 → su （R-33，不强制 root）。
+ *   个人资料 → profile · 设备 → device（站长直读，定稿 v5.5 §七）· 退出登录 → lock。
  *   密码与通行密钥只走终端 passwd、passkey（定稿 v5.5 §七，不做账号安全卡）。
  * v6 P4（定稿 v5.2 §七「访客点击预填 su 」、§十三 删旧会话）起登录状态只看终端的 v6 身份（who.v6()），不再问旧的 GET /api/account、
  * 不再读写旧登录标记 cookie sgx-account-signed-in。
@@ -22,9 +22,9 @@ import { flatStrings } from '../term/core/strings.js';
 /** 嵌套字符串表 → 点号键：终端统一 T1 起在 term/core/strings.js，这里转出 */
 export { flatStrings };
 
-/** 卡片的行 → 终端里预填的命令（行和外观同 v5 卡片；「登录」行 sudo root → su root，Gray 11-11 17:51，定稿 §十三 P4；
- * P4-3：账号安全行删除、退出行 exit → lock，定稿 v5.5 §七） */
-export const CARD_CMDS = Object.freeze({ profile: 'profile', devices: 'device', lock: 'lock', login: 'su ' });
+/** 卡片的行 → 终端里预填的命令（行和外观同 v5 卡片；P4-3：账号安全行删除、退出行 exit → lock，定稿 v5.5 §七；
+ * 访客「登录 su 」行随终端访客登录退役，管理页 GUI 登录设计稿 v1.1 §七） */
+export const CARD_CMDS = Object.freeze({ profile: 'profile', devices: 'device', lock: 'lock' });
 
 /**
  * 挂到 #sgx-acct 上。
@@ -96,7 +96,7 @@ export function mountAccountWindow(o) {
     if (st !== 'in') {
       /* 访客：页面加载时不问公开名片，开卡时才问（同页只发一次；回来后 PROFILE_EVENT 重画） */
       fetchProfile();
-      root.innerHTML = head(CARD_CMDS.login) + '<div class="sgx-pop-list">' + row({ k: t('session.signIn'), v: CARD_CMDS.login.trim(), run: CARD_CMDS.login, cls: 'sgx-pop-row--acc', attrs: ' translate="no"' }) + '</div>';
+      root.innerHTML = head('');
       return;
     }
     root.innerHTML = head(CARD_CMDS.profile) +

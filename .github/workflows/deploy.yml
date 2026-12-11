@@ -37,7 +37,7 @@ env:
 # 读 D1 用 status 部署本来就有的 token（D1 编辑），不经网关、不开免会话口子、不加 Worker / 子域名 / secret。
 
 jobs:
-  # 质量闸门：拆成 6 个并行作业（unit、build、e2e-lock、e2e-sites（按子站 matrix 再分 3 个）、visual、lighthouse）+ 汇总作业 quality（必需检查名不变）。
+  # 质量闸门：拆成 6 个并行作业（unit、build、e2e-login、e2e-sites（按子站 matrix 再分 3 个）、visual、lighthouse）+ 汇总作业 quality（必需检查名不变）。
   # PR 也跑，变绿再合入 main；只有 main 的 push（或 main 上手动触发）才部署。
   unit:
     # 单元测试（workers + ui）。不构建站点、不装浏览器，最先出结果；和其他检查并行，不当前置门（2026-11-04 定）。
@@ -67,7 +67,7 @@ jobs:
 
   build:
     # 生产构建只做一次（主站和各子站同一个 Hugo 站，一次构建）：打包 dry-run、生成物同步、分层 / 前端守卫、CSP、产物检查、搜索索引、子站单测、站点树检查、路由检查、stylelint。
-    # 同一份 space/web/public 上传两次：site-production-lock（给 e2e-lock）、site-production（给 e2e-sites 与 build-and-deploy），main 另传两份搜索索引。
+    # 同一份 space/web/public 上传两次：site-production-login（给 e2e-login）、site-production（给 e2e-sites 与 build-and-deploy），main 另传两份搜索索引。
     # 固定 ubuntu-24.04：ubuntu-latest 换大版本时字体渲染会变，视觉基线跟着漂
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -211,11 +211,11 @@ jobs:
           if grep -q "X-SGX-Runtime" space/web/public/_worker.js; then echo "::error::gateway bundle in production Pages build"; exit 1; fi
           grep -q "Content-Security-Policy" space/web/public/_headers
 
-      - name: Upload main-site production build (for e2e-lock)
-        # 锁屏 / 边缘 / 基线截图测的就是这一份生产构建（e2e-lock 下载到原路径，不重建）
+      - name: Upload main-site production build (for e2e-login)
+        # 管理页 GUI 登录 / 边缘 / 登录卡基线截图测的就是这一份生产构建（e2e-login 下载到原路径，不重建）
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
-          name: site-production-lock
+          name: site-production-login
           path: space/web/public/
           if-no-files-found: error
           retention-days: 1
@@ -328,8 +328,9 @@ jobs:
       - name: stylelint（禁止硬编码颜色）
         run: npx stylelint --config tests/config/stylelintrc.json "space/web/assets/common/css/input.css"
 
-  e2e-lock:
-    # 入口终端（?entry / ?lock 预填 su ）、边缘、入口终端基线截图、lock-gate 关。测 build 上传的主站生产构建。
+  e2e-login:
+    # 管理页 GUI 登录卡（管理页 GUI 登录设计稿 v1.1 §九；锁屏终端退役，原 e2e-lock 作业改名，必需检查名仍是 quality）、边缘、登录卡基线截图、lock-gate 关。
+    # 测 build 上传的主站生产构建（网关注入的页面标记由 spec 里的网关替身补，tests/space/e2e/helpers/admin-login.cjs）。
     # 前一步红了后面照跑（if: !cancelled()），一轮看全；job 照样红，不用 continue-on-error。
     needs: build
     # 固定 ubuntu-24.04：ubuntu-latest 换大版本时字体渲染会变，视觉基线跟着漂
@@ -359,39 +360,39 @@ jobs:
       - name: Build CSS
         run: node space/scripts/build/build-css.cjs --minify
 
-      - name: Download site-production-lock
+      - name: Download site-production-login
         id: prod
         uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6.0.0
         with:
-          name: site-production-lock
+          name: site-production-login
           path: space/web/public/
 
-      - name: Lock screen tests (生产构建，锁屏启用；含 lock-flags 的 lock-gate 开)
+      - name: Admin GUI login tests (生产构建，lock-gate 开；含 lock-flags 的 lock-gate 开)
         if: ${{ !cancelled() && steps.prod.outcome == 'success' }}
-        # 截图基线在下一步单独跑
-        run: SGX_TEST_SUITE=lock npx playwright test --config=tests/config/playwright.config.js --grep-invert "baseline screenshot"
+        # 截图基线在后面单独跑
+        run: SGX_TEST_SUITE=login npx playwright test --config=tests/config/playwright.config.js --grep-invert "baseline screenshot"
 
       - name: Edge flow e2e（真实网关 + 线上路由规则 + 真实域名 + 虚拟认证器）
         if: ${{ !cancelled() && steps.prod.outcome == 'success' }}
         # 生产构建；本地 HTTPS 代理把 styrigx.com（含 /blog/ /daymark/ 子站前缀）接到真实网关代码，路由按 wrangler.toml + 线上匹配规则
         run: SGX_TEST_SUITE=edge npx playwright test --config=tests/config/playwright.config.js
 
-      - name: Lock screen baseline screenshot
+      - name: Login baseline screenshot
         if: ${{ !cancelled() && steps.prod.outcome == 'success' }}
-        run: SGX_TEST_SUITE=lock npx playwright test --config=tests/config/playwright.config.js --grep "baseline screenshot"
+        run: SGX_TEST_SUITE=login npx playwright test --config=tests/config/playwright.config.js --grep "baseline screenshot"
 
       - name: Lock flags test (lock-gate off)
         if: ${{ !cancelled() && steps.prod.outcome == 'success' }}
-        # lock-gate 关：锁屏完全不出现（要单独构建；会覆盖 space/web/public，所以放最后）
+        # lock-gate 关：守卫不跑、不自动回锁（要单独构建；会覆盖 space/web/public，所以放最后）
         run: |
           SGX_TEST_LOCK_GATE=0 hugo --minify -s space/web
-          SGX_TEST_SUITE=lock SGX_TEST_FLAGS=gate-off npx playwright test --config=tests/config/playwright.config.js lock-flags.spec.js
+          SGX_TEST_SUITE=login SGX_TEST_FLAGS=gate-off npx playwright test --config=tests/config/playwright.config.js lock-flags.spec.js
 
-      - name: Upload lock test artifacts on failure
+      - name: Upload login test artifacts on failure
         if: failure()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
-          name: lock-test-results
+          name: login-test-results
           path: |
             test-results/
             playwright-report/
@@ -574,7 +575,7 @@ jobs:
     # visual 是 2 片 matrix：needs.visual.result 是两片合并后的结论（任一片失败 / 取消即非 success），这里不用改。
     # 部署作业照旧 needs: quality，所以也照旧等全部检查。
     if: ${{ always() }}
-    needs: [unit, build, e2e-lock, e2e-sites, visual, lighthouse]
+    needs: [unit, build, e2e-login, e2e-sites, visual, lighthouse]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

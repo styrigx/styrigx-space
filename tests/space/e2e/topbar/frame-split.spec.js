@@ -54,7 +54,9 @@ test.describe('管理页顶栏', () => {
   for (const path of ['/zh/admin/', '/admin/']) {
     test(`${path}：NAVIGATE · >_ | AI · 头像；没有盾牌、调色板、音乐；有终端与账号卡`, async ({ page }) => {
       await go(page, path);
-      expect(await page.locator('.sgx-tb-acts > *').evaluateAll((els) => els.map((e) => e.className.split(' ').filter((c) => c !== 'sgx-tb-btn' && c !== 'is-busy')[0]))).toEqual(['sgx-tb-grid', 'sgx-tb-term', 'sgx-tb-sep', 'sgx-tb-ask', 'sgx-tb-av']);
+      expect(await page.locator('.sgx-tb-acts > *').evaluateAll((els) => els.map((e) => e.className.split(' ').filter((c) => c !== 'sgx-tb-btn' && c !== 'is-busy')[0]))).toEqual(['sgx-tb-lang', 'sgx-tb-grid', 'sgx-tb-term', 'sgx-tb-sep', 'sgx-tb-ask', 'sgx-tb-av']);
+      /* 语言切换只在登录卡（页面标记 locked）时显示（管理页 GUI 登录设计稿 v1.1 §三）；这里没有标记，不显示 */
+      await expect(page.locator('#site-nav .sgx-tb-lang')).toBeHidden();
       await expect(page.locator('#site-nav .sgx-tb-shield, #site-nav .sgx-tb-quick, #site-nav .sgx-tb-music, #sgx-qp')).toHaveCount(0);
       await expect(page.locator('#sgx-term')).toHaveCount(1);
       await expect(page.locator('#sgx-acct')).toHaveCount(1);

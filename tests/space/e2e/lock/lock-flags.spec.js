@@ -1,22 +1,24 @@
 /**
- * 2.8.0：legacy-lock-screen 已彻底删除，只剩 lock-gate 一个开关。没有锁屏界面：管理页没登录的骨架（页面标记 locked）打开终端、预填 su （前后台分离设计稿 v1.4 §六、§十一第 11 条）。
+ * 2.8.0：legacy-lock-screen 已彻底删除，只剩 lock-gate 一个开关。没有锁屏界面：管理页没登录的骨架（页面标记 locked）就是 GUI 登录卡
+ * （管理页 GUI 登录设计稿 v1.1 §三；锁屏终端随之退役，§七）。
  * - SGX_TEST_FLAGS=gate-off  → 构建：LOCK_GATE=false（守卫不跑：不绑自动回锁）
- * - 默认构建（LOCK_GATE=true）→ /zh/admin/ 骨架打开终端
+ * - 默认构建（LOCK_GATE=true）→ /zh/admin/ 骨架显示登录卡，不开终端
  * CI 里各用一次对应构建来跑；其他构建下跳过。
  */
 const { test, expect } = require('@playwright/test');
 const { flushRequests, armNavProbe, nextFrames } = require('../helpers/helpers');
-const { SEL, gotoLockTerm } = require('../helpers/lock-term.cjs');
+const { SEL, gateway, identity, gotoLogin } = require('../helpers/admin-login.cjs');
 
 const flagsMode = process.env.SGX_TEST_FLAGS; // 'gate-off' | undefined
 
 test.describe('lock feature flag (lock-gate)', () => {
-  test('lock-gate on (default build): /zh/admin/ skeleton (locked) opens the terminal with su prefilled (v6), no lock screen', async ({ page }) => {
+  test('lock-gate on (default build): /zh/admin/ skeleton (locked) shows the GUI sign-in card, no terminal, no lock screen', async ({ page }) => {
     test.skip(flagsMode === 'gate-off', '默认构建：LOCK_GATE=true');
 
-    await gotoLockTerm(page);
-    await expect(page.locator(SEL.in)).toBeEditable({ timeout: 5000 });
-    await expect(page.locator(SEL.in)).toHaveValue('su ');
+    const st = await gateway(page, /^\/zh\/admin\/$/);
+    await identity(page, st);
+    await gotoLogin(page, '/zh/admin/');
+    await expect(page.locator(SEL.dlg)).not.toHaveAttribute('open', '');
     await expect(page.locator('#sgx-entry')).toHaveCount(0);
   });
 
