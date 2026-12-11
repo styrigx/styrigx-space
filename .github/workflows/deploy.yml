@@ -1096,11 +1096,11 @@ jobs:
           set -u
           ok=1
           for i in 1 2 3 4 5 6; do
-            hdr=$(curl -sS -o /dev/null -D - -w 'HTTP_CODE:%{http_code}\n' https://styrigx-space.pages.dev/security/ | tr -d '\r' || true)
+            hdr=$(curl -sS -o /dev/null -D - -w 'HTTP_CODE:%{http_code}\n' https://styrigx-space.pages.dev/about/ | tr -d '\r' || true)
             code=$(printf '%s' "$hdr" | sed -n 's/^HTTP_CODE://p')
             loc=$(printf '%s' "$hdr" | awk -F': ' 'tolower($1)=="location"{print $2}')
-            echo "pages.dev /security/ -> $code $loc (try $i)"
-            if [ "$code" = "301" ] && [ "$loc" = "https://styrigx.com/security/" ]; then ok=0; break; fi
+            echo "pages.dev /about/ -> $code $loc (try $i)"
+            if [ "$code" = "301" ] && [ "$loc" = "https://styrigx.com/about/" ]; then ok=0; break; fi
             # pages.dev 前面挂了 Cloudflare Access 时，请求先被 Access 302 到登录页，同样到不了页面，也算通过。
             case "$loc" in
               https://styrigx.cloudflareaccess.com/cdn-cgi/access/login/styrigx-space.pages.dev\?*)
@@ -1109,12 +1109,18 @@ jobs:
             sleep 5
           done
           [ $ok = 0 ] || { echo "::error::pages.dev neither redirected to styrigx.com nor sat behind Access"; exit 1; }
-          # v5 S3：页面公开，网关照样接（X-SGX-Runtime: worker），/security/ 是 Pages _redirects 的 301 → /#sec
-          hdr=$(curl -sS -o /dev/null -D - -w 'HTTP_CODE:%{http_code}\n' https://styrigx.com/security/ | tr -d '\r')
+          # v5 S3：页面公开，网关照样接（X-SGX-Runtime: worker），/about/ 是 Pages _redirects 的 301 → /#about
+          hdr=$(curl -sS -o /dev/null -D - -w 'HTTP_CODE:%{http_code}\n' https://styrigx.com/about/ | tr -d '\r')
           code=$(printf '%s' "$hdr" | sed -n 's/^HTTP_CODE://p')
           rt=$(printf '%s' "$hdr" | awk -F': ' 'tolower($1)=="x-sgx-runtime"{print $2}')
-          echo "styrigx.com /security/ -> $code runtime=${rt:-none}"
-          if [ "$code" != "301" ] || [ "$rt" != "worker" ]; then echo "::error::/security/ not answered through the gateway (want 301 from _redirects, runtime worker)"; exit 1; fi
+          echo "styrigx.com /about/ -> $code runtime=${rt:-none}"
+          if [ "$code" != "301" ] || [ "$rt" != "worker" ]; then echo "::error::/about/ not answered through the gateway (want 301 from _redirects, runtime worker)"; exit 1; fi
+          # 旧 /security/、/account/ 没有跳转（前后台分离设计稿 v1.4 §十一第 11 条，#582）：经网关直接 404
+          for p in /security/ /zh/security/lock/ /account/ /zh/account/devices/; do
+            code=$(curl -sS -o /dev/null -w '%{http_code}' "https://styrigx.com$p" || true)
+            echo "styrigx.com $p -> $code"
+            [ "$code" = "404" ] || { echo "::error::$p should be 404"; exit 1; }
+          done
           # 关键页：首页（未登录照常 200 访客态，网关回源 Pages）带的是这次构建的短 SHA（<html data-sgx-build>，HTML 是 max-age=0）
           short="${GITHUB_SHA:0:7}"
           for i in $(seq 1 12); do
@@ -1132,7 +1138,7 @@ jobs:
         # - 三站指纹 CSS：200 text/css，没有 X-SGX-Runtime（子站静态后缀直通回源 → 也证明这次部署的树里真的有 /<站>/）
         # - /curio/、/daymark/ 图片路径：不得拿到图片（网关直通回源 → _worker.js 404）
         # - 三站 .xml（博客全文 RSS、站点地图）：200 xml、worker（公开）
-        # - styrigx-space.pages.dev/blog/：301 到 https://styrigx.com/blog/（或同 /security/ 一样被 Access 拦在登录页）
+        # - styrigx-space.pages.dev/blog/：301 到 https://styrigx.com/blog/（或同 /about/ 一样被 Access 拦在登录页）
         run: |
           set -u
           ok=0
@@ -1794,14 +1800,13 @@ jobs:
           check /api/chat 401 || ok=1
           # 未登录访问不存在的接口：middleware 先拦（默认拒绝），返回 401 而不是 404，这是预期。
           check /api/no-such-endpoint 401 || ok=1
-          # 页面（v5 S3 整站放开）：网关回源 Pages，没进站也照常 200（访客态）；旧安全页是 Pages _redirects 的 301，同样经网关
+          # 页面（v5 S3 整站放开）：网关回源 Pages，没进站也照常 200（访客态）；旧关于页 /about/ 是 Pages _redirects 的 301，同样经网关
           check / 200 || ok=1
           # P4-3 PR-4c：英文在根、中文 /zh/
           check /zh/ 200 || ok=1
           # /status/、/wild/ 看的是 Pages 的页面和 _redirects；Pages（build-and-deploy）在本 job 之后才部署，这里查会拿到上一版 → 挪到 build-and-deploy 的 smoke（2026-11-12 #419 部署因此回滚）
-          check /security/lock/ 301 || ok=1
-          check /zh/security/lock/ 301 || ok=1
-          check /security/ 301 || ok=1
+          check /about/ 301 || ok=1
+          check /zh/about/ 301 || ok=1
           # 旧 /en/…（P4-3 PR-4c 删除不 301；英文在根上是源，中文 /zh/ 是翻译层）：网关自己判 404，有没有会话都一样，不 302、不 301。
           # 2026-11-07 线上解锁会话打开 /en/ 拿到过 77ce4d6 的旧英文首页（回源链路上的旧副本），这里同时核对正文不是首页
           for p in /en/ /en /en/about/ /en/security/lock/ /EN/ /%65n/; do check "$p" 404 || ok=1; done
