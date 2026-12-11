@@ -27,6 +27,6 @@ test.describe('会话边界 e2e（预览站）', () => {
     await gotoLockTerm(page, BASE + '/zh/admin/');
     await expect(page.locator(SEL.ps)).toHaveText('nobody@space:~$');
     await lockCmd(page, 'lock');
-    await expect(page.locator(SEL.out)).toContainText('not signed in · su <user> first', { timeout: 15000 });
+    await expect(page.locator(SEL.out)).toContainText('没有登录 · 先 su <用户>', { timeout: 15000 });
   });
 });

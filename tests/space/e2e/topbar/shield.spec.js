@@ -98,6 +98,8 @@ test.describe('浏览页盾牌（三档徽章、普通链接）', () => {
       return { ok: cs('.sgx-sh-ok').display, fill: cs('.sgx-sh-b').fill, color: getComputedStyle(el).color,
         };
     });
+    /* .sgx-tb-btn 的 color 有 .15s 过渡：切档后立刻读 computed color 会读到过渡中间值，量颜色前关掉过渡 */
+    await sh(page).evaluate((el) => { /** @type {HTMLElement} */ (el).style.transition = 'none'; });
     /** @type {Record<string, string>} */
     const color = {};
     for (const [t, ok, solid] of [['guest', false, false], ['webmaster', true, false], ['root', true, true]]) {

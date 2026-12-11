@@ -12,9 +12,10 @@ const { blockExternalRequests, freezeTime, expect } = require('../helpers/helper
 const A = require('../helpers/account-term.cjs');
 const fx = require('../../../fixtures/status-summary.cjs');
 
-/** @param {import('@playwright/test').Page} page @param {string} path */
-async function go(page, path) {
-  await blockExternalRequests(page);
+/** page.route 后注册的先匹配：要自己替身接口的用例先 go(page, path, { blocked: true }) 之前自己调 blockExternalRequests，再注册替身
+ * @param {import('@playwright/test').Page} page @param {string} path @param {{blocked?: boolean}} [o] */
+async function go(page, path, o = {}) {
+  if (!o.blocked) await blockExternalRequests(page);
   await freezeTime(page);
   await page.addInitScript((l) => { try { localStorage.setItem('sgx-lang', l); } catch (e) {} }, path.startsWith('/zh/') ? 'zh' : 'en');
   await page.goto(path, { waitUntil: 'domcontentloaded' });
@@ -65,11 +66,13 @@ test.describe('管理页顶栏', () => {
 test.describe('浏览页 401 降访客、403 不降', () => {
   /** 已登录（root，标记 valid）的状态页，/api/status 回 status @param {import('@playwright/test').Page} page @param {number} status */
   async function signedIn(page, status) {
+    /* 先挡外网（兜底的全匹配路由），再注册替身：Playwright 后注册的路由先匹配，兜底放后面会把 /api/status 与页面标记放给静态服务器 */
+    await blockExternalRequests(page);
     await A.mockAccount(page, { user: A.V6_USER('root') });
     await page.route('**/api/status', (r) => r.fulfill(status === 200
       ? { status: 200, contentType: 'application/json', body: JSON.stringify(fx.envelope(fx.normal())) }
       : { status, contentType: 'application/json', body: JSON.stringify({ ok: false, error: { code: status === 401 ? 'common.unauthorized' : 'common.forbidden' } }) }));
-    await go(page, '/zh/status/');
+    await go(page, '/zh/status/', { blocked: true });
   }
 
   test('401（会话已没）：盾牌当场降回访客、页面标记 valid → locked，锁卡「登录后可用」；不弹终端', async ({ page }) => {
