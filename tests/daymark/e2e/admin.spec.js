@@ -181,7 +181,7 @@ test('专题编辑页：专题里的句子按专题顺序列出（标题同列�
   await expect(page.locator('#c-quotes .dm-adm-title').first()).toHaveText('人生如逆旅，我亦是行人。——苏轼');
 });
 
-test('没登录（网关注入 locked）：不取数据，打开终端预填 su ', async ({ page }) => {
+test('没登录（网关注入 locked）：不取数据，骨架就是 GUI 登录卡（管理页 GUI 登录设计稿 v1.1 §三）；不开终端', async ({ page }) => {
   let got = 0;
   await page.addInitScript(() => { window.__sgxDaymarkApi = true; });
   await page.route('**/daymark/api/**', (r) => { got++; return r.fulfill({ json: { ok: true, data: [] } }); });
@@ -190,7 +190,9 @@ test('没登录（网关注入 locked）：不取数据，打开终端预填 su 
     r.fulfill({ response: res, body: (await res.text()).replace('<html ', '<html data-sgx-lock-session="locked" ') });
   });
   await page.goto('/zh/admin/daymark/');
-  await expect(page.locator('#sgx-term')).toHaveAttribute('open', '');
-  await expect(page.locator('#sgx-term-in')).toHaveValue('su ');
+  await expect(page.locator('#sgx-login')).toBeVisible();
+  await expect(page.locator('#sgx-login-user')).toHaveAttribute('autocomplete', 'username');
+  await expect(page.locator('#dm-admin')).toBeHidden();
+  await expect(page.locator('#sgx-term')).not.toHaveAttribute('open', '');
   expect(got).toBe(0);
 });

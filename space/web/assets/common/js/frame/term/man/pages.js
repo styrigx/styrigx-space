@@ -20,7 +20,7 @@ export const PAGES = Object.freeze({
   pwd: { d: 'print the current directory', syn: ['pwd'], see: ['cd', 'ls'] },
   open: { d: 'open a path: a site, daymark/today or the account card', syn: ['open [<path>]'], see: ['cd', 'ls'] },
   history: { d: 'list this session’s commands', syn: ['history'] },
-  exit: { d: 'leave one layer, or close the terminal', syn: ['exit'], see: ['lock', 'su'], desc: ['Back one layer (root → styrigx → visitor; a rescue session goes straight to visitor). Not signed in: close the terminal.'] },
+  exit: { d: 'leave one layer, or close the terminal', syn: ['exit'], see: ['lock', 'su'], desc: ['Back one layer (root → styrigx → signed out; a rescue session ends). Signed out: the terminal closes and the sign-in page shows.'] },
   /* R-34（稿 v3.11 第 8 节）：passwd 三种用法；passkey add、rm 先验证 */
   passwd: {
     d: 'change the account password', syn: ['passwd', 'passwd <name>'],
@@ -29,7 +29,7 @@ export const PAGES = Object.freeze({
       'passwd <name> (root, or sudo passwd <name>): one-time password for an ordinary user. styrigx’s credentials can’t be reset this way.',
       'In a rescue session: passwd resets root’s password; passwd styrigx gives the webmaster a one-time password.',
     ],
-    auth: 'signed in; asks your current password first', see: ['passkey', 'rescue'],
+    auth: 'signed in; asks your current password first', see: ['passkey'],
   },
   passkey: { d: 'list, add or remove account passkeys', syn: ['passkey [add | rm <n>]'], auth: 'signed in; add and rm first ask for your password or a passkey', see: ['passwd', 'device'] },
   device: { d: 'list signed-in devices, or sign one out', syn: ['device [rm <n>]', 'device rm --all'], opt: [['--all', 'sign out every other device.']], auth: 'signed in', see: ['passkey'] },
@@ -67,9 +67,9 @@ export const PAGES = Object.freeze({
   /* v6 身份命令（P2b）：只给 v6 身份列；正文译文在 manBody */
   whoami: { d: 'print who you are (v6 identity)', syn: ['whoami'], see: ['groups', 'who'], desc: ['Prints the current user; after su root it also shows the path, e.g. root via styrigx.'] },
   su: {
-    d: 'switch user: sign in as a user, or become root (wheel)', syn: ['su <user>', 'su root'], see: ['exit', 'lock', 'whoami'],
-    desc: ['su <user>: sign in as that user with its password or a passkey; a new user sets a new password on first sign-in.', 'su root: only members of wheel; asks for root’s credentials; at most 1 h, and 15 min idle in the foreground goes back.', 'exit leaves one layer; lock signs everything out.'],
-    notes: ['root never signs in directly from visitor. While signed in as a user, exit first before su to another user.'],
+    d: 'become root (wheel)', syn: ['su root'], see: ['exit', 'lock', 'whoami'],
+    desc: ['su root: only members of wheel; asks for root’s credentials; at most 1 h, and 15 min idle in the foreground goes back.', 'exit leaves one layer; lock signs everything out.'],
+    notes: ['Signing in is on the admin sign-in page, not in the terminal; root never signs in there.'],
   },
   groups: {
     d: 'list a user’s groups', syn: ['groups [<user>]'], see: ['usermod', 'whoami'],
@@ -97,11 +97,5 @@ export const PAGES = Object.freeze({
     desc: ['The user’s sessions end and it signs in again.'],
     auth: 'root, or sudo usermod (sudoers)',
     notes: ['Removing the last member of wheel or sudoers asks first.'],
-  },
-  /* v6 P3 救援入口（定稿 v5.2 §九；文字同 v6 命令手册「救援」节） */
-  rescue: {
-    d: 'enter the recovery key → a 15-min root rescue session', syn: ['rescue'],
-    desc: ['Only: passwd, passkey, whoami, groups, exit, lock', 'passwd styrigx: one-time password for the webmaster (no other name)', 'A used key can’t be used again; after a rescue, set a new value in Cloudflare'],
-    notes: ['Changing the key isn’t done in the terminal; Gray changes it in the Cloudflare dashboard'],
   },
 });

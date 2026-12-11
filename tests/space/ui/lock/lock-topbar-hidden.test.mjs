@@ -43,8 +43,14 @@ test('input.css：规则不在共享外壳段里（锁屏只在主站，不进 f
   }
 });
 
-test('input.css：访客页面（locked 标记）不再藏顶栏，也不藏锁屏层自己的 .sgx-entry-tb', () => {
-  assert.doesNotMatch(css, /data-sgx-lock-session="[a-z-]+"[^{]*#site-nav/);
+test('input.css：访客页面（locked 标记）不再藏顶栏，也不藏锁屏层自己的 .sgx-entry-tb；只有管理页登录卡收起顶栏里的几个按钮（GUI 登录设计稿 v1.1 §三）', () => {
+  /* locked 标记下碰顶栏的规则只许是管理页（#site-nav[data-sgx-admin]）登录卡那几条：藏四格 / AI / 头像 / 分隔 / >_、显示语言切换；不许藏整条顶栏 */
+  const hits = css.replace(/\/\*[\s\S]*?\*\//g, '').match(/[^{}]*data-sgx-lock-session="[a-z-]+"[^{]*#site-nav[^{]*\{[^}]*\}/g) || [];
+  assert.ok(hits.length > 0, '管理页登录卡的顶栏规则在');
+  for (const r of hits) {
+    assert.match(r, /#site-nav\[data-sgx-admin\] (?::is\(|\.sgx-tb-)/, '只碰管理页顶栏里的按钮：' + r.trim());
+    assert.doesNotMatch(r, /#site-nav(?:\[data-sgx-admin\])?\s*\{/, '不藏整条顶栏：' + r.trim());
+  }
   assert.doesNotMatch(css, /sgx-entry-off/);
   assert.doesNotMatch(css, /body\.sgx-entry[^{]*\.sgx-entry-tb/);
 });

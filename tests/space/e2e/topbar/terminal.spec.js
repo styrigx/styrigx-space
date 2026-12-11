@@ -3,7 +3,8 @@
  * 一个终端、一个会话、一份历史。管理页（/admin/、/zh/admin/）顶栏 >_ / Ctrl / ⌘ K / NAVIGATE「$ terminal」打开（桌面居中大窗、手机整块卡片）：
  * - 真输入框（有可访问名）+ aria-live=polite 的输出区；欢迎语指向 man（help 删了）；提示符按身份 nobody@space:~$（访客，服务端说了算）
  * - man 索引按身份列、未知命令 · 试试 man、↑ / ↓ 历史、tab 补全 + 补全影子、theme <调色板 id>（不带参数列出全部调色板 id）、clear；open 去别的站 = 跳转
- * - su <用户> 在终端里原地选方式；Esc 关、焦点还回去；键盘跟随（下沿停在键盘上方 12px）
+ * - su root（站长，wheel）在终端里原地选方式；Esc 关、焦点还回去；键盘跟随（下沿停在键盘上方 12px）
+ *   （终端访客登录 su <用户> 随锁屏终端退役，登录在管理页 GUI 登录卡：管理页 GUI 登录设计稿 v1.1 §七，tests/space/e2e/login/）
  * 浏览页不挂终端（无 DOM、Ctrl K 无反应）见 frame-split.spec.js；主页首屏 neofetch about 卡（提示符跟三档身份）在这里验。
  */
 const { test } = require('@playwright/test');
@@ -13,6 +14,8 @@ async function go(page, path, o = {}) {
   await page.setViewportSize(o.vp || { width: 1280, height: 800 });
   await page.addInitScript((ln) => { try { localStorage.setItem('sgx-lang', ln); } catch (e) {} }, o.lang || 'zh');
   await blockExternalRequests(page);
+  /* 接口替身要在 blockExternalRequests 之后登记（后登记的先跑） */
+  if (o.setup) await o.setup(page);
   await freezeTime(page);
   if (o.reduce !== false) await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(path, { waitUntil: 'domcontentloaded' });
@@ -35,6 +38,15 @@ async function run(page, line, inp) {
   await i.press('Enter');
 }
 const lastLine = (root) => root.locator('[data-term-out] > *').last();
+/** 站长（wheel）身份替身：whoami 回 styrigx（测试构建没有网关、没有页面标记，终端打开时问一次 whoami）；别的动作一律 400 */
+async function asStyrigx(page) {
+  const u = { uid: 1000, name: 'styrigx', groups: ['wheel', 'sudoers'], root: false, rescue: false, via: '', path: 'styrigx', webmaster: true, wheel: true, sudoers: true, layerExpiresAt: Date.now() + 86400000, idleMs: 0 };
+  await page.route(/\/api\/identity\/?(\?.*)?$/, (r) => {
+    let b = {};
+    try { b = JSON.parse(r.request().postData() || '{}'); } catch (e) {}
+    return r.fulfill(b.action === 'whoami' ? { status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, data: { user: u } }) } : { status: 400, contentType: 'application/json', body: '{"ok":false,"error":{"code":"common.bad_params"}}' });
+  });
+}
 
 test('主页：首屏是 neofetch about（提示符跟三档身份 nobody@space:~$），浏览页没有 >_ 与终端', async ({ page }) => {
   await go(page, '/zh/');
@@ -310,17 +322,23 @@ test('终端窗口（桌面）：居中大窗 min(1040px, 86vw) × 72vh，和顶
   expect(w).toBeLessThanOrEqual(390);
 });
 
-test('su styrigx 在终端里原地选方式（不跳锁屏）；^C 回命令行', async ({ page }) => {
-  await go(page, '/admin/', { lang: 'en', term: true });
+test('su root（站长）在终端里原地选方式（不跳锁屏）；^C 回命令行；su <用户> 只回用法（终端里不再登录，GUI 登录设计稿 v1.1 §七）', async ({ page }) => {
+  await page.addInitScript(() => { try { document.cookie = 'sgx-id=1; Path=/'; } catch (e) {} });
+  await go(page, '/admin/', { lang: 'en', term: true, setup: asStyrigx });
   const dlg = page.locator('#sgx-term');
   const inp = page.locator('#sgx-term-in');
+  await expect(dlg.locator('[data-term-ps]')).toHaveText('styrigx@space:~$');
   await inp.fill('su styrigx');
+  await inp.press('Enter');
+  await expect(dlg.locator('[data-term-form]')).toHaveAttribute('data-mode', 'cmd');
+  await expect(lastLine(dlg)).toContainText('usage: su root');
+  await inp.fill('su root');
   await inp.press('Enter');
   await expect(dlg.locator('[data-term-form]')).toHaveAttribute('data-mode', 'pick');
   await expect(dlg.locator('[data-term-out]')).toContainText('password');
   await inp.press('Control+c');
   await expect(dlg.locator('[data-term-form]')).toHaveAttribute('data-mode', 'cmd');
-  await expect(dlg.locator('[data-term-ps]')).toHaveText('nobody@space:~$');
+  await expect(dlg.locator('[data-term-ps]')).toHaveText('styrigx@space:~$');
   await expect(page).toHaveURL(/\/admin\/$/);
 });
 
@@ -336,11 +354,11 @@ test('一个会话一份历史：管理页终端敲过的命令，重新打开�
 });
 
 test('每次打开终端都是干净的新会话（S9）：滚动区回到欢迎行、提示符重画、进行中的选择取消；history 照旧；没有标签栏', async ({ page }) => {
-  await go(page, ADMIN, { term: true });
+  await go(page, ADMIN, { term: true, setup: asStyrigx });
   const out = home(page).locator('[data-term-out]');
   await run(page, 'cd blog');
   await run(page, 'ls');
-  await run(page, 'su styrigx');
+  await run(page, 'su root');
   await expect(home(page).locator('[data-term-form]')).toHaveAttribute('data-mode', 'pick');
   await page.keyboard.press('Control+k');
   await expect(page.locator('#sgx-term')).not.toHaveAttribute('open', '');
@@ -348,23 +366,23 @@ test('每次打开终端都是干净的新会话（S9）：滚动区回到欢迎
   await expect(home(page).locator('[data-term-form]')).toHaveAttribute('data-mode', 'cmd');
   await expect(out.locator('.sgx-term-ln, .sgx-at-l')).toHaveCount(1);
   await expect(out).toContainText('space os 1.0');
-  await expect(home(page).locator('[data-term-ps]')).toHaveText('nobody@space:~$');
+  await expect(home(page).locator('[data-term-ps]')).toHaveText('styrigx@space:~$');
   await expect(input(page)).toHaveValue('');
   /* history 还在 */
   await input(page).press('ArrowUp');
-  await expect(input(page)).toHaveValue('su styrigx');
+  await expect(input(page)).toHaveValue('su root');
   await run(page, 'history');
   await expect(out).toContainText('cd blog');
   await expect(page.locator('#sgx-term [role="tablist"]')).toHaveCount(0);
 });
 
 test('Samsung Pass（S9）：空命令行 / [y/N] 时表单里没有用户名字段；输密码时才有（autocomplete=username），回命令行又拿掉', async ({ page }) => {
-  await go(page, ADMIN, { term: true });
+  await go(page, ADMIN, { term: true, setup: asStyrigx });
   const pmu = page.locator('#sgx-term [data-term-pmu]');
   await expect(pmu).toHaveCount(0);
   await expect(input(page)).toHaveAttribute('autocomplete', 'off');
   await expect(input(page)).not.toHaveAttribute('name', /./);
-  await run(page, 'su styrigx');
+  await run(page, 'su root');
   await expect(home(page).locator('[data-term-form]')).toHaveAttribute('data-mode', 'pick');
   await expect(pmu).toHaveCount(0);
   await expect(page.locator('#sgx-term input[name="username"], #sgx-term input[autocomplete="username"]')).toHaveCount(0);

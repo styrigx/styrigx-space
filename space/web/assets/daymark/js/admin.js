@@ -8,7 +8,8 @@
  *   保存（POST / PATCH /api/quotes）后回列表、toast 已保存；删除（DELETE，manage）用确认框。
  * - collection：/admin/daymark/collections/<id>/（new = 新建）。名称、简介、use；专题里的句子上移 / 下移（PATCH /api/collections/:id {quote_ids: 全量}，失败回弹 + toast；没有句子不出）；保存后回列表（专题标签）；删除整个专题 = root + sudo 票（同浏览页原来的流程）。
  * 带 id 的编辑页地址由 static/_redirects 200 改写到同一张静态页（new/），id 从 location.pathname 取（dm-lib adminRoute）。
- * 没登录：网关回骨架、页面标记 <html data-sgx-lock-session="locked">——不取任何数据，唤起锁屏（sgx:sudo，终端预填 su ），页面标记变成 valid（解锁）后重载。
+ * 没登录：网关回骨架、页面标记 <html data-sgx-lock-session="locked">——不取任何数据；骨架就是登录页（登录卡 partials/common/frame/admin-login.html，
+ * 管理页 GUI 登录设计稿 v1.1 §三），GUI 登录成功页面标记变成 valid 后重载当前 URL（深链保留）。原来的唤锁屏终端（sgx:sudo 预填 su ）随锁屏终端退役（§七）。
  * 测试构建（<html data-sgx-test-no-api>）不取数据，e2e 要测时先设 window.__sgxDaymarkApi = true。
  */
 (function(){
@@ -43,12 +44,9 @@ function failText(e){
 }
 function haptic(){ W.haptic(); }
 
-/* ---------- 锁：没登录不取数据，唤起锁屏，解锁后重载 ---------- */
+/* ---------- 锁：没登录不取数据（登录卡在骨架上），登录后重载 ---------- */
 function locked(){ return doc.documentElement.getAttribute('data-sgx-lock-session') === 'locked'; }
 function waitUnlock(){
-  /* 顶栏（js/sgx/topbar-host.js）在 DOMContentLoaded 后才挂上 sgx:sudo 的监听：等它挂好再发 */
-  var ask = function(){ setTimeout(W.askSudo, 0); };
-  if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', ask, { once: true }); else ask();
   var mo = new MutationObserver(function(){ if (doc.documentElement.getAttribute('data-sgx-lock-session') === 'valid') { mo.disconnect(); G.location.reload(); } });
   mo.observe(doc.documentElement, { attributes: true, attributeFilter: ['data-sgx-lock-session'] });
 }

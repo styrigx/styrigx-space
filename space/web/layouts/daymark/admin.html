@@ -5,8 +5,9 @@
    - 句子标题 = 正文前 20 字（超出加省略号）+「——作者」（dm-lib.js quoteTitle）；状态 公开 / 未公开 / 被分组隐藏，打开分组后生效（quoteStatus；被分组隐藏时只显示这一整句，开关照常可点）。
    - 开关点了立刻 PATCH {"use": …}，失败回弹并 toast，不二次确认；专题用上移 / 下移排序（POST /api/collections/reorder，全量 ids）。
    - 各标签顶部「新建」→ quotes/new/、collections/new/；标题点进编辑页（_redirects 200 改写到同一张静态页）。
-   网关只放 webmaster 进来；没登录时页面是骨架（<html data-sgx-lock-session="locked">），admin.js 不取数据、唤起锁屏（终端预填 su），解锁后重载。 */}}
-<main id="dm-admin" class="dm-main dm-adm w-full mx-auto" data-dm-admin="list" data-dm-base="{{ $lp }}">
+   网关只放 webmaster 进来；没登录时页面是骨架（<html data-sgx-lock-session="locked">），骨架就是登录页（登录卡 partials/common/frame/admin-login.html，管理页 GUI 登录设计稿 v1.1 §三）；admin.js 不取数据，GUI 登录后重载。 */}}
+{{ partial "common/frame/admin-login.html" (dict "tr" $tr.frame) }}
+<main id="dm-admin" data-sgx-admin-body class="dm-main dm-adm w-full mx-auto" data-dm-admin="list" data-dm-base="{{ $lp }}">
   <header class="sgx-ph dm-adm-head"><h1 class="sgx-ph-title">{{ $tr.site.name }}</h1></header>
   <nav class="sgx-ctab" aria-label="{{ $tr.site.name }}">
     <div class="sgx-ctab-tabs" role="tablist">

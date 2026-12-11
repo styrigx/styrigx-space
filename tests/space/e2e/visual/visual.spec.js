@@ -136,7 +136,7 @@ test('baseline-quick-panel-nav-open', async ({ page: pg }) => {
 });
 
 /* 管理页终端（前后台分离设计稿 v1.4 §十一第 11 条：终端只在 /admin/，外框与 AI 窗口同一套几何；浏览页盾牌是普通链接、不开窗，原 baseline-shield-open 删了）：
-   手机 412×915，/zh/admin/ 顶栏 >_ 打开终端（访客，提示符 nobody@space） */
+   手机 412×915，/zh/admin/ 顶栏 >_ 打开终端（站长，提示符 styrigx@space；管理页终端里不再出现访客 nobody，GUI 登录设计稿 v1.1 §七） */
 test('baseline-admin-term-open', async ({ page: pg }) => {
   await pg.setViewportSize(VIEWPORTS.mobile);
   await blockExternalRequests(pg);
@@ -146,14 +146,14 @@ test('baseline-admin-term-open', async ({ page: pg }) => {
     content: 'html{font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans CJK SC","Noto Sans CJK",sans-serif !important}',
   });
   await freezeTime(pg);
-  await mockAccount(pg, { user: null });
+  await mockAccount(pg, { user: V6_USER('styrigx') });
   await pg.goto('/zh/admin/', { waitUntil: 'domcontentloaded' });
   await expect(pg.locator('.sgx-topbar')).toBeVisible({ timeout: 15000 });
   await pg.evaluate(() => document.fonts.ready);
   await pg.click('#site-nav .sgx-tb-term');
   await expect(pg.locator('#sgx-term')).toHaveAttribute('open', '');
   await expect(pg.locator('#sgx-term')).toHaveAttribute('data-state', 'open');
-  await expect(pg.locator('#sgx-term [data-term-ps]')).toHaveText(/^nobody@space/, { timeout: 10000 });
+  await expect(pg.locator('#sgx-term [data-term-ps]')).toHaveText(/^styrigx@space/, { timeout: 10000 });
   await pg.evaluate(() => /** @type {HTMLElement} */ (document.activeElement).blur());
   if (SHOTS) await expect(pg).toHaveScreenshot('baseline-admin-term-open.png', { animations: 'disabled', caret: 'hide' });
 });
@@ -182,7 +182,8 @@ test('baseline-ai-panel-open', async ({ page: pg }) => {
 
 /* ===== 账号（S9，Gray 2026-11-11：头像点开的账号卡片 #sgx-acct 只展示，账号的操作都在终端 #sgx-term 里；前后台分离设计稿 v1.4 §十一第 11 条起两者只在管理页 /admin/）=====
  * 手机 412×915 / 桌面 1920×1080 × 中英 × 深浅 × 六个状态：guest（卡片：未登录）/ home（卡片：root 已登录）——卡片；
- * pw-error（styrigx 敲 su root 密码输错一次）/ keys（passkey，一把通行密钥）/ devices（device，两个 v6 会话）/ reset（访客 rescue 恢复钥匙输入）——终端。
+ * pw-error（styrigx 敲 su root 密码输错一次）/ keys（passkey，一把通行密钥）/ devices（device，两个 v6 会话）/ reset（救援会话 root 的终端，whoami；
+ *   恢复钥匙输入在 GUI 登录卡，终端 rescue 命令随锁屏终端退役：管理页 GUI 登录设计稿 v1.1 §七，登录卡基线在 login/admin-login.spec.js）——终端。
  * 应用授权（卡片「应用授权」行与 grants 状态）随应用授权整套删除（定稿 v5.3 §十二）。
  * v6 P4（定稿 v5.2 §十三 P4）起身份只看 POST /api/identity whoami（替身 helpers/account-term.cjs），旧 /api/lock-session-check、GET /api/account、sudo root 删了。
  * 截图名 <视口>-acct-<状态>-<语言>-<主题>（照旧；SHOTS 关着，只跑布局 / 行为断言）。行为细节见 account/*.spec.js。 */
@@ -202,10 +203,11 @@ for (const [vpName, vp] of Object.entries(ACCT_VPS)) {
           await pg.setViewportSize(vp);
           await blockExternalRequests(pg);
           await pg.emulateMedia({ reducedMotion: 'reduce' });
-          /* 身份：guest / reset = 访客；pw-error = styrigx（wheel，su root）；其余 = root via styrigx */
-          const user = state === 'guest' || state === 'reset' ? null : state === 'pw-error' ? V6_USER('styrigx') : V6_USER('root');
+          /* 身份：guest = 访客；reset = 救援会话（root，rescue）；pw-error = styrigx（wheel，su root）；其余 = root via styrigx */
+          const user = state === 'guest' ? null : state === 'reset' ? Object.assign(V6_USER('root'), { rescue: true, via: '', path: 'root (rescue)' }) : state === 'pw-error' ? V6_USER('styrigx') : V6_USER('root');
           await mockAccount(pg, {
             user,
+            mark: state !== 'reset',
             handlers: {
               'identity/su': [401, { ok: false, error: 'auth' }],
               'devices/list': [200, { ok: true, devices: ACCT_DEVICES }],
@@ -243,7 +245,7 @@ for (const [vpName, vp] of Object.entries(ACCT_VPS)) {
               await expect(d.locator('[data-at-v="grants"]')).toHaveCount(0);
               /* P4-3（定稿 v5.5 §七）：账号安全行删了 */
               await expect(d.locator('[data-at-run]')).toHaveCount(5);
-            } else await expect(d.locator('.sgx-pop-list [data-at-run]')).toHaveAttribute('data-at-run', 'su ');
+            } else await expect(d.locator('[data-at-run]')).toHaveCount(0);
           } else {
             sheet = '#sgx-term';
             const t = pg.locator('#sgx-term');
@@ -263,8 +265,9 @@ for (const [vpName, vp] of Object.entries(ACCT_VPS)) {
               await inp.press('Enter');
               await expect(out.locator('.sgx-at-l--er')).toHaveCount(1, { timeout: 8000 });
             } else if (state === 'reset') {
-              await run('rescue');
-              await expect(form).toHaveAttribute('data-mode', 'pw', { timeout: 10000 });
+              await run('whoami');
+              await expect(out.locator('> div').last()).toHaveText('root', { timeout: 10000 });
+              await expect(form).toHaveAttribute('data-mode', 'cmd');
             } else {
               await run(state === 'keys' ? 'passkey' : 'device');
               await expect(out.locator('.sgx-at-p')).toHaveCount(state === 'keys' ? 1 : 2, { timeout: 10000 });

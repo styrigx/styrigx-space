@@ -1,0 +1,66 @@
+{{- /* 管理页 GUI 登录卡（管理页 GUI 登录设计稿 v1.1 §三、§四、§六；Komari 式，草稿第八节）。
+   网关守卫的管理页布局都 include（_default/admin.html、daymark/admin.html、daymark/admin-collection.html、daymark/admin-quote.html）；book/admin.html 不带（§三之二）。
+   不新建页面、不加路由、网关不改：网关给没登录的人回的 locked 骨架本身就是登录页——<html data-sgx-lock-session="locked"> 时 CSS 显示本卡、隐藏管理页正文（[data-sgx-admin-body]），
+   顶栏只留站标与语言（frame.css「admin-login」段）。交互在 assets/common/js/frame/account/login/card.js（topbar/admin.js 挂）。
+   四个形态（data-login-view，同一时刻只显示一张）：signin（用户名 + 密码 + 登录、或、Passkey、救援登录）· newpw（首登改密）· rescue（恢复钥匙）· rescued（救援会话卡）。
+   不放头像、不预填用户名、不放注册 / 找回 / 第三方登录；只有文字站标（§十 第 7 条）。读屏：标签真关联、错误区 aria-live=polite；
+   Tab 顺序 用户名 → 密码 → 眼睛 → 登录 → Passkey → 救援。
+   参数（dict）：tr = 共享外壳字符串表（tr.html 返回值的 .frame，当前语言叠在英文上）。 */ -}}
+{{- $t := .tr.login -}}
+<section id="sgx-login" class="sgx-login" aria-labelledby="sgx-login-h-signin">
+  <div class="sgx-login-card">
+    <p class="sgx-login-exp" data-login-expired hidden>{{ $t.expired }}</p>
+    <div data-login-view="signin">
+      <h1 id="sgx-login-h-signin" class="sgx-login-h">{{ $t.title }}</h1>
+      <p class="sgx-login-sub">{{ $t.subtitle }}</p>
+      <form class="sgx-login-form" data-login-form="signin" method="post" action="#" novalidate>
+        <label class="sgx-login-l" for="sgx-login-user">{{ $t.username }}</label>
+        <input id="sgx-login-user" class="sgx-login-in" name="username" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required translate="no">
+        <label class="sgx-login-l" for="sgx-login-pw">{{ $t.password }}</label>
+        <div class="sgx-login-pwrow">
+          <input id="sgx-login-pw" class="sgx-login-in" name="password" type="password" autocomplete="current-password" required>
+          <button type="button" class="sgx-login-eye" data-login-eye aria-controls="sgx-login-pw" aria-pressed="false" aria-label="{{ $t.showPassword }}" title="{{ $t.showPassword }}"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path class="sgx-login-eye-x" d="M4 20 20 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+        </div>
+        <p class="sgx-login-err" data-login-err="signin" aria-live="polite"></p>
+        <button type="submit" class="sgx-login-go" data-login-submit disabled>{{ $t.signIn }}</button>
+      </form>
+      <p class="sgx-login-or" aria-hidden="true"><span>{{ $t.or }}</span></p>
+      <button type="button" class="sgx-login-pk" data-login-passkey>{{ $t.passkey }}</button>
+      <p class="sgx-login-note" data-login-pknote aria-live="polite"></p>
+      <p class="sgx-login-foot"><button type="button" class="sgx-login-link" data-login-to-rescue>{{ $t.rescueLink }}</button></p>
+    </div>
+    <div data-login-view="newpw" hidden>
+      <h1 id="sgx-login-h-newpw" class="sgx-login-h">{{ $t.newPasswordTitle }}</h1>
+      <p class="sgx-login-sub">{{ $t.newPasswordNote }}</p>
+      <form class="sgx-login-form" data-login-form="newpw" method="post" action="#" novalidate>
+        {{- /* 密码管理器要看到用户名才知道存给谁：只读、不可见 */}}
+        <input id="sgx-login-np-user" class="sgx-login-hide" name="username" type="text" autocomplete="username" readonly tabindex="-1" aria-hidden="true">
+        <label class="sgx-login-l" for="sgx-login-np1">{{ $t.newPassword }}</label>
+        <input id="sgx-login-np1" class="sgx-login-in" name="new-password" type="password" autocomplete="new-password" required>
+        <label class="sgx-login-l" for="sgx-login-np2">{{ $t.newPasswordAgain }}</label>
+        <input id="sgx-login-np2" class="sgx-login-in" name="new-password-again" type="password" autocomplete="new-password" required>
+        <p class="sgx-login-err" data-login-err="newpw" aria-live="polite"></p>
+        <button type="submit" class="sgx-login-go">{{ $t.saveAndSignIn }}</button>
+      </form>
+    </div>
+    <div data-login-view="rescue" hidden>
+      <button type="button" class="sgx-login-back" data-login-back>‹ {{ $t.backToSignIn }}</button>
+      <h1 id="sgx-login-h-rescue" class="sgx-login-h">{{ $t.rescueTitle }}</h1>
+      <form class="sgx-login-form" data-login-form="rescue" method="post" action="#" novalidate>
+        <label class="sgx-login-l" for="sgx-login-key">{{ $t.recoveryKey }}</label>
+        <input id="sgx-login-key" class="sgx-login-in" name="recovery-key" type="password" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+        <p class="sgx-login-err" data-login-err="rescue" aria-live="polite"></p>
+        <button type="submit" class="sgx-login-go">{{ $t.enterRescue }}</button>
+      </form>
+    </div>
+    <div data-login-view="rescued" hidden>
+      <h1 id="sgx-login-h-rescued" class="sgx-login-h">{{ $t.rescueSession }}</h1>
+      <p class="sgx-login-left" data-login-left role="timer" aria-live="off" translate="no"></p>
+      <p class="sgx-login-sub">{{ $t.rescueOnly }}</p>
+      <div class="sgx-login-acts">
+        <button type="button" class="sgx-login-go" data-login-open-term>{{ $t.openTerminal }}</button>
+        <button type="button" class="sgx-login-pk" data-login-end-rescue>{{ $t.endRescue }}</button>
+      </div>
+    </div>
+  </div>
+</section>

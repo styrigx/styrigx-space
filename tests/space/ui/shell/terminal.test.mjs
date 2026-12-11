@@ -68,8 +68,8 @@ test('parse：空行 null；命令名小写；参数按空白切；rest 保留�
 
 test('命令表（v5 S5 + sub v3.1 + S9 profile）：一张表；help / tty / tempkey / sub-* 没有了；sub 一条带子命令', () => {
   assert.deepEqual(COMMANDS, ['man', 'open', 'cd', 'ls', 'cat', 'clear', 'history', 'exit', 'pwd', 'theme', 'find', 'ask', 'sudo', 'lock', 'passwd', 'passkey', 'device', 'profile', 'sub',
-    'whoami', 'su', 'groups', 'who', 'useradd', 'userdel', 'usermod', 'rescue'], 'v6 身份命令（P2b）排最后；P3 救援入口 rescue；v6 P4 删 share；应用授权删 app（定稿 v5.3 §十二）');
-  for (const gone of ['help', 'tty', 'tempkey', 'sub-key', 'sub-link', 'sub-refresh', 'sub-mv', 'share', 'app']) assert.ok(!COMMANDS.includes(gone), gone);
+    'whoami', 'su', 'groups', 'who', 'useradd', 'userdel', 'usermod'], 'v6 身份命令（P2b）排最后；v6 P4 删 share；应用授权删 app（定稿 v5.3 §十二）；救援入口 rescue 随锁屏终端退役（管理页 GUI 登录设计稿 v1.1 §七）');
+  for (const gone of ['help', 'tty', 'tempkey', 'sub-key', 'sub-link', 'sub-refresh', 'sub-mv', 'share', 'app', 'rescue']) assert.ok(!COMMANDS.includes(gone), gone);
   assert.deepEqual(ARGS.sub, ['show', 'add', 'upload', 'mv', 'rm', 'on', 'off', 'update', 'map', 'fp', 'key', 'token']);
   assert.equal(ARGS.app, undefined);
   assert.deepEqual(ARGS.profile, ['set', 'avatar']);
@@ -204,8 +204,8 @@ test('man 按身份列（P4-3，定稿 v5.5 §四：root → 站长 → 普通�
   assert.deepEqual(createShell({ act, storage: mem(), who: fixedWho('nobody') }).complete('a'), { line: 'a', options: [] });
   assert.deepEqual(createShell({ act, storage: mem(), who: fixedWho('u:root') }).complete('a'), { line: 'ask ', options: [] });
   assert.deepEqual(createShell({ act, storage: mem(), who: fixedWho('nobody') }).complete('pr'), { line: 'pr', options: [] }, 'profile 访客不列');
-  /* su 的参数按身份：访客往上是进站（styrigx），已登录往上是 root（Gray 11-12 00:32） */
-  assert.deepEqual(createShell({ act, storage: mem(), who: fixedWho('nobody') }).complete('su '), { line: 'su styrigx', options: [] }, '访客 su → styrigx');
+  /* su 只剩 su root：登录在管理页 GUI 登录卡（GUI 登录设计稿 v1.1 §七），终端里没有 su <用户> */
+  assert.deepEqual(createShell({ act, storage: mem(), who: fixedWho('nobody') }).complete('su '), { line: 'su root', options: [] }, '访客也只补 su root');
   assert.deepEqual(createShell({ act, storage: mem(), who: fixedWho('u:styrigx') }).complete('su '), { line: 'su root', options: [] }, '站长 su → root');
   assert.deepEqual(createShell({ act, storage: mem(), who: fixedWho('u:alice') }).complete('su '), { line: 'su root', options: [] }, '普通用户 su → root');
 });

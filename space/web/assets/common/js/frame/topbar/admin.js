@@ -9,7 +9,10 @@
  * - 账号卡 #sgx-acct（头像，account/window.js；只展示，点一行 = 收起卡片、终端预填命令）；头像角标 站长 $、root #。
  * - 终端身份 who（term/core/who.js）是本页唯一的身份来源：它的回答同步给顶栏的三档身份（ctx.ident），不另发 whoami；
  *   v6 命令（su / exit / lock / 空闲弹回）之后页面标记就地切（switchPageSession），登录了顺手重取 NAVIGATE STATUS。
- * - sgx:sudo（auth/sudo.js SUDO_EVENT）：管理页的上锁（未登录骨架，apps/admin-gate.js、daymark/js/admin.js）与 sudo 票（detail.line）都在这里接：打开终端、预填。
+ * - sgx:sudo（auth/sudo.js SUDO_EVENT）：只剩 sudo 票（detail.line）这一路：打开终端、预填。
+ * - 登录卡（account/login/card.js，管理页 GUI 登录设计稿 v1.1）：未登录骨架（页面标记 locked）就是登录页；locked 时 >_、Ctrl / ⌘ K、NAVIGATE「$ terminal」不响应
+ *   （救援形态例外，§六）；终端里 exit / lock 到没有身份、接口 401 会话过期：切 locked、关终端、显示登录卡（§五）。
+ *   原来的「未登录骨架唤终端、预填 su 」随锁屏终端退役（§七）。
  */
 import * as T from '../term/terminal.js';
 import { mountAccountWindow } from '../account/window.js';
@@ -17,11 +20,10 @@ import { mountAccountLayer } from '../account/cmd/layer.js';
 import { mountIdentityLayer } from '../account/identity/layer.js';
 import { whoami } from '../account/identity/whoami.js';
 import { KEY_SPACE_PASSWORD } from '../../core/key-names.js';
+import { mountLoginCard } from '../account/login/card.js';
 import { SUDO_EVENT } from '../../auth/sudo.js';
 import { SESSION_EVENT } from '../../auth/guard.js';
 
-/** 访客登录预填（v6 割接，定稿 §七；用户名由人敲） */
-export const GUEST_LINE = 'su ';
 /** 键盘打开时终端下沿离键盘上沿的距离（与 AI 窗口同一个值，§十一第 11 条 Gray 17:09） */
 export const KB_GAP = 12;
 
@@ -97,8 +99,15 @@ export function mountAdmin(ctx) {
     if (termSheet && termSheet.isOpen()) termSheet.close(f);
     else f();
   };
+  /** 登录卡（挂好终端后才有；没有 #sgx-login 的页面 = null） @type {any} */
+  let login = null;
+  /** 终端能不能开：页面标记 locked（登录卡）时不能，救援形态例外（GUI 登录设计稿 v1.1 §三、§六） */
+  const termAllowed = function () {
+    if (doc.documentElement.getAttribute('data-sgx-lock-session') !== 'locked') return true;
+    return !!(login && login.rescue());
+  };
   /* NAVIGATE 页脚「$ terminal ›」 */
-  ctx.onTerm(function () { showTerm(); });
+  ctx.onTerm(function () { if (termAllowed()) showTerm(); });
 
   /* 终端身份：POST /api/identity whoami；只在页面标记是 valid 时首帧就问（§十一第 11 条 whoami 标记），以回答为准 */
   const who = T.createWho({
@@ -260,19 +269,29 @@ export function mountAdmin(ctx) {
   termPrefill = function (/** @type {string} */ c) { showTerm(function () { if (view) view.prefill(c); }); };
   /* 首帧页面标记是 valid 才问 whoami；没有 = 访客，等 su 时再问 */
   if (who.v6Hinted()) who.refresh();
-  /* 管理页上锁（未登录骨架发 sgx:sudo）与 sudo 票（detail.line，如删专题的 sudo daymark collection rm <id>）：打开终端、预填（不替人回车） */
+  /* sudo 票（detail.line，如删专题的 sudo daymark collection rm <id>）：打开终端、预填（不替人回车）。没有 line 的不理（锁屏终端退役，GUI 登录设计稿 §七） */
   doc.addEventListener(SUDO_EVENT, function (/** @type {any} */ ev) {
     const want = ev && ev.detail && typeof ev.detail.line === 'string' ? ev.detail.line : '';
-    if (want) { showTerm(function () { if (view) view.prefill(want); }); return; }
-    doc.documentElement.setAttribute('data-sgx-lock-session', 'locked');
-    who.drop();
-    showTerm(function () { if (view) view.prefill(GUEST_LINE); });
+    if (!want || !termAllowed()) return;
+    showTerm(function () { if (view) view.prefill(want); });
+  });
+  /* 登录卡（GUI 登录设计稿 v1.1）：只在网关守卫的管理页布局里有 #sgx-login */
+  login = mountLoginCard({
+    doc: doc,
+    who: who,
+    openTerm: function () { showTerm(); },
+    closeTerm: closeTerm,
+    setLocked: function () { switchPageSession(doc, 'locked'); },
+    reload: ctx.reload,
+    setLang: function (/** @type {string} */ code) { return P && typeof P.setLang === 'function' ? P.setLang(code) || '' : ''; },
+    navigate: ctx.replace,
+    keyboard: ctx.keyboard,
   });
   /* >_ 终端按钮：开合终端（同 Ctrl / ⌘ K） */
   if (termBtn) {
     termBtn.addEventListener('click', function (e) {
       e.preventDefault();
-      if (!termSheet) return;
+      if (!termSheet || !termAllowed()) return;
       if (termSheet.isShown()) termSheet.close();
       else showTerm();
     });
@@ -280,14 +299,20 @@ export function mountAdmin(ctx) {
   /* Ctrl / ⌘ K（管理页，桌面）：开合终端窗口（输入法组字时不理） */
   doc.addEventListener('keydown', function (e) {
     if (e.isComposing || e.altKey || e.shiftKey || !(e.ctrlKey || e.metaKey) || (e.key !== 'k' && e.key !== 'K')) return;
+    if (!termSheet || !termAllowed()) return;
     e.preventDefault();
-    if (!termSheet) return;
     if (termSheet.isShown()) termSheet.close();
     else showTerm();
   });
-  /* 2c：v6 命令（su / exit / lock / 空闲弹回）之后页面标记就地切；登录了顺手重取 NAVIGATE STATUS（之前 401 是灰的） */
-  who.onV6(function (/** @type {'valid'|'locked'} */ st) {
-    if (switchPageSession(doc, st) && st === 'valid' && ctx.status) ctx.status();
+  /* 2c：v6 命令（su / exit / lock / 空闲弹回）与 GUI 登录之后页面标记就地切；登录了顺手重取 NAVIGATE STATUS（之前 401 是灰的）。
+     切到 locked（exit / lock 到没有身份、401 会话过期）：关终端、显示登录卡（GUI 登录设计稿 §五）；救援会话（也算 locked）由登录卡自己换救援形态 */
+  who.onV6(function (/** @type {'valid'|'locked'} */ st, /** @type {string|undefined} */ why) {
+    const moved = switchPageSession(doc, st);
+    if (moved && st === 'valid' && ctx.status) ctx.status();
+    if (st !== 'locked' || !login) return;
+    const u = who.v6();
+    if (u && u.rescue === true) return;
+    if (moved || why === 'expired' || login.view() === 'rescued') login.lock(why === 'expired');
   });
   return { acct: acct && acct.ms, openAccount: openAcct, term: termSheet, termShell: term, termView: view, who: who };
 }

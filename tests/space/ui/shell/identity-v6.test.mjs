@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createShell, createWho, ps1 } from '../../../../space/web/assets/common/js/frame/term/terminal.js';
+import { createShell, createWho, ps1, COMMANDS } from '../../../../space/web/assets/common/js/frame/term/terminal.js';
 import { kindOf, isV6, title } from '../../../../space/web/assets/common/js/frame/term/core/who.js';
 import { parseUseradd, parseUsermod, sudoCommand, USER_NAME_RE } from '../../../../space/web/assets/common/js/frame/term/core/ident-args.js';
 
@@ -151,26 +151,18 @@ test('命令分流：exit / lock / passwd 转身份层；su / whoami / groups / 
   assert.deepEqual(L2.calls.at(-1), ['passwd', '']);
 });
 
-test('P3 rescue（定稿 v5.2 §九）：访客敲 rescue → 身份层（输恢复钥匙由身份层问、判断在服务端）；带参数 → 用法；man rescue 有页、索引不列', async () => {
-  const sh = createShell({ act, storage: mem(), who: fixedWho('nobody') });
+test('救援入口不在终端里（管理页 GUI 登录设计稿 v1.1 §七）：rescue 命令、man rescue 删了；救援走 GUI 登录卡（POST /api/identity rescue { key }）', async () => {
+  const sh = createShell({ act, storage: mem(), who: fixedWho('u:root') });
   const L = layers(false);
   const r = await run(sh, 'rescue', L.v);
-  assert.ok(r.flow, '交给身份层');
-  assert.deepEqual(L.calls.at(-1), ['rescue']);
-  const bad = await run(sh, 'rescue x', L.v);
-  assert.ok(bad.out.length && !bad.flow);
-  assert.equal(L.calls.length, 1, '参数不对不进身份层');
+  assert.ok(!r.flow, '不交给身份层');
+  assert.ok(!L.calls.some((c) => c[0] === 'rescue'));
+  assert.ok(!COMMANDS.includes('rescue'));
   const pg = await run(sh, 'man rescue');
-  assert.equal(pg.pager, 'RESCUE(1)');
-  for (const w of ['nobody', 'u:alice', 'u:root']) {
-    const n = (await run(createShell({ act, storage: mem(), who: fixedWho(w) }), 'man')).out.slice(1).map((o) => o.seg[0][1]);
-    assert.ok(!n.includes('rescue'), w + ' 索引不列 rescue');
-  }
-  /* 身份层：已登录先 exit；成功后提示 15 分钟、去 Cloudflare 换新值（文案只取 v6 命令手册「救援」节） */
+  assert.notEqual(pg.pager, 'RESCUE(1)');
   const src = rd('space/web/assets/common/js/frame/account/identity/layer.js');
-  assert.match(src, /C\.cmdRescue = function \(\) \{\n\s+if \(me\(\)\) \{ C\.err\(t\('exitFirst'/);
-  assert.match(src, /api\.post\('rescue', \{ key: key \}\)/);
-  assert.match(src, /C\.ok\(t\('rootOn'\), t\('rescueLimit'\)\); C\.note\(t\('rescueRotate'\)\)/);
+  assert.doesNotMatch(src, /cmdRescue|api\.post\('rescue'/);
+  assert.match(rd('space/web/assets/common/js/frame/account/login/card.js'), /post\('rescue', \{ key: k \}\)/);
 });
 
 test('参数解析（ident-args，与服务端同写法）', () => {
@@ -259,23 +251,25 @@ function identRig(user, answer) {
   const doc = { addEventListener() {}, visibilityState: 'visible', getElementById: (id) => (id === 'sgx-i18n-frame' ? { textContent: frame } : null) };
   let v6 = user;
   const seen = [];
-  const who = { v6: () => v6, setV6: (u) => { seen.push(u); v6 = u; }, on() {} };
-  const S = { sessionGone: '{u} gone · {x}', webmasterOnly: '{g} webmaster only', notSignedIn: 'not signed in', changed: 'changed', permission: '{c}: denied', trySudo: 'try {x}' };
+  const why = [];
+  const who = { v6: () => v6, setV6: (u, w) => { seen.push(u); why.push(w); v6 = u; }, on() {} };
+  const S = { sessionGone: '{u} gone', webmasterOnly: '{g} webmaster only', notSignedIn: 'not signed in', changed: 'changed', permission: '{c}: denied', trySudo: 'try {x}' };
   const I = mountIdentityLayer({ S, line, who, doc: /** @type {any} */ (doc) });
-  return { I, log, sent, seen, who, restore() { g.window = had.window; g.fetch = had.fetch; } };
+  return { I, log, sent, seen, why, who, restore() { g.window = had.window; g.fetch = had.fetch; } };
 }
 const settle = () => new Promise((r) => setTimeout(r, 0));
 const ROOT6 = { uid: 0, name: 'root', root: true, via: 'styrigx', groups: [] };
 const STY = { uid: 1000, name: 'styrigx', root: false, webmaster: true, wheel: true, sudoers: true, groups: ['wheel', 'sudoers'] };
 const ALICE = { uid: 1003, name: 'test', root: false, sudoers: false, groups: [] };
 
-test('§九 修法 1：站长 sudo usermod … styrigx（改自己，changed）→ 终端降到 nobody、提示 su styrigx；root 改别人自己的终端不动', async () => {
+test('§九 修法 1：站长 sudo usermod … styrigx（改自己，changed）→ 本地身份清掉（why = expired，管理页出登录卡）、提示重新登录；root 改别人自己的终端不动', async () => {
   const a = identRig(STY, () => [200, { ok: true, changed: true }]);
   try {
     a.I.cmdSudo(['usermod', '-aG', 'music-use', 'styrigx']);
     await settle(); await settle();
     assert.deepEqual(a.seen, [null], '本地身份清成 nobody');
-    assert.ok(a.log.some((l) => l[0] === 'warn' && l[1] === 'styrigx gone · {x}' && l[2] === 'su styrigx'), '提示 su styrigx 重新登录');
+    assert.ok(a.log.some((l) => l[0] === 'warn' && l[1] === 'styrigx gone' && l[2] === undefined), '提示重新登录（登录在 GUI 登录卡，不再预填 su styrigx）');
+    assert.deepEqual(a.why, ['expired']);
   } finally { a.restore(); }
   const b = identRig(ROOT6, () => [200, { ok: true, changed: true }]);
   try {
@@ -292,26 +286,30 @@ test('§九 修法 1：站长 sudo usermod … styrigx（改自己，changed）�
   } finally { c.restore(); }
 });
 
-test('§九 修法 2：任何 401（groups / who 的 unauthorized、账号层 authErr）→ 本地身份同步成 nobody，su 不再要求先 exit', async () => {
+test('§九 修法 2：任何 401（groups / who 的 unauthorized、账号层 authErr）→ 本地身份清掉（why = expired：管理页登录卡「会话已过期」）；su 只剩 su root', async () => {
   const a = identRig(STY, (b) => (b.action === 'groups' ? [401, { ok: false, error: 'common.unauthorized' }] : [200, { ok: true, user: STY }]));
   try {
     a.I.cmdGroups('');
     await settle(); await settle();
     assert.deepEqual(a.seen, [null]);
+    assert.deepEqual(a.why, ['expired']);
     assert.ok(a.log.some((l) => l[0] === 'err' && l[1] === 'not signed in'));
     a.log.length = 0;
+    const n = a.sent.length;
     a.I.cmdSu('styrigx');
     await settle(); await settle();
-    assert.ok(!a.log.some((l) => l[0] === 'err' && /exit/.test(String(l[1]))), '不再「先 exit」');
-    assert.equal(a.sent.at(-1).action, 'su', '直接走 su');
+    assert.equal(a.sent.length, n, '终端里不再有 su <用户>（GUI 登录设计稿 v1.1 §七）：不发请求');
+    assert.ok(a.log.some((l) => l[0] === 'out'), '只回用法');
   } finally { a.restore(); }
   const log = [];
   const C = { t: (k) => k, err: (s, x) => log.push([s, x]) };
   let cur = STY;
   const seen = [];
-  mountAuthErr(C, { v6: () => cur, setV6: (u) => { seen.push(u); cur = u; }, refresh: () => seen.push('refresh') });
+  const whys = [];
+  mountAuthErr(C, { v6: () => cur, setV6: (u, w) => { seen.push(u); whys.push(w); cur = u; }, refresh: () => seen.push('refresh') });
   assert.equal(C.authErr({ s: 401, j: { ok: false, error: 'common.unauthorized' } }), true);
   assert.deepEqual(seen, [null], '账号层 401：setV6(null)，不只 refresh');
+  assert.deepEqual(whys, ['expired'], '账号层 401 = 会话过期（管理页登录卡顶上一行）');
   assert.equal(C.authErr({ s: 403, j: { ok: false, error: 'common.forbidden' } }), true);
   assert.deepEqual(seen, [null, 'refresh'], '403 common.forbidden（auth/post-json.js 拆过信封）照旧重问');
   /* 没拆过的信封（error 是对象）也认 */

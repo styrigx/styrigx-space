@@ -2,7 +2,9 @@
  * @fileoverview 全站终端里的 v6 身份层（P2b，定稿 v4 §六 / §七 / §八；命令手册 docs/archive/architecture/v6-identity-migration@2026-11-21--2026-12-01.md（历史））。
  *
  * 终端命令（term/cmds/ident、keys/sudo.js、base/exit.js、keys/lock.js、acct passwd）在有 v6 新会话或用 v6 写法时调这里：
- * su <用户> / su root、sudo <命令>、exit、lock、whoami、groups、who、useradd / userdel / usermod、passwd / passwd <名>；P3 救援入口 rescue（§九）。
+ * su root、sudo <命令>、exit、lock、whoami、groups、who、useradd / userdel / usermod、passwd / passwd <名>。
+ * 登录（用户名密码 / 通行密钥 / 首登改密）与救援入口不在终端里：管理页 GUI 登录卡（account/login/card.js，管理页 GUI 登录设计稿 v1.1 §四、§七）；
+ * 终端访客 su <用户> 与 rescue 命令随锁屏终端退役。
  * 前台空闲计时（Page Visibility）：root 层前台空闲 15 分钟 → POST idle 弹回普通用户；页面隐藏 / 锁屏时暂停计时。
  * 输出 / 输入模式 / 秘密输入走终端的输入行（term/view/layer-ctx.js）；后端只在 ./api.js。旧入口（sudo styrigx / sudo root / lock passwd …）不经这里。
  *
@@ -12,7 +14,7 @@ import { esc } from '../../../core/util.js';
 import { flatStrings, frameSection } from '../../term/core/strings.js';
 import { layerCtx } from '../../term/view/layer-ctx.js';
 import * as api from './api.js';
-import { USER_NAME_RE, sudoCommand } from '../../term/core/ident-args.js';
+import { sudoCommand } from '../../term/core/ident-args.js';
 
 export { USER_NAME_RE, SUDO_CMDS, parseUseradd, parseUsermod, sudoCommand } from '../../term/core/ident-args.js';
 
@@ -54,8 +56,8 @@ export function mountIdentityLayer(o) {
 
   const C = layerCtx(o.line, { t: t, api: api });
 
-  /** 服务端回来的 user → 身份（提示符重画） @param {any} u */
-  function setUser(u) { who.setV6(u || null); armIdle(); }
+  /** 服务端回来的 user → 身份（提示符重画）；why = 'expired'：服务端说会话没了（登录卡出「会话已过期」） @param {any} u @param {'expired'} [why] */
+  function setUser(u, why) { who.setV6(u || null, why); armIdle(); }
   /** 当前 v6 身份（whoami 的 user） */
   function me() { return who.v6 ? who.v6() : null; }
   C.hasSession = function () { return !!me(); };
@@ -65,8 +67,8 @@ export function mountIdentityLayer(o) {
   function notFound(cmd) {
     C.err(String(frameSection(doc, 'term').notFound || 'command not found: {x} · try man'), String(cmd || '').split(' ')[0]);
   }
-  /** 服务端说没登录（401）：本地身份同步成 nobody（提示符、su 的「先 exit」都跟上；v1.1 §九 修法 2） */
-  function dropSession() { if (me()) setUser(null); }
+  /** 服务端说没登录（401）：本地身份清掉（v1.1 §九 修法 2）；管理页随之切 locked、关终端、出登录卡「会话已过期」（GUI 登录设计稿 v1.1 §五） */
+  function dropSession() { if (me()) setUser(null, 'expired'); }
 
   /**
    * 错误码 → 一行红字。走到服务端的命令，执行者都有这条命令（root，或 sudo 中的 sudoers；没权限的在前端就报找不到命令）：
@@ -85,7 +87,7 @@ export function mountIdentityLayer(o) {
       return;
     }
     const map = {
-      'account.bad_credentials': t('authFail'), 'common.rate_limited': t('cooldown'), 'account.exit_first': t('exitFirst', { u: (me() || {}).name || '' }),
+      'account.bad_credentials': t('authFail'), 'common.rate_limited': t('cooldown'),
       'account.already_root': t('alreadyRoot'), 'account.root_credentials': t('rootCreds'), 'account.temporary_user': t('temporary', { g: j.group || '' }),
       'account.bad_group': t('group', { g: j.group || '' }), 'account.bad_expiry': t('expiry'), 'account.bad_name': t('name'), 'account.user_exists': t('exists'),
       'common.not_found': t('notFound'), 'account.weak_password': t('weak'), 'common.unauthorized': t('notSignedIn'),
@@ -147,49 +149,21 @@ export function mountIdentityLayer(o) {
   }
 
   /* ---------- su ---------- */
-  /** @param {string} target */
+  /** su root（wheel）。登录不在终端里（GUI 登录卡），su 只剩 su root（GUI 登录设计稿 v1.1 §七） @param {string} target */
   C.cmdSu = function (target) {
-    if (target === 'root') {
-      const u = me();
-      if (!u) { C.err(t('notSignedIn')); return; }
-      if (u.root) { C.warn(t('alreadyRoot')); return; }
-      if (!u.wheel) { C.err(t('notWheel')); return; }
-      /* su 输的是目标用户（root）的凭据：提示同 Linux su 的「Password:」；「[sudo] password for <自己>:」只给 sudo（割接） */
-      proofOf(t('pwPrompt'), 'su-challenge', function (proof) {
-        C.setMode('busy');
-        api.post('su', Object.assign({ user: 'root' }, proof)).then(function (r) {
-          if (r.j && r.j.ok) { setUser(r.j.user); C.ok(t('rootOn'), t('rootLimit')); C.toCmd(); return; }
-          fail(r, 'su root'); C.toCmd();
-        }, net);
-      });
-      return;
-    }
-    if (!USER_NAME_RE.test(target)) { C.out(esc(t('usageSu'))); return; }
-    if (me()) { C.err(t('exitFirst', { u: me().name })); return; }
+    if (target !== 'root') { C.out(esc(t('usageSu'))); return; }
+    const u = me();
+    if (!u) { C.err(t('notSignedIn')); return; }
+    if (u.root) { C.warn(t('alreadyRoot')); return; }
+    if (!u.wheel) { C.err(t('notWheel')); return; }
+    /* su 输的是目标用户（root）的凭据：提示同 Linux su 的「Password:」；「[sudo] password for <自己>:」只给 sudo（割接） */
     proofOf(t('pwPrompt'), 'su-challenge', function (proof) {
-      const send = function (/** @type {string} */ np) {
-        C.setMode('busy');
-        api.post('su', Object.assign({ user: target }, proof, np ? { new_password: np } : {})).then(function (r) {
-          if (r.j && r.j.ok) { setUser(r.j.user); C.ok(t('signedIn', { u: r.j.user.name })); C.toCmd(); return; }
-          if (r.j && r.j.error === 'account.must_change_password') { C.note(t('mustChange')); newPassword(send); return; }
-          fail(r, 'su'); C.toCmd();
-        }, net);
-      };
-      send('');
-    });
-  };
-
-  /* ---------- rescue（P3，定稿 v5.2 §九） ---------- */
-  /** 访客输恢复钥匙（不回显）→ 15 分钟一次性 root 救援会话；成功后提示去 Cloudflare 换新值。已登录先 exit（同 su） */
-  C.cmdRescue = function () {
-    if (me()) { C.err(t('exitFirst', { u: me().name })); return; }
-    C.ask('pw', function (/** @type {string} */ key) {
       C.setMode('busy');
-      api.post('rescue', { key: key }).then(function (r) {
-        if (r.j && r.j.ok) { setUser(r.j.user); C.ok(t('rootOn'), t('rescueLimit')); C.note(t('rescueRotate')); C.toCmd(); return; }
-        fail(r, 'rescue'); C.toCmd();
+      api.post('su', Object.assign({ user: 'root' }, proof)).then(function (r) {
+        if (r.j && r.j.ok) { setUser(r.j.user); C.ok(t('rootOn'), t('rootLimit')); C.toCmd(); return; }
+        fail(r, 'su root'); C.toCmd();
       }, net);
-    }, { ps: t('rescueKey'), hint: t('hidden') });
+    });
   };
 
   /* ---------- exit / idle / lock ---------- */
@@ -268,7 +242,7 @@ export function mountIdentityLayer(o) {
       const self = !!j.changed && !!cmd && cmd.name === baseName();
       C.ok(j.changed ? t('changed') : t('noChange'));
       if (j.warning) C.warn(t('lastWarn'));
-      if (self) { const n = baseName(); setUser(null); C.warn(t('sessionGone', { u: n }), 'su ' + n); }
+      if (self) { const n = baseName(); C.warn(t('sessionGone', { u: n })); setUser(null, 'expired'); }
       return;
     }
     if (action === 'groups') { C.out(esc((j.name || '') + ' : ' + (j.groups || []).join(' '))); return; }

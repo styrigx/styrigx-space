@@ -197,17 +197,15 @@ term:
   usagePasskey6: "用法：passkey [ls | add | rm <n>]"
   usageDevice: "用法：device [rm <n> | rm --all]"
   usageProfile: "用法：profile [set name | nick | sign | email <值> | avatar]"
-  usageSu: "用法：su <用户> | su root"
+  usageSu: "用法：su root"
   usageGroups: "用法：groups [用户]"
   usageWho: "用法：who"
   usageUseradd: "用法：useradd <名字> [-e YYYY-MM-DD] [-G 组,组]"
   usageUserdel: "用法：userdel <名字>"
   usageUsermod: "用法：usermod -aG | -rG <组[,组]> <名字>"
-  usageRescue: "用法：rescue"
   needRoot6: "当前用户没有这个权限 · 先 {x}"
   needSu: "没有登录 · 先 {x}"
   suUser: "<用户>"
-  exitFirst: "已经以 {u} 登录 · 先 {x}"
   # #404 未决项（Gray 11-11 15:37 定稿文案）：v6 身份输已移除的旧命令（第 3 项，P4 连命令一起删）
 # 站内终端 man 页的 NAME 说明（终端统一 T5；英文底在 assets/common/js/frame/term/man/pages.js，懒加载）。键 = 命令名，命令写法不翻译。
 man:
@@ -231,13 +229,12 @@ man:
   profile: "查看或修改个人资料和头像"
   sub: "代理订阅：状态、地址、来源、节点词、指纹、公钥、令牌"
   whoami: "显示当前身份（v6）"
-  su: "切换用户：以某个用户登录，或切到 root（wheel 组）"
+  su: "切到 root（wheel 组）"
   groups: "列出用户所在的组"
   who: "列出登录中的会话和身份路径"
   useradd: "新建用户（一次性密码，只显示一次）"
   userdel: "删除用户，连同会话、钥匙和组"
   usermod: "把用户加进组或移出组"
-  rescue: "输恢复钥匙 → 15 分钟 root 救援会话"
 # 站内终端 man 页的正文（S9：DESCRIPTION / AUTH / NOTES；英文底在 assets/common/js/frame/term/man/pages.js，行数一一对应）。命令写法、提示符不翻译。
 # 中文页每一页都要有（tests/space/ui/shell/man-i18n.test.mjs 查）。
 manBody:
@@ -248,7 +245,7 @@ manBody:
     auth: "不用验证"
   exit:
     desc:
-      - "退回上一层（root → styrigx → 访客；救援直接回访客）。没有登录时：关掉终端。"
+      - "退回上一层（root → styrigx → 退出登录；救援会话直接结束）。退出登录后终端关掉、出现登录页。"
   passwd:
     desc:
       - "passwd：改自己的密码。root 和 styrigx 先用当前密码或通行密钥验证；其他用户输当前密码。"
@@ -291,11 +288,10 @@ manBody:
       - "显示当前用户；su root 之后还显示路径，比如 root via styrigx。"
   su:
     desc:
-      - "su <用户>：用这个用户的密码或通行密钥登录；新用户第一次登录要设新密码。"
       - "su root：只有 wheel 组能用，输 root 的凭据；最多 1 小时，前台空闲 15 分钟自动退回。"
       - "exit 退一层；lock 全部退出。"
     notes:
-      - "root 不能从访客直接登录。已经以某个用户登录时，要先 exit 才能 su 到另一个用户。"
+      - "登录在管理页的登录页，不在终端里；root 不能在那里登录。"
   groups:
     desc:
       - "不带名字列出自己的组，格式 <名字> : <组> <组> …；带名字列出那个用户的。"
@@ -328,13 +324,6 @@ manBody:
     auth: "root，或 sudo usermod（sudoers）"
     notes:
       - "移除 wheel 或 sudoers 的最后一个成员会先问一次。"
-  rescue:
-    desc:
-      - "只能用：passwd、passkey、whoami、groups、exit、lock"
-      - "passwd styrigx：给站长发一次性密码（只能是这个名字）"
-      - "用过的钥匙不能再用，救援后去 Cloudflare 换新值"
-    notes:
-      - "换钥匙不走终端，由 Gray 在 Cloudflare dashboard 改"
 # 终端窗口底部的按键提示行（Gray 2026-11-09 细节 1）：键名同英文表
 kh:
   cmd: "enter 执行 · esc 关闭"
@@ -547,10 +536,8 @@ identity:
   cancelled: "已取消"
   authFail: "认证失败"
   cooldown: "尝试太多次 · 稍后再试"
-  mustChange: "首次登录：请设一个新密码"
   mismatch: "两次输入的密码不一样"
   weak: "太弱：至少 8 位，不能是用户名或旧密码"
-  exitFirst: "已经以 {u} 登录 · 先 exit"
   alreadyRoot: "已经是 root"
   notWheel: "su root：你不在 wheel 组"
   notSignedIn: "没有登录 · 先 su <用户>"
@@ -570,7 +557,6 @@ identity:
   protectedPasswd: "站长凭据只能本人修改或走救援"
   unknown: "失败（{c}）"
   network: "网络出错 · 再试一次"
-  signedIn: "✓ 已以 {u} 登录"
   rootOn: "✓ root"
   rootLimit: "最多 1 小时 · 前台空闲 15 分钟自动退回"
   back: "✓ 回到 {u}"
@@ -587,7 +573,7 @@ identity:
   rescueReset: "首次登录须改密码；丢失的通行密钥登录后用 passkey rm 删除；记得去 Cloudflare 换救援钥匙"
   deleted: "✓ 用户已删除"
   changed: "✓ 组已更新 · 该用户要重新登录"
-  sessionGone: "{u} 的会话已作废 · {x} 重新登录"
+  sessionGone: "{u} 的会话已作废 · 请重新登录"
   webmasterOnly: "{g} 只给站长"
   noChange: "没有变化"
   lastMember: "这会移除 {g} 的最后一个成员 · 继续？"
@@ -597,10 +583,44 @@ identity:
   no: "否"
   passwdDone: "✓ 密码已改 · 其他会话已退出"
   usageSudo: "用法：sudo useradd | userdel | usermod | passwd <名字> | groups [名字] | who"
-  usageSu: "用法：su <用户> | su root"
-  rescueKey: "恢复钥匙："
-  rescueLimit: "只能重设 root 凭据和 styrigx 的密码，15 分钟"
-  rescueRotate: "用过的钥匙不能再用，救援后去 Cloudflare 换新值"
+  usageSu: "用法：su root"
+# 管理页 GUI 登录卡（管理页 GUI 登录设计稿 v1.1 §三、§四、§六、§八；layouts/partials/common/frame/admin-login.html 与 assets/common/js/frame/account/login/card.js 读；英文底在 card.js LOGIN_EN）
+login:
+  title: "登录"
+  subtitle: "登录到 Styrigx 管理页。"
+  username: "用户名"
+  password: "密码"
+  showPassword: "显示密码"
+  hidePassword: "隐藏密码"
+  signIn: "登录"
+  or: "或"
+  passkey: "用 Passkey 登录"
+  rescueLink: "救援登录"
+  rescueTitle: "救援"
+  recoveryKey: "恢复钥匙"
+  enterRescue: "进入救援"
+  backToSignIn: "返回登录"
+  newPasswordTitle: "设新密码"
+  newPasswordNote: "首次登录，请设一个新密码。"
+  newPassword: "新密码"
+  newPasswordAgain: "再输一次"
+  saveAndSignIn: "设好并登录"
+  mismatch: "两次输入的密码不一致"
+  weak: "密码太弱：至少 8 位，不能是用户名或旧密码"
+  badCredentials: "用户名或密码不对"
+  rateLimited: "试太多次了，请稍后再试"
+  rateLimitedFor: "试太多次了，请 {s} 秒后再试"
+  unavailable: "暂时登录不了，请稍后再试"
+  expired: "会话已过期，请重新登录"
+  passkeyNeedUser: "先填用户名"
+  passkeyUnavailable: "通行密钥不可用"
+  passkeyCancelled: "已取消"
+  rescueSession: "救援会话 · root"
+  rescueLeft: "剩 {t}"
+  rescueOnly: "只能重置站长凭据：passwd styrigx、通行密钥"
+  openTerminal: "打开终端"
+  endRescue: "结束救援"
+  busy: "正在登录…"
 # 错误码 → 文案（SGX-API-001 §7）：全站只有这一张表，按 <ns>: { <码>: 文案 }；check-error-codes.mjs 核对覆盖全部码、中英一致。
 # A0 先放 common.*，各模块的码随 A1–A6 加。
 errors:

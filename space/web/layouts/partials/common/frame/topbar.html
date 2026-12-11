@@ -47,6 +47,11 @@
            不放盾牌、调色板、音乐。>_ 打开终端 #sgx-term（同 Ctrl / ⌘ K）；终端与账号卡由管理页模块 topbar/admin.js 接。
          AI 聊天：原 tb-chat 图标，普通顶栏按钮（.sgx-tb-ask），打开 AI 窗口 #sgx-ai。 */}}
       {{- if .admin }}
+      {{- /* 语言切换（管理页 GUI 登录设计稿 v1.1 §三）：只在登录卡（页面标记 locked）时显示——那时顶栏只留站标与语言，四格 / >_ / AI / 头像隐藏（frame.css admin-login 段）；
+         去另一种语言的同一页（langHref），点击由 account/login/card.js 先存语言偏好再走（不存的话首帧语言跳转会跳回来） */}}
+      {{- with .langHref }}{{ range $.langs }}{{ if ne .code $lang }}
+      <a class="sgx-tb-btn sgx-tb-lang" href="{{ $.langHref }}" hreflang="{{ .code }}" lang="{{ .code }}" data-lang="{{ .code }}" aria-label="{{ .name }}" title="{{ .name }}" translate="no">{{ .short | default .name }}</a>
+      {{- end }}{{ end }}{{ end }}
       <button type="button" class="sgx-tb-btn sgx-tb-grid" aria-label="{{ $t.topbar.sites }}" title="{{ $t.topbar.sites }}" aria-haspopup="dialog" aria-controls="sgx-nav" aria-expanded="false">{{ index $i "tb-grid" | safeHTML }}</button>
       <button type="button" class="sgx-tb-btn sgx-tb-term" aria-label="{{ $t.topbar.terminal }}" title="{{ $t.topbar.terminal }}" aria-haspopup="dialog" aria-controls="sgx-term" aria-expanded="false" aria-keyshortcuts="Control+K Meta+K">{{ index $i "tb-term" | safeHTML }}</button>
       <span class="sgx-tb-sep" aria-hidden="true"></span>
@@ -174,15 +179,15 @@
   </div>
 </dialog>
 {{- /* 终端（只在管理页，§十一第 11 条；桌面居中大窗、手机整块卡片，外框与 AI 窗口同一套几何）：顶栏 >_、Ctrl / ⌘ K、NAVIGATE 页脚的「$ terminal ›」打开，Esc 关；
-   引擎 term/terminal.js，接线在 topbar/admin.js。提示符首帧写访客，JS 按身份（服务端说的）重画。给密码管理器的隐藏用户名只在输解锁 / 账号密码时由 JS 插进表单（S9：常驻的 name="username" 字段让三星 Samsung Pass 在空命令行、[y/N] 也弹「账号和密码」）；
+   引擎 term/terminal.js，接线在 topbar/admin.js。提示符首帧写站长（管理页登录后才开得了终端；没登录是登录卡，GUI 登录设计稿 v1.1 §五、§七：终端里不再出现访客），JS 按身份（服务端说的）重画。给密码管理器的隐藏用户名只在输解锁 / 账号密码时由 JS 插进表单（S9：常驻的 name="username" 字段让三星 Samsung Pass 在空命令行、[y/N] 也弹「账号和密码」）；
    man 的全屏阅读页（S9）由 JS 插在正文后面。每次打开都是干净的新会话（S9）。 */}}
 <dialog id="sgx-term" class="sgx-term-dlg" aria-label="{{ $t.term.drawer }}">
   <div class="sgx-term sgx-term--drawer" data-sgx-term="drawer">
-    <div class="sgx-term-bar"><span class="sgx-term-dots" aria-hidden="true"><i></i><i></i><i></i></span><b class="sgx-term-title" data-term-title translate="no">nobody@space: ~</b><em class="sgx-term-hint" aria-hidden="true">{{ $t.term.hintShort }}</em></div>
+    <div class="sgx-term-bar"><span class="sgx-term-dots" aria-hidden="true"><i></i><i></i><i></i></span><b class="sgx-term-title" data-term-title translate="no">styrigx@space: ~</b><em class="sgx-term-hint" aria-hidden="true">{{ $t.term.hintShort }}</em></div>
     <div class="sgx-term-body" data-term-body>
       <div class="sgx-term-out" data-term-out role="log" aria-live="polite" aria-label="{{ $t.term.output }}"><div class="sgx-term-ln sgx-term-o">{{ replace (replace (htmlEscape $t.term.welcome) "{help}" `<span class="sgx-term-k" translate="no">man</span>`) "{cd}" `<span class="sgx-term-k" translate="no">open blog</span>` | safeHTML }}</div></div>
       <form class="sgx-term-line" data-term-form data-mode="cmd" autocomplete="off" novalidate>
-        <label class="sgx-term-ps" for="sgx-term-in" data-term-ps translate="no">nobody@space:~$</label>
+        <label class="sgx-term-ps" for="sgx-term-in" data-term-ps translate="no">styrigx@space:~$</label>
         <span class="sgx-term-field"><input id="sgx-term-in" class="sgx-term-in" data-term-in type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="{{ $t.term.input }}" autofocus><span class="sgx-term-ghost" data-term-ghost aria-hidden="true" hidden></span></span>
       </form>
       <p class="sgx-at-hint sgx-term-hint2" data-term-hint hidden></p>

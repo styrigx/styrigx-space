@@ -5666,6 +5666,61 @@ html:not([data-sgx-account-session="out"]) .sgx-envps-g, html:not([data-sgx-acco
 /* 一行输出式的加载提示（Gray 2026-11-09 细节 3）：「› fetching daymark…」，同锁屏「› booting space…」的写法；› 是装饰 */
 .sgx-wait { margin: 0; font-family: var(--sgx-font-mono); font-size: 12px; line-height: 1.7; color: var(--sgx-text-tertiary); }
 .sgx-wait[hidden] { display: none; }
+/* 管理页 GUI 登录卡（管理页 GUI 登录设计稿 v1.1 §三、§六；标记 partials/common/frame/admin-login.html，交互 account/login/card.js）。
+   只在页面标记 locked（网关给没登录的人回的骨架）时显示；同时隐藏管理页正文 [data-sgx-admin-body]，顶栏只留站标与语言（四格 / >_ / AI / 头像 / 分隔隐藏；
+   救援形态 data-sgx-login="rescued" 时 >_ 回来，§六）。约 400px 定宽居中，手机留页边距；调色板 token 同 NAVIGATE 卡片（--sgx-surface / --sgx-term-line），不写死颜色。 */
+.sgx-login { display: none; }
+#site-nav .sgx-tb-lang { display: none; }
+:root[data-sgx-lock-session="locked"] .sgx-login { display: flex; justify-content: center; box-sizing: border-box; width: 100%; padding: 16px var(--sgx-page-m, 16px) 48px; }
+/* 日刻管理页的登录卡不在 <main> 里（<main> 才有正文顶部偏移）：自己让出顶栏 */
+:root[data-sgx-lock-session="locked"] body > .sgx-login { flex: 1 0 auto; padding-top: calc(var(--sgx-content-top, 88px) + 16px); }
+:root[data-sgx-lock-session="locked"] [data-sgx-admin-body] { display: none !important; }
+:root[data-sgx-lock-session="locked"] #site-nav[data-sgx-admin] :is(.sgx-tb-grid, .sgx-tb-ask, .sgx-tb-av, .sgx-tb-sep) { display: none; }
+:root[data-sgx-lock-session="locked"]:not([data-sgx-login="rescued"]) #site-nav[data-sgx-admin] .sgx-tb-term { display: none; }
+:root[data-sgx-lock-session="locked"] #site-nav[data-sgx-admin] .sgx-tb-lang { display: inline-flex; width: auto; min-width: var(--sgx-tb-icw); padding: 0 10px;
+  font-family: var(--sgx-font-mono); font-size: 13px; font-weight: 600; letter-spacing: 0; }
+.sgx-tb-lang:hover { color: var(--sgx-text-primary); }
+.sgx-login-card { box-sizing: border-box; width: 100%; max-width: 400px; padding: 28px 24px 22px; border: 1px solid var(--sgx-term-line); border-radius: 16px;
+  background: var(--sgx-surface); color: var(--sgx-text-primary); box-shadow: 0 30px 80px rgba(0,0,0,.14);
+  transform: translateY(calc(-1 * var(--sgx-login-lift, 0px))); transition: transform .18s ease; }
+.reduced-motion .sgx-login-card { transition: none; }
+@media (prefers-reduced-motion: reduce) { .sgx-login-card { transition: none; } }
+.sgx-login-card [hidden] { display: none !important; }
+.sgx-login-h { margin: 0; font-size: 22px; font-weight: 700; line-height: 1.3; letter-spacing: -.01em; }
+.sgx-login-sub { margin: 6px 0 20px; font-size: 14px; line-height: 1.5; color: var(--sgx-text-secondary); }
+.sgx-login-exp { margin: 0 0 14px; font-size: 13px; line-height: 1.5; color: var(--sgx-text-tertiary); }
+.sgx-login-form { display: flex; flex-direction: column; gap: 6px; margin: 0; }
+.sgx-login-l { margin-top: 8px; font-size: 13px; font-weight: 600; color: var(--sgx-text-secondary); }
+.sgx-login-l:first-of-type { margin-top: 0; }
+.sgx-login-in { box-sizing: border-box; width: 100%; height: 44px; padding: 0 12px; border: 1px solid var(--sgx-term-line); border-radius: 10px;
+  background: var(--sgx-surface-container-lowest); color: var(--sgx-text-primary); font: inherit; font-size: 16px; outline: none; }
+.sgx-login-in:focus-visible, .sgx-login-in:focus { border-color: var(--sgx-primary); box-shadow: 0 0 0 2px var(--sgx-focus-ring); }
+.sgx-login-hide { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.sgx-login-pwrow { position: relative; }
+.sgx-login-pwrow .sgx-login-in { padding-right: 46px; }
+.sgx-login-eye { position: absolute; top: 4px; right: 4px; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 8px; display: inline-grid; place-items: center;
+  background: transparent; color: var(--sgx-text-tertiary); cursor: pointer; }
+.sgx-login-eye:hover { color: var(--sgx-text-primary); background: var(--sgx-state-hover-bg); }
+.sgx-login-eye[aria-pressed="true"] .sgx-login-eye-x { display: none; }
+.sgx-login-err, .sgx-login-note { min-height: 0; margin: 2px 0 0; font-size: 13px; line-height: 1.45; color: var(--sgx-danger); }
+.sgx-login-note { color: var(--sgx-text-tertiary); text-align: center; }
+.sgx-login-err:empty, .sgx-login-note:empty { display: none; }
+.sgx-login-go, .sgx-login-pk { box-sizing: border-box; width: 100%; min-height: 44px; margin-top: 10px; padding: 0 16px; border-radius: 10px; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.sgx-login-go { border: 0; background: var(--sgx-primary-fill); color: var(--sgx-on-primary-fill); }
+.sgx-login-go:disabled { opacity: .45; cursor: default; }
+.sgx-login-pk { border: 1px solid var(--sgx-term-line); background: transparent; color: var(--sgx-text-primary); }
+.sgx-login-pk:hover { background: var(--sgx-state-hover-bg); }
+.sgx-login-pk:disabled { opacity: .6; cursor: default; }
+.sgx-login [aria-busy="true"] { cursor: progress; }
+.sgx-login-go:focus-visible, .sgx-login-pk:focus-visible, .sgx-login-link:focus-visible, .sgx-login-back:focus-visible, .sgx-login-eye:focus-visible { outline: 2px solid var(--sgx-focus-ring); outline-offset: 2px; }
+.sgx-login-or { display: flex; align-items: center; gap: 12px; margin: 16px 0 6px; font-size: 12px; color: var(--sgx-text-tertiary); }
+.sgx-login-or::before, .sgx-login-or::after { content: ""; flex: 1 1 auto; height: 1px; background: var(--sgx-term-line); }
+.sgx-login-foot { margin: 18px 0 0; text-align: center; }
+.sgx-login-link, .sgx-login-back { padding: 4px 6px; border: 0; border-radius: 6px; background: transparent; font: inherit; font-size: 12px; color: var(--sgx-text-tertiary); cursor: pointer; }
+.sgx-login-link:hover, .sgx-login-back:hover { color: var(--sgx-text-primary); text-decoration: underline; text-underline-offset: 3px; }
+.sgx-login-back { margin: -8px 0 10px -6px; font-size: 13px; }
+.sgx-login-left { margin: 8px 0 0; font-family: var(--sgx-font-mono); font-size: 28px; font-weight: 600; letter-spacing: 0; color: var(--sgx-warning); }
+.sgx-login-acts { display: flex; flex-direction: column; }
 /* @frame:end terminal */
 
 /* @frame:begin music（共用播放器：.mu-* 音乐页 /music/ 与播放器共用的控件、.mp-* 弹出播放器 /music/player/（music 搬家第 3 步起；音乐页的播放条 / 同步歌词 / 随机 / 倍速随页面不出声一起删了）；2026-11 第 7 步从 curio/css/input.css 原样搬来（规范 v1.12 §3.5、D2）；共享外壳：gen-common 抽到 frame.css，子站 @import；只用 --sgx-* 角色） */
