@@ -1,4 +1,4 @@
-import { layer, notHere, nth, FLOW } from './gate.js';
+import { layer, nth, FLOW } from './gate.js';
 import { isV6 } from '../../core/who.js';
 import { SUDO_CMDS } from '../../core/ident-args.js';
 import { takeSudoGrant } from '../../core/sudo-grant.js';
@@ -24,14 +24,12 @@ export default {
     const pend = takeSudoGrant(String(line0 || ''));
     if (pend) {
       const I = layer(x, /** @type {any} */ ('ident'));
-      if (!I) return notHere(x, pend.line);
       I.sudoGrant(pend.grant, pend.line.replace(/^sudo\s+/, ''), pend.done);
       return FLOW;
     }
     const a0 = (p.args[0] || '').toLowerCase();
     if (SUDO_CMDS.indexOf(a0) !== -1 || (a0 === 'passkey' && isV6(x.who()))) {
       const I = layer(x, /** @type {any} */ ('ident'));
-      if (!I) return notHere(x, 'sudo ' + p.args.join(' '));
       I.cmdSudo([a0].concat(p.args.slice(1)));
       return FLOW;
     }
@@ -40,7 +38,6 @@ export default {
     if ((a0 === 'device' || a0 === 'sub') && isV6(x.who())) {
       const I = layer(x, /** @type {any} */ ('ident'));
       const A = layer(x, /** @type {any} */ ('acct'));
-      if (!I || !A) return notHere(x, 'sudo ' + p.args.join(' '));
       const rest = String(line0 || '').trim().replace(/^sudo\s+/i, '');
       const go = function () {
         if (a0 === 'sub') { A.cmdSub(rest); return; }

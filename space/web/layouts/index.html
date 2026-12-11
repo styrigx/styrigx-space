@@ -30,8 +30,8 @@
       <p class="home-intro" data-home-motto-line{{ if not $profile.motto }} hidden{{ end }}><span class="home-pr" aria-hidden="true">#</span> <span class="home-motto" translate="no" data-sgx-personal data-sgx-profile="motto">{{ $profile.motto }}</span></p>
     </div>
 
-    {{/* about（v5 S7，已批截图 home-nf；Gray 16:42 / 16:48）：主页首屏不再嵌终端（终端在顶栏 >_），这一位换成原旷野页的 neofetch about 卡，旷野页那张删除、只在这里。
-       间距同原嵌入终端；提示符跟当前身份（topbar/panel.js 按终端身份重画 [data-sgx-ps]：nobody@space:~$ / nobody@space:~# / styrigx@space:~# / root@account:~#），路径 ~。
+    {{/* about（v5 S7，已批截图 home-nf；Gray 16:42 / 16:48）：主页首屏不嵌终端（浏览页不挂终端，前后台分离 v1.4 §十一第 11 条），这一位是 neofetch about 卡。
+       间距同原嵌入终端；提示符跟三档身份（topbar/panel.js 按轻量 whoami 重画 [data-sgx-ps]：nobody@space:~$ / styrigx@space:~$ / root@space:~#），路径 ~。
        版本号唯一来源 data/common/version.yaml；Uptime 构建时先写一份，apps/space.js 打开时按当天重算；旧地址 /about/ 301 到 /#about。 */}}
     {{ $W := $tr.about }}
     {{ if not $ver.ui }}{{ errorf "data/common/version.yaml 缺少 ui 字段" }}{{ end }}

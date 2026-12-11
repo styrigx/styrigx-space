@@ -62,10 +62,6 @@ async function mock(page, signedIn, base = CATS) {
     try { body = req.postDataJSON(); } catch (e) { body = req.postData(); }
     calls.push({ method: m, path: p, url: req.url(), body, type: req.headers()['content-type'] });
     if (p === '/previews') return ok({ url: 'https://mdn.dev/', title: 'MDN Web Docs', desc: 'Web 开发文档', icon: '' });
-    if (p.startsWith('/links/import')) {
-      cats = cats.concat({ id: 9, name: { zh: '工具', en: '' }, private: true, links: [{ id: 91, url: 'https://t.example/', name: { zh: 'T', en: '' }, desc: { zh: '', en: '' }, icon: '', private: true }] });
-      return ok({ found: 3, added: 1, skipped: 2, invalid: 0, categories_added: 1 });
-    }
     if (m === 'POST' && p === '/links') {
       cats.find((c) => String(c.id) === String(body.category_id)).links.push({ id: 99, url: body.url, name: body.name, desc: body.desc, icon: '', private: !!body.private });
       return ok({ id: '99' });
@@ -78,12 +74,12 @@ async function mock(page, signedIn, base = CATS) {
   return calls;
 }
 
-test('组权限 v1.1：只有 curio-use（use true、manage false）——看得到私密收藏，但不画收藏 / 管理分类 / 导入 / 导出，长按 / E 不开编辑', async ({ page }) => {
+test('组权限 v1.1：只有 curio-use（use true、manage false）——看得到私密收藏，但不画收藏 / 管理分类，长按 / E 不开编辑', async ({ page }) => {
   await mock(page, 'use');
   await page.goto('/curio/zh/');
   await expect(page.locator('.cu-cc')).toHaveCount(3);
   await expect(page.locator('.cu-lock').first()).toBeVisible();
-  for (const id of ['#cu-fab', '#menu-cats', '#menu-import', '#menu-export']) await expect(page.locator(id)).toBeHidden();
+  for (const id of ['#cu-fab', '#menu-cats']) await expect(page.locator(id)).toBeHidden();
   await expect(page.locator('html')).not.toHaveClass(/cu-can-write/);
   await page.locator('.cu-cc').first().focus();
   await page.keyboard.press('e');
@@ -107,21 +103,14 @@ test('账号未登录：首页就是发现（奇趣重组 PR 2：没有分区 ta
   await expect(page.locator('#cu-q')).toHaveCount(0);
   await expect(page.locator('#cu-chips [data-cat]')).toHaveText([/^全部\s*2$/, /^开发与云\s*1$/, /^网络检测\s*1$/]);
   await expect(page.locator('.cu-cc')).toHaveCount(2);
-  for (const id of ['#cu-fab', '#menu-cats', '#menu-import', '#menu-export']) await expect(page.locator(id)).toBeHidden();
+  for (const id of ['#cu-fab', '#menu-cats']) await expect(page.locator(id)).toBeHidden();
   await expect(page.locator('.cu-lock')).toHaveCount(0);
   /* 分页条：-- 2 / 2 --，排序默认「最近收藏」（新收的在前） */
   await expect(page.locator('[data-pg-count]')).toHaveText('-- 2 / 2 --');
   await expect(page.locator('[data-cu-sort]')).toHaveValue('recent');
   expect(await page.locator('.cu-cc').evaluateAll((els) => els.map((e) => e.getAttribute('data-id')))).toEqual(['21', '11']);
-  /* 编辑入口（2c，v6 割接）：「su · su 登录后可编辑」，点了打开顶栏终端、没登录预填 su （data-sec-open）；
-     href 只是没 JS 的退路（主站本语言首页 #sec）；不再走旧账号入口（data-acct-open / data-acct-app） */
-  await expect(page.locator('#cu-signin')).toBeVisible();
-  await expect(page.locator('#cu-signin [data-signin-text]')).toHaveText('su 登录后可编辑');
-  await expect(page.locator('#cu-signin')).toHaveAttribute('href', 'https://styrigx.com/zh/#sec');
-  await expect(page.locator('#cu-signin')).toHaveAttribute('data-sec-open', '');
-  await expect(page.locator('#cu-signin')).not.toHaveAttribute('data-acct-open', /.*/);
-  await expect(page.locator('#cu-signin')).not.toHaveAttribute('data-acct-app', /./);
-  await expect(page.locator('#cu-signin .sgx-cmd-k')).toHaveText('su');
+  /* 奇趣「su · su 登录后可编辑」入口整块删（前后台分离设计稿 v1.4 §十一第 11 条） */
+  await expect(page.locator('#cu-signin, [data-sec-open], a[href*="#sec"]')).toHaveCount(0);
   const gh = page.locator('.cu-cc[data-id="11"]');
   await expect(gh).toHaveAttribute('href', 'https://github.com/');
   await expect(gh).toHaveAttribute('target', '_blank');
@@ -130,21 +119,16 @@ test('账号未登录：首页就是发现（奇趣重组 PR 2：没有分区 ta
   await expect(gh.locator('img')).toHaveCount(1);
   await expect(page.locator('.cu-cc[data-id="21"] img')).toHaveCount(0);
   await expect(page.locator('.cu-cc[data-id="21"] .cu-ic-letter')).toHaveText('I');
-  /* 2026-11 UI 重设计 PR-1 顶栏 v3（四站同一个）：通栏 字标 · 页名标记（不显示）· 外观 · 盾牌 · | · >_ · 头像 + 底边进度条；AI 浮钮右下角；
-     抽屉、右圆分享删除；每页底部 tmux 页脚（当前窗口 2:curio） */
+  /* 顶栏（前后台分离设计稿 v1.4 §十一第 11 条，浏览页）：通栏 字标 · 页名标记（不显示）· 音乐 · 调色板 · NAVIGATE | AI · 盾牌 + 底边进度条；
+     没有头像、>_、AI 浮钮、终端与账号卡；每页底部 tmux 页脚（当前窗口 2:curio） */
   expect(await page.locator('.sgx-topbar > *').evaluateAll((els) => els.map((e) => e.className.split(' ')[0]))).toEqual(['sgx-tb-logo', 'sgx-tb-pill', 'sgx-tb-acts', 'sgx-tb-prog']);
   await expect(page.locator('.sgx-tb-logo')).toHaveAttribute('href', '/zh/'); /* 2026-11-12：logo 四站统一回主站首页 */
   await expect(page.locator('.sgx-tb-acts .sgx-tb-quick')).toHaveAttribute('aria-controls', 'sgx-qp');
-  await expect(page.locator('#site-nav > .sgx-tb-ai')).toHaveAttribute('aria-controls', 'sgx-ai');
-  /* 头像在顶栏最右（也在 AI 窗口头部），去主站账号页（子站单独起服务时也能到主站：绝对地址） */
-  expect(await page.locator('.sgx-tb-acts > *').evaluateAll((els) => els.map((e) => e.className.split(' ').filter((c) => c !== 'sgx-tb-btn')[0]))).toEqual(['sgx-tb-quick', 'sgx-tb-grid', 'sgx-tb-music', 'sgx-tb-shield', 'sgx-tb-sep', 'sgx-tb-term', 'sgx-tb-av'] /* 顶栏 v6（Gray 2026-11-13） */);
+  await expect(page.locator('.sgx-tb-acts .sgx-tb-ask')).toHaveAttribute('aria-controls', 'sgx-ai');
+  expect(await page.locator('.sgx-tb-acts > *').evaluateAll((els) => els.map((e) => e.className.split(' ').filter((c) => c !== 'sgx-tb-btn')[0]))).toEqual(['sgx-tb-music', 'sgx-tb-quick', 'sgx-tb-grid', 'sgx-tb-sep', 'sgx-tb-ask', 'sgx-tb-shield']);
   await expect(page.locator('.sgx-tb-acts .sgx-tb-grid')).toHaveAttribute('aria-controls', 'sgx-nav');
-  await expect(page.locator('.sgx-tb-acts .sgx-tb-av')).toHaveAttribute('href', 'https://styrigx.com/zh/account/');
-  await expect(page.locator('.sgx-tb-acts .sgx-tb-shield')).toHaveAttribute('href', 'https://styrigx.com/zh/#sec');
-  /* 2026-11 PR-5：账号入口 = 顶栏头像 → 账号下拉（AI 窗口头部不再有头像）；2026-11-08 账号下拉 = 账号终端，没有去账号页的链接 */
-  await expect(page.locator('#sgx-acct')).toHaveCount(1);
-  await expect(page.locator('#sgx-acct a[href*="/account/"]')).toHaveCount(0);
-  await expect(page.locator('.sgx-tb-acts .sgx-tb-avatar')).toHaveAttribute('src', 'https://styrigx.com/avatar/192.webp');
+  await expect(page.locator('.sgx-tb-acts .sgx-tb-shield')).toHaveAttribute('href', 'https://styrigx.com/zh/admin/');
+  await expect(page.locator('#sgx-acct, #sgx-term, .sgx-tb-av, .sgx-tb-term, .sgx-tb-ai')).toHaveCount(0);
   await expect(page.locator('#sgx-ai .sgx-ai-me')).toHaveCount(0);
   await expect(page.locator('#site-nav .sgx-tb-me')).toHaveCount(0);
   await expect(page.locator('.sgx-tb-nav, #sgx-drawer, .sgx-tb-end, .sgx-tb-share, .sgx-topbar [data-sgx-share], .sgx-tb-end-group, .sgx-tb-guestbook, a[href*="guestbook"]')).toHaveCount(0);
@@ -231,9 +215,10 @@ test('分页：先显示一页（手机 8 张），分页条滚进视口再加�
 test('账号已登录（可写）：私密带锁、空分类也在；收藏 → 自动填写 → 保存发 POST /api/links', async ({ page }) => {
   const calls = await mock(page, true);
   await page.goto('/curio/zh/');
-  for (const id of ['#cu-fab', '#menu-cats', '#menu-import', '#menu-export']) await expect(page.locator(id)).toBeVisible();
+  for (const id of ['#cu-fab', '#menu-cats']) await expect(page.locator(id)).toBeVisible();
+  /* 浏览页 root 写入口删除（前后台分离设计稿 v1.4 §十一第 11 条）：没有导入 / 导出 */
+  await expect(page.locator('#menu-import, #menu-export, #imp-wrap, #imp-file')).toHaveCount(0);
   await expect(page.locator('#cu-fab .sgx-cmd-k')).toHaveText('touch curio/ +');
-  await expect(page.locator('#cu-signin')).toBeHidden();
   await expect(page.locator('.cu-cc[data-id="12"] .cu-lock')).toHaveCount(1);
   /* 空的私密分类也有 chip（账号已登录） */
   await expect(page.locator('#cu-chips [data-cat]')).toHaveCount(4);
@@ -273,7 +258,7 @@ test('账号已登录（可写）：长按卡片编辑，删除要确认', async
   await expect(page.locator('.cu-cc[data-id="21"]')).toHaveCount(0);
 });
 
-test('账号已登录（可写）：管理分类新建；导入把文件原文发给 /api/links/import（默认私密）并显示结果', async ({ page }) => {
+test('账号已登录（可写）：管理分类新建', async ({ page }) => {
   const calls = await mock(page, true);
   await page.goto('/curio/zh/');
   await page.locator('#menu-cats').click();
@@ -285,18 +270,6 @@ test('账号已登录（可写）：管理分类新建；导入把文件原文�
   await expect(page.locator('#cats-list .cu-catrow')).toHaveCount(4);
   expect(calls.find((c) => c.method === 'POST' && c.path === '/categories').body).toMatchObject({ name: { zh: '读书', en: '' } });
   await page.locator('#cats-wrap [data-close="cats"]').first().click();
-
-  await page.locator('#menu-import').click();
-  await expect(page.locator('#imp-go')).toBeDisabled();
-  const html = '<!DOCTYPE NETSCAPE-Bookmark-file-1><DL><p><DT><A HREF="https://t.example/">T</A></DL>';
-  await page.locator('#imp-file').setInputFiles({ name: 'bookmarks.html', mimeType: 'text/html', buffer: Buffer.from(html) });
-  await expect(page.locator('#imp-file-name')).toHaveText('bookmarks.html');
-  await page.locator('#imp-go').click();
-  await expect(page.locator('#imp-msg')).toHaveText('新增 1 条、1 个分类，2 条已经有了。');
-  const imp = calls.find((c) => c.path.startsWith('/links/import'));
-  expect(imp.body).toBe(html);
-  expect(imp.url).not.toContain('private=0');
-  await expect(page.locator('.cu-cc[data-id="91"]')).toHaveCount(1);
 });
 
 test('英文页：分类名、命令说明用英文（英文空时退回中文）；没有分区 tab（奇趣重组 PR 2）', async ({ page }) => {
@@ -309,7 +282,6 @@ test('英文页：分类名、命令说明用英文（英文空时退回中文�
   await expect(page.locator('#menu-cats i')).toHaveText('categories');
   await expect(page.locator('.cu-cc[data-id="11"]')).toHaveAttribute('title', /^Code hosting · /);
   await expect(page.locator('.cu-cc .cu-desc')).toHaveCount(0);
-  await expect(page.locator('#menu-export')).toHaveAttribute('href', '/curio/api/links/export?lang=en');
 });
 
 /* ================= 删掉的子页（奇趣重组 PR 3）：设备 / 电影 ================= */

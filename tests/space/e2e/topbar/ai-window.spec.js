@@ -1,9 +1,10 @@
 /**
- * AI 窗口（重设计 PR-5 ai-v1；原 topbar/acct-sec-pop.spec.js AI 那一组，2026-11-08 按功能拆文件）：× 关窗、桌面浮在浮钮上方、模型胶囊、来源卡片；
+ * AI 窗口（重设计 PR-5 ai-v1；前后台分离设计稿 v1.4 §十一第 11 条起由顶栏 AI 按钮 .sgx-tb-ask 打开，桌面与终端同一个居中外框）：× 关窗、模型胶囊、来源卡片；
+ * 浏览页不挂终端：索引档的 su 按钮 /「登录后可问 AI」入口删了，文案「登录后可用」；
  * 2026-11-24 分档·索引直出（设计稿 v1.0）：401 / 403 索引档、胶囊纯放大镜 + 说明、0 条 / degraded / 429、会话中途 403、按地址去重、头部头像。
  */
 const { test } = require('@playwright/test');
-const { blockExternalRequests, freezeTime, nextFrames, expect } = require('../helpers/helpers');
+const { blockExternalRequests, freezeTime, expect } = require('../helpers/helpers');
 
 async function go(page, path, opts = {}) {
   await blockExternalRequests(page);
@@ -25,24 +26,24 @@ const pageNow = (page) => page.evaluate(() => Date.now());
 const json = (o) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(o) });
 
 test.describe('AI 窗口（ai-v1，按设计稿）', () => {
-  test('× 关窗，焦点回 AI 浮钮；桌面浮在 AI 浮钮上方、不压暗页面', async ({ page }) => {
+  test('× 关窗，焦点回顶栏 AI 按钮；桌面居中大窗 min(1040px, 86vw) × 72vh（同终端外框）、不压暗页面', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await go(page, '/status/');
-    await page.locator('.sgx-tb-ai').click();
+    await page.locator('.sgx-tb-ask').click();
     const ai = page.locator('#sgx-ai');
     await expect(ai).toHaveAttribute('data-state', 'open');
     await settled(page, 'sgx-ai');
     const g = await page.evaluate(() => {
       const sh = document.querySelector('#sgx-ai .sgx-qp-sheet').getBoundingClientRect();
-      const fab = document.querySelector('.sgx-tb-ai').getBoundingClientRect();
-      return { shR: sh.right, shB: sh.bottom, fabR: fab.right, fabT: fab.top, bg: getComputedStyle(document.getElementById('sgx-ai')).backgroundColor };
+      return { l: sh.left, w: sh.width, h: sh.height, bg: getComputedStyle(document.getElementById('sgx-ai')).backgroundColor };
     });
-    expect(Math.abs(g.shR - g.fabR)).toBeLessThanOrEqual(1);
-    expect(g.shB).toBeLessThan(g.fabT);
+    expect(Math.abs(g.w - Math.min(1040, 1440 * 0.86))).toBeLessThanOrEqual(1);
+    expect(Math.abs(g.l + g.w / 2 - 720)).toBeLessThanOrEqual(1);
+    expect(Math.abs(g.h - 900 * 0.72)).toBeLessThanOrEqual(1);
     expect(g.bg).toBe('rgba(0, 0, 0, 0)');
     await ai.locator('[data-ai-close]').click();
     await expect(ai).toBeHidden();
-    await expect(page.locator('.sgx-tb-ai')).toBeFocused();
+    await expect(page.locator('.sgx-tb-ask')).toBeFocused();
   });
 
   /* ---- 分档·索引直出（2026-11-24 设计稿 v1.0）：GET /api/models 401 / 403 → 索引档，发问走 GET /api/find?…&mode=recall ---- */
@@ -71,7 +72,7 @@ test.describe('AI 窗口（ai-v1，按设计稿）', () => {
     return log;
   }
   async function openAi(page) {
-    await page.locator('.sgx-tb-ai').click();
+    await page.locator('.sgx-tb-ask').click();
     await expect(page.locator('#sgx-ai')).toHaveAttribute('data-state', 'open');
   }
   const askIn = async (page, q) => {
@@ -117,7 +118,7 @@ test.describe('AI 窗口（ai-v1，按设计稿）', () => {
     });
   }
 
-  test('索引档胶囊说明：401 一行说明 + su 按钮（点了打开终端预填 su ）；403 一行说明、没有 su', async ({ page }) => {
+  test('索引档胶囊说明：401 一行说明「站内搜索，不经 AI。登录后可用」，没有 su 按钮（浏览页不挂终端）', async ({ page }) => {
     await go(page, '/zh/status/');
     await tiered(page, 401);
     await openAi(page);
@@ -128,11 +129,9 @@ test.describe('AI 窗口（ai-v1，按设计稿）', () => {
     await chip.click();
     await expect(chip).toHaveAttribute('aria-expanded', 'true');
     await expect(info).toBeVisible();
-    await expect(info.locator('.sgx-ai-finfo-t')).toHaveText('站内搜索，不经 AI。su 登录后可问 AI');
+    await expect(info.locator('.sgx-ai-finfo-t')).toHaveText('站内搜索，不经 AI。登录后可用');
     await expect(ai.locator('[data-ai-models]')).toBeHidden();
-    await info.locator('[data-ai-finfo-su]').click();
-    await expect(page.locator('#sgx-term')).toHaveAttribute('open', '');
-    await expect(page.locator('#sgx-term [data-term-in]')).toHaveValue('su ');
+    await expect(ai.locator('[data-ai-finfo-su], [data-ai-find-login]')).toHaveCount(0);
   });
 
   test('索引档胶囊说明 · 403：没有 su 按钮', async ({ page }) => {
@@ -151,7 +150,7 @@ test.describe('AI 窗口（ai-v1，按设计稿）', () => {
     await expect(info).toBeHidden();
   });
 
-  test('索引档 0 条：一行固定文案 + 「登录后可问 AI」入口（askSudo）；degraded / 429 各一行固定文案；历史里标成搜索', async ({ page }) => {
+  test('索引档 0 条：一行固定文案（没有「登录后可问 AI」入口）；degraded / 429 各一行固定文案；历史里标成搜索', async ({ page }) => {
     await go(page, '/zh/status/');
     await tiered(page, 401, (u) => {
       const q = u.searchParams.get('q');
@@ -165,19 +164,12 @@ test.describe('AI 窗口（ai-v1，按设计稿）', () => {
     await askIn(page, '没有的东西');
     const none = ai.locator('.sgx-ai-msg[data-find]').last();
     await expect(none.locator('.sgx-ai-find-none')).toHaveText('站里没找到相关内容，换个说法试试');
-    await expect(none.locator('[data-ai-find-login]')).toHaveText('登录后可问 AI');
+    await expect(none.locator('[data-ai-find-login]')).toHaveCount(0);
     await askIn(page, '降级');
     await expect(ai.locator('.sgx-ai-msg[data-state="error"]').last()).toHaveText('搜索暂时不可用 · 稍后再试');
     await askIn(page, '太快');
     await expect(ai.locator('.sgx-ai-msg[data-state="error"]').last()).toHaveText('搜得太频繁了 · 一分钟后再试');
-    /* 点「登录后可问 AI」= 终端预填 su */
-    await none.locator('[data-ai-find-login]').click();
-    await expect(page.locator('#sgx-term [data-term-in]')).toHaveValue('su ');
-    await page.keyboard.press('Escape');
-    await expect(page.locator('#sgx-term')).not.toHaveAttribute('open', '');
     /* 历史：这份对话带「搜索」小标记；找回来不重新请求 */
-    await page.locator('.sgx-tb-ai').click();
-    await expect(ai).toHaveAttribute('data-state', 'open');
     await ai.locator('[data-ai-history]').click();
     await expect(ai.locator('.sgx-ai-hist-item').first().locator('[data-ai-hist-find]')).toHaveText('搜索');
   });
@@ -243,49 +235,6 @@ test.describe('AI 窗口（ai-v1，按设计稿）', () => {
     await expect(badge).toHaveText('G');
   });
 
-  test('R-28：AI 窗口索引档（访客）→ 胶囊说明里的 su → 终端 su 成功（sgx:session live ok）→ 收终端、回 AI 窗口并切回模型档；没登录就关终端不算', async ({ page }) => {
-    let authed = false;
-    await go(page, '/zh/status/');
-    await page.route('**/api/{answers,models}', (r) => authed
-      ? r.fulfill(json({ ok: true, data: { default: 'g4', can_choose: false, models: [{ id: 'g4', label: 'Gemma 4' }] } }))
-      : r.fulfill({ status: 401, contentType: 'application/json', body: '{"ok":false,"error":"unauthorized"}' }));
-    await page.locator('.sgx-tb-ai').click();
-    const ai = page.locator('#sgx-ai');
-    const chip = ai.locator('[data-ai-model]');
-    const term = page.locator('#sgx-term');
-    const su = () => page.evaluate(() => window.dispatchEvent(new CustomEvent('sgx:session', { detail: { ok: true, live: true } })));
-    const viaSu = async () => { await chip.click(); await ai.locator('[data-ai-finfo-su]').click(); };
-    /* 没登录就 Esc 关终端：之后别处 su 成功不回 AI */
-    await expect(chip).toHaveClass(/is-find/);
-    await viaSu();
-    await expect(term).toHaveAttribute('open', '');
-    await page.keyboard.press('Escape');
-    await expect(term).not.toHaveAttribute('open', '');
-    await su();
-    /* 没有「从 AI 锁来」那一笔：sgx:session 的处理同步返回（不收终端、不退历史哨兵），没有迟到的重开；两帧后看 */
-    await nextFrames(page, 2);
-    await expect(ai).not.toHaveAttribute('open', '');
-    /* 从 AI 索引档来、su 成功：终端收起，AI 窗口重开、放大镜没了 */
-    await page.evaluate(() => window.dispatchEvent(new CustomEvent('sgx:session', { detail: { ok: false, live: true } })));
-    await page.locator('.sgx-tb-ai').click();
-    await expect(chip).toHaveClass(/is-find/);
-    await viaSu();
-    await expect(term).toHaveAttribute('open', '');
-    await expect(page.locator('#sgx-term [data-term-in]')).toHaveValue('su ');
-    authed = true;
-    /* 终端滑入走完（modalSheet data-state 到 open）再 su，收终端走正常的滑出 + 退哨兵 */
-    await expect(term).toHaveAttribute('data-state', 'open');
-    await su();
-    await expect(term).not.toHaveAttribute('open', '');
-    await expect(ai).toHaveAttribute('open', '');
-    await expect(chip).not.toHaveClass(/is-find/);
-    await expect(chip).toHaveText(/Gemma 4/);
-    /* AI 窗口重开走完（data-state 到 open）、历史里是它自己的哨兵（终端那次 history.back() 的 popstate 已经过去），停住不被关掉 */
-    await expect(ai).toHaveAttribute('data-state', 'open');
-    await expect.poll(() => page.evaluate(() => !!(history.state && history.state.sgxAi))).toBe(true);
-    await expect(ai).toHaveAttribute('open', '');
-  });
-
   test('模型胶囊：登了账号能在窗口里换（写 sgx-ai-model，发问带上）；站内链接只在正文里（不另列来源卡片，ADR-0004 C7）、建议问题点了就问', async ({ page }) => {
     let body = null;
     await go(page, '/zh/status/');
@@ -295,7 +244,7 @@ test.describe('AI 窗口（ai-v1，按设计稿）', () => {
       const sse = 'event: delta\ndata: ' + JSON.stringify({ text: '写过：[AI 代理协作开发规范白皮书](/blog/post/2026-10-11-agent-collaboration-whitepaper-v2/)' }) + '\n\nevent: done\ndata: {}\n\n';
       return r.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream' }, body: sse });
     });
-    await page.locator('.sgx-tb-ai').click();
+    await page.locator('.sgx-tb-ask').click();
     const ai = page.locator('#sgx-ai');
     const chip = ai.locator('[data-ai-model]');
     await expect(chip).toHaveText(/Gemma 4/);

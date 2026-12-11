@@ -1,12 +1,12 @@
 /**
- * @fileoverview 主站接上顶栏的导航面板 #sgx-nav、快捷面板 #sgx-qp 和 AI 窗口 #sgx-ai（2026-11-04 P5-1；P4-3 PR-4b 九宫格回来、快捷面板四站同一套）。
- * 开合、互斥、磁贴点击都在共享外壳组件 topbar/panel.js（四站同一份，子站经 gen-common 同步成 topbar.js）；
- * 这里只把主站自己的东西传进去：
+ * @fileoverview 主站接上顶栏的导航面板 #sgx-nav、外观 #sgx-qp、AI 窗口 #sgx-ai（2026-11-04 P5-1；P4-3 PR-4b 九宫格回来、快捷面板四站同一套）。
+ * 开合、互斥、磁贴点击都在共享外壳组件 topbar/panel.js（各站同一份）；这里只把主站自己的东西传进去：
  * - 状态机 modal-sheet.js；外观 setter 是设置页同一套（prefs/prefs.js，经 features.js 写同一个 localStorage key，面板和设置页互相即时同步）；
  * - 语言行（跟随系统 / 中文 / English）：prefs/prefs.js setLang 写偏好、算目标语言的同一页地址，和本页不同就关面板后 replace 过去（不留历史）；
- * - 终端里的 v6 身份层 identity/layer.js、账号层 account/cmd/layer.js、账号卡片 account/window.js（S9 起只展示）（v5 S5 终端合一）；
  * - 布局行（手机 / 自动 / 桌面，P4-3 PR-4b；模式规则见 ui/layout-mode.js）；
- * - AI 窗口内容 ai/panel.js（共享外壳 ai.js），键盘高度订阅 ui/vk.js（共享外壳 vk.js，P4-3 PR-3）。
+ * - AI 窗口内容 ai/panel.js，键盘高度订阅 ui/vk.js；三档身份的轻量 whoami（account/identity/whoami.js）。
+ * 浏览页不挂终端（前后台分离设计稿 v1.4 §十一第 11 条）：本文件不 import 终端与账号代码；主站 /admin/ 的入口（apps/entries/entry-space-admin.js）
+ * 在 initCore 之前调 useAdmin(mountAdmin)，把管理页模块 topbar/admin.js 交进来，这时不传 whoami（三档身份跟终端身份走）。
  */
 import { on as featOn } from '../../features/features.js';
 import { sgxNavigate, sgxReplace } from '../../core/navigate.js';
@@ -23,13 +23,15 @@ import { isLang } from '../../i18n/lang-path.js';
 import { modalSheet } from '../../ui/modal-sheet.js';
 import { mountTopbar } from './panel.js';
 import { mountAiChat } from '../ai/panel.js';
-import { mountAccountWindow, layerFromPath } from '../account/window.js';
-import { mountAccountLayer } from '../account/cmd/layer.js';
-import { mountIdentityLayer } from '../account/identity/layer.js';
-import { whoami as identityWhoami, hasMarker as identityMarker } from '../account/identity/api.js';
-import { KEY_SPACE_PASSWORD } from '../../core/key-names.js';
+import { whoami } from '../account/identity/whoami.js';
 import { onKeyboardHeight } from '../../ui/vk.js';
-import * as terminal from '../term/terminal.js';
+
+/** 管理页模块（topbar/admin.js mountAdmin）；只有管理页入口会设 @type {((ctx: any) => any)|null} */
+let adminHook = null;
+/** 管理页入口在 initCore 之前调：顶栏挂管理页那一套（终端、账号卡、Ctrl / ⌘ K） @param {(ctx: any) => any} f */
+export function useAdmin(f) {
+  adminHook = f;
+}
 
 /** 语言偏好（sgx-lang：配置里的语言；'system' / 旧版没存 = 跟随系统） @returns {string} */
 function langPref() {
@@ -56,18 +58,8 @@ export function initQuickPanel() {
     navigate: sgxNavigate,
     replace: sgxReplace,
     ai: mountAiChat,
-    /* 账号窗口（头像）+ 终端里的账号层（v5 S5） */
-    account: mountAccountWindow,
-    accountTerm: mountAccountLayer,
-    accountLayer: layerFromPath,
-    /* v6 身份层（P2b）：su / sudo / exit / lock / whoami / groups / who / useradd / userdel / usermod / passwd */
-    identityTerm: mountIdentityLayer,
-    identityWhoami: identityWhoami,
-    identityMarker: identityMarker,
-    /* 密码输入行的隐藏用户名（密码管理器认它；v6 su / sudo 的 Password: 行用同一个） */
-    pmUser: KEY_SPACE_PASSWORD,
-    /* 全站终端（Ctrl / ⌘ K、NAVIGATE「$ terminal」；v5 S5 终端合一） */
-    terminal,
+    whoami: adminHook ? undefined : whoami,
+    admin: adminHook || undefined,
     keyboard: onKeyboardHeight,
     /* 设置页（或别的标签页）改了同一项：面板开着时即时重绘 */
     subscribe: function (repaint) {

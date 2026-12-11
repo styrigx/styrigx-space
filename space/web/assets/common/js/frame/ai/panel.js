@@ -34,11 +34,13 @@
  *   2026-11-23 起不收 event: sources（不追加「来源」段）；链接只由模型在正文里给出。旧历史里已存的来源段照原样显示。
  * - 分档（2026-11-24 AI 窗口分档·索引直出设计稿 v1.0）：GET /api/models（A3 起；原 GET /api/ai）200 = 模型档（上面这些）；401（没进站）/ 403（进站了但没有 ai-use）= 索引档：
  *   不调模型，发问走 GET /api/find?q=&lang=&mode=recall（公开、只回公开条目），取前 FIND_SHOW 条渲染成可点列表（标题 · 站点路径 · 摘要）；
- *   0 条一行固定文案 + 「登录后可问 AI」入口（askSudo；只在 0 条时出现，访客才有）；degraded / 429 各一行固定文案（同终端 find）。
+ *   0 条一行固定文案；degraded / 429 各一行固定文案（同终端 find）。浏览页不挂终端（设计稿 v1.4 §十一第 11 条）：不再有 su 按钮与「登录后可问 AI」入口。
  *   模型档会话中途 POST /api/answers 回 403 common.forbidden → 这一问不显示一般错误，当场切索引档、用同一句重问；之后都走索引档，直到 GET /api/models 再回 200（sgx:session 切换时重取）。
  *   胶囊三态（§三.9）：模型档 = 模型名（能换时 ▾）；索引档 = 纯放大镜图标（无文字，Gray 2026-11-24 14:41），aria-label「站内搜索（不经 AI）」，
- *   点了在模型列表同一位置弹一行说明（401 带 su 按钮、403 不带）。索引档的回答存在消息的 find 上，历史列表里这份对话带「搜索」小标记；重开不重新请求。
+ *   点了在模型列表同一位置弹一行说明（401「登录后可用」、403「没有 AI 权限」，都不带按钮）。索引档的回答存在消息的 find 上，历史列表里这份对话带「搜索」小标记；重开不重新请求。
  * - 头部头像（§三.10）：G 徽标换成站点头像 /avatar/96.webp（圆形、主题色环）；加载失败回落 G（data-ai-badge 上的 data-fallback）。
+ * - POST /api/answers 回 401（会话已没）：切索引档 · 访客，并发 window 'sgx:session' { ok: false, live: true }——顶栏三档身份当场降回访客（§十一第 11 条）。
+ * - 以 $ 开头的输入按普通问题原文送 AI / 搜索（§十一第 11 条：AI 的 $ 命令与 tty4 全站删除，敲命令只用管理页的终端）。
  */
 import { KH_EN, frameSection } from '../term/core/strings.js';
 
@@ -64,9 +66,14 @@ export const PROFILE_KEY = 'sgx-profile';
 /** 邮箱格式（与主站 prefs/profile.js EMAIL_RE 同一条） */
 const EMAIL_RE = /^[^\s@<>()",;:\\]+@[^\s@<>()",;:\\]+\.[^\s@<>()",;:\\.]{2,}$/;
 
-/** 请人进站（= auth/sudo.js SUDO_EVENT；本文件只许 import term/**，抄一份）：顶栏终端预填 su （v6 割接；topbar/panel.js 接）；detail.from = 'ai'：su 成功后回 AI 窗口（R-28） @param {Document} doc */
-function askSudo(doc) {
-  try { doc.dispatchEvent(new CustomEvent('sgx:sudo', { detail: { from: 'ai' } })); } catch (e) {}
+/** 会话已没（POST /api/answers 401）：页面标记降成 locked，发 window 'sgx:session' { ok: false, live: true }（顶栏三档身份、云同步等各自接） @param {Document} doc */
+function dropGuest(doc) {
+  const de = doc.documentElement;
+  /* 只在页面标记是 valid（顶栏当成已登录）时降：访客本来就是访客，不重复发 */
+  if (de.getAttribute('data-sgx-lock-session') !== 'valid') return;
+  de.setAttribute('data-sgx-lock-session', 'locked');
+  const w = doc.defaultView || window;
+  try { w.dispatchEvent(new CustomEvent('sgx:session', { detail: { ok: false, live: true } })); } catch (e) {}
 }
 /** 英文底（源文本，没有页面字符串表时用）；页面上以 #sgx-i18n-frame 的 ai 节为准——已是「英文 ← 页面语言」的合并，缺键回退英文（语言包化 2026-11-07） */
 const STR_EN = {
@@ -81,8 +88,7 @@ const STR_EN = {
   thinking: "Searching this site…",
   scopePublic: "Public content only",
   scopePrivate: "Includes private content",
-  unauthorized: "Gray AI opens after you sign in: su",
-  locked: "Locked. Sign in with su to use Gray AI",
+  unauthorized: "Available after sign-in",
   cooldown: "Too many questions. Try again in a minute",
   busy: "Lots of people are asking right now. Try again shortly",
   tooLong: "That question is too long (200 characters max)",
@@ -99,11 +105,9 @@ const STR_EN = {
   fsug2: "Blog",
   fsug3: "Games",
   findLabel: "Site search (no AI)",
-  findGuest: "Site search, no AI. Sign in with su to ask Gray AI",
+  findGuest: "Site search, no AI. Available after sign-in",
   findNoAi: "Site search, no AI. This account doesn’t have AI access",
-  findSu: "su",
   findNone: "Nothing on this site matched. Try other words",
-  findLogin: "Sign in to ask Gray AI",
   findDown: "Search is unavailable right now · try again later",
   findLimited: "Too many searches · try again in a minute",
   findTag: "Search"
@@ -712,7 +716,7 @@ export function mountAiChat(dlg, opts) {
   }
   /**
    * 索引档的回答（§三.3）：结果列表，每条整条可点（标题 · 站点路径 · 摘要）；站内（同站 / styrigx.com）同窗打开（关窗口后跳转），站外新标签。
-   * 0 条：一行固定文案；访客下面再放「登录后可问 AI」（askSudo，只在 0 条时出现，§五.4）。
+   * 0 条：一行固定文案。
    * @param {HTMLElement} tx @param {Msg} m
    */
   function paintFind(tx, m) {
@@ -723,15 +727,6 @@ export function mountAiChat(dlg, opts) {
       p.className = 'sgx-ai-find-none';
       p.textContent = t.findNone;
       tx.appendChild(p);
-      if (tier !== 'noai') {
-        const b = doc.createElement('button');
-        b.type = 'button';
-        b.className = 'sgx-ai-find-login';
-        b.setAttribute('data-ai-find-login', '');
-        b.textContent = t.findLogin;
-        b.addEventListener('click', function () { askSudo(doc); });
-        tx.appendChild(b);
-      }
       return;
     }
     const here = typeof location !== 'undefined' ? location : { host: '' };
@@ -1057,8 +1052,8 @@ export function mountAiChat(dlg, opts) {
       if (failed) delete ans.find;
     }
     ctl = null;
-    /* 401 照旧：切到索引档 · 访客（胶囊放大镜，说明里有 su），这一问显示「登录后才能问：su」 */
-    if (failed === 'unauthorized') setTier('guest');
+    /* 401 = 会话已没：切到索引档 · 访客，这一问显示「登录后可用」；顶栏三档身份当场降回访客（§十一第 11 条） */
+    if (failed === 'unauthorized') { setTier('guest'); dropGuest(doc); }
     if (failed) {
       if (ans.text) ans.text += '\n\n' + /** @type {any} */ (t)[failed];
       else { ans.text = /** @type {any} */ (t)[failed]; ans.error = true; }
@@ -1076,65 +1071,10 @@ export function mountAiChat(dlg, opts) {
     ask(msgs[i - 1].text, m);
   }
 
-  /* ---------- tty4（终端统一 T6c，设计稿 v1.5 §2.3 / §8.4）：以 $ 开头的输入是命令，走站内终端同一张命令表 ----------
-     命令和输出只在窗口里显示，不进 AI 对话、不存 sgx-ai-history；命令自己的历史在 sgx-term-hist-4（↑↓ 只在输入以 $ 开头时翻它）。
-     输出是临时的：下一次问 AI、换对话时整份重画就没了。 */
-  const CMD_RE = /^\s*\$/;
-  /** 去掉开头的 $ @param {string} v */
-  const cmdPart = function (v) { return v.replace(/^\s*\$\s?/, ''); };
-  /** @returns {any} */
-  const t4 = function () { return typeof o.term === 'function' ? o.term() : null; };
-  /** 一条输出 → 几行纯文字 @param {any} x @returns {string[]} */
-  function outLines(x) {
-    const segs = function (/** @type {any[]} */ sg) { return sg.map(function (z) { return z[1]; }).join(''); };
-    if (x.t === 'help') return [segs(x.head)].concat(x.rows.map(function (/** @type {any[]} */ r) { return r[0] + '  ' + r[1]; }));
-    return [segs(x.seg)];
-  }
-  /** 往对话列表里加一块（在建议问题那排前面） @param {string} role @param {string[]} lines */
-  function termBlock(role, lines) {
-    const el = doc.createElement('div');
-    el.className = 'sgx-ai-msg';
-    el.setAttribute('data-role', role);
-    el.setAttribute('data-term', '');
-    el.setAttribute('translate', 'no');
-    const tx = doc.createElement('span');
-    lines.forEach(function (l) { const d = doc.createElement('div'); d.textContent = l; tx.appendChild(d); });
-    el.appendChild(tx);
-    list.insertBefore(el, list.querySelector('.sgx-ai-sugs'));
-    list.scrollTop = list.scrollHeight;
-  }
-  /** @param {string} line 去掉 $ 后的命令 */
-  function runCmd(line) {
-    const T = t4();
-    if (!T || !T.shell) return;
-    if (histOpen) showHist(false);
-    termBlock('user', ['$ ' + line.trim()]);
-    /** @param {any} r */
-    const done = function (r) {
-      if (!r) return;
-      if (r.clear) list.querySelectorAll('[data-term]').forEach(function (n) { n.remove(); });
-      else {
-        /** @type {string[]} */
-        let ls = [];
-        (r.out || []).forEach(function (/** @type {any} */ x) { ls = ls.concat(outLines(x)); });
-        if (ls.length) termBlock('assistant', ls);
-      }
-      if (r.after) r.after();
-    };
-    const r = T.shell.exec(line);
-    if (r && typeof r.then === 'function') r.then(done, function () {});
-    else done(r);
-  }
-
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     if (busy) return;
     const q = input.value;
-    if (CMD_RE.test(q) && t4()) {
-      input.value = '';
-      if (cmdPart(q).trim()) runCmd(cmdPart(q));
-      return;
-    }
     input.value = '';
     /* 发出去之后：触屏收键盘看回答；桌面焦点回输入框接着问（鼠标点发送时焦点在按钮上）。空的不算发 */
     if (q.trim()) {
@@ -1176,26 +1116,6 @@ export function mountAiChat(dlg, opts) {
   }
   /* 回车发送，Shift+回车换行（输入法组字中不算）；回答进行中回车不发、也不中断 */
   input.addEventListener('keydown', function (e) {
-    /* tty4：输入以 $ 开头时 ↑↓ 翻命令历史、Tab 补全；其余照旧 */
-    if (!e.isComposing && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey && CMD_RE.test(input.value) && t4()) {
-      const T = t4();
-      if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-        const v = e.key === 'ArrowUp' ? T.shell.prev(cmdPart(input.value)) : T.shell.next();
-        if (v !== null) {
-          e.preventDefault();
-          input.value = '$ ' + v;
-          try { input.setSelectionRange(input.value.length, input.value.length); } catch (err) {}
-        }
-        return;
-      }
-      if (e.key === 'Tab' && cmdPart(input.value).trim() && T.complete) {
-        e.preventDefault();
-        const c = T.complete(cmdPart(input.value));
-        if (c.options.length > 1 && c.line === cmdPart(input.value)) termBlock('assistant', [c.options.join('  ')]);
-        input.value = '$ ' + c.line;
-        return;
-      }
-    }
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
       e.preventDefault();
       if (busy) return;
@@ -1228,7 +1148,7 @@ export function mountAiChat(dlg, opts) {
      显示当前生效的模型；can_choose（有账号会话）时点开在头部下面展开单选，选中写 sgx-ai-model 并派发 sgx-settings-changed（云同步跟着走）；
      不能选时只显示、点了不展开；读不到就不显示。
      索引档（GET /api/models 401 / 403，2026-11-24 分档设计稿 §三.9）：同一个小矩形里只放放大镜图标（.is-find，无文字），aria-label「站内搜索（不经 AI）」；
-     点了在模型列表同一位置（data-ai-finfo，同一套样式）弹一行说明：401「…su 登录后可问 AI」+ su 按钮（askSudo），403「…这个账号没有 AI 权限」不带 su。
+     点了在模型列表同一位置（data-ai-finfo，同一套样式）弹一行说明：401「…登录后可用」，403「…这个账号没有 AI 权限」；都不带按钮（浏览页不挂终端，§十一第 11 条）。
      胶囊永远不空；单独一把锁不再用（v5 S3 的锁标退役）。 ---------- */
   const mBtn = /** @type {HTMLButtonElement|null} */ (dlg.querySelector('[data-ai-model]'));
   const mName = /** @type {HTMLElement|null} */ (dlg.querySelector('[data-ai-model-name]'));
@@ -1271,7 +1191,7 @@ export function mountAiChat(dlg, opts) {
       mList.appendChild(b);
     }
   }
-  /** 索引档的说明浮层（胶囊下方一行；401 带 su 按钮） @param {boolean} v */
+  /** 索引档的说明浮层（胶囊下方一行） @param {boolean} v */
   function showInfo(v) {
     if (!fInfo || !mBtn) return;
     fInfo.hidden = !v;
@@ -1282,16 +1202,6 @@ export function mountAiChat(dlg, opts) {
     p.className = 'sgx-ai-finfo-t';
     p.textContent = tier === 'guest' ? t.findGuest : t.findNoAi;
     fInfo.appendChild(p);
-    if (tier === 'guest') {
-      const b = doc.createElement('button');
-      b.type = 'button';
-      b.className = 'sgx-ai-mopt sgx-ai-finfo-su';
-      b.setAttribute('data-ai-finfo-su', '');
-      b.setAttribute('translate', 'no');
-      b.textContent = t.findSu;
-      b.addEventListener('click', function () { showInfo(false); askSudo(doc); });
-      fInfo.appendChild(b);
-    }
   }
   /** 切档（§三.1）：胶囊三态、建议问题、说明浮层 @param {''|'model'|'guest'|'noai'} v */
   function setTier(v) {
@@ -1314,7 +1224,7 @@ export function mountAiChat(dlg, opts) {
     }
     showInfo(false);
     if (f) setScope(null);
-    /* 档变了：建议问题、0 条时的登录入口跟着换（回答进行中不动，答完会整份重画） */
+    /* 档变了：建议问题跟着换（回答进行中不动，答完会整份重画） */
     if (was !== v && !busy) render();
   }
   function paintModel() {

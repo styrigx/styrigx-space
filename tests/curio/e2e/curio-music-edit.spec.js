@@ -65,7 +65,6 @@ async function mockMusic(page, opts = {}) {
       }
       if (rec.op === 'PATCH /albums/:id') { const a = albums.find((x) => x.id === rec.id); for (const k of ['title', 'artist', 'year']) if (rec[k] !== undefined) a[k] = rec[k]; }
       if (rec.op === 'DELETE /tracks/:id') { const f = findTrack(rec.id); f.a.tracks.splice(f.i, 1); if (f.a.kind === 'single' && !f.a.tracks.length) albums = albums.filter((x) => x !== f.a); }
-      if (rec.op === 'DELETE /albums/:id') albums = albums.filter((x) => x.id !== rec.id);
       return { data: { id: String(rec.id) } };
     },
     play: (id) => {

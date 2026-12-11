@@ -1,4 +1,4 @@
-import { layer, notHere, nth, v6SelfGate, line, FLOW } from '../keys/gate.js';
+import { layer, nth, v6SelfGate, line, FLOW } from '../keys/gate.js';
 import { v6Root } from '../../core/who.js';
 
 /**
@@ -23,7 +23,6 @@ const passwd = {
   run: function (p, x) {
     if (p.args.length > 1) return { out: [x.k.plain(x.S.usagePasswd)] };
     const I = layer(x, /** @type {any} */ ('ident'));
-    if (!I) return notHere(x, 'passwd');
     I.cmdPasswd(p.args[0] || '');
     return FLOW;
   },
@@ -44,25 +43,24 @@ const passkey = {
     const no = v6SelfGate(x);
     if (no) return no;
     const A = layer(x, 'acct');
-    if (!A) return notHere(x, 'passkey');
     if (typeof A.sudo === 'function') A.sudo(null);
     if (!a.length || (a[0] === 'ls' && a.length === 1)) { A.passkeyList(); return FLOW; }
     /* 先验证再改（R-34）：证明由身份层问（同 su 的「1 密码 / 2 通行密钥」） */
     const I = layer(x, /** @type {any} */ ('ident'));
-    const self = I && typeof I.selfProof === 'function' ? { prove: I.selfProof, fail: I.selfFail } : undefined;
+    const self = typeof I.selfProof === 'function' ? { prove: I.selfProof, fail: I.selfFail } : undefined;
     if (a[0] === 'add' && a.length === 1) { A.cmdPasskeyAdd(true, self); return FLOW; }
     if (a[0] === 'rm' && a.length === 2 && nth(a[1])) { A.passkeyRm(nth(a[1]), self); return FLOW; }
     return { out: [x.k.plain(x.S.usagePasskey6)] };
   },
 };
 
-/** 账号层命令的共同开头：有 v6 会话、要在终端窗口里 @param {any} x @param {string} name @returns {{ A: any, no: any }} */
-function acct(x, name) {
+/** 账号层命令的共同开头：有 v6 会话 @param {any} x @returns {{ A: any, no: any }} */
+function acct(x) {
   const no = v6SelfGate(x);
   if (no) return { A: null, no: no };
   const A = layer(x, 'acct');
-  if (A && typeof A.sudo === 'function') A.sudo(null); /* 不是 sudo 的一条：直接调（keys/sudo.js 才给证明来源） */
-  return A ? { A: A, no: null } : { A: null, no: notHere(x, name) };
+  if (typeof A.sudo === 'function') A.sudo(null); /* 不是 sudo 的一条：直接调（keys/sudo.js 才给证明来源） */
+  return { A: A, no: null };
 }
 
 const device = {
@@ -72,7 +70,7 @@ const device = {
   /** @param {any} p @param {any} x */
   run: function (p, x) {
     const a = p.args.map(function (s) { return s.toLowerCase(); });
-    const r = acct(x, 'device');
+    const r = acct(x);
     if (r.no) return r.no;
     if (!a.length) { r.A.deviceList(); return FLOW; }
     /* 踢出是 root 档（定稿 v5.5 §五）：不是 root → 同 sub 的提示「先 su root」（needRoot6，main 现有文案）；sudoers 可 sudo device rm …（keys/sudo.js） */
@@ -95,7 +93,7 @@ const profile = {
   run: function (p, x) {
     const a0 = (p.args[0] || '').toLowerCase();
     const a1 = (p.args[1] || '').toLowerCase();
-    const r = acct(x, 'profile');
+    const r = acct(x);
     if (r.no) return r.no;
     if (!p.args.length) { r.A.profileShow(); return FLOW; }
     if (a0 === 'avatar' && p.args.length === 1) { r.A.profileAvatar(); return FLOW; }

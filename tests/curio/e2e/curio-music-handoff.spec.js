@@ -3,7 +3,7 @@
 // - 开着（打磨 6.3 先握手）：顶栏 reach() 发 player-hello {req, from}，播放器答 player-state {id, req, mine}，再发 remote-cmd {cmd:'play', album, i, to: 那个播放器}
 //   （单曲 {queue, i}），播放器换到那张从第 i 首放；不开第二个窗口。手动开的播放器（没有 opener）也接得到
 // - 没人答（等满 300ms）：才开窗；音乐页自己不再发 remote-cmd
-// - 只看模式（没进站）：点播放在页内发 sgx:sudo（顶栏终端预填 su ），不开播放器、不签令牌
+// - 只看模式（没进站）：点播放只提示「登录后可用」（浏览页不挂终端、不发 sgx:sudo，前后台分离设计稿 v1.4 §十一第 11 条），不开播放器、不签令牌
 // - 新开的窗口没有用户手势、浏览器拦了自动播放：停在那首、播放键亮着，点一下就放（不另想绕法）
 // - 打磨 6.4（Gray 2026-11-22，改掉 2026-11-21 14:17「不标正在播」）：专辑曲目标出正在播的那首，底部有迷你播放条（见 curio-music-player.spec.js）
 const { test, expect } = require('@playwright/test');
@@ -140,7 +140,7 @@ test('播放器开着：点别的专辑 / 曲目握手后发 remote-cmd play（t
   expect(context.pages().length).toBe(2);
 });
 
-test('只看模式（没进站）：点播放 / 点曲目在页内发 sgx:sudo（终端预填 su ），不开播放器、不签令牌、不发 remote-cmd', async ({ page, context }) => {
+test('只看模式（没进站）：点播放 / 点曲目只提示「登录后可用」，不发 sgx:sudo、不开终端 / 播放器、不签令牌、不发 remote-cmd', async ({ page, context }) => {
   const calls = await mockMusic(context, 'visitor');
   await page.goto('/music/zh/');
   await expect(page.locator('html')).toHaveClass(/mu-view-only/);
@@ -149,14 +149,13 @@ test('只看模式（没进站）：点播放 / 点曲目在页内发 sgx:sudo�
   let popups = 0;
   context.on('page', () => { popups++; });
   await page.locator('#mu-tracks [data-t="1"]').click();
-  await expect(page.locator('#sgx-term')).toHaveAttribute('open', '');
-  await expect(page.locator('#sgx-term [data-term-in]')).toHaveValue('su ');
-  expect(await page.evaluate(() => /** @type {any} */ (window).__sudo)).toBeGreaterThan(0);
-  await page.keyboard.press('Escape');
+  await expect(page.locator('#bk-toast')).toHaveText('登录后可用');
   /* 「播放整张」带 aria-disabled（锁标）：直接派发点击 */
   await page.locator('#mu-play-all').dispatchEvent('click');
-  await expect(page.locator('#sgx-term')).toHaveAttribute('open', '');
-  /* 只看模式点播放是同步发 sgx:sudo（不握手、不开窗）：窗口数按 CDP 当场数（不等 page 事件） */
+  await expect(page.locator('#bk-toast')).toHaveText('登录后可用');
+  await expect(page.locator('#sgx-term')).toHaveCount(0);
+  expect(await page.evaluate(() => /** @type {any} */ (window).__sudo)).toBe(0);
+  /* 只看模式点播放是同步的（不握手、不开窗）：窗口数按 CDP 当场数（不等 page 事件） */
   expect(await openPages(page)).toBe(1);
   expect(popups).toBe(0);
   expect(new URL(page.url()).pathname).toBe('/music/zh/');

@@ -1,19 +1,25 @@
 /**
  * 2c（v6 割接后续）：当前页 su / exit / lock 之后页面标记就地切——前端这一侧。
  * - 终端身份 term/core/who.js：pageStateFor（同网关 pageStateOf：旧进站会话或非救援 v6 身份 → valid）；setV6 之后通知 onV6 订阅者（refresh 不通知）
- * - 顶栏 topbar/panel.js switchPageSession：只在网关注入过标记时切，变了才发 window 'sgx:session' { ok, live: true }
+ * - 管理页顶栏 topbar/admin.js switchPageSession：只在网关注入过标记时切，变了才发 window 'sgx:session' { ok, live: true }（终端只在管理页，前后台分离 v1.4 §十一第 11 条）
  * - 各处接住 live 事件：守卫补绑自动回锁、AI 窗口解锁 / 上锁、服务状态卡重取 / 锁卡（源码约定）
- * - 奇趣 / 日刻「su 登录后可编辑」入口指向 su（data-sec-open，退路 #sec），中英文 i18n
+ * - 奇趣 / 日刻浏览页的「su 登录后可编辑」入口与文案删了
  * 运行：node --test tests/space/ui/shell/v6-cutover-2c.test.mjs
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import yaml from 'js-yaml';
 import { pageStateFor, createWho } from '../../../../space/web/assets/common/js/frame/term/core/who.js';
-import { switchPageSession, SESSION_EVENT } from '../../../../space/web/assets/common/js/frame/topbar/panel.js';
+import { SESSION_EVENT } from '../../../../space/web/assets/common/js/auth/guard.js';
+
+/* admin.js 的依赖链里有模块在加载时读 document：先放一个最小替身 */
+const hadDoc = Object.prototype.hasOwnProperty.call(globalThis, 'document');
+if (!hadDoc) globalThis.document = /** @type {any} */ ({ documentElement: { dataset: {}, getAttribute: () => null }, addEventListener() {}, cookie: '' });
+const { switchPageSession } = await import('../../../../space/web/assets/common/js/frame/topbar/admin.js');
+if (!hadDoc) delete globalThis.document;
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
 const rd = (p) => readFileSync(path.join(REPO, p), 'utf8');
@@ -73,9 +79,10 @@ test('switchPageSession：locked → valid 就地切并发 live 事件；没变�
   assert.equal(switchPageSession(fakeDoc('locked'), 'x'), false);
 });
 
-test('源码约定：顶栏订阅 who.onV6 → switchPageSession（登录了重取 NAVIGATE STATUS）；守卫 / AI 窗口 / 服务状态页 / 云同步接 live 事件', () => {
-  const tp = rd('space/web/assets/common/js/frame/topbar/panel.js');
-  assert.match(tp, /who\.onV6\(function \(\/\*\* @type \{'valid'\|'locked'\} \*\/ st\) \{\s*if \(switchPageSession\(doc, st\) && st === 'valid' && status\) status\(\);/);
+test('源码约定：管理页顶栏订阅 who.onV6 → switchPageSession（登录了重取 NAVIGATE STATUS）；守卫 / AI 窗口 / 服务状态页 / 云同步接 live 事件', () => {
+  const tp = rd('space/web/assets/common/js/frame/topbar/admin.js');
+  assert.match(tp, /who\.onV6\(function \(\/\*\* @type \{'valid'\|'locked'\} \*\/ st\) \{\s*if \(switchPageSession\(doc, st\) && st === 'valid' && ctx\.status\) ctx\.status\(\);/);
+  assert.doesNotMatch(rd('space/web/assets/common/js/frame/topbar/panel.js'), /switchPageSession|onV6/, '浏览页顶栏不切标记（只接 sgx:session）');
   const g = rd('space/web/assets/common/js/auth/guard.js');
   assert.match(g, /addEventListener\(SESSION_EVENT, function \(\/\*\* @type \{any\} \*\/ e\) \{ if \(e && e\.detail && e\.detail\.live && e\.detail\.ok\) bindAutoLock\(\); \}\)/);
   assert.match(g, /function checkSessionForAutoLock\(\) \{[\s\S]{0,120}if \(pageState\(\) !== 'valid'\) return;/);
@@ -116,28 +123,18 @@ test('守卫：页面标记就地切成 valid（live）→ 补绑自动回锁；
   assert.equal(fetched, 0);
 });
 
-test('奇趣 / 日刻：「登录账号后可编辑」改指向 su（中英文 i18n）；奇趣模板入口 su + data-sec-open + #sec；日刻浏览页的 su 入口连同文案删了（前后台分离 v1.2 §十一第 10 条）', () => {
+test('奇趣 / 日刻浏览页：「su 登录后可编辑」入口连同文案删了（前后台分离 v1.2 §十一第 10 条、v1.4 第 11 条）；旧授权文案不回来', () => {
   for (const site of ['curio', 'daymark']) {
     const zh = rd(`space/web/data/${site}/i18n/zh.yaml`);
     const en = rd(`space/web/data/${site}/i18n/en.yaml`);
-    assert.doesNotMatch(zh, /登录账号后可编辑/, site);
-    assert.doesNotMatch(en, /Sign in to your account to edit/, site);
-    const z = yaml.load(zh);
-    const e = yaml.load(en);
-    const flat = (o, out = []) => { for (const v of Object.values(o || {})) { if (v && typeof v === 'object') flat(v, out); else out.push(String(v)); } return out; };
-    assert.equal(flat(z).includes('su 登录后可编辑'), site === 'curio', site);
-    assert.equal(flat(e).includes('Sign in with su to edit'), site === 'curio', site);
-    /* 不再存在的 401 account / reauth、403 scope 的文案删了（Gray 11-11 22:46） */
+    assert.doesNotMatch(zh, /登录账号后可编辑|su 登录后可编辑/, site);
+    assert.doesNotMatch(en, /Sign in to your account to edit|Sign in with su to edit/, site);
     for (const k of ['needAccount', 'needReauth', 'noScopeErr', 'noScope', 'verifyNow']) assert.ok(!new RegExp('^\\s+' + k + ':', 'm').test(zh) && !new RegExp('^\\s+' + k + ':', 'm').test(en), site + ' ' + k);
-    assert.ok(!flat(z).some((v) => /未获账号授权|去验证/.test(v)), site);
   }
-  const cuT = rd('space/web/layouts/partials/curio/signin.html');
-  assert.match(cuT, /<a id="cu-signin" class="sgx-cmd hidden" data-sec-open="" href="\{\{ \$home \}\}#sec"><span class="sgx-cmd-k" translate="no">su<\/span>/);
+  assert.equal(existsSync(path.join(REPO, 'space/web/layouts/partials/curio/signin.html')), false);
   const dmT = rd('space/web/layouts/daymark/section.html');
   assert.doesNotMatch(dmT, /data-dm-signin|data-acct-app="daymark"/);
-  assert.match(rd('space/web/assets/curio/js/curio.js'), /return T\.signin;/);
   for (const f of ['space/web/assets/curio/js/curio.js', 'space/web/assets/daymark/js/daymark.js']) {
-    assert.doesNotMatch(rd(f), /setAcctOpen|data-acct-open|data-acct-app/, f + '：入口全在模板里');
+    assert.doesNotMatch(rd(f), /setAcctOpen|data-acct-open|data-acct-app|data-sec-open|T\.signin|cu-signin/, f);
   }
-  assert.doesNotMatch(rd('space/web/assets/daymark/js/daymark.js'), /signinHint|T\.signin|data-dm-signin/);
 });

@@ -2,8 +2,8 @@
    主站（baseof.html）和三个子站（blog/topnav.html、curio/daymark baseof.html）都直接调这一份；space/scripts/gen/gen-common.mjs 核对它只用参数：
    不能调用任何别的 partial、不能读 hugo.Data，要用的东西全由调用方传进来（站点自己的页名 / 标签、图标、色板都是参数）。
    结构：<header id="site-nav"> 通栏 .sgx-topbar（底边一条 1px 线，内容宽 = --sgx-content-w，1080）=
-     [字标 ❯ + SVG 字标 Styrigx + _（光标 1.05s 闪；2026-11 PR-2 起不再是等宽文字 styrigx :~$）] [.sgx-tb-pill：页名（v3 不显示，标记留着给子站脚本 / 锁屏抄）] [盾牌 · 外观 · 四格（NAVIGATE）· 分隔 · >_（终端）· 头像（账号窗口）]（v5 S6 顶栏 E）；
-     底边 .sgx-tb-prog 滑页进度条（JS 写 --sgx-prog）；右下角 AI 浮钮 .sgx-tb-ai（打开 AI 窗口）。三个窗口都是非模态 <dialog>、互斥：
+     [字标 ❯ + SVG 字标 Styrigx + _（光标 1.05s 闪；2026-11 PR-2 起不再是等宽文字 styrigx :~$）] [.sgx-tb-pill：页名（v3 不显示，标记留着给子站脚本 / 锁屏抄）] [.sgx-tb-acts：浏览页 / 管理页两套，见下面 admin 参数]（前后台分离设计稿 v1.4 §十一第 11 条）；
+     底边 .sgx-tb-prog 滑页进度条（JS 写 --sgx-prog）。顶栏窗口都是非模态 <dialog>、互斥：
      #sgx-nav NAVIGATE：00 主页 01 博客 02 日刻 03 音乐 04 奇趣 05 游戏 06 书库（当前站「开」态；Gray 2026-11-21 加音乐、重排、编号从 00 起；奇趣重组 PR 2 追加 05 游戏；06 书库接在最后；旧 05 旷野 2026-11-12 删除）→ lang / layout 分段 → share（v5 S6 去掉 lock：上锁走终端 lock / 盾牌）→ STATUS（/api/status）→ systemctl status · Ctrl K 终端 · esc 关闭；
      #sgx-qp  外观：MODE（跟随系统 / 深 / 浅）+ PALETTE（色板列表 + 标题行 reset = 恢复默认）；（2026-11 PR-A：NAVIGATE / 外观都是锚在各自图标下的实色卡，不压暗页面、不毛玻璃）
      #sgx-ai  AI 窗口：头部 头像（/avatar/96.webp，读不到回落 G）· Gray AI · 模型胶囊（索引档 = 放大镜）· 新对话 · 历史 · ×，底部「仅公开内容 · 联系我」（邮箱 = 参数 email）。
@@ -18,11 +18,10 @@
      mainOrigin  主站项（origin 为 styrigx.com、不是子站的项）地址前缀：主站不传（同源相对 /）；子站传 https://styrigx.com
      icons       图标 SVG（名字 → SVG 串）：tb-palette tb-shield tb-term（终端）tb-grid（NAVIGATE 四格）tb-music（音乐）tb-chat lock tb-undo share tb-send tb-newchat tb-history
      wordmark    字标 SVG（partials/common/frame/wordmark.html；子站经 nav.json 的 wordmark）：顶栏左边 ❯ + 字标 + 闪烁下划线光标（2026-11 PR-2 起取代等宽文字 styrigx :~$）
-     security    盾牌链接（没 JS / 中键时的去处：主站首页 #sec，当前语言）。普通点击（前后台分离 v1.2 §六，Gray 2026-12-10 18:26）：站长与 root 进主站 /admin/（data-sgx-admin，见下）；
-                 访客打开终端 #sgx-term 预填 su 、普通用户预填 exit（徽章四档图形照旧，定稿 v5.5 §七）
      music       音乐图标链接：播放器页 /music/player/（当前语言；music 搬家第 3 步前是 /curio/music/player/；音乐方案 2c，2026-11-13）。没 JS / 中键按链接走；普通点击由 topbar/panel.js mountMusic 接：没开弹出、已开切过去、被拦直接跳转
      status      NAVIGATE 底部「systemctl status」链接与 STATUS 区跳转按钮：主站状态页 /status/（当前语言）
-     acct        头像链接（没 JS / 中键时的去处：/account/ → 301 首页 #acct；已进站普通点击打开账号窗口 #sgx-acct，没进站是死按钮，v5 S6）；avatar 头像图片地址（顶栏头像 + AI 窗口头部 + 账号下拉）
+     admin       管理页（只有 /admin/、/zh/admin/ 下的页传 true）：顶栏换成 四格 · >_ | AI · 头像，并出账号卡 #sgx-acct 与终端 #sgx-term；不传 = 浏览页（音乐 · 调色板 · 四格 | AI · 盾牌，出 #sgx-qp 外观与 #sgx-mu 小遥控层，不出终端与账号卡）。
+     avatar      头像图片地址（管理页顶栏头像 + AI 窗口头部）
      name / nick 账号下拉头部的姓名 / 昵称默认值（data/common/profile.yaml；运行时 topbar.js 再用本机缓存 sgx-profile 覆盖）
      email       对外联系邮箱（AI 窗口底部「联系我」的 mailto；主站传 data/common/profile.yaml 的 email，子站传 nav.json 的 me.email；
                  运行时 ai.js 再用本机缓存 sgx-profile 里改过的邮箱覆盖）
@@ -34,28 +33,37 @@
 {{- /* NAVIGATE 编号从 00 起（Gray 2026-11-21）：00 主页 · 01 博客 · 02 日刻 · 03 音乐 · 04 奇趣 · 05 游戏（奇趣重组 PR 2 追加）· 06 书库，= 主页分节 [01]–[06] = 页脚窗口 0–6；
    头部计数「当前编号/最大编号」（主页 00/06、/music/ 03/06、/book/ 06/06）；不在任何一项上（状态页、账号页……）写 --/06 */ -}}
 {{- $n := -1 }}{{ $cur := -1 }}{{ range .nav.items }}{{ $n = add $n 1 }}{{ if eq .id $.site }}{{ $cur = $n }}{{ end }}{{ end -}}
-<header id="site-nav" class="z-50{{ with .headerClass }} {{ . }}{{ end }}"{{ with .headerAttrs }} {{ . | safeHTMLAttr }}{{ end }}>
+<header id="site-nav" class="z-50{{ with .headerClass }} {{ . }}{{ end }}"{{ with .headerAttrs }} {{ . | safeHTMLAttr }}{{ end }}{{ if .admin }} data-sgx-admin{{ end }}>
   <div class="sgx-topbar">
     <a class="sgx-tb-logo" href="{{ .home }}" aria-label="{{ $t.topbar.home }}"><span class="sgx-tb-ps" aria-hidden="true">❯</span><span class="sgx-tb-name" aria-hidden="true" translate="no">{{ .wordmark | safeHTML }}</span><span class="sgx-tb-cu" aria-hidden="true"></span></a>
     <div class="sgx-tb-pill{{ with .pillClass }} {{ . }}{{ end }}">{{ .center | safeHTML }}</div>
     <div class="sgx-tb-acts">
-      {{- /* 顶栏 v6（Gray 2026-11-13 定稿）：外观 · 四格（NAVIGATE）· 音乐 · 盾牌 | >_ 终端 · 头像（原 v5 S6 顶栏 E：盾牌 · 外观 · 四格 | >_ · 头像）。
-         音乐：链接到播放器页；普通点击由 topbar/panel.js mountMusic 弹出 / 切到播放器小窗（音乐方案 2c）；播放器开着且有一首在播 / 暂停着，改开下面的小遥控层 #sgx-mu。
-         盾牌：仍是链接（没 JS / 中键去首页 #sec）；不开任何窗口，是吉祥物兼状态标志（身份徽章四档，定稿 v5.5 §七）：普通点击由 topbar/panel.js 接——站长与 root 进 /admin/（前后台分离 v1.2 §六，Gray 2026-12-10 18:26；顶栏不另设「管理」按钮），
-         访客打开终端预填 su 、普通用户预填 exit。/admin/ 地址放在 data-sgx-admin：主站页面 /admin/（中文 /zh/admin/），子站页面带 mainOrigin，规则同 NAVIGATE 的主站项。
-         >_：打开全站终端 #sgx-term（同 Ctrl / ⌘ K）。头像：仍是链接（没 JS 去 /account/）；已进站点了开账号窗口 #sgx-acct，没进站是死按钮（aria-disabled，纯吉祥物，Gray 17:23） */}}
+      {{- /* 顶栏重排（前后台分离设计稿 v1.4 §十一第 11 条，Gray 2026-12-10 18:26 / 18:41、2026-12-11 16:59–17:12）：
+         浏览页（admin 参数不传）：音乐 · 调色板 · 四格（NAVIGATE）| AI 聊天 · 盾牌；没有头像、没有 >_、不出终端与账号卡。
+           音乐：链接到播放器页；普通点击由 topbar/panel.js mountMusic 弹出 / 切到播放器小窗（音乐方案 2c）；播放器开着且有一首在播 / 暂停着，改开小遥控层 #sgx-mu。
+           盾牌：普通链接，href 永远是对应语言的主站 /admin/（中文 /zh/admin/；子站带 mainOrigin），没有点击处理、不开窗；
+           只显示三档身份徽章（访客 / 站长 / root，topbar/panel.js 按轻量 whoami 写 data-sgx-tier）。
+         管理页（admin = true，只有 /admin/、/zh/admin/ 下的页）：四格（NAVIGATE）· >_ 终端 | AI 聊天 · 头像（账号卡 #sgx-acct；身份靠头像角标 站长 $、root #）。
+           不放盾牌、调色板、音乐。>_ 打开终端 #sgx-term（同 Ctrl / ⌘ K）；终端与账号卡由管理页模块 topbar/admin.js 接。
+         AI 聊天：原 tb-chat 图标，普通顶栏按钮（.sgx-tb-ask），打开 AI 窗口 #sgx-ai。 */}}
+      {{- if .admin }}
+      <button type="button" class="sgx-tb-btn sgx-tb-grid" aria-label="{{ $t.topbar.sites }}" title="{{ $t.topbar.sites }}" aria-haspopup="dialog" aria-controls="sgx-nav" aria-expanded="false">{{ index $i "tb-grid" | safeHTML }}</button>
+      <button type="button" class="sgx-tb-btn sgx-tb-term" aria-label="{{ $t.topbar.terminal }}" title="{{ $t.topbar.terminal }}" aria-haspopup="dialog" aria-controls="sgx-term" aria-expanded="false" aria-keyshortcuts="Control+K Meta+K">{{ index $i "tb-term" | safeHTML }}</button>
+      <span class="sgx-tb-sep" aria-hidden="true"></span>
+      <button type="button" class="sgx-tb-btn sgx-tb-ask" aria-label="{{ $t.topbar.askAi }}" title="{{ $t.topbar.askAi }}" aria-haspopup="dialog" aria-controls="sgx-ai" aria-expanded="false">{{ index $i "tb-chat" | safeHTML }}</button>
+      <button type="button" class="sgx-tb-av" aria-label="{{ $t.topbar.account }}" title="{{ $t.topbar.account }}" aria-haspopup="dialog" aria-controls="sgx-acct" aria-expanded="false"><img src="{{ .avatar }}" alt="" width="30" height="30" class="sgx-tb-avatar" data-sgx-avatar="192"></button>
+      {{- else }}
+      <a class="sgx-tb-btn sgx-tb-music" href="{{ .music }}" aria-controls="sgx-mu" aria-label="{{ $t.topbar.music }}" title="{{ $t.topbar.music }}">{{ index $i "tb-music" | safeHTML }}</a>
       <button type="button" class="sgx-tb-btn sgx-tb-quick" aria-label="{{ $t.topbar.theme }}" title="{{ $t.topbar.theme }}" aria-haspopup="dialog" aria-controls="sgx-qp" aria-expanded="false">{{ index $i "tb-palette" | safeHTML }}</button>
       <button type="button" class="sgx-tb-btn sgx-tb-grid" aria-label="{{ $t.topbar.sites }}" title="{{ $t.topbar.sites }}" aria-haspopup="dialog" aria-controls="sgx-nav" aria-expanded="false">{{ index $i "tb-grid" | safeHTML }}</button>
-      <a class="sgx-tb-btn sgx-tb-music" href="{{ .music }}" aria-controls="sgx-mu" aria-label="{{ $t.topbar.music }}" title="{{ $t.topbar.music }}">{{ index $i "tb-music" | safeHTML }}</a>
-      {{- $adm := "/admin/" }}{{ if ne $lang "en" }}{{ $adm = printf "/%s/admin/" $lang }}{{ end }}
-      <a class="sgx-tb-btn sgx-tb-shield" href="{{ .security }}" data-sgx-admin="{{ printf "%s%s" (.mainOrigin | default "") $adm }}" aria-label="{{ $t.topbar.security }}" title="{{ $t.topbar.security }}" aria-haspopup="dialog" aria-controls="sgx-term">{{ index $i "tb-shield" | safeHTML }}</a>
       <span class="sgx-tb-sep" aria-hidden="true"></span>
-      <button type="button" class="sgx-tb-btn sgx-tb-term" aria-label="{{ $t.topbar.terminal }}" title="{{ $t.topbar.terminal }}" aria-haspopup="dialog" aria-controls="sgx-term" aria-expanded="false" aria-keyshortcuts="Control+K Meta+K">{{ index $i "tb-term" | safeHTML }}</button>
-      <a class="sgx-tb-av" href="{{ .acct }}" aria-label="{{ $t.topbar.account }}" title="{{ $t.topbar.account }}" aria-haspopup="dialog" aria-controls="sgx-acct" aria-expanded="false"><img src="{{ .avatar }}" alt="" width="30" height="30" class="sgx-tb-avatar" data-sgx-avatar="192"></a>
+      <button type="button" class="sgx-tb-btn sgx-tb-ask" aria-label="{{ $t.topbar.askAi }}" title="{{ $t.topbar.askAi }}" aria-haspopup="dialog" aria-controls="sgx-ai" aria-expanded="false">{{ index $i "tb-chat" | safeHTML }}</button>
+      {{- $adm := "/admin/" }}{{ if ne $lang "en" }}{{ $adm = printf "/%s/admin/" $lang }}{{ end }}
+      <a class="sgx-tb-btn sgx-tb-shield" href="{{ printf "%s%s" (.mainOrigin | default "") $adm }}" data-sgx-tier="guest" aria-label="{{ $t.topbar.security }}" title="{{ $t.topbar.security }}">{{ index $i "tb-shield" | safeHTML }}</a>
+      {{- end }}
     </div>
     <div class="sgx-tb-prog" aria-hidden="true"><i></i></div>
   </div>
-  <button type="button" class="sgx-tb-btn sgx-tb-ai" aria-label="{{ $t.topbar.askAi }}" title="{{ $t.topbar.askAi }}" aria-haspopup="dialog" aria-controls="sgx-ai" aria-expanded="false">{{ index $i "tb-chat" | safeHTML }}</button>
 </header>
 <dialog id="sgx-nav" class="sgx-qp sgx-nav" aria-label="{{ $t.nav.label }}">
   <div class="sgx-qp-sheet" tabindex="-1" autofocus>
@@ -95,10 +103,11 @@
         {{- range slice "space" "atlas" "account" "proxy" "gray-ai" }}<li data-st="{{ . }}"><i aria-hidden="true"></i><span translate="no">{{ . }}</span><em data-st-ms></em></li>{{ end }}
       </ul>
     </div>
-    {{- /* 页脚（设计稿 nav-v2：systemctl status › · esc 关闭）。终端（2026-11 PR-2 起的功能，PR-A 照稿去掉第三颗按钮）挪成这里的一行文字链：关面板后开全站终端抽屉（主页上聚焦首屏那一个），同 Ctrl / ⌘ K；手机没有键盘也靠它 */}}
-    <div class="sgx-nav-f"><a href="{{ .status }}" class="sgx-nav-flink" translate="no">{{ $t.nav.statusLink }} ›</a><button type="button" class="sgx-nav-flink sgx-nav-termlink" data-qp="term" aria-label="{{ $t.term.drawer }}" aria-keyshortcuts="Control+K Meta+K">{{ $t.nav.termLink }} ›</button><button type="button" class="sgx-nav-close" data-nav-close>{{ $t.nav.close }}</button></div>
+    {{- /* 页脚（设计稿 nav-v2：systemctl status › · esc 关闭）。管理页多一行「$ terminal ›」文字链：关面板后开终端，同 Ctrl / ⌘ K；手机没有键盘也靠它（浏览页不挂终端，§十一第 11 条） */}}
+    <div class="sgx-nav-f"><a href="{{ .status }}" class="sgx-nav-flink" translate="no">{{ $t.nav.statusLink }} ›</a>{{ if .admin }}<button type="button" class="sgx-nav-flink sgx-nav-termlink" data-qp="term" aria-label="{{ $t.term.drawer }}" aria-keyshortcuts="Control+K Meta+K">{{ $t.nav.termLink }} ›</button>{{ end }}<button type="button" class="sgx-nav-close" data-nav-close>{{ $t.nav.close }}</button></div>
   </div>
 </dialog>
+{{- if not .admin }}
 <dialog id="sgx-qp" class="sgx-qp sgx-theme" aria-label="{{ $t.topbar.theme }}">
   <div class="sgx-qp-sheet" tabindex="-1" autofocus>
     {{- /* 2026-11-12 调色板 v4：MODE（跟随系统 / 深 / 浅）删除，深浅只由调色板决定 */}}
@@ -127,6 +136,7 @@
     </div>
   </div>
 </dialog>
+{{- end }}
 <dialog id="sgx-ai" class="sgx-qp sgx-ai" aria-label="{{ $t.topbar.askAi }}">
   <div class="sgx-qp-sheet" tabindex="-1">
     <div class="sgx-ai-head">
@@ -154,18 +164,17 @@
     <p class="sgx-ai-foot"><span><span class="sgx-ai-err">{{ $t.topbar.mayErr }}</span><span class="sgx-ai-dot" aria-hidden="true"> · </span><span class="sgx-ai-scope" data-ai-scope>{{ $t.topbar.publicOnly }}</span></span><a class="sgx-ai-contact" data-ai-contact title="{{ $t.topbar.contact }}"{{ with .email }} href="mailto:{{ . }}"{{ end }}>{{ with .email }}<span data-ai-email translate="no" data-sgx-personal>{{ . }}</span>{{ else }}{{ $t.topbar.contact }}{{ end }}</a></p>
   </div>
 </dialog>
-{{- /* 账号卡片（头像点开；S9 起只展示，没有命令行）：已登录 = 个人资料 › · 设备 › · 账号安全 › · 应用授权 › · 退出登录；没登录账号 = 一行 sudo root。
-   点一行 = 收起卡片、打开终端 #sgx-term、预填 profile / device / passkey / app / exit / sudo root；v5 S6 起没进站（访客 / 分享链接会话）头像是死按钮。
-   内容由 frame/account/window.js 画（文案在 .frame.account，四站同一份）；这里只放面板骨架和没 JS 时的一行字。
-   旧地址 /account/* 由 static/_redirects 301 到本语言首页 #acct=<子页>，topbar/panel.js 在终端里预填对应命令。 */ -}}
+{{- if .admin }}
+{{- /* 账号卡片（管理页头像点开；只展示）：个人资料 › · 设备 › · 退出登录（lock）。点一行 = 收起卡片、打开终端 #sgx-term、预填命令。
+   内容由 frame/account/window.js 画（文案在 .frame.account）；这里只放面板骨架和没 JS 时的一行字。 */ -}}
 <dialog id="sgx-acct" class="sgx-qp sgx-pop sgx-acct" aria-label="{{ $t.topbar.account }}" data-acct-state="">
   <div class="sgx-qp-sheet" tabindex="-1" autofocus>
     <div class="sgx-nav-h sgx-pop-gh"><span translate="no"><b aria-hidden="true">$</b> ACCOUNT</span><span translate="no">login</span></div>
     <p class="sgx-pop-dim">{{ $t.account.common.opening }}</p>
   </div>
 </dialog>
-{{- /* 全站终端（v5 S5 终端合一：原锁屏 / 主页 / 盾牌 / 账号的终端合成这一个；桌面居中大窗、手机整块卡片）：顶栏 >_（v5 S6）、Ctrl / ⌘ K、NAVIGATE 页脚的「Ctrl K 终端 ›」、盾牌打开，Esc 关；主页首屏 v5 S7 起是 neofetch，不再嵌终端；
-   引擎 shell/terminal.js。提示符首帧写访客，JS 按身份（服务端说的）重画。给密码管理器的隐藏用户名只在输解锁 / 账号密码时由 JS 插进表单（S9：常驻的 name="username" 字段让三星 Samsung Pass 在空命令行、[y/N] 也弹「账号和密码」）；
+{{- /* 终端（只在管理页，§十一第 11 条；桌面居中大窗、手机整块卡片，外框与 AI 窗口同一套几何）：顶栏 >_、Ctrl / ⌘ K、NAVIGATE 页脚的「$ terminal ›」打开，Esc 关；
+   引擎 term/terminal.js，接线在 topbar/admin.js。提示符首帧写访客，JS 按身份（服务端说的）重画。给密码管理器的隐藏用户名只在输解锁 / 账号密码时由 JS 插进表单（S9：常驻的 name="username" 字段让三星 Samsung Pass 在空命令行、[y/N] 也弹「账号和密码」）；
    man 的全屏阅读页（S9）由 JS 插在正文后面。每次打开都是干净的新会话（S9）。 */}}
 <dialog id="sgx-term" class="sgx-term-dlg" aria-label="{{ $t.term.drawer }}">
   <div class="sgx-term sgx-term--drawer" data-sgx-term="drawer">
@@ -181,5 +190,6 @@
     <p class="sgx-kh sgx-term-kh" data-term-kh hidden></p>
   </div>
 </dialog>
+{{- end }}
 {{- /* 外壳 JS（topbar.js / ai.js / share.js）的文案：同一张外壳字符串表，只出当前语言（已叠在英文上） */}}
 <script id="sgx-i18n-frame" type="application/json">{{ $t | jsonify | safeJS }}</script>

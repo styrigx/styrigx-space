@@ -1,6 +1,6 @@
 /**
  * @fileoverview 终端（v5 S5 终端合一，term-design-v5）：原锁屏 tty1、主页 tty2、盾牌 tty3、账号 tty5 合成一个终端——一个会话、一份历史、一张命令表。
- * AI 窗口（tty4）不动：它里面以 $ 开头的输入照旧走这里的 createShell（自己的历史 sgx-term-hist-4）。
+ * 前后台分离设计稿 v1.4 §十一第 11 条起终端只在管理页（接线在 topbar/admin.js）；AI 窗口的 $ 命令（tty4）全站删除。
  *
  * - 引擎 createShell()：命令表（term/cmds/index.js）、提示符（身份 term/core/who.js：访客 nobody / v6 用户 / v6 root，服务端说了算）、
  *   历史（↑↓，sessionStorage sgx-term-hist，全站一份）、Tab 补全、cd 的当前目录。真正的动作（跳页 / 外观 / AI / 打开账号窗口）由调用方经 act 传进来。
@@ -9,7 +9,7 @@
  *   账号层 account/cmd/layer.js），它们共用这一个输入行（term/view/layer-ctx.js）。账号窗口（头像，account/window.js）只展示（S9），点一行 = 打开这个终端、预填命令。
  * - man 的结果在终端窗口里的全屏阅读页显示（S9，term/view/pager.js，less 式），不进滚动区。
  * - 每次打开终端窗口都是干净的新会话（S9）：滚动区回到欢迎行、提示符重画、进行中的输入 / 选择取消、cwd 回到本页；history 照旧（sessionStorage）。
- *   桌面是居中大窗（#sgx-term 抽屉），手机整块卡片；四站只有这一个（v5 S7 起主页首屏是 neofetch，不再嵌终端）。
+ *   桌面是居中大窗（#sgx-term 抽屉），手机整块卡片，外框与 AI 窗口同一套几何（CSS）；只在管理页挂。
  * - 文案：#sgx-i18n-frame 的 term 节（data/common/frame/i18n/<语言>.yaml，缺键回退下面的英文）。
  *
  * 共享外壳组件：只许 import term/**（终端统一 T1，gen-common 核对）。
@@ -73,7 +73,6 @@ export const TERM_EN = {
   usageUsermod: 'usage: usermod -aG | -rG <group[,group]> <name>',
   usageRescue: 'usage: rescue',
   themeSet: 'theme → {x}',
-  themeOpen: 'appearance panel opened',
   asking: 'asking Gray AI …',
   fetching: 'fetching {x}…',
   manIndex: 'manual pages · man <command> to read one',
@@ -90,7 +89,6 @@ export const TERM_EN = {
   needSu: 'not signed in · {x} first',
   suUser: '<user>',
   exitFirst: 'signed in as {u} · {x} first',
-  notHere: '{x}: run it in the terminal (Ctrl K)',
 };
 
 /**
@@ -141,9 +139,9 @@ export function ghost(line) {
  */
 
 /**
- * @param {{ str?: Record<string, string>, act: TermAct, cwd?: string, storage?: Storage | null, histKey?: string,
+ * @param {{ str?: Record<string, string>, act: TermAct, cwd?: string, storage?: Storage | null,
  *   who?: { get: () => import('./core/who.js').Who, on: (f: any) => void } }} o
- *   histKey 缺省 sgx-term-hist（AI 窗口里的 $ 命令是 sgx-term-hist-4）；who 缺省一直是 nobody（没有身份来源的地方）
+ *   历史 sgx-term-hist；who 缺省一直是 nobody（没有身份来源的地方）
  */
 export function createShell(o) {
   const S = Object.assign({}, TERM_EN, o.str || {});
@@ -151,7 +149,7 @@ export function createShell(o) {
   const who = o.who || { get: function () { return /** @type {any} */ ('nobody'); }, on: function () {} };
   const cwd0 = o.cwd && DIRS.indexOf(o.cwd) >= 0 ? o.cwd : '~';
   let cwd = cwd0;
-  const hist = createHistory({ storage: o.storage === undefined ? safeSession() : o.storage, key: o.histKey || HIST_KEY });
+  const hist = createHistory({ storage: o.storage === undefined ? safeSession() : o.storage, key: HIST_KEY });
   /** @type {Array<() => void>} */
   const subs = [];
   function emit() {

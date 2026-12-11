@@ -2,8 +2,8 @@
  * 三站锁屏 / 解锁 / 回跳的端到端回归（真实网关 + 线上路由规则 + 真实域名 + 虚拟认证器）。
  * 测试台见 edge-harness.cjs。每条对应一次真实的用户报告（2026-10-21，三星浏览器录屏）：
  * v5 S3（整站放开）：页面对没进站的人也照常给（网关只注入 data-sgx-lock-session="locked"，不 302 锁屏）；
- *  v5 S5（终端合一）：锁屏界面删了，旧锁屏地址 /?entry（旧 ?lock）= 打开终端、预填 su ；在终端里 sudo styrigx → passkey，
- *  进站后按 return 回原页。下面「锁屏出现」= 终端输入行被预填了 sudo styrigx（访客入口），「锁屏不出现」= 一次都没预填。
+ *  锁屏界面删了；前后台分离设计稿 v1.4 §十一第 11 条起终端只在管理页（旧 ?entry / ?lock 删了），没登录的管理页骨架打开终端、预填 su 。
+ *  下面「锁屏出现」= 终端输入行被预填了（访客入口），「锁屏不出现」= 一次都没预填。
  *
  *  R1 直接打开 blog / daymark → 主站锁屏（带 return）→ 通行密钥 / 分享链接（v5 S1 起取代临时钥匙）都进不去、回不到子站
  *  R2 主站解锁后刷新又出现锁屏
@@ -110,8 +110,8 @@ const hasMarker = async (context) => (await context.cookies(MAIN + '/')).some((c
 /** 页面发出的 whoami（POST /api/identity，body action = whoami） */
 const isWhoami = (r) => r.method() === 'POST' && IDENTITY_PATH.test(new URL(r.url()).pathname) && /"action"\s*:\s*"whoami"/.test(r.postData() || '');
 
-/** 当前页的全站终端（v5 S5；v5 S7 起主页也是顶栏打开的窗口 #sgx-term，#home-term 选择器留着无害） */
-const termIn = (page) => page.locator('#home-term-in, #sgx-term[open] #sgx-term-in').first();
+/** 管理页终端 #sgx-term（浏览页不挂终端，前后台分离设计稿 v1.4 §十一第 11 条） */
+const termIn = (page) => page.locator('#sgx-term[open] #sgx-term-in');
 
 /* v5 S5：旧锁屏地址 = 打开终端、预填 su （不替人回车），等输入行可用 */
 async function openMethods(page) {
@@ -202,8 +202,8 @@ test('R3b 标记还在、服务端会话没了（别处删了会话行、标记�
 
 test('R7 账号 Worker（账号拆分 PR3 起没有公开路由）：头像 / 名片 / 云同步经网关转发到 styrigx-account（数字健康 v6 P4 删除），页面和其他接口仍走网关', async ({ page, context }) => {
   edge.log.length = 0;
-  /* 锁着（旧锁屏地址 = 终端预填 su ）：头像照常出来（公开），网关转发、由账号 Worker 回（X-SGX-Runtime 保留 account） */
-  await page.goto(MAIN + '/?entry=1');
+  /* 锁着（管理页没登录 = 网关回骨架、标记 locked，终端预填 su ；前后台分离设计稿 v1.4 §十一第 11 条）：头像照常出来（公开），网关转发、由账号 Worker 回（X-SGX-Runtime 保留 account） */
+  await page.goto(MAIN + '/zh/admin/');
   await openMethods(page);
   const av = await page.evaluate(() => fetch('/avatar/96.webp', { cache: 'no-store' }).then((r) => [r.status, r.headers.get('x-sgx-runtime'), r.headers.get('etag')]));
   expect(av).toEqual([200, 'account', '"d-96"']);

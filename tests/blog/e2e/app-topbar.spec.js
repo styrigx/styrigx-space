@@ -12,6 +12,8 @@
 // - 2026-11 UI 重设计 PR-1 顶栏 v3：贴顶通栏 = 字标 ❯ styrigx :~$_ · 页名标记（不显示）· 外观 · 盾牌 · | · >_（NAVIGATE）· 头像，
 //   底边滑页进度条 .sgx-tb-prog；AI 浮钮右下角；NAVIGATE = 01 主页 … 04 日刻（博客「开」态）→ lang / layout → share / lock → STATUS；
 //   外观面板只有 MODE + PALETTE；每页底部 tmux 页脚（当前窗口 1:blog）。
+// - 前后台分离设计稿 v1.4 §十一第 11 条（浏览页）：顶栏 = 音乐 · 调色板 · NAVIGATE | AI（.sgx-tb-ask）· 盾牌（去主站 /admin/）；
+//   没有头像、>_、AI 浮钮、终端与账号卡。
 import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 import { langBootStayed } from '../../space/e2e/helpers/helpers.js';
@@ -66,20 +68,17 @@ const roleColor = (page, v) =>
 
 test.describe('顶栏', () => {
   for (const path of ['/blog/zh/', '/blog/', ARTICLE, '/blog/zh/tags/github/', '/blog/zh/404.html']) {
-    test(`${path}：通栏 字标 · 外观 · 盾牌 · | · >_ · 头像（不显示页名）· AI 浮钮，没有右圆 / ‹ / ⋮；tmux 页脚当前窗口 blog`, async ({ page }) => {
+    test(`${path}：通栏 字标 · 音乐 · 调色板 · NAVIGATE | AI · 盾牌（不显示页名），没有头像 / >_ / AI 浮钮 / 右圆 / ‹ / ⋮；tmux 页脚当前窗口 blog`, async ({ page }) => {
       if (!/\/zh\//.test(path)) await preferLang(page, 'en');
       await page.goto(path, { waitUntil: 'domcontentloaded' });
       expect(await page.locator('.sgx-topbar > *').evaluateAll((els) => els.map((e) => e.className.split(' ')[0]))).toEqual(['sgx-tb-logo', 'sgx-tb-pill', 'sgx-tb-acts', 'sgx-tb-prog']);
-      expect(await page.locator('.sgx-tb-acts > *').evaluateAll((els) => els.map((e) => e.className.split(' ').filter((c) => c !== 'sgx-tb-btn')[0]))).toEqual(['sgx-tb-quick', 'sgx-tb-grid', 'sgx-tb-music', 'sgx-tb-shield', 'sgx-tb-sep', 'sgx-tb-term', 'sgx-tb-av'] /* 顶栏 v6（Gray 2026-11-13） */);
+      expect(await page.locator('.sgx-tb-acts > *').evaluateAll((els) => els.map((e) => e.className.split(' ').filter((c) => c !== 'sgx-tb-btn')[0]))).toEqual(['sgx-tb-music', 'sgx-tb-quick', 'sgx-tb-grid', 'sgx-tb-sep', 'sgx-tb-ask', 'sgx-tb-shield']);
       await expect(page.locator('#site-nav .sgx-tb-pill')).toBeHidden();
-      await expect(page.locator('#site-nav > .sgx-tb-ai')).toHaveCount(1);
+      await expect(page.locator('.sgx-tb-ai, .sgx-tb-av, .sgx-tb-term, #sgx-acct, #sgx-term')).toHaveCount(0);
       await expect(page.locator('.sgx-tb-logo')).toHaveAttribute('href', path.startsWith('/blog/zh/') ? '/zh/' : '/'); /* 2026-11-12：logo 四站统一回主站首页 */
-      const acct = path.startsWith('/blog/zh/') ? 'https://styrigx.com/zh/account/' : 'https://styrigx.com/account/';
+      const adm = path.startsWith('/blog/zh/') ? 'https://styrigx.com/zh/admin/' : 'https://styrigx.com/admin/';
       await expect(page.locator('#site-nav .sgx-tb-me')).toHaveCount(0);
-      await expect(page.locator('.sgx-topbar .sgx-tb-av')).toHaveAttribute('href', acct);
-      /* 2026-11-08 账号 UI 改版：账号下拉 = 账号终端，没有去账号页的链接了 */
-      await expect(page.locator('#sgx-acct')).toHaveCount(1);
-      await expect(page.locator('#sgx-acct a[href*="/account/"]')).toHaveCount(0);
+      await expect(page.locator('.sgx-topbar .sgx-tb-shield')).toHaveAttribute('href', adm);
       await expect(page.locator('.sgx-tb-nav, #sgx-drawer, .sgx-tb-end, .sgx-tb-share, .sgx-topbar [data-sgx-share]')).toHaveCount(0);
       await expect(page.locator('.sgx-tb-end-group, .sgx-tb-guestbook, a[href*="guestbook"]')).toHaveCount(0);
       await expect(page.locator('.oui-footer')).toHaveCount(0);
@@ -336,14 +335,14 @@ test.describe('九宫格导航面板 #sgx-nav（P4-3 PR-4b，四站同一个）'
     await openNav(page);
   });
 
-  test('英文：Home / Blog / Daymark / Music / Curio / Games / Book；顶栏头像去主站英文账号旧地址', async ({ page }) => {
+  test('英文：Home / Blog / Daymark / Music / Curio / Games / Book；顶栏盾牌去主站英文管理页', async ({ page }) => {
     await preferLang(page, 'en');
     await page.goto('/blog/', { waitUntil: 'domcontentloaded' });
     await openNav(page);
     await expect(nav(page).locator('.sgx-nav-name')).toHaveText(['Home', 'Blog', 'Daymark', 'Music', 'Curio', 'Games', 'Book']);
     await expect(nav(page).locator('[data-nav="home"]')).toHaveAttribute('href', 'https://styrigx.com/');
     await expect(nav(page).locator('[data-nav="blog"]')).toHaveAttribute('href', '/blog/');
-    await expect(page.locator('.sgx-topbar .sgx-tb-av')).toHaveAttribute('href', 'https://styrigx.com/account/');
+    await expect(page.locator('.sgx-topbar .sgx-tb-shield')).toHaveAttribute('href', 'https://styrigx.com/admin/');
   });
 });
 
@@ -454,14 +453,14 @@ test.describe('文章页：页名 + 进度细线 + 抽屉目录', () => {
 });
 
 test.describe('跟随主站设置（sgx-ui cookie）', () => {
-  test('pal 换预设 → AI 按钮（primary-container）跟着变；旧 cookie 的 accent 忽略（自定义主题色 2026-11-12 删除）', async ({
+  test('pal 换预设 → 字标光标（primary）跟着变；旧 cookie 的 accent 忽略（自定义主题色 2026-11-12 删除）', async ({
     page,
     context,
     baseURL,
   }) => {
     await page.goto('/blog/zh/', { waitUntil: 'domcontentloaded' });
     const bg = () =>
-      page.evaluate(() => getComputedStyle(document.querySelector('.sgx-tb-ai')).backgroundColor);
+      page.evaluate(() => getComputedStyle(document.querySelector('.sgx-tb-cu')).backgroundColor);
     const base = await bg();
     await setUi(context, baseURL, { v: 2, mode: 'light', pal: 'cherry', accent: SEEDS.cherry });
     await page.reload({ waitUntil: 'domcontentloaded' });

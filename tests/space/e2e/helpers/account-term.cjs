@@ -115,13 +115,15 @@ function legacyOf(method, path, body) {
  * 记下的请求体里 action 写成 '<入口>/<action>'（比如 'devices/revoke'、'identity/passkey-delete'；whoami 不记）。
  * 没写的：devices/list、identity/passkey-list 回空列表，其余 400。
  * @param {import('@playwright/test').Page} page
- * @param {{user?: any, handlers?: Record<string, any>}} [o]
+ * 有身份（user 不是 null）时默认给每个页面打上网关的 valid 标记（mark: false 不打）：前后台分离设计稿 v1.4 §十一第 11 条起只在 valid 时问 whoami。
+ * @param {{user?: any, handlers?: Record<string, any>, mark?: boolean}} [o]
  * @returns {Promise<Array<any>>} 记录的请求体
  */
 async function mockAccount(page, o = {}) {
   const calls = [];
   const user = o.user === undefined ? V6_USER('root') : o.user;
   if (user) await page.addInitScript(() => { try { document.cookie = 'sgx-id=1; Path=/'; } catch (e) {} });
+  if (user && o.mark !== false) await markPage(page, null, 'valid');
   const defaults = {
     'devices/list': [200, { ok: true, devices: [] }],
     'identity/passkey-list': [200, { ok: true, passkeys: [] }],
@@ -149,6 +151,20 @@ async function mockAccount(page, o = {}) {
   return calls;
 }
 
+/**
+ * 给页面打上网关的会话标记 <html data-sgx-lock-session="valid|locked">（测试构建没有网关；本地与测试模拟登录自己注入 valid，
+ * 前后台分离设计稿 v1.4 §十一第 11 条：三档身份只在 valid 时问 whoami）。只改 path 这一页的 HTML（path = null：每个页面）。
+ * @param {import('@playwright/test').Page} page @param {string|null} path @param {'valid'|'locked'} state
+ */
+async function markPage(page, path, state) {
+  await page.route((u) => path === null || u.pathname === path, async (route) => {
+    if (route.request().resourceType() !== 'document') return route.fallback();
+    const res = await route.fetch();
+    const html = (await res.text()).replace(/<html([^>]*)>/, (m, a) => '<html' + a.replace(/\sdata-sgx-lock-session="[^"]*"/, '') + ' data-sgx-lock-session="' + state + '">');
+    await route.fulfill({ response: res, body: html, headers: { ...res.headers(), 'content-type': 'text/html; charset=utf-8' } });
+  });
+}
+
 /** 中文、挡外网 @param {import('@playwright/test').Page} page */
 async function zh(page) {
   await blockExternalRequests(page);
@@ -156,10 +172,10 @@ async function zh(page) {
 }
 
 /**
- * 进页面（默认 /zh/status/）等顶栏就绪。
+ * 进页面（默认 /zh/admin/：终端、账号卡只在管理页，前后台分离 v1.4 §十一第 11 条）等顶栏就绪。
  * @param {import('@playwright/test').Page} page @param {string} [path]
  */
-async function goPage(page, path = '/zh/status/') {
+async function goPage(page, path = '/zh/admin/') {
   await page.goto(path, { waitUntil: 'domcontentloaded' });
   await expect(page.locator('.sgx-topbar')).toBeVisible({ timeout: 15000 });
   await page.waitForFunction(() => document.documentElement.hasAttribute('data-sgx-layout'));
@@ -174,13 +190,11 @@ async function openTerm(page) {
   return d;
 }
 /**
- * 打开账号卡片（只展示）。v6 起有身份时点头像 = 终端预填下一步（定稿 §七 头像 = whoami），卡片走页面入口 [data-acct-open]（同 open ~/account）；
- * 这里插一个没名字的入口点它（两种身份都一样）。
+ * 打开账号卡片（只展示）：管理页顶栏头像点开（[data-acct-open] 入口随浏览页账号卡删了，§十一第 11 条）。
  * @param {import('@playwright/test').Page} page
  */
 async function openCard(page) {
-  await page.evaluate(() => { const a = document.createElement('a'); a.href = '#'; a.setAttribute('data-acct-open', ''); a.id = 'e2e-acct-open'; a.textContent = 'account'; document.body.appendChild(a); });
-  await page.locator('#e2e-acct-open').click();
+  await page.locator('#site-nav .sgx-tb-av').click();
   const d = page.locator('#sgx-acct');
   await expect(d).toHaveAttribute('data-state', 'open');
   await expect(d.locator('.sgx-at')).toBeVisible();
@@ -248,4 +262,4 @@ async function fakePasskey(page, o = {}) {
   }, { cancel: !!o.cancel, hang: !!o.hang });
 }
 
-module.exports = { json, V6_USER, mockAccount, zh, goPage, openTerm, openCard, log, termIn, ps, picks, hint, typeLine, mode, fakePasskey };
+module.exports = { json, V6_USER, mockAccount, markPage, zh, goPage, openTerm, openCard, log, termIn, ps, picks, hint, typeLine, mode, fakePasskey };

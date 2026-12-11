@@ -54,7 +54,6 @@ async function mockMusic(page, list, opts = {}) {
       }
       calls.push(rec);
       if (rec.op === 'POST /albums') { const a = { id: 90, kind: rec.kind || 'album', title: rec.title, artist: rec.artist, year: rec.year, cover: false, tracks: [] }; albums.push(a); return { status: 201, data: albumOut(a, true) }; }
-      if (rec.op === 'DELETE /albums/:id') albums = albums.filter((x) => x.id !== rec.id);
       /* DELETE /tracks/:id（M3）：删的是单曲唯一一首 → 后端连单曲记录一起删 */
       if (rec.op === 'DELETE /tracks/:id') {
         for (const a of albums) a.tracks = a.tracks.filter((x) => x.id !== rec.id);

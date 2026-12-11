@@ -192,8 +192,6 @@ html { scroll-padding-top: calc(var(--nav-h) + var(--sgx-content-gap)); }
   font-family: var(--sgx-font-mono); font-size: 13px; text-align: center; color: var(--sgx-text-secondary); }
 .bo-rd-spin { width: 28px; height: 28px; border: 2px solid var(--sgx-term-line); border-top-color: var(--sgx-primary); border-radius: 50%; animation: bo-spin .8s linear infinite; }
 @keyframes bo-spin { to { transform: rotate(360deg); } }
-/* AI 浮钮让开下栏 */
-.bo-page-read .sgx-tb-ai { margin-bottom: 56px; }
 
 /* 设置面板 / 书内搜索 */
 .bo-sheet-head { flex: none; display: flex; align-items: center; gap: 8px; padding: 12px 12px 10px 16px; border-bottom: 1px solid var(--sgx-term-line); }

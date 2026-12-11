@@ -4762,8 +4762,8 @@ body.sgx-entry #site-nav .sgx-topbar { view-transition-name: none; }
 @media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
 /* 顶栏 v3（2026-11 UI 重设计 PR-1，设计稿 tb4.html / tb-v3 / prog-v1；四个站同一套，标记来自共享外壳 frame/topbar.html）：
    通栏 .sgx-topbar（贴顶、全宽、底边 1px 线，毛玻璃材质）里 = [字标 .sgx-tb-logo ❯ styrigx :~$_] [.sgx-tb-pill 页名（v3 不显示）]
-   [右边 .sgx-tb-acts（顶栏 v6）：外观 .sgx-tb-quick · 四格 .sgx-tb-grid（NAVIGATE）· 音乐 .sgx-tb-music · 盾牌 .sgx-tb-shield · 分隔 · >_ .sgx-tb-term（终端）· 头像 .sgx-tb-av]；
-   底边 .sgx-tb-prog 滑页进度条；右下角 AI 浮钮 .sgx-tb-ai。内容宽只有一个 token：--sgx-content-w（1080）。
+   [右边 .sgx-tb-acts（前后台分离设计稿 v1.4 §十一第 11 条）：浏览页 音乐 .sgx-tb-music · 外观 .sgx-tb-quick · 四格 .sgx-tb-grid（NAVIGATE）· 分隔 · AI .sgx-tb-ask · 盾牌 .sgx-tb-shield；
+   管理页 四格 · >_ .sgx-tb-term（终端）· 分隔 · AI .sgx-tb-ask · 头像 .sgx-tb-av]；底边 .sgx-tb-prog 滑页进度条。内容宽只有一个 token：--sgx-content-w（1080）。
    等宽字体 --sgx-font-mono（系统等宽，不额外下载字体）。 */
 /* 顶栏尺寸 token：--sgx-tb-h 顶栏高（通栏，不含刘海安全区）；--sgx-tb-inset / --sgx-tb-btn 是旧胶囊的上边距 / 高，v3 只当「悬浮圆钮」尺寸用（博客回到顶部等）；
    --sgx-tb-ic / --sgx-tb-icw 顶栏按钮高 / 宽 */
@@ -4897,10 +4897,9 @@ body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-even
 /* 头像 = whoami（v6 P2b）：root 身份在头像右下角叠一个「#」（同提示符的 #）；只在有 v6 新会话且是 root 时由 topbar/panel.js 插入 */
 .sgx-tb-av-mark { position: absolute; z-index: 3; right: 1px; bottom: 1px; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px; pointer-events: none;
   font: 700 10px/14px var(--sgx-font-mono); text-align: center; background: var(--sgx-primary-fill); color: var(--sgx-on-primary-fill); box-shadow: 0 0 0 1.5px var(--sgx-surface); }
-/* 盾牌身份徽章（定稿 v5.5 §七：四档，盾越实身份越高；站长与 root 主题色，访客与普通用户灰色 = 平时的次要色）：topbar/panel.js paintShield 写 data-sgx-tier；
-   部件见 partials/common/icon.html tb-shield（打勾 .sgx-sh-ok、小人 .sgx-sh-u、盾身 .sgx-sh-b）。没写档（本地 / 测试构建、还没问到身份）= 原样 */
-.sgx-tb-shield:is([data-sgx-tier="guest"], [data-sgx-tier="user"]) .sgx-sh-ok { display: none; }
-.sgx-tb-shield[data-sgx-tier="user"] .sgx-sh-u { display: inline; }
+/* 盾牌身份徽章（定稿 v5.5 §七；设计稿 v1.4 §十一第 11 条起三档，盾越实身份越高；站长与 root 主题色，访客灰色 = 平时的次要色）：
+   topbar.html 首帧写 data-sgx-tier="guest"，topbar/panel.js mountIdent 按轻量 whoami 改写；部件见 partials/common/icon.html tb-shield（打勾 .sgx-sh-ok、盾身 .sgx-sh-b） */
+.sgx-tb-shield[data-sgx-tier="guest"] .sgx-sh-ok { display: none; }
 .sgx-tb-shield:is([data-sgx-tier="webmaster"], [data-sgx-tier="root"]) { color: var(--sgx-primary); }
 .sgx-tb-shield[data-sgx-tier="root"] .sgx-sh-b { fill: currentColor; }
 .sgx-tb-shield[data-sgx-tier="root"] .sgx-sh-ok { stroke: var(--sgx-surface); }
@@ -4924,24 +4923,11 @@ body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-even
 .sgx-tb-btn:focus-visible, .sgx-tb-logo:focus-visible, .sgx-tb-av:focus-visible { outline: 2px solid var(--sgx-focus-ring); outline-offset: -2px; }
 .reduced-motion .sgx-tb-btn, .reduced-motion .sgx-tb-logo { transition: none; }
 @media (prefers-reduced-motion: reduce) { .sgx-tb-btn, .sgx-tb-logo { transition: none; } }
-/* AI 浮钮（右下角，56 × 56、圆角 18，主题实色；打开 AI 窗口时深一档）：在 #site-nav 里（z 50，盖过面板遮罩），右边距手机 16px、桌面 32px。
-   离底（2026-11-08 PR-A，原来是 max(边距, 底部安全区)，滑到底会压住 tmux 页脚的状态栏和「联系」）：
-   --sgx-ai-fab-b（手机 28px、桌面 40px）+ max(底部安全区, --sgx-foot-lift)。安全区是叠在基准上的（不再和边距取大）；
-   --sgx-foot-lift = 页脚露出视口多高（topbar/panel.js mountFootLift 按帧写到浮钮、博客回顶按钮、AI 窗口上，页脚不在视口里时 0），
-   页脚一露头浮钮就跟着往上让、始终停在页脚上沿之上 --sgx-ai-fab-b；和安全区取大是因为页脚自己已经垫过安全区，不重复算。
-   回顶按钮（博客 .scroll-top-button）摞在浮钮上方、桌面 AI 窗口在浮钮上方 68px，都用同一个式子，所以一起移。 */
-.sgx-tb-ai { position: fixed; right: max(var(--sgx-ai-fab-m), env(safe-area-inset-right, 0px)); bottom: calc(var(--sgx-ai-fab-b) + max(env(safe-area-inset-bottom, 0px), var(--sgx-foot-lift, 0px))); z-index: 56;
-  width: 56px; height: 56px; border-radius: 18px; pointer-events: auto;
-  background-color: var(--sgx-primary-fill); color: var(--sgx-on-primary-fill); box-shadow: 0 12px 30px color-mix(in srgb, var(--sgx-primary-fill) 30%, transparent); }
-.sgx-tb-ai svg { width: 26px; height: 26px; }
-.sgx-tb-ai[aria-expanded="true"] { background-color: var(--sgx-primary-container); color: var(--sgx-on-primary-container); }
-:root { --sgx-ai-fab-m: 16px; --sgx-ai-fab-b: 28px; }
-:root[data-sgx-layout="desktop"] { --sgx-ai-fab-m: 32px; --sgx-ai-fab-b: 40px; }
-@media (hover: hover) and (pointer: fine) {
-  .sgx-tb-ai:hover { color: var(--sgx-on-primary-fill); }
-}
-/* 键盘焦点（冒烟 #31，2026-11-09）：顶栏按钮的内圈焦点环（offset -2px）落在主题实色底上看不见，浮钮改外圈，和其他按钮同色同粗 */
-.sgx-tb-ai:focus-visible { outline: 2px solid var(--sgx-focus-ring); outline-offset: 3px; }
+/* 右下角浮钮基准位（原 AI 浮钮的位置，§十一第 11 条起 AI 进顶栏、浮钮删除；博客回到顶部 .scroll-top-button 挪到这里）：右边距 --sgx-fab-m（手机 16px、桌面 32px），
+   离底 --sgx-fab-b（手机 28px、桌面 40px）+ max(底部安全区, --sgx-foot-lift)；--sgx-foot-lift = 页脚露出视口多高（topbar/panel.js mountFootLift 按帧写到回顶按钮上），
+   页脚一露头回顶按钮就跟着往上让、始终停在页脚上沿之上。 */
+:root { --sgx-fab-m: 16px; --sgx-fab-b: 28px; }
+:root[data-sgx-layout="desktop"] { --sgx-fab-m: 32px; --sgx-fab-b: 40px; }
 /* 滑页进度条（prog-v1）：顶栏底边、整个视口宽，3px 主题色虚线段（14 实 8 空），宽 = 已滚比例（JS 写 --sgx-prog，0–100%），
    段向前流动（.6 秒一格）、头上一个亮点；减弱动效 = 静止、不流动。没滚 / 页面不够长时宽 0 不显示 */
 .sgx-tb-prog { position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; pointer-events: none; overflow: hidden; }
@@ -5045,7 +5031,6 @@ body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-even
 .sgx-qp.is-open .sgx-qp-sheet { transform: none; }
 /* 桌面模式（data-sgx-layout="desktop"，P4-3 PR-4b 起按模式、不按 980 像素断点）：宽 400（AI 440），右缘对齐顶栏右缘；窗口比这还窄（手机上手动选桌面）就和顶栏一样宽 */
 :root[data-sgx-layout="desktop"] .sgx-qp-sheet { left: auto; right: calc((100% - var(--sgx-tb-w)) / 2); width: min(400px, var(--sgx-tb-w)); margin: 0; }
-:root[data-sgx-layout="desktop"] .sgx-ai .sgx-qp-sheet { width: min(440px, var(--sgx-tb-w)); }
 .reduced-motion .sgx-qp-sheet, .reduced-motion .sgx-qp { transition: none; }
 @media (prefers-reduced-motion: reduce) { .sgx-qp-sheet, .sgx-qp { transition: none; } }
 /* 手机屏 + 桌面布局（三星「桌面版网站」/ 手动桌面 viewport 980：整页约 0.42 倍缩小显示）：面板不用毛玻璃、不做位移滑入，只淡入。
@@ -5272,11 +5257,10 @@ body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-even
 /* AI 窗口（#sgx-ai，第 4 件；P4-3 PR-4b Gray 2026-11-07 定稿）：同快捷面板的落下方式。
    头部一行：「Gray AI」左，右边依次 新对话图标、历史图标、头像（圆形，主题色环，同主页名片头像环，跟调色板走；点了进账号页）；头部下一条细线。
    下面消息列表（空态是开场白；助手回答下有复制 / 重试 / 👍 / 👎）或历史列表 → 输入框 + 发送 → 底部一行小字「仅公开内容 · 联系我」（联系我 = mailto:styrigx@gmail.com） */
-.sgx-ai .sgx-qp-sheet { display: flex; flex-direction: column; gap: 10px; height: min(560px, calc(100% - 2 * var(--sgx-qp-gap) - env(safe-area-inset-bottom, 0px))); overflow: hidden; }
+.sgx-ai .sgx-qp-sheet { display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
 /* 键盘跟随（P4-3 PR-3）：ai.js 把键盘高度写进 --sgx-kb（输入框聚焦时才有），窗口下沿抬到键盘上沿；面板高度跟着压缩（消息列表让位），
    标题栏在上、输入框贴着键盘；键盘在时底部安全区由键盘占着，不再扣 */
 .sgx-ai { bottom: var(--sgx-kb, 0px); }
-.sgx-ai[data-kb] .sgx-qp-sheet { height: min(560px, calc(100% - 2 * var(--sgx-qp-gap))); max-height: calc(100% - 2 * var(--sgx-qp-gap)); }
 .sgx-ai-head { display: flex; align-items: center; gap: 2px; padding: 0 0 10px; border-bottom: 1px solid var(--sgx-qp-edge); }
 .sgx-ai-title { flex: 1 1 auto; min-width: 0; margin: 0; padding: 0 4px; font-size: 18px; font-weight: 800; letter-spacing: -.01em; }
 .sgx-ai-hbtn { flex: 0 0 auto; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center;
@@ -5434,46 +5418,30 @@ html[data-sgx-account-session="in"] .sgx-ai-msg[data-role="user"]::before { cont
 .sgx-pop-g { margin: 0; padding: 12px 20px 2px; font-size: 11px; letter-spacing: var(--sgx-track-label); color: var(--sgx-text-tertiary); }
 .sgx-pop-g--line { border-top: 1px solid var(--sgx-term-line); }
 .sgx-pop-login { padding: 14px 20px 10px; border-bottom: 1px solid var(--sgx-term-line); line-height: 1.7; color: var(--sgx-text-secondary); }
-.sgx-pop-login[hidden], .sgx-pop-list[hidden], .sgx-pop-edit[hidden], .sgx-pop-me[hidden], .sgx-nav-h[hidden], [data-sec-open][hidden], .sgx-ai-model[hidden], .sgx-ai-models[hidden] { display: none; }
+.sgx-pop-login[hidden], .sgx-pop-list[hidden], .sgx-pop-edit[hidden], .sgx-pop-me[hidden], .sgx-nav-h[hidden], .sgx-ai-model[hidden], .sgx-ai-models[hidden] { display: none; }
 .sgx-pop-login p { margin: 0; }
 .sgx-pop-ps { color: var(--sgx-primary); }
 .sgx-pop-row:focus-visible, .sgx-pop-me-a:focus-visible, .sgx-pop-edit:focus-visible, .sgx-pop-opt:focus-visible, .sgx-ai-model:focus-visible, .sgx-ai-mopt:focus-visible, .sgx-ai-sug:focus-visible { outline: 2px solid var(--sgx-focus-ring); outline-offset: -2px; }
 .sgx-tb-av[aria-expanded="true"] .sgx-tb-avatar { box-shadow: 0 0 0 2px var(--sgx-primary); }
-/* AI 窗口打开方式（Gray 2026-11-08 16:14 定，录屏参照 Mouzan 站；稿 ai-v1 之后讨论定的，以讨论为准）：
-   从右下 AI 浮钮展开、向左上长出——transform-origin 在窗口右下、对着浮钮中心（JS 开窗时量好写 --sgx-ai-ox / --sgx-ai-oy：离窗口右缘 / 下缘的距离，
-   键盘把窗口压矮时原点仍贴着右下），scale + opacity 240ms ease-out；关闭反向收回浮钮。电脑与手机同一个动作。
-   手机：悬浮终端卡片——左右留页边距（--sgx-page-m 12px，同 #319），上沿在顶栏下方 12px，下沿在底部安全区之上 12px（盖过浮钮，浮钮同时淡出缩小）；
-   宽手机布局（平板竖屏）最宽 560、靠右贴浮钮一侧。背景轻微变暗（半档遮罩），页面看得见但点了只关窗口。键盘：--sgx-kb 抬 dialog 下沿，卡片随之变矮、输入框贴键盘上方。
-   电脑：保持稿里浮钮上方 390 × 560 浮窗、不压暗页面，浮钮变成关闭态（图标换 ×）。
-   减弱动效：不缩放，只做 120ms 淡入淡出（topbar/panel.js 给 AI 窗口传 reducedMs）。
+/* AI 窗口（设计稿 v1.4 §十一第 11 条：顶栏 AI 按钮打开，照现在整窗显示；与终端 #sgx-term 共用一套外框几何，只统一外框尺寸与位置，AI 非模态、终端模态遮罩不变；Gray 2026-12-11 17:09）：
+   手机：以现 AI 卡为基准——顶栏下方留 --sgx-page-m，左右页边距 / 安全区，下沿 max(--sgx-page-m, 底部安全区)，最宽 560px 居中（宽手机也居中）；背景半档遮罩，点了只关窗口。
+   键盘（ai/panel.js 写 --sgx-kb / data-kb，只在输入框聚焦时）：dialog 下沿抬到键盘上沿，卡片下沿停在键盘上方 12px（同终端），头部不动、消息列表压缩、输入框贴键盘。
+   桌面：居中大窗，即终端的 min(1040px, 86vw) × 72vh，顶距同终端（顶栏下方 10vh，24–96px）；不压暗页面。
+   展开：从顶部轻落 + 淡入（translateY(-12px) → 0，240ms，同终端）；减弱动效只做 120ms 淡入淡出（topbar/panel.js 给 AI 窗口传 reducedMs）。
    手机屏 + 桌面布局（三星「桌面版网站」）：照 panel 段的规则不位移只淡入（device=phone 那条特异性更高，transform 归 none）。 */
-:root { --sgx-ai-ease: cubic-bezier(.2,.8,.2,1); }
+:root { --sgx-ai-ease: cubic-bezier(.2,.8,.2,1); --sgx-win-kb-gap: 12px; --sgx-win-dtop: max(24px, min(96px, 10vh)); }
 .sgx-ai.is-open { background-color: color-mix(in srgb, var(--sgx-scrim) 45%, transparent); }
 .sgx-ai .sgx-qp-sheet, .sgx-ai[data-kb] .sgx-qp-sheet { top: var(--sgx-page-m); left: max(var(--sgx-page-m), env(safe-area-inset-left, 0px)); right: max(var(--sgx-page-m), env(safe-area-inset-right, 0px));
-  bottom: max(var(--sgx-page-m), env(safe-area-inset-bottom, 0px)); width: auto; max-width: 560px; height: auto; max-height: none; margin: 0 0 0 auto;
-  transform-origin: calc(100% - var(--sgx-ai-ox, 32px)) calc(100% - var(--sgx-ai-oy, 32px));
-  transform: scale(.2); opacity: 0; transition: transform .24s var(--sgx-ai-ease), opacity .24s var(--sgx-ai-ease); }
-.sgx-ai[data-kb] .sgx-qp-sheet { bottom: var(--sgx-page-m); }
+  bottom: max(var(--sgx-page-m), env(safe-area-inset-bottom, 0px)); width: auto; max-width: 560px; height: auto; max-height: none; margin: 0 auto;
+  transform: translateY(-12px); opacity: 0; transition: transform .24s var(--sgx-ai-ease), opacity .24s var(--sgx-ai-ease); }
+.sgx-ai[data-kb] .sgx-qp-sheet { bottom: var(--sgx-win-kb-gap); }
 .sgx-ai.is-open .sgx-qp-sheet { transform: none; opacity: 1; }
 :root[data-sgx-layout="desktop"] .sgx-ai.is-open { background-color: transparent; }
-:root[data-sgx-layout="desktop"] .sgx-ai .sgx-qp-sheet, :root[data-sgx-layout="desktop"] .sgx-ai[data-kb] .sgx-qp-sheet { top: auto; left: auto; right: max(var(--sgx-ai-fab-m), env(safe-area-inset-right, 0px));
-  bottom: calc(var(--sgx-ai-fab-b) + max(env(safe-area-inset-bottom, 0px), var(--sgx-foot-lift, 0px)) + 68px); width: min(390px, calc(100% - 2 * var(--sgx-ai-fab-m))); max-width: none; height: min(560px, calc(100% - 96px));
-  margin: 0; box-shadow: 0 30px 70px rgba(0,0,0,.28); }
+:root[data-sgx-layout="desktop"] .sgx-ai .sgx-qp-sheet, :root[data-sgx-layout="desktop"] .sgx-ai[data-kb] .sgx-qp-sheet { top: var(--sgx-win-dtop); left: 0; right: 0; bottom: auto;
+  width: min(1040px, 86vw); max-width: none; height: 72vh; margin: 0 auto; box-shadow: 0 30px 70px rgba(0,0,0,.28); }
 .dark:root[data-sgx-layout="desktop"] .sgx-ai .sgx-qp-sheet, :root.dark[data-sgx-layout="desktop"] .sgx-ai .sgx-qp-sheet { box-shadow: 0 30px 70px rgba(0,0,0,.5); }
 .reduced-motion .sgx-ai .sgx-qp-sheet { transform: none; transition: opacity .12s ease; }
 @media (prefers-reduced-motion: reduce) { .sgx-ai .sgx-qp-sheet { transform: none; transition: opacity .12s ease; } }
-/* 浮钮跟着窗口：手机淡出缩小（卡片盖住它的位置；visibility 等动画完再藏，Tab 圈不再落到它上面），关上时立刻回来好接住焦点；
-   电脑变关闭态：聊天图标转走淡出、× 转进来（再点 = 关闭） */
-.sgx-tb-ai { transition: background-color .15s ease, color .15s ease, opacity .2s var(--sgx-ai-ease), transform .24s var(--sgx-ai-ease), visibility 0s; }
-.sgx-tb-ai svg { transition: opacity .2s var(--sgx-ai-ease), transform .24s var(--sgx-ai-ease); }
-.sgx-tb-ai::after { content: "×"; content: "×" / ""; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 30px; line-height: 1;
-  opacity: 0; transform: rotate(-90deg) scale(.6); transition: opacity .2s var(--sgx-ai-ease), transform .24s var(--sgx-ai-ease); pointer-events: none; }
-:root:not([data-sgx-layout="desktop"]) .sgx-tb-ai[aria-expanded="true"] { opacity: 0; transform: scale(.6); visibility: hidden; pointer-events: none;
-  transition: background-color .15s ease, color .15s ease, opacity .16s var(--sgx-ai-ease), transform .24s var(--sgx-ai-ease), visibility 0s linear .24s; }
-:root[data-sgx-layout="desktop"] .sgx-tb-ai[aria-expanded="true"] svg { opacity: 0; transform: rotate(90deg) scale(.6); }
-:root[data-sgx-layout="desktop"] .sgx-tb-ai[aria-expanded="true"]::after { opacity: 1; transform: none; }
-.reduced-motion .sgx-tb-ai, .reduced-motion .sgx-tb-ai svg, .reduced-motion .sgx-tb-ai::after { transition: none; }
-@media (prefers-reduced-motion: reduce) { .sgx-tb-ai, .sgx-tb-ai svg, .sgx-tb-ai::after { transition: none; } }
 /* 模型胶囊 + 头部下方单选 */
 .sgx-ai-model { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 28px; margin: 0 4px 0 8px; padding: 0 10px; border: 1px solid var(--sgx-term-line); border-radius: 7px; background: transparent;
   font-family: var(--sgx-font-mono); font-size: 11px; color: var(--sgx-text-secondary); cursor: pointer; white-space: nowrap; }
@@ -5490,19 +5458,17 @@ html[data-sgx-account-session="in"] .sgx-ai-msg[data-role="user"]::before { cont
 .sgx-ai-mopt { display: flex; align-items: center; min-height: 44px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; font-family: var(--sgx-font-mono); font-size: 13px; text-align: left; color: var(--sgx-text-secondary); cursor: pointer; }
 .sgx-ai-mopt[aria-checked="true"] { background: var(--sgx-term-sel); color: var(--sgx-primary); }
 .sgx-ai-mopt[aria-checked="true"]::after { content: "✓"; margin-left: auto; }
-/* 索引档胶囊的说明浮层：和模型列表同一位置、同一套样式（.sgx-ai-models），一行说明 + 访客才有的 su 按钮 */
+/* 索引档胶囊的说明浮层：和模型列表同一位置、同一套样式（.sgx-ai-models），一行说明 */
 .sgx-ai-finfo[hidden] { display: none; }
 .sgx-ai-finfo-t { margin: 0; padding: 8px 12px; font-family: var(--sgx-font-mono); font-size: 12px; line-height: 1.5; color: var(--sgx-text-secondary); }
-.sgx-ai-finfo-su { color: var(--sgx-primary); }
-/* 索引档的回答（§三.3）：结果列表，整条可点（标题 · 站点路径 · 摘要）；0 条一行文案 + 访客的「登录后可问 AI」 */
+/* 索引档的回答（§三.3）：结果列表，整条可点（标题 · 站点路径 · 摘要）；0 条一行文案 */
 .sgx-ai-md > .sgx-ai-finds { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .sgx-ai-find { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border-radius: 8px; color: inherit; text-decoration: none; box-shadow: inset 0 0 0 1px var(--sgx-term-line); -webkit-tap-highlight-color: transparent; }
 .sgx-ai-find-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 500; color: var(--sgx-text-primary); }
 .sgx-ai-find-p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--sgx-font-mono); font-size: 11px; color: var(--sgx-primary); }
 .sgx-ai-find-s { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 12px; line-height: 1.45; color: var(--sgx-text-secondary); }
-.sgx-ai-find:focus-visible, .sgx-ai-find-login:focus-visible { outline: 2px solid var(--sgx-focus-ring); outline-offset: 2px; }
+.sgx-ai-find:focus-visible { outline: 2px solid var(--sgx-focus-ring); outline-offset: 2px; }
 .sgx-ai-md > .sgx-ai-find-none { margin: 0; color: var(--sgx-text-secondary); }
-.sgx-ai-find-login { margin-top: 8px; min-height: 32px; padding: 0 10px; border: 1px solid var(--sgx-term-line); border-radius: 6px; background: transparent; font: inherit; font-size: 12px; color: var(--sgx-primary); cursor: pointer; }
 /* 历史列表：索引档的问答带一个「搜索」小标记（§三.8） */
 .sgx-ai-hist-tag { flex: none; margin-left: auto; padding: 0 6px; border-radius: 4px; font-size: 11px; line-height: 18px; color: var(--sgx-text-tertiary); box-shadow: inset 0 0 0 1px var(--sgx-term-line); }
 /* 空态的命令回显：欢迎语是 AI 说的话，回显用 grayai 的 --reply，与普通回答行一致（原设计稿 ask --help 是提问者的；Gray 2026-11-09 改；只改文字，样式不变） */
@@ -5513,7 +5479,6 @@ html[data-sgx-account-session="in"] .sgx-ai-msg[data-role="user"]::before { cont
 @media (hover: hover) and (pointer: fine) {
   .sgx-ai-sug:hover { border-color: var(--sgx-primary); color: var(--sgx-text-primary); }
   .sgx-ai-find:hover { background-image: linear-gradient(var(--sgx-state-hover-bg), var(--sgx-state-hover-bg)); box-shadow: inset 0 0 0 1px var(--sgx-primary); }
-  .sgx-ai-find-login:hover { border-color: var(--sgx-primary); }
   .sgx-ai-mopt:not([aria-checked="true"]):hover { background-image: linear-gradient(var(--sgx-state-hover-bg), var(--sgx-state-hover-bg)); }
 }
 .sgx-ai-dot { display: inline; margin: 0; }
@@ -5641,31 +5606,31 @@ button.sgx-at-r { color: var(--sgx-text-tertiary); }
 .sgx-term-line:focus-within .sgx-term-ps { text-decoration: underline; text-decoration-color: var(--sgx-focus-ring); text-underline-offset: 4px; }
 .sgx-term-ghost { position: absolute; top: 0; pointer-events: none; white-space: pre; color: var(--sgx-text-tertiary); }
 .sgx-term-ghost[hidden] { display: none; }
-/* 终端窗口（v5 S5 终端合一，#sgx-term）：模态 <dialog>，遮罩点了关；减弱动效不滑。手机 / 平板整块卡片（宽 min(820, 100% − 2 × 页边距)，从顶栏下方落下）；
-   桌面居中大窗（Gray 16:48，截图 pc-center）：宽 min(1040px, 86vw)、高 72vh，和顶栏之间留出一截（10vh，24–96px） */
-.sgx-term-dlg { position: fixed; inset: 0; box-sizing: border-box; width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: calc(var(--sgx-tb-h) + env(safe-area-inset-top, 0px) + 12px) var(--sgx-page-m) 0;
+/* 终端窗口（#sgx-term，只在管理页，topbar/admin.js）：模态 <dialog>，遮罩点了关；减弱动效不滑。外框与 AI 窗口 #sgx-ai 同一套几何（设计稿 v1.4 §十一第 11 条，Gray 2026-12-11 17:09）：
+   手机：顶栏下方 --sgx-page-m，左右页边距 / 安全区，下沿 max(--sgx-page-m, 底部安全区)，最宽 560px 居中；头部（标题栏）与底部提示固定，中间正文 flex:1; min-height:0 自己滚动，man 阅读页撑满同一块。
+   桌面：居中大窗 min(1040px, 86vw) × 72vh，顶栏下方 10vh（24–96px）。 */
+.sgx-term-dlg { position: fixed; inset: 0; box-sizing: border-box; width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 0;
   border: 0; background: transparent; color: var(--sgx-text-primary); overflow: hidden; }
 .sgx-term-dlg::backdrop { background: var(--sgx-scrim, rgba(0,0,0,.5)); opacity: 0; transition: opacity .24s ease; }
 .sgx-term-dlg.is-open::backdrop { opacity: 1; }
-.sgx-term-dlg .sgx-term { width: min(820px, 100%); margin: 0 auto; opacity: 0; transform: translateY(-12px); transition: opacity .24s ease, transform .24s ease; }
+.sgx-term-dlg .sgx-term { position: absolute; top: calc(var(--sgx-qp-top) + var(--sgx-page-m)); left: max(var(--sgx-page-m), env(safe-area-inset-left, 0px)); right: max(var(--sgx-page-m), env(safe-area-inset-right, 0px));
+  bottom: max(var(--sgx-page-m), env(safe-area-inset-bottom, 0px)); width: auto; max-width: 560px; margin: 0 auto; display: flex; flex-direction: column;
+  opacity: 0; transform: translateY(-12px); transition: opacity .24s ease, transform .24s ease; }
 .sgx-term-dlg.is-open .sgx-term { opacity: 1; transform: none; }
-.sgx-term--drawer .sgx-term-body { height: min(56vh, 460px); overscroll-behavior: contain; }
-:root[data-sgx-layout="desktop"] .sgx-term-dlg { padding-top: calc(var(--sgx-tb-h) + env(safe-area-inset-top, 0px) + max(24px, min(96px, 10vh))); }
-:root[data-sgx-layout="desktop"] .sgx-term-dlg .sgx-term { display: flex; flex-direction: column; width: min(1040px, 86vw); height: 72vh; }
-:root[data-sgx-layout="desktop"] .sgx-term--drawer .sgx-term-body { flex: 1 1 auto; height: auto; min-height: 0; }
-/* 键盘跟随（Gray 2026-11-12 16:37，topbar/panel.js 写 --sgx-kb / data-kb，只在触屏）：窗口下沿抬到键盘上方，正文让位、在窗里滚，输入行贴着键盘；收起恢复 */
-.sgx-term-dlg[data-kb] { padding-bottom: calc(var(--sgx-kb, 0px) + 8px); }
-.sgx-term-dlg[data-kb] .sgx-term { display: flex; flex-direction: column; max-height: var(--sgx-term-kb-max, 100%); }
-.sgx-term-dlg[data-kb] .sgx-term--drawer .sgx-term-body, .sgx-term-dlg[data-kb] .sgx-term-man { flex: 0 1 auto; min-height: 0; }
+.sgx-term-dlg .sgx-term-bar, .sgx-term-dlg .sgx-term-kh { flex: none; }
+.sgx-term--drawer .sgx-term-body { flex: 1 1 auto; min-height: 0; overscroll-behavior: contain; }
+:root[data-sgx-layout="desktop"] .sgx-term-dlg .sgx-term { top: calc(var(--sgx-qp-top) + var(--sgx-win-dtop)); left: 0; right: 0; bottom: auto; width: min(1040px, 86vw); max-width: none; height: 72vh; }
+/* 键盘跟随（topbar/admin.js 写 --sgx-kb / data-kb，只在触屏）：下沿停在键盘上方 12px（同 AI 窗口，原 8px），头部不动、正文压缩、输入行贴着键盘；
+   --sgx-term-kb-max 是按可视区量的上限（浏览器平移 / 缩小可视区时不越过可视区）；收起恢复 */
+.sgx-term-dlg[data-kb] .sgx-term { bottom: calc(var(--sgx-kb, 0px) + var(--sgx-win-kb-gap)); max-height: var(--sgx-term-kb-max, none); }
 /* 输入行在等待 / 完成时收起（input-line.js 写 hidden）；秘密输入（解锁 / 账号密码、恢复钥匙、新密码、机场链接）不回显，同真 sudo */
 .sgx-term-line[hidden] { display: none; }
 .sgx-term-line:is([data-mode="pw"], [data-mode="rkey"], [data-mode="newpw"], [data-mode="newpw2"], [data-mode="suburl"]) .sgx-term-in { color: transparent; -webkit-text-fill-color: transparent; }
 .sgx-term-line:is([data-mode="pw"], [data-mode="rkey"], [data-mode="newpw"], [data-mode="newpw2"], [data-mode="suburl"]) .sgx-term-in::selection { background: transparent; }
 .sgx-term-hint2 { margin: 2px 0 0; }
-/* man 的全屏阅读页（S9，term/view/pager.js，less 式）：盖住正文和按键提示行，同样的高度；最下一行反色状态栏 + ‹ 返回 */
-.sgx-term-man { display: flex; flex-direction: column; box-sizing: border-box; height: min(56vh, 460px); }
+/* man 的全屏阅读页（S9，term/view/pager.js，less 式）：盖住正文和按键提示行，撑满窗口里正文那一块；最下一行反色状态栏 + ‹ 返回 */
+.sgx-term-man { display: flex; flex-direction: column; box-sizing: border-box; flex: 1 1 auto; min-height: 0; }
 .sgx-term-man[hidden] { display: none; }
-:root[data-sgx-layout="desktop"] .sgx-term-man { flex: 1 1 auto; height: auto; min-height: 0; }
 .sgx-term-man-body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 16px 18px; font-size: 14px; line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; }
 :root:not([data-sgx-layout="desktop"]) .sgx-term-man-body { padding: 14px 14px; font-size: 12.5px; }
 .sgx-term-man-body:focus { outline: none; }
@@ -5731,21 +5696,6 @@ html:not([data-sgx-account-session="out"]) .sgx-envps-g, html:not([data-sgx-acco
 .mu-track-dur { flex-shrink: 0; font-size: 13px; color: var(--sgx-text-secondary); font-variant-numeric: tabular-nums; }
 .mu-track.on { color: var(--sgx-primary); font-weight: 700; }
 .mu-track:focus-visible { outline: 2px solid var(--sgx-focus-ring); outline-offset: -2px; }
-/* 右下角 AI 浮钮（.sgx-tb-ai，fixed、56 宽、离右 --sgx-ai-fab-m）不挡曲目 / 单曲行右端的时长和「⋯」/ 删除键（polish 6.5a，412 宽首屏第一首的时长被盖住）：
-   列表行右侧让出一条 --mu-fab-gut = 浮钮离右 + 56 + 8 间隙 − 列表离右（内容栏页边距）的空（412 宽 = 16 + 64 − 12 = 68px；桌面 = 32 + 64 − 28 = 68px），滚到哪一行都碰不到。
-   手机布局一直让；桌面布局只在窄窗口让：1080 内容栏居中、浮钮离右 32px，内容区窄于 1272px（1080 + 2 × 96）时栏右端会伸到浮钮底下
-   （1024 宽首屏第一首的「⋯」被盖住）。媒体查询宽度含经典滚动条（≤ 17px），所以阈值取 1288px；1136–1288 之间栏离右其实比页边距大，按页边距算只是多让一点。
-   外壳不用 100vw（顶栏规则），所以按窗口宽分两档而不是连续算。1440 宽不进这条，外观不变；/music/player/ 的 560 栏离浮钮远，让出的空也只落在栏内右侧。
-   带「⋯」/ 删除的行（li.mu-track-row / .mu-single-row，分隔线画在 li 上）垫在 li 上；普通行（分隔线画在按钮上）把按钮原来 16px 的右内边距放大到同一宽度，分隔线照旧通栏。
-   音乐页、/music/player/ 同一份。 */
-:root:not([data-sgx-layout="desktop"]) .mu-tracks { --mu-fab-gut: calc(max(var(--sgx-ai-fab-m), env(safe-area-inset-right, 0px)) + 64px - max(var(--sgx-page-m), env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px))); }
-@media (max-width: 1288px) {
-  :root[data-sgx-layout="desktop"] .mu-tracks { --mu-fab-gut: calc(max(var(--sgx-ai-fab-m), env(safe-area-inset-right, 0px)) + 64px - max(var(--sgx-page-m), env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px))); }
-}
-.mu-tracks > li.mu-track-row, .mu-tracks > li.mu-single-row { padding-right: max(0px, var(--mu-fab-gut, 0px)); }
-.mu-tracks > li:not(.mu-track-row):not(.mu-single-row) > :is(.mu-track, .mu-single) { padding-right: max(16px, var(--mu-fab-gut, 0px)); }
-.mu-album-acts { display: flex; justify-content: center; padding: 14px 0 4px; }
-.mu-album-acts .mu-del-btn { color: var(--sgx-danger); }  /* 加一级：frame.css 先于奇趣 .cu-btn-text 引入，同权重会被压掉 */
 .reduced-motion .mu-cover { transition: none; }
 @media (prefers-reduced-motion: reduce) { .mu-cover { transition: none; } }
 .mu-seek-row { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
@@ -5794,9 +5744,6 @@ html.mu-view-only .mu-ic-lock { display: block; }
 .mp-note { flex: none; display: flex; align-items: center; gap: 10px; margin: 0 0 8px; padding: 10px 14px; border-radius: 1rem; background: var(--sgx-surface-container-high, var(--sgx-surface-container)); font-size: 14px; }
 .mp-note.hidden { display: none; }
 .mp-note > span { flex: 1; min-width: 0; }
-.mp-note-btn { flex-shrink: 0; height: 34px; padding: 0 14px; border-radius: 999px; background: var(--sgx-primary-fill); color: var(--sgx-on-primary-fill); font-size: 13px; font-weight: 700; }
-.mp-app .mp-note-btn { padding: 0 14px; background: var(--sgx-primary-fill); color: var(--sgx-on-primary-fill); }
-.mp-note-btn.hidden { display: none; }
 /* 两页 */
 .mp-pager { flex: 1; min-height: 0; overflow: hidden; touch-action: pan-y; }
 .mp-app.is-drag .mp-pager, .mp-pager img { -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }
@@ -5876,8 +5823,6 @@ html.mu-view-only .mp-app .mp-play { background: var(--sgx-surface-container-hig
 .mp-dock-b { margin-left: auto; display: flex; align-items: center; gap: 4px; }
 .mp-dock-b .mp-ib { width: 44px; height: 44px; }
 html.mu-view-only :is(#mp-prev, #mp-next, #mp-d-prev, #mp-d-next, #mp-speed, #mp-seek, #mp-shuffle) { opacity: .38; }
-/* 手机布局播放器页藏起右下角 AI 浮钮：控制行 / 歌词页播放条贴底，浮钮会压在「队列」「下一首」上（v2 稿也是藏掉的）；桌面不动 */
-:root:not([data-sgx-layout="desktop"]):has(#mp-app) .sgx-tb-ai { opacity: 0; visibility: hidden; pointer-events: none; }
 /* 主站底边渐隐（#edge-bottom，fixed 96px）会把贴底的控制行 / 歌词页播放条压暗：播放器页手机布局不要它 */
 :root:not([data-sgx-layout="desktop"]):has(#mp-app) #edge-bottom { display: none; }
 

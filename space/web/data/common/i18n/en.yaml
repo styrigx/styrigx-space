@@ -44,7 +44,6 @@ player:
   mute: Mute
   albums: Albums
   tracks: Tracks
-  signIn: Sign in
   loading: Loading…
   # 6.4 player: two pages on phone / two columns on desktop (v2 mockups)
   pick: Library
@@ -66,9 +65,8 @@ js:
     tracks_one: '{n} track'
     failed: Something went wrong. Please try again.
     loadFail: "error: couldn't load the list  # refresh to retry"
-    expired: Your sign-in has expired. Sign in again to keep listening.
-    locked: Sign in to listen.
-    noPermission: Your current user doesn’t have permission to listen.
+    locked: Available after sign-in
+    noPermission: Your current identity has no permission
     empty: No albums yet.
     play: Play
     pause: Pause
@@ -222,8 +220,8 @@ js:
     auditFail: Failed
     auditIpUnknown: Unknown IP
     auditErr: Couldn't load the records. Try again shortly.
-    auditErrAuth: Session expired. Sign in with su to see the records.
-    auditErrPerm: Only root can see these records. Run su root first.
+    auditErrAuth: Available after sign-in
+    auditErrPerm: Only root can see these records.
     uErrorSub: Couldn't read Cloudflare usage; it retries at :41 next hour.
     site_space: "Space"
     site_proxy: "Proxy rules"
@@ -244,10 +242,10 @@ baseof:
   space: Space
   pageNotFound: Page not found
 status:
-  lockedHint: visible after su
+  lockedHint: available after sign-in
   lockedSub: "Service status, uptime and usage are only visible once you’re signed in."
-  lockedPermHint: "Your user doesn’t have this permission"
-  lockedPermSub: "Service status, uptime and usage need the status-use group. Run su root first."
+  lockedPermHint: "your current identity has no permission"
+  lockedPermSub: "Service status, uptime and usage need the status-use group."
   loading: Loading…
   noDataYet: No data yet
   resultsShowUpAfter: Results show up after the first round of checks, in about a minute.

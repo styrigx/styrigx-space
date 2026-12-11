@@ -29,8 +29,8 @@
       return;
     }
     if (target.closest('[data-ask-ai]')) {
-      /* 问 Gray AI：打开右下 AI 窗（共享外壳的浮钮） */
-      document.querySelector('.sgx-tb-ai')?.click();
+      /* 问 Gray AI：点顶栏的 AI 按钮打开 AI 窗口（设计稿 v1.4 §十一第 11 条） */
+      document.querySelector('#site-nav .sgx-tb-ask')?.click();
       return;
     }
     const nativeBtn = target.closest('[data-share-native]');

@@ -7,7 +7,7 @@
  * 主站自己的顶栏见 tests/space/e2e/topbar/topbar-length.spec.js。 */
 const { test, expect } = require('@playwright/test');
 
-const PAGES = ['/', '/status/', '/?entry=1', '/blog/', '/blog/post/2026-10-11-agent-collaboration-whitepaper-v2/', '/curio/', '/daymark/'];
+const PAGES = ['/', '/status/', '/zh/admin/' /* 管理页顶栏（前后台分离设计稿 v1.4 §十一第 11 条） */, '/blog/', '/blog/post/2026-10-11-agent-collaboration-whitepaper-v2/', '/curio/', '/daymark/'];
 /* 任务书验收三档 + 宽竖屏 + 横屏 900 + 平板竖屏 + 桌面窄窗 700（自动落手机） */
 const VIEWPORTS = [[412, 915], [1280, 800], [1920, 1080], [982, 2104], [900, 600], [1024, 1366], [700, 900]];
 
@@ -77,15 +77,8 @@ async function settled(page) {
 
 async function open(page, p) {
   await page.goto(p, { waitUntil: 'domcontentloaded' });
-  /* 页面：看得见的顶栏；?entry 锁屏：页面顶栏藏起（body.sgx-entry），锁屏没有顶栏（2026-11 PR-A）→ 等锁屏本身（insets 断言看不到顶栏） */
-  await expect(page.locator('.sgx-topbar:visible, #sgx-entry').first()).toBeVisible({ timeout: 15000 });
+  await expect(page.locator('.sgx-topbar:visible').first()).toBeVisible({ timeout: 15000 });
   await settled(page);
-  /* v5 S7：主页首屏不再嵌终端，/?entry=1 打开顶栏的终端窗口（压暗、盖住顶栏）→ esc 关掉再量顶栏 */
-  if (p.includes('entry=') && (await page.locator('#sgx-term[open]').count())) {
-    await page.keyboard.press('Escape');
-    await expect(page.locator('#sgx-term[open]')).toHaveCount(0);
-    await settled(page);
-  }
 }
 
 function check(got, want, label) {

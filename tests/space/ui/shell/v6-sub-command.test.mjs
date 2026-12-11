@@ -145,13 +145,12 @@ test('账号层 sub：服务端 401 → 先 su <用户>；403 forbidden → 先 
   assert.deepEqual(y.log.find((l) => l[0] === 'err'), ['err', 'v6.notSignedIn', undefined]);
 });
 
-test('子站 / 博客终端挂 v6 身份层（全站一个终端：su / su root / exit / lock 在奇趣、日刻、博客也能用）', () => {
+test('浏览页宿主不挂身份层，只带轻量 whoami（前后台分离 v1.4 §十一第 11 条）；身份层只在管理页 topbar/admin.js', () => {
   for (const f of ['space/web/assets/curio/js/sgx/topbar-host.js', 'space/web/assets/daymark/js/sgx/topbar-host.js', 'space/web/assets/blog/js/entries/topnav.ts', 'space/web/assets/common/js/frame/topbar/quick-panel.js']) {
     const s = rd(f);
-    assert.match(s, /\n\s+identityTerm: mountIdentityLayer,\n/, f);
-    assert.match(s, /\n\s+identityWhoami: identityWhoami,\n/, f);
-    assert.match(s, /\n\s+identityMarker: identityMarker,\n/, f);
+    assert.doesNotMatch(s, /mountIdentityLayer|identityTerm|identityMarker/, f);
   }
+  assert.match(rd('space/web/assets/common/js/frame/topbar/admin.js'), /mountIdentityLayer\(/);
 });
 
 test('子站首帧清掉旧键：sgx-theme-at，以及调色板 v4（2026-11-12）删掉的 sgx-theme-mode / sgx-accent / sgx-accent-css（四站同源，和主站 baseof 同一批）', () => {
@@ -180,11 +179,11 @@ test('旷野状态卡 403（已登录不在 status 组）留着凭据记录区�
   assert.doesNotMatch(css, /\.st-wrap\[data-state="locked"\] \.st-audit-wrap \{ display: none; \}/);
 });
 
-test('奇趣：已以 v6 登录但不能编辑 → 命令仍 su，文字是已上线的 noPermission；没登录照旧「su 登录后可编辑」；日刻浏览页不再有 su 入口（前后台分离 v1.2 §十一第 10 条）', () => {
+test('奇趣浏览页：「su 登录后可编辑」入口删了；写请求 401 降回访客「登录后可用」，403「当前身份无权限」（§十一第 11 条）；日刻浏览页不再有 su 入口', () => {
   const s = rd('space/web/assets/curio/js/curio.js');
-  assert.match(s, /if \(v6SignedIn\(\) && T\.noPermission\) return T\.noPermission;/);
-  assert.match(s, /return T\.signin;/);
-  assert.match(s, /sgx-id=1/);
+  assert.doesNotMatch(s, /v6SignedIn|T\.signin|sgx-id=1|askSudo|sudoTicket/);
+  assert.match(s, /toast\(T\.locked\);/);
+  assert.match(s, /c === 'common\.forbidden' \? \(T\.noPermission \|\| T\.failed\)/);
   const d = rd('space/web/assets/daymark/js/daymark.js');
   assert.doesNotMatch(d, /v6SignedIn|signinHint|T\.signin\b/);
 });

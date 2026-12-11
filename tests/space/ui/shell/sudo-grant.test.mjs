@@ -61,7 +61,7 @@ test('takeSudoGrant：过期（≥ 等待时长）作废并删掉；没有待办
   assert.equal(takeSudoGrant(LINE, null, 0), null);
 });
 
-test('sudo 命令：预填行 → 身份层 sudoGrant（标签去掉 sudo）；改过的行走普通 sudo；没有身份层 → notHere', async () => {
+test('sudo 命令：预填行 → 身份层 sudoGrant（标签去掉 sudo）；改过的行走普通 sudo（终端只在管理页，层总在）', async () => {
   const had = Object.prototype.hasOwnProperty.call(globalThis, 'window');
   const old = globalThis.window;
   globalThis.window = {};
@@ -84,9 +84,6 @@ test('sudo 命令：预填行 → 身份层 sudoGrant（标签去掉 sudo）；�
     assert.ok(!L2.calls.some((c) => c[0] === 'sudoGrant'), '别的 sudo 行不领票');
     assert.deepEqual(L2.calls.at(-1), ['cmdSudo', ['who']]);
     assert.ok(globalThis.window[SUDO_GRANT_KEY], '待办留着等原样那一行');
-
-    const r3 = await run(sh, LINE);
-    assert.ok(!r3.flow && r3.out.length, '没有身份层（AI 窗口）→ 提示去终端');
   } finally {
     if (had) globalThis.window = old; else delete globalThis.window;
   }

@@ -2,7 +2,7 @@
  *
  * 模板把它和页面脚本拼成一个文件（resources.Concat，lib 在前）：本文件挂 window.SgxDaymarkLib，页面脚本从那里取。
  * - 纯函数：文案表（readDict / makeTr）、标签块、作者 / 出处补全、署名、复制文本、/admin 列表的标题与状态、编辑页地址里的 id。
- * - 浏览器：web(G) 给出接口请求（/daymark/api/*，信封 {ok, data, page?}）、sudo 票、转义、toast。
+ * - 浏览器：web(G, opts) 给出接口请求（/daymark/api/*，信封 {ok, data, page?}）、转义、toast；管理页模式（opts.admin）另有 sudo 票与终端登录。
  * 纯函数导出给 tests/daymark/daymark.test.mjs、tests/daymark/admin.test.mjs。
  */
 (function(){
@@ -201,17 +201,32 @@ function esc(s){
 
 /* ================= 浏览器 ================= */
 var API = '/daymark/api';
-/* D-3 a′「先验后发票」：root 档的操作（删整个专题）。当前身份是 root → 直接发；
-   否则在 window 上登记待办（键名同 common/js/auth/sudo.js SUDO_GRANT_KEY）并预填终端 sudo 行，回车验过自己的凭据后终端交回一次性票，
-   带 X-Sgx-Sudo 头只发一次真请求。没回车就一直等，下次点会顶掉这笔待办。 */
+/* D-3 a′「先验后发票」：root 档的操作（/admin 删整个专题）。当前身份是 root → 直接发；
+   否则在 window 上登记待办（键名同 common/js/frame/term/core/sudo-grant.js）并预填终端 sudo 行，回车验过自己的凭据后终端交回一次性票，
+   带 X-Sgx-Sudo 头只发一次真请求。没回车就一直等，下次点会顶掉这笔待办。只在管理页模式（浏览页不挂终端，设计稿 v1.4 §十一第 11 条）。 */
 var SUDO_GRANT_KEY = '__sgxSudoGrant', SUDO_HEADER = 'X-Sgx-Sudo';
 
-/** 接口请求与页面小件（G = window）。opts.lockOnRead：读接口回 401 也当没进站（/admin 用；浏览页的读接口公开，不弹） */
+/**
+ * 接口请求与页面小件（G = window），按模式分（前后台分离设计稿 v1.4 §十一第 11 条）：
+ * - opts.admin（/admin 日刻）：读写接口回 401 = 没进站 → 发 sgx:sudo，管理页终端（topbar/admin.js）唤起登录；带 sudoTicket（删专题）。
+ * - 浏览页（不传）：读接口公开不锁；写接口回 401 = 会话已没 → 页面标记降成 locked、发 window 'sgx:session' { ok: false, live: true }，
+ *   顶栏三档身份当场降回访客（不弹终端、不发 sgx:sudo）；没有 sudoTicket。
+ */
 function web(G, opts){
-  var lockOnRead = !!(opts && opts.lockOnRead);
+  var admin = !!(opts && opts.admin);
   var doc = G.document;
-  /** 请人进站：顶栏终端预填 su （topbar/panel.js 接 sgx:sudo，= common/js/auth/sudo.js SUDO_EVENT） */
+  /** 管理页：请人进站（topbar/admin.js 接 sgx:sudo：打开终端、预填 su ，= common/js/auth/sudo.js SUDO_EVENT） */
   function askSudo(){ try { doc.dispatchEvent(new CustomEvent('sgx:sudo')); } catch (e) {} }
+  /** 浏览页：会话已没，降回访客（同 topbar/panel.js mountIdent 接的 sgx:session） */
+  function dropGuest(){
+    var de = doc.documentElement;
+    /* 只在页面标记是 valid（顶栏当成已登录）时降：访客本来就是访客，不重复发 */
+    if (de.getAttribute('data-sgx-lock-session') !== 'valid') return;
+    de.setAttribute('data-sgx-lock-session', 'locked');
+    try { G.dispatchEvent(new CustomEvent('sgx:session', { detail: { ok: false, live: true } })); } catch (e) {}
+  }
+  /** 401 怎么办：管理页唤终端登录，浏览页降回访客 */
+  function onLocked(){ if (admin) askSudo(); else dropGuest(); }
   function whoIsRoot(){
     return G.fetch('/api/identity', { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: '{"action":"whoami"}' })
       .then(function(r){ return r.json(); }).then(function(j){ return !!(j && j.ok && j.data && j.data.user && j.data.user.root); }, function(){ return false; }); /* A2 起是信封 data.user */
@@ -233,11 +248,11 @@ function web(G, opts){
     var e = j && j.error && typeof j.error === 'object' ? j.error : {};
     return Object.assign(new Error(e.code || ('HTTP ' + status)), { code: e.code || '', detail: e.detail || null });
   }
-  /** GET 一个接口 → 信封（data、page）；lockOnRead 时 401 = 没进站（发 sgx:sudo） @param {string} path */
+  /** GET 一个接口 → 信封（data、page）；管理页 401 = 没进站（发 sgx:sudo）；浏览页读接口公开，401 照普通错误 @param {string} path */
   function getJSON(path){
     return G.fetch(API + path, { credentials: 'same-origin', cache: 'no-store' }).then(function(r){
       return r.json().catch(function(){ return {}; }).then(function(j){
-        if (lockOnRead && isLockedReply(r.status)) { askSudo(); throw Object.assign(new Error('locked'), { sgxLocked: true }); }
+        if (admin && isLockedReply(r.status)) { askSudo(); throw Object.assign(new Error('locked'), { sgxLocked: true }); }
         if (!r.ok || !j.ok) throw apiError(j, r.status);
         return j;
       });
@@ -254,7 +269,7 @@ function web(G, opts){
     }
     return next('');
   }
-  /** 写请求 → 信封的 data；401 = 没进站（发 sgx:sudo） */
+  /** 写请求 → 信封的 data；401：管理页唤终端登录，浏览页降回访客 */
   function send(method, path, body, ticket){
     return G.fetch(API + path, {
       method: method, credentials: 'same-origin',
@@ -262,7 +277,7 @@ function web(G, opts){
       body: body ? JSON.stringify(body) : undefined,
     }).then(function(r){
       return r.json().catch(function(){ return {}; }).then(function(j){
-        if (isLockedReply(r.status)) { askSudo(); throw Object.assign(new Error('locked'), { sgxLocked: true }); }
+        if (isLockedReply(r.status)) { onLocked(); throw Object.assign(new Error('locked'), { sgxLocked: true }); }
         if (!r.ok || !j.ok) throw apiError(j, r.status);
         return j.data;
       });
@@ -279,7 +294,9 @@ function web(G, opts){
     toastTimer = setTimeout(function(){ el.classList.add('hidden'); }, 2200);
   }
   function haptic(){ try { if (G.navigator && typeof G.navigator.vibrate === 'function') G.navigator.vibrate(12); } catch (e) {} }
-  return { askSudo: askSudo, sudoTicket: sudoTicket, getJSON: getJSON, getAll: getAll, send: send, toast: toast, haptic: haptic };
+  var out = { getJSON: getJSON, getAll: getAll, send: send, toast: toast, haptic: haptic };
+  if (admin) { out.askSudo = askSudo; out.sudoTicket = sudoTicket; }
+  return out;
 }
 
 var lib = {

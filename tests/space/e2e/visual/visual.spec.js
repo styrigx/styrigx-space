@@ -135,19 +135,27 @@ test('baseline-quick-panel-nav-open', async ({ page: pg }) => {
   if (SHOTS) await expect(pg).toHaveScreenshot('baseline-quick-panel-nav-open.png', { animations: 'disabled' });
 });
 
-/* 盾牌（v5 S6 顶栏 E）：访客点盾牌 = 打开终端、预填「su 」（前后台分离 v1.2 §六：站长与 root 点盾牌进 /admin，不开终端，Gray 2026-12-10 18:52 定本基线改拍访客） */
-test('baseline-shield-open', async ({ page: pg }) => {
-  await frameShotPage(pg);
-  /* 替身挂在 frameShotPage（blockExternalRequests）之后：后挂的先匹配 */
+/* 管理页终端（前后台分离设计稿 v1.4 §十一第 11 条：终端只在 /admin/，外框与 AI 窗口同一套几何；浏览页盾牌是普通链接、不开窗，原 baseline-shield-open 删了）：
+   手机 412×915，/zh/admin/ 顶栏 >_ 打开终端（访客，提示符 nobody@space） */
+test('baseline-admin-term-open', async ({ page: pg }) => {
+  await pg.setViewportSize(VIEWPORTS.mobile);
+  await blockExternalRequests(pg);
+  await pg.emulateMedia({ reducedMotion: 'reduce' });
+  await pg.addInitScript(() => { try { localStorage.setItem('sgx-lang', 'zh'); } catch (e) {} });
+  await pg.addStyleTag({
+    content: 'html{font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans CJK SC","Noto Sans CJK",sans-serif !important}',
+  });
+  await freezeTime(pg);
   await mockAccount(pg, { user: null });
-  await pg.reload({ waitUntil: 'domcontentloaded' });
-  await waitPageReady(pg);
-  await pg.click('.sgx-tb-shield');
+  await pg.goto('/zh/admin/', { waitUntil: 'domcontentloaded' });
+  await expect(pg.locator('.sgx-topbar')).toBeVisible({ timeout: 15000 });
+  await pg.evaluate(() => document.fonts.ready);
+  await pg.click('#site-nav .sgx-tb-term');
   await expect(pg.locator('#sgx-term')).toHaveAttribute('open', '');
+  await expect(pg.locator('#sgx-term')).toHaveAttribute('data-state', 'open');
   await expect(pg.locator('#sgx-term [data-term-ps]')).toHaveText(/^nobody@space/, { timeout: 10000 });
-  await expect(pg.locator('#sgx-term-in')).toHaveValue('su ');
-  await expect(pg.locator('#sgx-sec')).toHaveCount(0);
-  if (SHOTS) await expect(pg).toHaveScreenshot('baseline-shield-open.png', { animations: 'disabled', caret: 'hide' });
+  await pg.evaluate(() => /** @type {HTMLElement} */ (document.activeElement).blur());
+  if (SHOTS) await expect(pg).toHaveScreenshot('baseline-admin-term-open.png', { animations: 'disabled', caret: 'hide' });
 });
 
 /* 外观面板（2026-11 PR-1：MODE + PALETTE；分享 / 立即锁定搬进 NAVIGATE，四站同一套，主站也有分享） */
@@ -163,7 +171,7 @@ test('baseline-quick-panel-open', async ({ page: pg }) => {
 /* AI 窗口打开（2026-11-04 P5-1，方案 5.5）：空状态（没有历史），落在顶栏下方，和快捷面板同一种形式 */
 test('baseline-ai-panel-open', async ({ page: pg }) => {
   await frameShotPage(pg);
-  await pg.click('.sgx-tb-ai');
+  await pg.click('.sgx-tb-ask');
   await expect(pg.locator('#sgx-ai.is-open')).toBeVisible({ timeout: 10000 });
   await expect(pg.locator('#sgx-ai')).toHaveAttribute('data-state', 'open');
   await expect(pg.locator('#sgx-ai .sgx-ai-msg[data-greet]')).toBeVisible();
@@ -172,7 +180,7 @@ test('baseline-ai-panel-open', async ({ page: pg }) => {
   if (SHOTS) await expect(pg).toHaveScreenshot('baseline-ai-panel-open.png', { animations: 'disabled' });
 });
 
-/* ===== 账号（S9，Gray 2026-11-11：头像点开的账号卡片 #sgx-acct 只展示，账号的操作都在全站终端 #sgx-term 里）=====
+/* ===== 账号（S9，Gray 2026-11-11：头像点开的账号卡片 #sgx-acct 只展示，账号的操作都在终端 #sgx-term 里；前后台分离设计稿 v1.4 §十一第 11 条起两者只在管理页 /admin/）=====
  * 手机 412×915 / 桌面 1920×1080 × 中英 × 深浅 × 六个状态：guest（卡片：未登录）/ home（卡片：root 已登录）——卡片；
  * pw-error（styrigx 敲 su root 密码输错一次）/ keys（passkey，一把通行密钥）/ devices（device，两个 v6 会话）/ reset（访客 rescue 恢复钥匙输入）——终端。
  * 应用授权（卡片「应用授权」行与 grants 状态）随应用授权整套删除（定稿 v5.3 §十二）。
@@ -215,12 +223,17 @@ for (const [vpName, vp] of Object.entries(ACCT_VPS)) {
           });
           await freezeTime(pg);
           const card = state === 'guest' || state === 'home';
-          await pg.goto(lang.prefix + '/status/' + (card ? '#acct' : ''), { waitUntil: 'domcontentloaded' });
-          await waitPageReady(pg);
+          await pg.goto(lang.prefix + '/admin/', { waitUntil: 'domcontentloaded' });
+          await expect(pg.locator('.sgx-topbar')).toBeVisible({ timeout: 15000 });
+          await pg.evaluate(() => document.fonts.ready);
           /** 截图 / 溢出检查的面板：卡片的 sheet，或终端窗口 */
           let sheet = '#sgx-acct .sgx-qp-sheet';
           if (card) {
             const d = pg.locator('#sgx-acct');
+            await expect.poll(async () => {
+              if ((await d.getAttribute('data-state')) !== 'open') await pg.locator('#site-nav .sgx-tb-av').click();
+              return d.getAttribute('data-acct-state');
+            }, { timeout: 10000 }).toBe(state === 'home' ? 'in' : 'guest');
             await expect(d).toHaveAttribute('data-state', 'open', { timeout: 10000 });
             await expect(d).toHaveAttribute('data-acct-state', state === 'home' ? 'in' : 'guest', { timeout: 10000 });
             await expect(d.locator('.sgx-at')).toHaveAttribute('data-at-layer', state, { timeout: 10000 });

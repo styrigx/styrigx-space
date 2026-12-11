@@ -1,6 +1,6 @@
 /**
- * 登录 · 手机触屏回归（v5 S5 终端合一：锁屏界面删了；v6 P4 起登录 = 全站终端里 su <用户>，旧 sudo styrigx 删了）。
- * - 旧锁屏地址 ?entry=1 打开终端（手机上整块卡片）、预填 su ；选项（[1] password [2] passkey）可以点；^C 是输入行下面的按钮（触屏显示）
+ * 登录 · 手机触屏回归（锁屏界面删了；v6 P4 起登录 = 终端里 su <用户>；前后台分离设计稿 v1.4 §十一第 11 条起终端只在管理页）。
+ * - 管理页没登录的骨架（/zh/admin/，页面标记 locked）打开终端（手机上整块卡片）、预填 su ；选项（[1] password [2] passkey）可以点；^C 是输入行下面的按钮（触屏显示）
  * - 要输秘密时输入行聚焦；空密码回车不发请求、还在密码态
  * - ^C 从密码态 / 等通行密钥时都能退出
  * - 不触发双击放大（html touch-action = manipulation），触屏上终端输入框字号 ≥ 16px
@@ -31,7 +31,7 @@ async function openPwByTouch(page) {
   await lockMode(page, 'pw');
 }
 
-test('手机：?entry=1 打开终端卡片（在视口里）；su styrigx → 点选项 [1] password → 焦点在输入行（密码态），^C 键可见；没有弹层', async ({ page }) => {
+test('手机：/zh/admin/ 骨架打开终端卡片（在视口里）；su styrigx → 点选项 [1] password → 焦点在输入行（密码态），^C 键可见；没有弹层', async ({ page }) => {
   await openPwByTouch(page);
   const box = await page.locator('#sgx-term .sgx-term').boundingBox();
   expect(box.x).toBeGreaterThanOrEqual(0);

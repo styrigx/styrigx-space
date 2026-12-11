@@ -1,12 +1,10 @@
 /**
- * 终端（v5 S5 终端合一，term-design-v5；引擎 space/web/assets/common/js/frame/term/terminal.js，接线 topbar/panel.js）：一个终端、一个会话、一份历史。
- *
- * v5 S7：主页首屏不再嵌终端（换成 neofetch about 卡，提示符跟身份）；主页也用顶栏 >_ / Ctrl K 打开终端窗口（v5 S6）：
+ * 终端（term-design-v5；引擎 space/web/assets/common/js/frame/term/terminal.js；前后台分离设计稿 v1.4 §十一第 11 条起只挂在管理页，接线 topbar/admin.js）：
+ * 一个终端、一个会话、一份历史。管理页（/admin/、/zh/admin/）顶栏 >_ / Ctrl / ⌘ K / NAVIGATE「$ terminal」打开（桌面居中大窗、手机整块卡片）：
  * - 真输入框（有可访问名）+ aria-live=polite 的输出区；欢迎语指向 man（help 删了）；提示符按身份 nobody@space:~$（访客，服务端说了算）
- * - man 索引按身份列、open blog 收起窗口滚到 [01] 博客、未知命令 · 试试 man、↑ / ↓ 历史、tab 补全 + 补全影子、theme <调色板 id>、clear
- * 全站终端窗口（#sgx-term，桌面居中大窗、手机整块卡片）：
- * - /blog/ 上 Ctrl K 打开（提示符 ~/blog$），Esc 关、焦点还回去；NAVIGATE 里的「Ctrl K 终端 ›」也能打开；open 去别的站 = 跳转
- * - su <用户> 在终端里原地选方式（v6 P4 起旧 sudo styrigx 删了）；盾牌 / sgx:sudo 打开终端、预填 su （不替人回车）
+ * - man 索引按身份列、未知命令 · 试试 man、↑ / ↓ 历史、tab 补全 + 补全影子、theme <调色板 id>（不带参数列出全部调色板 id）、clear；open 去别的站 = 跳转
+ * - su <用户> 在终端里原地选方式；Esc 关、焦点还回去；键盘跟随（下沿停在键盘上方 12px）
+ * 浏览页不挂终端（无 DOM、Ctrl K 无反应）见 frame-split.spec.js；主页首屏 neofetch about 卡（提示符跟三档身份）在这里验。
  */
 const { test } = require('@playwright/test');
 const { blockExternalRequests, freezeTime, expect } = require('../helpers/helpers');
@@ -29,6 +27,7 @@ async function openTerm(page) {
   await expect(page.locator('#sgx-term-in')).toBeVisible();
 }
 const home = (page) => page.locator('#sgx-term');
+const ADMIN = '/zh/admin/';
 const input = (page) => page.locator('#sgx-term-in');
 async function run(page, line, inp) {
   const i = inp || input(page);
@@ -37,9 +36,9 @@ async function run(page, line, inp) {
 }
 const lastLine = (root) => root.locator('[data-term-out] > *').last();
 
-test('主页（v5 S7）：首屏是 neofetch about（提示符跟身份 nobody@space:~$），不再嵌终端；顶栏 >_ 打开终端：真输入框 + 标签、输出区 aria-live=polite；欢迎语指向 man；标题栏和按键提示', async ({ page }) => {
+test('主页：首屏是 neofetch about（提示符跟三档身份 nobody@space:~$），浏览页没有 >_ 与终端', async ({ page }) => {
   await go(page, '/zh/');
-  await expect(page.locator('[data-sgx-term="home"], #home-term')).toHaveCount(0);
+  await expect(page.locator('[data-sgx-term="home"], #home-term, #sgx-term, .sgx-tb-term')).toHaveCount(0);
   const nf = page.locator('#home-hero #about');
   await expect(nf).toBeVisible();
   await expect(nf.locator('.sgx-term-title')).toHaveText('about');
@@ -47,6 +46,14 @@ test('主页（v5 S7）：首屏是 neofetch about（提示符跟身份 nobody@s
   await expect(nf.locator('.trm-cmd')).toHaveText('nobody@space:~$ neofetch');
   await expect(nf.locator('[data-about="version"]')).toContainText('Styrigx UI');
   await expect(nf.locator('[data-about="uptime"]')).toHaveText(/^\d+ days?$/);
+  /* 首屏：hero 在 about 卡上面，名字 / whoami / 状态胶囊都在 */
+  await expect(page.locator('#home-hero .home-who')).toHaveText('$ whoami');
+  await expect(page.locator('#home-name')).toHaveText('Sloan Gray');
+  await expect(page.locator('#home-hero .home-pill')).toContainText('STATUS: ONLINE');
+});
+
+test('管理页顶栏 >_ 打开终端：真输入框 + 标签、输出区 aria-live=polite；欢迎语指向 man；标题栏', async ({ page }) => {
+  await go(page, ADMIN);
   await openTerm(page);
   const t = home(page);
   await expect(input(page)).toHaveAccessibleName('终端命令');
@@ -58,15 +65,10 @@ test('主页（v5 S7）：首屏是 neofetch about（提示符跟身份 nobody@s
   await expect(t.locator('[data-term-title]')).toHaveText('nobody@space: ~');
   await expect(out.locator('.sgx-term-ln').first()).toContainText('space os 1.0 — 输入 man 看全部命令，open blog 直接跳过去');
   await expect(out.locator('.sgx-term-help')).toHaveCount(0);
-  await page.keyboard.press('Escape');
-  /* 首屏：hero 在 about 卡上面，名字 / whoami / 状态胶囊都在 */
-  await expect(page.locator('#home-hero .home-who')).toHaveText('$ whoami');
-  await expect(page.locator('#home-name')).toHaveText('Sloan Gray');
-  await expect(page.locator('#home-hero .home-pill')).toContainText('STATUS: ONLINE');
 });
 
 test('提示符按服务端身份（term-design-v5）：访客 nobody@space:~$；cd 后 ~/blog$；账号标记不能把访客变成 root（以服务端为准）', async ({ page }) => {
-  await go(page, '/zh/', { term: true });
+  await go(page, ADMIN, { term: true });
   const ps = home(page).locator('[data-term-ps]');
   await expect(ps).toHaveText('nobody@space:~$');
   await run(page, 'cd blog');
@@ -77,7 +79,7 @@ test('提示符按服务端身份（term-design-v5）：访客 nobody@space:~$�
 });
 
 test('man（S9 全屏阅读页，less 式）：访客的索引只列通用命令 + find（P4-3 §四 分段，访客层无 sudo）；man sudo 中文正文；q / esc / ‹ 返回 退出，回到原来的命令行，滚动区不动；help 没有了', async ({ page }) => {
-  await go(page, '/zh/', { term: true });
+  await go(page, ADMIN, { term: true });
   const out = home(page).locator('[data-term-out]');
   const man = home(page).locator('[data-term-man]');
   const body = home(page).locator('[data-term-man-body]');
@@ -119,41 +121,19 @@ test('man（S9 全屏阅读页，less 式）：访客的索引只列通用命令
   await expect(lastLine(home(page))).toHaveText('command not found: help · 试试 man');
 });
 
-test('cd blog：只改 cwd 和提示符 ~/blog$，不滚动（Gray 2026-11-10 02:11，T6b）；open blog 滚到 [01] 博客（顶栏下面），输出「滚动到 [01] 博客 · 最新 3 篇」；open ~ 回到首屏', async ({ page }) => {
-  await go(page, '/zh/', { term: true });
+test('cd blog：只改 cwd 和提示符 ~/blog$，不跳页；open blog 跳到博客（管理页没有主页分节可滚）', async ({ page }) => {
+  await go(page, ADMIN, { term: true });
   await run(page, 'cd blog');
   await expect(home(page).locator('[data-term-ps]')).toHaveText('nobody@space:~/blog$');
   await expect(home(page).locator('[data-term-title]')).toHaveText('nobody@space: ~/blog');
   await expect(lastLine(home(page))).toHaveText('nobody@space:~$ cd blog');
-  expect(await page.evaluate(() => scrollY), 'cd 不滚动').toBeLessThan(80);
+  expect(new URL(page.url()).pathname).toBe(ADMIN);
   await run(page, 'open blog');
-  await expect(lastLine(home(page))).toHaveText('→ 滚动到 [01] 博客 · 最新 3 篇');
-  await expect.poll(() => page.evaluate(() => Math.round(document.getElementById('blog').getBoundingClientRect().top)), { timeout: 3000 }).toBeLessThan(120);
-  const top = await page.evaluate(() => document.getElementById('blog').getBoundingClientRect().top);
-  const barH = await page.evaluate(() => document.querySelector('.sgx-topbar').getBoundingClientRect().bottom);
-  expect(top, '在顶栏下面（不被顶栏挡）').toBeGreaterThanOrEqual(Math.floor(barH));
-  /* 博客分节真的有最新几篇（构建期从博客分区取） */
-  const posts = page.locator('#blog .home-post');
-  expect(await posts.count()).toBeGreaterThan(0);
-  expect(await posts.count()).toBeLessThanOrEqual(3);
-  await expect(posts.first()).toHaveAttribute('href', /^\/blog\/zh\/post\//);
-  /* open blog 收起了终端窗口（v5 S7）：再打开是新会话（S9）——滚动区回到欢迎行、cwd 回到本页 */
-  await expect(page.locator('#sgx-term')).not.toHaveAttribute('open', '');
-  await openTerm(page);
-  await expect(home(page).locator('[data-term-ps]')).toHaveText('nobody@space:~$');
-  await expect(home(page).locator('[data-term-out] .sgx-term-ln')).toHaveCount(1);
-  await run(page, 'open ~');
-  await expect.poll(() => page.evaluate(() => scrollY), { timeout: 3000 }).toBeLessThan(80);
-});
-
-test('open blog（不减弱动效）：平滑滚动，最后停在 [01] 博客', async ({ page }) => {
-  await go(page, '/zh/', { reduce: false, term: true });
-  await run(page, 'open blog');
-  await expect.poll(() => page.evaluate(() => Math.round(document.getElementById('blog').getBoundingClientRect().top)), { timeout: 5000 }).toBeLessThan(120);
+  await page.waitForURL(/\/blog\/zh\/$/);
 });
 
 test('未知命令：command not found · 试试 man（出错色）；坏目录 cd 报错、提示符不变', async ({ page }) => {
-  await go(page, '/zh/', { term: true });
+  await go(page, ADMIN, { term: true });
   await run(page, 'xyzzy now');
   const l = lastLine(home(page));
   await expect(l).toHaveText('command not found: xyzzy · 试试 man');
@@ -164,7 +144,7 @@ test('未知命令：command not found · 试试 man（出错色）；坏目录 
 });
 
 test('历史：↑ / ↓ 翻命令，到底回到正在打的字；clear 清屏', async ({ page }) => {
-  await go(page, '/zh/', { term: true });
+  await go(page, ADMIN, { term: true });
   await run(page, 'ls');
   await expect(lastLine(home(page))).toHaveText('blog/  daymark/  music/  curio/  games/  book/  account/  proxy/');
   await run(page, 'theme lake');
@@ -184,7 +164,7 @@ test('历史：↑ / ↓ 翻命令，到底回到正在打的字；clear 清屏'
 });
 
 test('tab 补全：hist → history（打字时淡色影子 ory；v6 P4 起 sudo root 删了）；多个候选列出来；空行 Tab 照常移焦点', async ({ page }) => {
-  await go(page, '/zh/', { term: true });
+  await go(page, ADMIN, { term: true });
   const i = input(page);
   await i.click();
   await i.pressSequentially('hist');
@@ -201,8 +181,8 @@ test('tab 补全：hist → history（打字时淡色影子 ory；v6 P4 起 sudo
   await expect(i).not.toBeFocused();
 });
 
-test('theme <调色板 id>（调色板 v4）：直接切调色板，深浅跟着变；Tab 补全调色板 id；dark / light 不再认；theme 不带参数打开外观面板', async ({ page }) => {
-  await go(page, '/zh/', { term: true });
+test('theme <调色板 id>（调色板 v4）：直接切调色板，深浅跟着变；Tab 补全调色板 id；dark / light 不再认；theme 不带参数列出全部调色板 id（管理页没有外观面板）', async ({ page }) => {
+  await go(page, ADMIN, { term: true });
   await run(page, 'theme sage');
   await expect(page.locator('html')).toHaveAttribute('data-palette', 'sage');
   await expect(page.locator('html')).not.toHaveClass(/\bdark\b/);
@@ -217,18 +197,20 @@ test('theme <调色板 id>（调色板 v4）：直接切调色板，深浅跟着
   await expect(i).toHaveValue('theme graphite');
   await i.fill('');
   await run(page, 'theme');
-  await expect(page.locator('#sgx-qp')).toHaveAttribute('open', '');
+  await expect(lastLine(home(page))).toContainText('terra');
+  await expect(lastLine(home(page))).toContainText('lake');
+  await expect(page.locator('#sgx-qp')).toHaveCount(0);
 });
 
 test('cat daymark/today：测试构建没有日刻接口 → 给日刻链接', async ({ page }) => {
-  await go(page, '/zh/', { term: true });
+  await go(page, ADMIN, { term: true });
   await run(page, 'cat daymark/today');
   const l = lastLine(home(page));
   await expect(l.locator('a.sgx-term-a')).toHaveAttribute('href', /\/daymark\/zh\/$/);
 });
 
-test('主页 Ctrl K（v5 S7 首屏不再嵌终端）：开合终端窗口，同顶栏 >_（aria-expanded 跟着）', async ({ page }) => {
-  await go(page, '/zh/');
+test('管理页 Ctrl K：开合终端窗口，同顶栏 >_（aria-expanded 跟着）', async ({ page }) => {
+  await go(page, ADMIN);
   await page.locator('body').click({ position: { x: 5, y: 300 } });
   await page.keyboard.press('Control+k');
   await expect(page.locator('#sgx-term')).toHaveAttribute('open', '');
@@ -239,8 +221,8 @@ test('主页 Ctrl K（v5 S7 首屏不再嵌终端）：开合终端窗口，同�
   await expect(page.locator('.sgx-tb-term')).toHaveAttribute('aria-expanded', 'false');
 });
 
-test('终端窗口：/blog/ 上 Ctrl K 打开（提示符 ~/blog$），能跑 man；Esc 关；再按 Ctrl K 又开', async ({ page }) => {
-  await go(page, '/blog/', { lang: 'en' });
+test('终端窗口：英文管理页 /admin/ 上 Ctrl K 打开，能跑命令；Esc 关；再按 Ctrl K 又开', async ({ page }) => {
+  await go(page, '/admin/', { lang: 'en' });
   const dlg = page.locator('#sgx-term');
   await expect(dlg).not.toHaveAttribute('open', '');
   await page.keyboard.press('Control+k');
@@ -248,11 +230,11 @@ test('终端窗口：/blog/ 上 Ctrl K 打开（提示符 ~/blog$），能跑 ma
   const inp = page.locator('#sgx-term-in');
   await expect(inp).toBeFocused();
   await expect(inp).toHaveAccessibleName('Terminal command');
-  await expect(dlg.locator('[data-term-ps]')).toHaveText('nobody@space:~/blog$');
+  await expect(dlg.locator('[data-term-ps]')).toHaveText('nobody@space:~$');
   await expect(dlg.locator('[data-term-out] .sgx-term-ln').first()).toHaveText('space os 1.0 — type man to see all commands, open blog to jump there');
   await expect(dlg.locator('[data-term-out]')).toHaveAttribute('aria-live', 'polite');
   await run(page, 'pwd', inp);
-  await expect(lastLine(dlg)).toHaveText('~/blog');
+  await expect(lastLine(dlg)).toHaveText('~');
   await run(page, 'whoops', inp);
   await expect(lastLine(dlg)).toHaveText('command not found: whoops · try man');
   await page.keyboard.press('Escape');
@@ -270,8 +252,9 @@ test('终端窗口：/blog/ 上 Ctrl K 打开（提示符 ~/blog$），能跑 ma
 test('抽屉：Esc 关上后马上 Ctrl K 重开，上一次关闭迟到的 close 事件不会把重开的抽屉又关掉', async ({ page }) => {
   /* close 事件是 dialog.close() 后异步派发的；CI 上偶发它晚于重开才到（2026-11-08 main Deploy visual (2)）。
    * 这里把第一次关闭的 close 事件扣住，等重开之后再派发，确定性地复现那个先后顺序。 */
-  await go(page, '/blog/', { lang: 'en' });
+  await go(page, '/admin/', { lang: 'en' });
   const dlg = page.locator('#sgx-term');
+  const st0 = await page.evaluate(() => JSON.stringify(history.state));
   await page.keyboard.press('Control+k');
   await expect(dlg).toHaveAttribute('open', '');
   await dlg.evaluate((d) => {
@@ -290,11 +273,11 @@ test('抽屉：Esc 关上后马上 Ctrl K 重开，上一次关闭迟到的 clos
   /* 历史只多一条哨兵：再 Esc 关掉后回到打开前的那一条 */
   await page.keyboard.press('Escape');
   await expect(dlg).toHaveAttribute('data-state', 'closed');
-  await expect.poll(() => page.evaluate(() => history.state)).toBeNull();
+  await expect.poll(() => page.evaluate(() => JSON.stringify(history.state))).toBe(st0);
 });
 
-test('抽屉：NAVIGATE 页脚的「Ctrl K 终端 ›」打开（2026-11 PR-A，原「$ terminal」按钮）；open curio 跳到奇趣（cd 不再跳页，T6b）', async ({ page }) => {
-  await go(page, '/zh/status/');
+test('抽屉：管理页 NAVIGATE 页脚的「$ terminal ›」打开；open curio 跳到奇趣（cd 不再跳页，T6b）', async ({ page }) => {
+  await go(page, ADMIN);
   await page.locator('.sgx-tb-grid').click();
   await expect(page.locator('#sgx-nav')).toHaveAttribute('open', '');
   const btn = page.locator('#sgx-nav [data-qp="term"]');
@@ -308,7 +291,7 @@ test('抽屉：NAVIGATE 页脚的「Ctrl K 终端 ›」打开（2026-11 PR-A，
 });
 
 test('终端窗口（桌面）：居中大窗 min(1040px, 86vw) × 72vh，和顶栏之间留一截；手机整块卡片（宽 ≤ 820）', async ({ page }) => {
-  await go(page, '/blog/', { lang: 'en' });
+  await go(page, '/admin/', { lang: 'en' });
   await page.keyboard.press('Control+k');
   const box = page.locator('#sgx-term .sgx-term');
   await expect(page.locator('#sgx-term')).toHaveAttribute('open', '');
@@ -327,37 +310,24 @@ test('终端窗口（桌面）：居中大窗 min(1040px, 86vw) × 72vh，和顶
   expect(w).toBeLessThanOrEqual(390);
 });
 
-test('su styrigx 在终端里原地选方式（不跳锁屏；v6 P4 起旧 sudo styrigx 删了）；^C 回命令行；盾牌 = 打开终端、预填 su （不替人回车）', async ({ page }) => {
-  await go(page, '/blog/', { lang: 'en' });
-  await page.locator('#site-nav .sgx-tb-shield').click();
+test('su styrigx 在终端里原地选方式（不跳锁屏）；^C 回命令行', async ({ page }) => {
+  await go(page, '/admin/', { lang: 'en', term: true });
   const dlg = page.locator('#sgx-term');
-  await expect(dlg).toHaveAttribute('open', '');
   const inp = page.locator('#sgx-term-in');
-  await expect(inp).toHaveValue('su ');
-  await expect(page).toHaveURL(/\/blog\/$/);
   await inp.fill('su styrigx');
   await inp.press('Enter');
   await expect(dlg.locator('[data-term-form]')).toHaveAttribute('data-mode', 'pick');
   await expect(dlg.locator('[data-term-out]')).toContainText('password');
   await inp.press('Control+c');
   await expect(dlg.locator('[data-term-form]')).toHaveAttribute('data-mode', 'cmd');
-  await expect(dlg.locator('[data-term-ps]')).toHaveText('nobody@space:~/blog$');
+  await expect(dlg.locator('[data-term-ps]')).toHaveText('nobody@space:~$');
+  await expect(page).toHaveURL(/\/admin\/$/);
 });
 
-test('上锁的地方发 sgx:sudo：打开终端、预填 su ；旧地址 ?entry=1 同（v5 S5 没有锁屏界面）', async ({ page }) => {
-  await go(page, '/blog/', { lang: 'en' });
-  await page.evaluate(() => document.dispatchEvent(new CustomEvent('sgx:sudo')));
-  await expect(page.locator('#sgx-term')).toHaveAttribute('open', '');
-  await expect(page.locator('#sgx-term-in')).toHaveValue('su ');
-  await go(page, '/zh/?entry=1');
-  await expect(page.locator('#sgx-entry')).toHaveCount(0);
-  await expect(input(page)).toHaveValue('su ');
-});
-
-test('一个会话一份历史：主页终端窗口敲过的命令，/blog/ 的终端窗口里 ↑ 能翻到', async ({ page }) => {
-  await go(page, '/zh/', { term: true });
+test('一个会话一份历史：管理页终端敲过的命令，重新打开页面后 ↑ 能翻到', async ({ page }) => {
+  await go(page, ADMIN, { term: true });
   await run(page, 'pwd');
-  await go(page, '/blog/', { lang: 'zh' });
+  await go(page, ADMIN);
   await page.keyboard.press('Control+k');
   const inp = page.locator('#sgx-term-in');
   await expect(inp).toBeFocused();
@@ -366,7 +336,7 @@ test('一个会话一份历史：主页终端窗口敲过的命令，/blog/ 的�
 });
 
 test('每次打开终端都是干净的新会话（S9）：滚动区回到欢迎行、提示符重画、进行中的选择取消；history 照旧；没有标签栏', async ({ page }) => {
-  await go(page, '/zh/', { term: true });
+  await go(page, ADMIN, { term: true });
   const out = home(page).locator('[data-term-out]');
   await run(page, 'cd blog');
   await run(page, 'ls');
@@ -389,7 +359,7 @@ test('每次打开终端都是干净的新会话（S9）：滚动区回到欢迎
 });
 
 test('Samsung Pass（S9）：空命令行 / [y/N] 时表单里没有用户名字段；输密码时才有（autocomplete=username），回命令行又拿掉', async ({ page }) => {
-  await go(page, '/zh/', { term: true });
+  await go(page, ADMIN, { term: true });
   const pmu = page.locator('#sgx-term [data-term-pmu]');
   await expect(pmu).toHaveCount(0);
   await expect(input(page)).toHaveAttribute('autocomplete', 'off');
@@ -425,14 +395,14 @@ const termGeo = (page) => page.evaluate(() => {
 
 test('手机键盘跟随：输入行聚焦、键盘弹起 → 窗口下沿和输入行都在键盘上方，标题栏还在；键盘收起 → 失焦、复位；关窗复位', async ({ page }) => {
   await fakeTouchKeyboard(page, true);
-  await go(page, '/zh/status/', { vp: { width: 412, height: 915 } });
+  await go(page, ADMIN, { vp: { width: 412, height: 915 } });
   await openTerm(page);
   for (let i = 0; i < 12; i++) await run(page, 'pwd');
   await input(page).click();
   await page.evaluate(() => window.__kb(420));
   await expect(home(page)).toHaveAttribute('data-kb', '');
   const g = await termGeo(page);
-  expect(g.card).toBeLessThanOrEqual(g.vh - 420 + 1);
+  expect(g.card).toBeLessThanOrEqual(g.vh - 420 - 12 + 1); /* 下沿停在键盘上方 12px（§十一第 11 条 Gray 17:09） */
   expect(g.input).toBeLessThanOrEqual(g.vh - 420 + 1);
   expect(g.bar).toBeGreaterThanOrEqual(g.tb);
   /* 键盘几何变了（变高）跟着走 */
@@ -454,7 +424,7 @@ test('手机键盘跟随：输入行聚焦、键盘弹起 → 窗口下沿和输
 /* 真机（三星）：键盘弹着、输出越来越长 → 窗口一直收在键盘上方，输入行可见，顶栏不出屏（页面不滚） */
 test('手机键盘跟随：键盘弹着时输出超过一屏，窗口仍在键盘上方、输入行可见、页面不滚', async ({ page }) => {
   await fakeTouchKeyboard(page, true);
-  await go(page, '/zh/status/', { vp: { width: 412, height: 915 } });
+  await go(page, ADMIN, { vp: { width: 412, height: 915 } });
   await openTerm(page);
   await input(page).click();
   await page.evaluate(() => window.__kb(420));
@@ -462,7 +432,7 @@ test('手机键盘跟随：键盘弹着时输出超过一屏，窗口仍在键�
   for (let i = 0; i < 30; i++) await run(page, 'pwd');
   await input(page).click();
   const g = await termGeo(page);
-  expect(g.card).toBeLessThanOrEqual(g.vh - 420 + 1);
+  expect(g.card).toBeLessThanOrEqual(g.vh - 420 - 12 + 1); /* 下沿停在键盘上方 12px（§十一第 11 条 Gray 17:09） */
   expect(g.input).toBeLessThanOrEqual(g.vh - 420 + 1);
   expect(g.bar).toBeGreaterThanOrEqual(g.tb);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
@@ -472,7 +442,7 @@ test('手机键盘跟随：键盘弹着时输出超过一屏，窗口仍在键�
 /* 真机（三星）：可视区比键盘上沿还小（浏览器缩可视区、不发 geometrychange）→ 按可视区底重算 */
 test('手机键盘跟随：可视区缩小（只发 visualViewport resize）时窗口下沿跟着可视区底', async ({ page }) => {
   await fakeTouchKeyboard(page, true);
-  await go(page, '/zh/status/', { vp: { width: 412, height: 915 } });
+  await go(page, ADMIN, { vp: { width: 412, height: 915 } });
   await openTerm(page);
   for (let i = 0; i < 20; i++) await run(page, 'pwd');
   await input(page).click();
@@ -491,7 +461,7 @@ test('手机键盘跟随：可视区缩小（只发 visualViewport resize）时�
 
 test('桌面（不是触屏）：键盘几何变化不动终端窗口', async ({ page }) => {
   await fakeTouchKeyboard(page, false);
-  await go(page, '/zh/status/', { term: true });
+  await go(page, ADMIN, { term: true });
   await input(page).click();
   await page.evaluate(() => window.__kb(300));
   await expect(home(page)).not.toHaveAttribute('data-kb', '');

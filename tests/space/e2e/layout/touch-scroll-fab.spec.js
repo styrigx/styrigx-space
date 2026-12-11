@@ -1,8 +1,8 @@
 /**
- * 触屏滚动 + AI 浮钮让位（2026-11-08 PR-A）：
+ * 触屏滚动 + 右下角浮钮让位（2026-11-08 PR-A；前后台分离设计稿 v1.4 §十一第 11 条起 AI 浮钮删除，博客回到顶部挪到原浮钮基准位，照旧让页脚）：
  * - 手机从终端窗（旷野三窗 / 主页可输入终端）起划，页面照样往下滚（.sgx-term-body 纵向不再 overscroll-behavior: contain）；
  *   模态抽屉（Ctrl K）纵向仍收住，见 input.css。
- * - 滚到底时 AI 浮钮不压 tmux 页脚（状态栏 + rss · github · x 那一行）：mountFootLift 把页脚露出的高度写到 --sgx-foot-lift，浮钮停在页脚上沿之上。
+ * - 滚到底时回到顶部不压 tmux 页脚（状态栏 + rss · github · x 那一行）：mountFootLift 把页脚露出的高度写到 --sgx-foot-lift，浮钮停在页脚上沿之上。
  * 手势用 CDP Input.dispatchTouchEvent 一帧一帧发（headless shell 里 synthesizeScrollGesture 的 touch 手势不滚页面），走的是浏览器真实的触摸滚动链。
  */
 const { test } = require('@playwright/test');
@@ -85,35 +85,38 @@ test.describe('触屏：从终端窗起划滚页面', () => {
   });
 });
 
-test.describe('AI 浮钮给页脚让位', () => {
-  for (const path of ['/status/', '/']) {
-    test(`滚到底：浮钮不压页脚状态栏和链接行（${path}）`, async ({ page }) => {
-      await go(page, path);
-      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-      await scrolledTo(page);
-      await nextFrames(page, 3);
-      const g = await page.evaluate(() => {
-        const fab = document.querySelector('#site-nav .sgx-tb-ai').getBoundingClientRect();
-        const foot = document.querySelector('.sgx-foot').getBoundingClientRect();
-        const bar = document.querySelector('.sgx-foot-bar').getBoundingClientRect();
-        const links = document.querySelector('.sgx-foot-links').getBoundingClientRect();
-        return { fabB: fab.bottom, fabT: fab.top, footT: foot.top, barT: bar.top, linksT: links.top, vh: window.innerHeight };
-      });
-      expect(g.footT, '页脚已滚进视口').toBeLessThan(g.vh);
-      expect(g.fabB, '浮钮下沿在页脚上沿之上').toBeLessThanOrEqual(g.footT);
-      expect(g.fabB).toBeLessThanOrEqual(g.barT);
-      expect(g.fabB).toBeLessThanOrEqual(g.linksT);
-    });
-  }
+const ARTICLE = '/blog/zh/post/2026-10-11-agent-collaboration-whitepaper-v2/';
+const TOP = '[data-scroll-top-button]';
 
-  test('页脚不在视口时浮钮回到基准位置（离底 ≥ 28px）', async ({ page }) => {
-    /* v6 P4-2：旷野只剩 status 一窗，一屏能看到页脚；改用比一屏长的主页测「页脚不在视口」 */
-    await go(page, '/');
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await scrolledTo(page, 0);
+test.describe('回到顶部（原 AI 浮钮基准位）给页脚让位', () => {
+  test('滚到底：回到顶部不压页脚状态栏和链接行（博客文章页）', async ({ page }) => {
+    await go(page, ARTICLE);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await scrolledTo(page);
     await nextFrames(page, 3);
-    const g = await page.evaluate(() => ({ b: document.querySelector('#site-nav .sgx-tb-ai').getBoundingClientRect().bottom, vh: window.innerHeight, lift: getComputedStyle(document.querySelector('#site-nav .sgx-tb-ai')).getPropertyValue('--sgx-foot-lift').trim() }));
+    await expect.poll(() => page.locator(TOP).evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
+    const g = await page.evaluate((sel) => {
+      const fab = document.querySelector(sel).getBoundingClientRect();
+      const foot = document.querySelector('.sgx-foot').getBoundingClientRect();
+      const bar = document.querySelector('.sgx-foot-bar').getBoundingClientRect();
+      const links = document.querySelector('.sgx-foot-links').getBoundingClientRect();
+      return { fabB: fab.bottom, footT: foot.top, barT: bar.top, linksT: links.top, vh: window.innerHeight };
+    }, TOP);
+    expect(g.footT, '页脚已滚进视口').toBeLessThan(g.vh);
+    expect(g.fabB, '回到顶部下沿在页脚上沿之上').toBeLessThanOrEqual(g.footT + 0.5);
+    expect(g.fabB).toBeLessThanOrEqual(g.barT + 0.5);
+    expect(g.fabB).toBeLessThanOrEqual(g.linksT + 0.5);
+  });
+
+  test('页脚不在视口时回到顶部在基准位置（离底 28px、右 16px，手机）；没有 AI 浮钮', async ({ page }) => {
+    await go(page, ARTICLE);
+    await page.evaluate(() => window.scrollTo(0, 600));
+    await scrolledTo(page, 600);
+    await nextFrames(page, 3);
+    const g = await page.locator(TOP).evaluate((el) => { const cs = getComputedStyle(el); return { b: parseFloat(cs.bottom), r: parseFloat(cs.right), lift: cs.getPropertyValue('--sgx-foot-lift').trim() }; });
     expect(g.lift === '' || g.lift === '0px').toBe(true);
-    expect(g.vh - g.b).toBeGreaterThanOrEqual(28);
+    expect(Math.abs(g.b - 28)).toBeLessThanOrEqual(1);
+    expect(Math.abs(g.r - 16)).toBeLessThanOrEqual(1);
+    await expect(page.locator('.sgx-tb-ai')).toHaveCount(0);
   });
 });

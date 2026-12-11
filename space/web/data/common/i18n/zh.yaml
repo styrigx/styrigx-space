@@ -41,7 +41,6 @@ player:
   mute: 静音
   albums: 专辑
   tracks: 曲目
-  signIn: 登录
   loading: 加载中…
   # 打磨 6.4 播放器两页 / 左右两栏（v2 稿）
   pick: 选歌
@@ -62,9 +61,8 @@ js:
     tracks: '{n} 首'
     failed: 出了点问题，请再试一次。
     loadFail: "error: 列表没能加载  # 刷新重试"
-    expired: 登录已过期，重新登录后才能继续听。
-    locked: 登录后可听。
-    noPermission: 当前用户没有听歌的权限。
+    locked: 登录后可用
+    noPermission: 当前身份无权限
     empty: 还没有专辑。
     play: 播放
     pause: 暂停
@@ -218,8 +216,8 @@ js:
     auditFail: 失败
     auditIpUnknown: 未知 IP
     auditErr: 暂时拿不到记录，稍后再试。
-    auditErrAuth: 会话已过期，su 登录后再看。
-    auditErrPerm: 只有 root 能看这份记录，先 su root。
+    auditErrAuth: 登录后可用
+    auditErrPerm: 只有 root 能看这份记录。
     uErrorSub: 读取 Cloudflare 用量失败，下一个整点 41 分会再试。
     site_space: "主站"
     site_proxy: "规则集"
@@ -239,11 +237,11 @@ baseof:
   space: 旷野
   pageNotFound: 页面不存在
 status:
-  lockedHint: su 登录后可见
+  lockedHint: 登录后可用
   lockedSub: 服务状态、可用率和用量要登录后才能看。
   # 403（已登录但不在 status-use 组，#404 未决项第 5 项；组权限 v1.1 起组名 status-use）
-  lockedPermHint: 当前用户没有这个权限
-  lockedPermSub: 服务状态、可用率和用量需要 status-use 组，先 su root。
+  lockedPermHint: 当前身份无权限
+  lockedPermSub: 服务状态、可用率和用量需要 status-use 组。
   loading: 正在加载…
   noDataYet: 还没有监测数据
   resultsShowUpAfter: 第一轮检查完成后（约 1 分钟）这里会显示结果。

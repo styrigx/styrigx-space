@@ -3,8 +3,8 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-ARCH-010 |
-| 版本 | 1.3 |
-| 日期 | 2026-12-01 |
+| 版本 | 1.4 |
+| 日期 | 2026-12-11 |
 | 状态 | 现行 |
 
 ## 1. 范围
@@ -23,7 +23,7 @@
 
 2.2 页面对访客与已登录的人内容相同，站点核心不剥任何内容。
 
-2.3 `static/_redirects` 的页面 301：`/wild/` → `/status/`；`/about/` → `/#about`；`/theme/` → `/`；`/account/*` → `/#acct=<层>`；`/security/*` → `/#sec…`；`/owner/` → `/#sec=keys`；`/chat/`、`/search/`、`/browser/*`、`/files/*` → `/`；`/curio/music/`、`/curio/games/`、`/curio/finds/` 等奇趣下的旧地址 → 各自子站。
+2.3 `static/_redirects` 的页面 301（`/account/*`、`/security/*`、`/owner/` 不跳转，直接 404）：`/wild/` → `/status/`；`/about/` → `/#about`；`/theme/` → `/`；`/chat/`、`/search/`、`/browser/*`、`/files/*` → `/`；`/curio/music/`、`/curio/games/`、`/curio/finds/` 等奇趣下的旧地址 → 各自子站。
 
 2.4 版本号唯一来源 `space/web/data/common/version.yaml`（`ui`、`sgx` 两个字段），模板缺字段即构建失败。
 
@@ -31,13 +31,13 @@
 
 | 组件 | 代码 | 说明 |
 |---|---|---|
-| 顶栏 | `layouts/partials/common/frame/topbar.html`、`assets/common/css/` | 盾牌 · 调色 · 导航四格 │ `>_` 终端 · 头像；底边滑页进度条 |
+| 顶栏 | `layouts/partials/common/frame/topbar.html`（参数 `admin`）、`assets/common/css/` | 浏览页：音乐 · 调色 · 导航四格 │ AI · 盾牌；管理页（只有 `/admin/`、`/zh/admin/` 下的页）：导航四格 · `>_` 终端 │ AI · 头像；底边滑页进度条 |
 | 导航面板 | `#sgx-nav`，`topbar/panel.js` | 顶栏四格打开；站点导航 00 主页 · 01 博客 · 02 日刻 · 03 音乐 · 04 奇趣 · 05 游戏 · 06 书库、语言与布局两行 Auto 控件、STATUS 区（读 `/api/status`） |
 | 快捷面板 | `#sgx-qp`，`topbar/quick-panel.js` | 调色打开；深浅色、调色板 |
-| 终端 | `#sgx-term`，`term/terminal.js` + `term/` | 全站唯一终端：顶栏 `>_`、`Ctrl / ⌘ K`、盾牌、锁卡与登录提示打开；桌面居中大窗、手机整块卡片；命令表 `term/cmds/index.js`，身份层 `account/identity/layer.js`、账号层 `account/cmd/layer.js` 共用输入行 |
-| AI 窗 | `#sgx-ai`，`ai/panel.js` | 右下浮钮展开；手机是悬浮卡；`GET /api/models` 200 是模型档，401（访客）/ 403（没有 `ai-use`）是索引档（只做关键词搜索 `/api/find`），访客的说明行带 `su` 按钮 |
-| 盾牌 | `.sgx-tb-shield` | 身份徽章（四档图形，`data-sgx-tier`）；不开窗口，点击打开终端按身份预填：访客 `su `、普通用户 `exit`、站长 `su root`、root `exit`（只预填，回车才生效） |
-| 账号卡片 | `#sgx-acct`，`account/window.js` | 头像打开，按身份三种：站长与 root（个人资料 · 设备 · 退出登录 `lock`）、普通用户（只有 `lock`）、访客（站长名片 + 登录 `su `）；只展示，点一行 = 终端预填命令 |
+| 终端 | `#sgx-term`，`term/terminal.js` + `term/`，由 `topbar/admin.js` 挂 | 只在管理页：顶栏 `>_`、`Ctrl / ⌘ K`、导航面板「$ terminal」、管理页上锁（`sgx:sudo`）打开；浏览页不出终端 DOM、不加载终端 JS；外框与 AI 窗同一套几何；桌面居中大窗、手机整块卡片；命令表 `term/cmds/index.js`，身份层 `account/identity/layer.js`、账号层 `account/cmd/layer.js` 共用输入行 |
+| AI 窗 | `#sgx-ai`，`ai/panel.js` | 顶栏 AI 按钮 `.sgx-tb-ask` 打开；手机是顶栏下方到安全区上方的整块卡（最宽 560 居中），桌面居中大窗 `min(1040px, 86vw)` × `72vh`，从顶部轻落；`GET /api/models` 200 是模型档，401（访客）/ 403（没有 `ai-use`）是索引档（只做关键词搜索 `/api/find`），说明行「登录后可用」；不跑 `$` 命令 |
+| 盾牌 | `.sgx-tb-shield`（只在浏览页） | 普通链接，直达主站 `/admin/`（中文 `/zh/admin/`）；只显示三档徽章（访客 / 站长 / root，`data-sgx-tier`），身份来自轻量 whoami（`account/identity/whoami.js`，页面标记 `data-sgx-lock-session=valid` 时才问） |
+| 账号卡片 | `#sgx-acct`，`account/window.js`（只在管理页） | 管理页头像打开，按身份三种：站长与 root（个人资料 · 设备 · 退出登录 `lock`）、普通用户（只有 `lock`）、访客（站长名片 + 登录 `su `）；只展示，点一行 = 终端预填命令 |
 | 会话守卫 | `auth/guard.js` | 页面标记为 valid 时绑自动回锁：回到前台问 `POST /api/identity` whoami，身份没了就重载 |
 | 页脚 | `layouts/partials/common/frame/footer.html` | rss / github / x 与构建号 |
 

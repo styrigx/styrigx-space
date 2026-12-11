@@ -72,8 +72,6 @@
 @media (prefers-reduced-motion: reduce) { .gm-dlg .sgx-qp-sheet { transform: translateY(-50%); transition: opacity .12s ease; } }
 :root[data-sgx-layout="desktop"] .gm-dlg .sgx-qp-sheet { left: 0; right: 0; width: min(560px, 86vw); max-width: none; margin: 0 auto; border-radius: 14px;
   max-height: min(82vh, calc(100% - 2rem)); box-shadow: 0 30px 80px rgba(0,0,0,.45); }
-/* 手机布局时右下角 AI 浮钮压在卡片底部按钮上（同音乐上传窗的处理）：窗开着就先藏起来 */
-:root:not([data-sgx-layout="desktop"]):has(dialog.gm-dlg[open]) .sgx-tb-ai { opacity: 0; visibility: hidden; pointer-events: none; }
 .gm-dlg-head { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 8px 10px 16px; border-bottom: 1px solid var(--sgx-term-line); }
 .gm-dlg-title { flex: 1 1 auto; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--sgx-font-mono); font-size: 14px; font-weight: 600; color: var(--sgx-text-primary); }
 .gm-dlg-x { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border: 0; border-radius: 999px; background: transparent; color: var(--sgx-text-secondary); cursor: pointer; -webkit-tap-highlight-color: transparent; }

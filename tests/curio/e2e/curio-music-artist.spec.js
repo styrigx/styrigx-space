@@ -3,9 +3,8 @@
 // - 入口：专辑标题下的歌手名、单曲行的歌手名（不播放）；弹出播放器里的歌手名 → 主窗口切到歌手页，播放器不跳走（BroadcastChannel）。音乐页不出声（第 3 步），没有播放条里的歌手名了
 // - 歌手页头部：头像（没有用默认图标）、名字、专辑数 · 单曲数；有风格 / 简介才显示；专辑一区（点了回音乐页那张）、单曲一区（点了 = 交给播放器，这位歌手的单曲当播放列表）
 // - 单曲没封面：封面空 → 歌手头像 → 默认图（单曲列表、歌手页单曲区）
-// - 编辑（能写才有）：名字 / 风格 / 简介只发改了的、一个 PATCH /artists/:id；头像 → PUT /artists/:id/avatar（jpeg，裁方 ≤ 1000）；重名 409 提示用合并
-// - 合并（root）：选目标 → 确认卡片（确认键「合并」）→ POST /artists/:id/merge {id, into}（先问一次性票；root 身份直接发）→ 切到目标歌手页
-// - 删除（root）：名下有作品不能删（键灰 + 说明）；没作品 → 确认 → DELETE /artists/:id → 回音乐页
+// - 编辑（能写才有）：名字 / 风格 / 简介只发改了的、一个 PATCH /artists/:id；头像 → PUT /artists/:id/avatar（jpeg，裁方 ≤ 1000）；重名 409 提示「已有同名歌手。」
+// - 合并 / 删歌手是 root 档，浏览页拿掉（前后台分离设计稿 v1.4 §十一第 11 条，U3 搬进 /admin）：编辑窗没有合并、删除
 // - 歌手栏联想：上传 / 编辑 / 批量改的歌手栏挂同一个 <datalist>；只差大小写 / 空格时提示，点一下换成已有的
 const { test, expect } = require('@playwright/test');
 const { routeMusic, artistOut } = require('./music-api.js');
@@ -61,7 +60,7 @@ async function mockMusic(page, opts = {}) {
         if (ar) ar.avatar = true;
         return { data: artistOut(ar) };
       }
-      calls.push({ ...rec, ticket: req.headers()['x-sgx-sudo'] || '' });
+      calls.push({ ...rec });
       const bad = opts.fail && opts.fail(rec);
       if (bad) return { status: bad.startsWith('music.artist_') ? 409 : 400, code: bad };
       const ar = db.artists.find((x) => x.id === rec.id);
@@ -70,13 +69,6 @@ async function mockMusic(page, opts = {}) {
         if (rec.name !== undefined) { ar.name = rec.name; for (const a of db.albums) if (a.artist_id === ar.id) a.artist = rec.name; }
         return { data: artistOut(ar) };
       }
-      if (rec.op === 'POST /artists/:id/merge') {
-        const to = db.artists.find((x) => x.id === Number(rec.into));
-        for (const a of db.albums) { if (a.artist_id === rec.id) { a.artist_id = to.id; a.artist = to.name; } for (const x of a.tracks) if (x.artist_id === rec.id) { x.artist_id = to.id; x.artist = to.name; } }
-        db.artists = db.artists.filter((x) => x.id !== rec.id);
-        return { data: artistOut(to) };
-      }
-      if (rec.op === 'DELETE /artists/:id') db.artists = db.artists.filter((x) => x.id !== rec.id);
       return { data: { id: String(rec.id) } };
     },
     play: (id) => { calls.push({ play: id }); },
@@ -191,7 +183,7 @@ test('编辑歌手：名字 / 风格 / 简介只发改了的、一个 PATCH /art
   expect(await page.locator('#mu-ar-av-img').evaluate((i) => i.complete && i.naturalWidth > 0)).toBe(true);
   await page.locator('#mu-ar-save').click();
   await expect(dlg).toHaveJSProperty('open', false);
-  expect(writes(calls)).toEqual([{ op: 'PATCH /artists/:id', id: 2, name: 'Joni', bio: '简介新', ticket: '' }]);
+  expect(writes(calls)).toEqual([{ op: 'PATCH /artists/:id', id: 2, name: 'Joni', bio: '简介新' }]);
   expect(calls.filter((c) => c.upload)).toEqual([{ upload: 'avatar', artist: 2, type: 'image/jpeg' }]);
   await expect(page.locator('#mu-ar-name')).toHaveText('Joni');
   await expect(page.locator('#bk-toast')).toHaveText('已保存');
@@ -205,7 +197,7 @@ test('编辑歌手：名字 / 风格 / 简介只发改了的、一个 PATCH /art
   expect(writes(calls)).toHaveLength(1);
 });
 
-test('编辑歌手：重名 409 artist-exists → 名字栏正下方提示用「合并」，不关窗；名字不能空（同一处）；一改名字提示就收', async ({ page }) => {
+test('编辑歌手：重名 409 artist-exists → 名字栏正下方提示「已有同名歌手。」，不关窗；名字不能空（同一处）；一改名字提示就收', async ({ page }) => {
   await mockMusic(page, { fail: (b) => (b.op === 'PATCH /artists/:id' && b.name === '周杰伦' ? 'music.artist_exists' : '') });
   await page.goto('/music/zh/?artist=4');
   await page.locator('#mu-ar-edit').click();
@@ -217,7 +209,7 @@ test('编辑歌手：重名 409 artist-exists → 名字栏正下方提示用「
   await nameIn.fill('周杰伦');
   await expect(err).toBeHidden();
   await page.locator('#mu-ar-save').click();
-  await expect(err).toHaveText('已有同名歌手，用「合并」把两位并到一起。');
+  await expect(err).toHaveText('已有同名歌手。');
   await expect(err).toHaveClass(/text-m-error/);
   await expect(page.locator('#mu-ar-msg')).toBeHidden();
   /* 位置：名字栏下面、风格栏上面（不在简介框底下） */
@@ -281,53 +273,12 @@ test('歌手名链接常驻一条淡下划线（手机上也看得出能点）�
   expect(await page.locator('#mu-ar-back').evaluate((a) => getComputedStyle(a).textDecorationLine)).toBe('none');
 });
 
-test('合并（root）：选目标 → 确认卡片（确认键「合并」）→ POST /artists/:id/merge {id, into} → 切到目标歌手页', async ({ page }) => {
-  const calls = await mockMusic(page);
+test('浏览页没有合并 / 删歌手（root 写入口拿掉，前后台分离设计稿 v1.4 §十一第 11 条）：能写的人打开编辑窗也只有名字 / 风格 / 简介 / 头像与保存', async ({ page }) => {
+  await mockMusic(page);
   await page.goto('/music/zh/?artist=6');
   await page.locator('#mu-ar-edit').click();
-  await expect(page.locator('#mu-ar-merge')).toBeDisabled();
-  /* 列别的歌手（不含自己），按当前语言排序；顶上一项「选一位歌手」 */
-  await expect(page.locator('#mu-ar-into option')).toHaveCount(4);
-  await expect(page.locator('#mu-ar-into option').first()).toHaveText('选一位歌手');
-  expect((await page.locator('#mu-ar-into option').allTextContents()).slice(1).sort()).toEqual(['APP', 'Joni Mitchell', '周杰伦']);
-  await page.locator('#mu-ar-into').selectOption('2');
-  await page.locator('#mu-ar-merge').click();
-  await expect(page.locator('#mu-ar-wrap')).toHaveJSProperty('open', false);
-  const card = page.locator('#mu-del-wrap');
-  await expect(card).toHaveJSProperty('open', true);
-  await expect(page.locator('#mu-del-title')).toHaveText('合并歌手');
-  await expect(page.locator('#mu-del-msg')).toContainText('把「joni  mitchell」合并到「Joni Mitchell」吗？');
-  await expect(page.locator('#mu-del-ok')).toHaveText('合并');
-  await page.locator('#mu-del-ok').click();
-  await expect(card).toHaveJSProperty('open', false);
-  expect(writes(calls)).toEqual([{ op: 'POST /artists/:id/merge', id: 6, into: '2', ticket: '' }]);
-  await expect(page).toHaveURL(/\?artist=2$/);
-  await expect(page.locator('#mu-ar-name')).toHaveText('Joni Mitchell');
-  await expect(page.locator('#bk-toast')).toHaveText('已合并');
-  /* 卡片的确认键文案用完复原（删除照旧「删除」） */
-  await page.locator('#mu-ar-back').click();
-  await page.locator('#mu-seg [data-sec="single"]').click();
-  await page.locator('#mu-singles [data-del="41"]').click();
-  await expect(page.locator('#mu-del-ok')).toHaveText('删除');
-});
-
-test('删除歌手（root）：名下有作品 → 删除键灰、说明只能合并；没有作品 → 确认 → DELETE /artists/:id → 回音乐页', async ({ page }) => {
-  const calls = await mockMusic(page);
-  await page.goto('/music/zh/?artist=2');
-  await page.locator('#mu-ar-edit').click();
-  await expect(page.locator('#mu-ar-del')).toBeDisabled();
-  await expect(page.locator('#mu-ar-del-note')).toHaveText('名下还有专辑或曲目，不能删除，只能合并到另一个歌手。');
-  await page.locator('#mu-ar-x').click();
-  await page.goto('/music/zh/?artist=6');
-  await page.locator('#mu-ar-edit').click();
-  await expect(page.locator('#mu-ar-del-note')).toBeHidden();
-  await page.locator('#mu-ar-del').click();
-  await expect(page.locator('#mu-del-title')).toHaveText('删除歌手');
-  await expect(page.locator('#mu-del-msg')).toHaveText('确定删除歌手「joni  mitchell」吗？名下没有专辑或曲目。');
-  await page.locator('#mu-del-ok').click();
-  await expect.poll(() => writes(calls)).toEqual([{ op: 'DELETE /artists/:id', id: 6, ticket: '' }]);
-  await expect(page).toHaveURL(/\/music\/zh\/$/);
-  await expect(page.locator('#mu-lib')).toBeVisible();
+  await expect(page.locator('#mu-ar-save')).toBeVisible();
+  await expect(page.locator('#mu-ar-merge, #mu-ar-into, #mu-ar-merge-row, #mu-ar-del, #mu-ar-del-note')).toHaveCount(0);
 });
 
 test('歌手栏联想：上传 / 编辑 / 批量改都挂 #mu-artist-list（已有歌手）；只差大小写 / 空格时提示，点一下换成已有的', async ({ page }) => {

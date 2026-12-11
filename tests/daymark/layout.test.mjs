@@ -33,7 +33,9 @@ test('顶栏（2026-11-04 P5-1，四站同一个）：共享外壳 frame/topbar.
   assert.equal(existsSync(path.join(REPO, 'space/web/assets/daymark/js/sgx/share-host.js')), false);
   assert.equal(existsSync(path.join(REPO, 'space/web/assets/daymark/js/topbar.js')), false);
   assert.equal(existsSync(path.join(REPO, 'space/web/layouts/partials/daymark/shell-nav-href.html')), false);
-  assert.match(base, /resources\.Get "daymark\/js\/sgx\/topbar-host\.js" \| js\.Build/);
+  /* 浏览页 topbar-host.js（不挂终端），/admin 日刻页 admin-host.js（加终端、账号卡，§十一第 11 条） */
+  assert.match(base, /resources\.Get \(cond \$isAdmin "daymark\/js\/sgx\/admin-host\.js" "daymark\/js\/sgx\/topbar-host\.js"\) \| js\.Build/);
+  assert.match(base, /"admin" \$isAdmin\n/);
   /* P4-3 PR-4b：快捷面板四站同一套（分享本页、立即锁定、布局都有），不再按站传 tiles */
   assert.doesNotMatch(base, /"tiles" /);
   const host = read('space/web/assets/daymark/js/sgx/topbar-host.js');
@@ -85,7 +87,7 @@ test('导航：九宫格导航面板（PR-4b；原快捷面板第 1 页）用主
   const trZh = /** @type {any} */ (yaml.load(readFileSync(path.join(REPO, 'space/web/data/common/frame/i18n/zh.yaml'), 'utf8')));
   assert.deepEqual(nav.items.map((i) => trZh.nav[i.id].title), ['主页', '博客', '日刻', '音乐', '奇趣', '游戏', '书库']); /* 顶栏 v3 NAVIGATE 00–06（Gray 2026-11-21：加音乐、重排，编号从 00 起；奇趣重组 PR 2 追加 05 游戏；06 书库接在最后） */
   assert.deepEqual(nav.footer, []);
-  assert.equal(nav.me.href, 'https://styrigx.com/account/');
+  assert.equal(nav.me.href, undefined, '账号页地址删了（§十一第 11 条）');
   assert.match(base, /\{\{ \$frameNav := hugo\.Data\.common\.frame\.nav \}\}/); /* 合站：直接读主站 data/common/frame/nav.json，没有副本 */
   assert.match(base, /"nav" \$frameNav\n/);
   assert.match(base, /"mainOrigin" "https:\/\/styrigx\.com"/);

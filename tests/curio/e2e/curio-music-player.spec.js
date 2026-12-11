@@ -286,16 +286,11 @@ test('音乐页迷你播放条：播放器在放才出现（封面、歌名 – 
   await expect(page.locator('#mu-dock-img')).toHaveAttribute('src', '/music/api/albums/1/cover');
   await expect(page.locator('#mu-tracks [data-t="1"]')).toHaveAttribute('aria-current', 'true');
   await expect(page.locator('#mu-tracks .mu-track.on')).toHaveCount(1);
-  /* 贴底：在视口底部；手机布局 AI 浮钮抬到它上面（不重叠） */
+  /* 贴底：在视口底部（右下角 AI 浮钮随前后台分离设计稿 v1.4 §十一第 11 条删除，音乐页没有浮钮压它） */
   const vh = page.viewportSize().height;
   const db = await dock.boundingBox();
   expect(db.y + db.height).toBeGreaterThan(vh - 40);
-  const fab = page.locator('.sgx-tb-ai');
-  if (await fab.isVisible()) {
-    const fb = await fab.boundingBox();
-    const overlap = !(fb.x + fb.width <= db.x || db.x + db.width <= fb.x || fb.y + fb.height <= db.y || db.y + db.height <= fb.y);
-    expect(overlap, 'AI 浮钮不压迷你播放条').toBe(false);
-  }
+  await expect(page.locator('.sgx-tb-ai')).toHaveCount(0);
   /* 暂停 / 播放 = 遥控 */
   await page.locator('#mu-dock-toggle').click();
   await expect(pl.locator('#mp-toggle')).not.toHaveClass(/is-playing/);

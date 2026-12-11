@@ -1,4 +1,4 @@
-import { layer, notHere, FLOW } from '../keys/gate.js';
+import { layer, FLOW } from '../keys/gate.js';
 import { parseUseradd, parseUsermod } from '../../core/ident-args.js';
 import { isV6 } from '../../core/who.js';
 
@@ -12,10 +12,9 @@ import { isV6 } from '../../core/who.js';
 const V6 = /** @type {any} */ (['user', 'root6']);
 const V6_ROOT = /** @type {any} */ (['root6']);
 
-/** 身份层（终端窗口里才有；AI 窗口里的 $ 命令没有） @param {any} x @param {string} line */
-function ident(x, line) {
-  const I = layer(x, /** @type {any} */ ('ident'));
-  return I ? { I: I, no: null } : { I: null, no: notHere(x, line) };
+/** 身份层（终端窗口给的） @param {any} x */
+function ident(x) {
+  return { I: layer(x, /** @type {any} */ ('ident')), no: null };
 }
 
 /** @param {any} x @param {string} key */
@@ -26,7 +25,7 @@ const whoami = {
   audience: V6,
   /** @param {any} p @param {any} x */
   run: function (p, x) {
-    const r = ident(x, 'whoami');
+    const r = ident(x);
     if (!r.I) return r.no;
     r.I.cmdWhoami();
     return FLOW;
@@ -43,7 +42,7 @@ const su = {
   /** @param {any} p @param {any} x */
   run: function (p, x) {
     if (p.args.length !== 1) return usage(x, 'usageSu');
-    const r = ident(x, 'su ' + p.args[0]);
+    const r = ident(x);
     if (!r.I) return r.no;
     r.I.cmdSu(p.args[0].toLowerCase());
     return FLOW;
@@ -57,7 +56,7 @@ const groups = {
   /** @param {any} p @param {any} x */
   run: function (p, x) {
     if (p.args.length > 1) return usage(x, 'usageGroups');
-    const r = ident(x, 'groups');
+    const r = ident(x);
     if (!r.I) return r.no;
     r.I.cmdGroups(p.args[0] || '');
     return FLOW;
@@ -70,7 +69,7 @@ const who = {
   /** @param {any} p @param {any} x */
   run: function (p, x) {
     if (p.args.length) return usage(x, 'usageWho');
-    const r = ident(x, 'who');
+    const r = ident(x);
     if (!r.I) return r.no;
     r.I.cmdWho();
     return FLOW;
@@ -85,7 +84,7 @@ const useradd = {
   run: function (p, x) {
     const u = parseUseradd(p.args);
     if (!u) return usage(x, 'usageUseradd');
-    const r = ident(x, 'useradd');
+    const r = ident(x);
     if (!r.I) return r.no;
     r.I.cmdAdmin(Object.assign({ action: 'useradd' }, u), 'useradd ' + p.args.join(' '));
     return FLOW;
@@ -99,7 +98,7 @@ const userdel = {
   /** @param {any} p @param {any} x */
   run: function (p, x) {
     if (p.args.length !== 1) return usage(x, 'usageUserdel');
-    const r = ident(x, 'userdel');
+    const r = ident(x);
     if (!r.I) return r.no;
     r.I.cmdAdmin({ action: 'userdel', name: p.args[0] }, 'userdel ' + p.args[0]);
     return FLOW;
@@ -114,7 +113,7 @@ const usermod = {
   run: function (p, x) {
     const m = parseUsermod(p.args);
     if (!m) return usage(x, 'usageUsermod');
-    const r = ident(x, 'usermod');
+    const r = ident(x);
     if (!r.I) return r.no;
     r.I.cmdAdmin(Object.assign({ action: 'usermod' }, m), 'usermod ' + p.args.join(' '));
     return FLOW;
@@ -130,7 +129,7 @@ const rescue = {
   /** @param {any} p @param {any} x */
   run: function (p, x) {
     if (p.args.length) return usage(x, 'usageRescue');
-    const r = ident(x, 'rescue');
+    const r = ident(x);
     if (!r.I) return r.no;
     r.I.cmdRescue();
     return FLOW;

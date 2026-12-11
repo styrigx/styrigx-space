@@ -316,7 +316,7 @@ test('old settings layer is gone: home and every subpage 404, no redirect', asyn
   const path = require('path');
   const rd = fs.readFileSync(path.join(__dirname, '..', '..', '..', '..', 'space', 'web', 'static', '_redirects'), 'utf8');
   expect(rd.includes(OLD)).toBe(false);
-  expect(rd).toMatch(/^\/owner\/\s+\/#sec=keys\s+301$/m); /* 进站 v3 L1：安全页删了，旧地址直接开盾牌那一层 */
+  expect(rd).not.toMatch(/^\/owner\//m); /* 前后台分离设计稿 v1.4 §十一第 11 条：/owner/ 跳转删了，直接 404 */
 });
 
 const SUBCHECKS = {
@@ -412,19 +412,19 @@ test.describe('unlock methods entry relocation', () => {
     await expect(pg.locator('#sgx-unlock-link')).toHaveCount(0);
   });
 
-  test('进站 v3 L1：安全页删除——静态站里没有页面，_redirects 301 到盾牌 /#sec / #sec=keys（中英）；tempkeys 的 301 已删（R-29）', async ({ page: pg }) => {
+  test('旧账号 / 安全 / owner 地址（前后台分离设计稿 v1.4 §十一第 11 条）：_redirects 里没有 /account/*、/security/*、/owner/ 跳转，静态站直接 404、不跳', async ({ page: pg }) => {
     const fs = require('fs');
     const path = require('path');
     const rd = fs.readFileSync(path.join(__dirname, '..', '..', '..', '..', 'space', 'web', 'static', '_redirects'), 'utf8');
+    expect(rd).not.toMatch(/^(\/zh)?\/(account|security|owner)\//m);
+    expect(rd).not.toMatch(/#(sec|acct)/);
     for (const pre of ['', '/zh']) {
-      for (const [from, hash] of [['/security/', '#sec'], ['/security/lock/', '#sec=keys']]) {
-        const esc = (x) => x.replace(/[/.#=]/g, (c) => '\\' + c);
-        expect(rd, pre + from).toMatch(new RegExp('^' + esc(pre + from) + '\\s+' + esc(pre + '/' + hash) + '\\s+301$', 'm'));
-        const r = await pg.request.get(pre + from + 'index.html', { maxRedirects: 0 });
-        expect(r.status(), pre + from + 'index.html').toBe(404);
+      for (const p of ['/account/', '/account/x', '/account/devices/', '/security/', '/security/x', '/security/lock/', '/owner/']) {
+        const r = await pg.request.get(pre + p, { maxRedirects: 0 });
+        expect(r.status(), pre + p).toBe(404);
+        expect(r.headers().location, pre + p).toBeUndefined();
       }
     }
-    expect(rd).not.toMatch(/tempkeys/);
   });
 });
 

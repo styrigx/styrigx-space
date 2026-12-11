@@ -1,13 +1,13 @@
 /**
- * 进站入口测试（与视觉回归 / Lighthouse 分离；生产构建，锁屏启用）。
- * v5 S5 起没有锁屏界面；v6 P4（定稿 v5.2 §十三 P4：删 janus 进站签发、sudo styrigx / sudo -v / 分享短链）起登录 = 全站终端里 su <用户>：
- * - 旧地址 ?entry=1 / ?entry=sudo / ?lock=1：打开终端、预填 su （不替人回车）；上锁的地方发 sgx:sudo 同样预填
- * - 访客页面不画锁屏；man 只列访客能用的命令；^C / esc 退出 su 的密码态
+ * 登录入口测试（与视觉回归 / Lighthouse 分离；生产构建，锁屏启用）。
+ * 没有锁屏界面；v6 P4 起登录 = 终端里 su <用户>；前后台分离设计稿 v1.4 §十一第 11 条起终端只在管理页（/admin/、/zh/admin/）：
+ * - 管理页没登录的骨架（页面标记 locked）：打开终端、预填 su （不替人回车）；管理页 sgx:sudo 带 line = 预填那条
+ * - 浏览页访客不画锁屏、不挂终端，sgx:sudo 什么都不做；man 只列访客能用的命令；^C / esc 退出 su 的密码态
  * 后端都是 page.route 替身。
  */
 const { test } = require('@playwright/test');
 const { blockExternalRequests, freezeTime, expect } = require('../helpers/helpers');
-const { ENTRY_URL, SEL, gotoLockTerm, lockCmd, lockMode, badLine, lastLine } = require('../helpers/lock-term.cjs');
+const { SEL, gotoLockTerm, lockCmd, lockMode, badLine, lastLine } = require('../helpers/lock-term.cjs');
 
 /* 截图基线：锁屏截图 2026-11 UI 重设计 PR-1 起不比，v5 S5 也不新拍（终端截图在 visual.spec.js 的顶栏 / 主页那几张） */
 const SHOTS = true;
@@ -34,13 +34,13 @@ async function toPassword(page) {
   await lockMode(page, 'pw');
 }
 
-test.describe('进站入口（v5 S5：没有锁屏界面，都进终端）', () => {
+test.describe('登录入口（没有锁屏界面，管理页骨架进终端）', () => {
   test.beforeEach(async ({ page }) => {
     await blockExternalRequests(page);
     await zh(page);
   });
 
-  test('?entry=1：不画锁屏，打开终端、预填 su （不替人回车）；提示符 nobody@space:~$，顶栏照常', async ({ page }) => {
+  test('/zh/admin/ 骨架：不画锁屏，打开终端、预填 su （不替人回车）；提示符 nobody@space:~$，顶栏照常', async ({ page }) => {
     await freezeTime(page);
     let posted = 0;
     /* 只数 whoami 以外的请求（问身份不算；不替人回车 = 不发 su） */
@@ -68,43 +68,33 @@ test.describe('进站入口（v5 S5：没有锁屏界面，都进终端）', () 
     if (SHOTS) await expect(page).toHaveScreenshot('entry-terminal.png', { animations: 'disabled', mask: [page.locator('.sgx-foot-build')] });
   });
 
-  test('?entry=sudo（旧进站直达，v6 P4 删了 sudo styrigx）：同 ?entry=1，打开终端预填 su ，不跑任何命令', async ({ page }) => {
-    await gotoLockTerm(page, '/status/?entry=sudo');
-    await expect(input(page)).toHaveValue('su ');
-    await lockMode(page, 'cmd');
-    await expect(out(page)).not.toContainText('sudo styrigx');
-  });
-
-  test('旧 ?lock=1 也认（旧书签）', async ({ page }) => {
-    await gotoLockTerm(page, '/status/?lock=1');
-    await expect(input(page)).toHaveValue('su ');
-  });
-
-  test('主页 /?entry=1：打开终端窗口（v5 S7 首屏不再嵌终端），预填在它的输入行', async ({ page }) => {
-    await page.goto('/?entry=1', { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('#sgx-term-in')).toHaveValue('su ', { timeout: 15000 });
-    await expect(page.locator('#sgx-entry')).toHaveCount(0);
-  });
-
-  test('v5 S3：访客页面不画锁屏（没有遮罩、顶栏可见、内容可读）', async ({ page }) => {
+  test('浏览页访客不画锁屏、不挂终端（没有遮罩、顶栏可见、内容可读、没有 #sgx-term）', async ({ page }) => {
     await asVisitor(page, '/zh/status/');
     await page.goto('/zh/status/?test-no-local-bypass=1', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('html')).toHaveAttribute('data-sgx-lock-session', 'locked');
     await expect(page.locator('#site-nav .sgx-topbar')).toBeVisible({ timeout: 15000 });
     await expect(page.locator('#status')).toBeVisible();
     await expect(page.locator('#sgx-entry, #sgx-entry-cover')).toHaveCount(0);
-    await expect(page.locator(SEL.dlg)).not.toHaveAttribute('open', '');
+    await expect(page.locator(SEL.dlg)).toHaveCount(0);
   });
 
-  test('上锁的地方发 sgx:sudo → 终端预填 su （不替人回车、不跳锁屏地址）', async ({ page }) => {
+  test('浏览页发 sgx:sudo：不弹终端、不跳地址（浏览页不挂终端）', async ({ page }) => {
     await asVisitor(page, '/zh/status/');
-    await page.goto('/zh/status/?test-no-local-bypass=1', { waitUntil: 'domcontentloaded' });
+    await page.goto('/zh/status/', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('#site-nav .sgx-topbar')).toBeVisible({ timeout: 15000 });
     await page.evaluate(() => document.dispatchEvent(new CustomEvent('sgx:sudo')));
-    await expect(input(page)).toHaveValue('su ', { timeout: 8000 });
+    await page.waitForTimeout(300);
+    await expect(page.locator(SEL.dlg)).toHaveCount(0);
+    expect(new URL(page.url()).pathname).toBe('/zh/status/');
+  });
+
+  test('管理页 sgx:sudo 带 line（sudo 票）：终端预填那一条（不替人回车、不跳地址）', async ({ page }) => {
+    await gotoLockTerm(page);
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => document.dispatchEvent(new CustomEvent('sgx:sudo', { detail: { line: 'sudo daymark collection rm 1' } })));
+    await expect(input(page)).toHaveValue('sudo daymark collection rm 1', { timeout: 8000 });
     await lockMode(page, 'cmd');
-    const u = new URL(page.url());
-    expect(u.pathname + u.search).toBe('/zh/status/?test-no-local-bypass=1');
+    expect(new URL(page.url()).pathname).toBe('/zh/admin/');
   });
 
 });

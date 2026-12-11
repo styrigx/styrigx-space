@@ -346,7 +346,7 @@ test('预览显式设 SGX_ENV=preview（网关缺 SGX_ENV 按生产处理，不�
   assert.match(wf, /pv = tomllib\.load\(open\("space\/web\/wrangler\.toml", "rb"\)\)\["env"\]\["preview"\]\["vars"\]/);
 });
 
-test('路由：旧账号地址（/account/、/account/security/ 与 /zh/）过网关（2026-11-08 起只剩 301 到首页 #acct=<层>，跳转也要先进门）', async () => {
+test('路由：旧账号地址（/account/、/account/security/ 与 /zh/）照旧过网关；跳转删了，直接 404（前后台分离 v1.4 §十一第 11 条）', async () => {
   const { readRoutes, routeMatches } = await import(REPO + '/space/scripts/check/check-worker-routes.mjs');
   const routes = readRoutes(readFileSync(path.join(REPO, 'space/workers/janus/wrangler.toml'), 'utf8'));
   for (const p of ['/account/', '/account/security/', '/zh/account/security/']) {
@@ -356,6 +356,5 @@ test('路由：旧账号地址（/account/、/account/security/ 与 /zh/）过�
     assert.ok(!existsSync(path.join(REPO, f)), f + ' 应已删除（账号整页 2026-11-08 删了）');
   }
   const red = readFileSync(path.join(REPO, 'space/web/static/_redirects'), 'utf8');
-  assert.match(red, /^\/account\/security\/\s+\/#acct=security\s+301$/m);
-  assert.match(red, /^\/zh\/account\/security\/\s+\/zh\/#acct=security\s+301$/m);
+  assert.doesNotMatch(red, /^(?:\/zh)?\/account\//m, '/account/* 不再 301');
 });

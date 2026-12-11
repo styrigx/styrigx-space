@@ -20,8 +20,9 @@
  *   - 曲目列表：当前专辑，点一首直接播，正在播的高亮。专辑列表可收起，点一张换专辑（换的是列表，点曲目 / 播放才开播）。
  *   - Media Session：锁屏 / 耳机键 播放、暂停、上一首、下一首、拖进度；显示歌名、歌手、专辑、封面。
  *   - 防同时响：共用核的 BroadcastChannel「sgx-music」，别的页开播这边自动停，反过来一样。
- *   - 登录过期提示：签令牌 401（没登录 / 会话过期，music-use 档拒）→ 一句提示 +「登录」（发 sgx:sudo，顶栏终端预填 su ；第 7 步进 Platform 前是借 curio.js 的 SgxCurioUI.sudo，同一个事件），
- *     403 → 没有权限；都不静默卡住。页面带网关标记 data-sgx-lock-session="locked" 时一打开就提示。
+ *   - 登录提示（前后台分离设计稿 v1.4 §十一第 11 条：浏览页不挂终端，没有「登录」按钮、不发 sgx:sudo）：签令牌 401（没登录 / 会话已没，music-use 档拒）→
+ *     「登录后可用」，并降回访客（页面标记 locked + window 'sgx:session' { ok: false, live: true }，顶栏三档身份跟着降）；403 →「当前身份无权限」（不降身份）；
+ *     都不静默卡住。页面带网关标记 data-sgx-lock-session="locked"（没登录）时点播放就提示「登录后可用」。
  *   - 单窗口（2c）：窗口名 sgx-music-player，顶栏音乐图标（topbar/panel.js mountMusic）按这个名字找，已开就切过来不重开。
  * 单曲（音乐 v1.13 ②，Gray 2026-11-14 17:33）：专辑列表最后多一项「单曲」（有单曲才有），选它曲目表 = 全部单曲，点一首从那首开始，
  *   单曲区当播放列表（共用核 playQueue，按需为下一首签令牌；顺序 / 随机、到尾停同专辑）。正在播是单曲时副标题只显示歌手，不显示专辑名（#mp-album 空），
@@ -45,8 +46,8 @@ var CORE = typeof module !== 'undefined' && module.exports ? require('./music-co
 
 /** 地址里的 ?album=<记录 id>（ID 是字符串，SGX-API-001 §6.3）；没有 / 不对返回 '' */
 function albumOf(search){ var m = /[?&]album=(\d+)(?:&|$)/.exec(String(search || '')); return m ? m[1] : ''; }
-/** 签令牌失败怎么提示：401 = 'expired'（进站过期 / 没进站），403 common.forbidden = 'noPermission'，其他 = 'failed' */
-function failKind(e){ if (e && (e.sgxLocked || e.status === 401)) return 'expired'; if (e && e.code === 'common.forbidden') return 'noPermission'; return 'failed'; }
+/** 签令牌失败怎么提示：401 = 'locked'（会话已没 / 没登录），403 common.forbidden = 'noPermission'，其他 = 'failed' */
+function failKind(e){ if (e && (e.sgxLocked || e.status === 401)) return 'locked'; if (e && e.code === 'common.forbidden') return 'noPermission'; return 'failed'; }
 /** Media Session 的封面（有封面才给；单曲没封面用歌手头像，M4） @param {any} a @param {any[]} [arts] */
 function artworkOf(a, arts){ var u = CORE.coverOf(a, arts); return u ? [{ src: u, sizes: '512x512' }] : []; }
 /** 地址里的 &t=<第几首>（从 0 起）；没有 / 不对返回 -1（只显示，不自动放） */
@@ -203,8 +204,13 @@ G.SgxMusicPlayer = pure;
 
 var doc = G.document;
 if (!doc.getElementById('mp-app')) return;
-/* 叫顶栏终端进站（同 curio.js askSudo：只发 sgx:sudo）；第 7 步进 Platform 后不再借产品的 SgxCurioUI */
-function sudo(){ try { doc.dispatchEvent(new CustomEvent('sgx:sudo')); } catch (e) {} }
+/* 会话已没（401）：降回访客——页面标记 valid → locked，发 window 'sgx:session' { ok: false, live: true }（顶栏 topbar/panel.js mountIdent 接） */
+function dropGuest(){
+  /* 只在页面标记是 valid（顶栏当成已登录）时降：访客本来就是访客，不重复发 */
+  if (de.getAttribute('data-sgx-lock-session') !== 'valid') return;
+  de.setAttribute('data-sgx-lock-session', 'locked');
+  try { G.dispatchEvent(new CustomEvent('sgx:session', { detail: { ok: false, live: true } })); } catch (e) {}
+}
 var $ = function(s){ return doc.querySelector(s); };
 var $$ = function(s){ return Array.prototype.slice.call(doc.querySelectorAll(s)); };
 var de = doc.documentElement;
@@ -233,7 +239,7 @@ var P = CORE.createPlayer({
   onTrack: paintTrack,
   onChange: syncState,
   onStop: function(){ paintNow(); syncState(); },
-  onError: function(e){ note(failKind(e)); },
+  onError: function(e){ var k = failKind(e); if (k === 'locked') dropGuest(); note(k); },
 });
 
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -284,15 +290,13 @@ function shownTrack(){
 }
 
 /* ---------- 提示（登录过期 / 没权限 / 出错） ---------- */
-/** kind：'expired' / 'locked'（带「登录」按钮）· 'noPermission' · 'failed' · ''（收起） */
+/** kind：'locked'（登录后可用）· 'noPermission'（当前身份无权限）· 'failed' · ''（收起） */
 function note(kind){
-  var box = $('#mp-note'), sign = kind === 'expired' || kind === 'locked';
+  var box = $('#mp-note');
   box.classList.toggle('hidden', !kind);
   $('#mp-note-tx').textContent = kind ? tr(kind) : '';
-  $('#mp-signin').classList.toggle('hidden', !sign);
-  if (sign) { de.classList.add('mu-view-only'); P.reset(); }
+  if (kind === 'locked') { de.classList.add('mu-view-only'); P.reset(); }
 }
-$('#mp-signin').addEventListener('click', function(){ sudo(); });
 
 /* ---------- 画：正在播（或停着等放的那首） ---------- */
 function paintCover(box, a){
@@ -645,7 +649,7 @@ function playCmd(m){
   }, false);
 }
 $$('[data-toggle]').forEach(function(b){ b.addEventListener('click', function(){
-  if (viewOnly) { note('locked'); sudo(); return; }
+  if (viewOnly) { note('locked'); return; }
   toggle();
 }); });
 $$('#mp-prev, #mp-d-prev').forEach(function(b){ b.addEventListener('click', function(){ P.prev(); }); });

@@ -62,17 +62,18 @@ test('2026-11-08 账号 UI 改版：账号卡 sgx-account-card.html 和账号页
   assert.ok(!setEntry.includes('initAvatarEdit'), '主站页面入口不加载换头像');
 });
 
-test('进站 v3 L1：安全页（security.html / security.js）删了，旧地址 301 到盾牌 /#sec；顶栏账号下拉是骨架', () => {
+test('安全页（security.html）删了；旧 /security/*、/account/* 跳转删了（直接 404，前后台分离 v1.4 §十一第 11 条）；头像与账号卡只在管理页顶栏', () => {
   let gone = false;
   try { readFileSync('space/web/layouts/_default/security.html', 'utf8'); } catch (e) { gone = true; }
   assert.ok(gone, 'security.html 已删');
   const red = readFileSync('space/web/static/_redirects', 'utf8');
-  assert.match(red, /^\/security\/\s+\/#sec\s+301/m, '/security/ → /#sec 301');
+  assert.doesNotMatch(red, /^\/(?:zh\/)?(?:security|account)\//m, '/security/*、/account/* 不再跳转');
+  assert.doesNotMatch(red, /#(?:sec|acct)\b/, '不再跳到 #sec / #acct');
   const base = readFileSync('space/web/layouts/_default/baseof.html', 'utf8');
-  assert.ok(base.includes('"acct" $acctUrl'), '顶栏头像 / 账号下拉链到账号页');
+  assert.ok(!base.includes('"acct"') && !base.includes('"security"'), '顶栏不再收 acct / security 参数');
   const tb = readFileSync('space/web/layouts/partials/common/frame/topbar.html', 'utf8');
-  assert.ok(tb.includes('<a class="sgx-tb-av" href="{{ .acct }}"'), '顶栏头像用 acct 参数');
-  assert.ok(tb.includes('<dialog id="sgx-acct"'), '账号下拉骨架');
+  assert.match(tb, /\{\{- if \.admin \}\}[\s\S]*class="sgx-tb-av"[\s\S]*\{\{- else \}\}/, '头像只在管理页分支');
+  assert.ok(tb.includes('<dialog id="sgx-acct"'), '账号卡骨架（管理页）');
   assert.ok(!tb.includes('sgx-pop-me-a'), '账号下拉模板里不再有去账号页的链接');
   assert.ok(!tb.includes('sgx-tb-me'), '顶栏没有头像');
 });

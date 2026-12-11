@@ -1,6 +1,5 @@
 /**
  * 账号 › 个人资料（P1–P8）。S9（Gray 2026-11-11）：账号卡片只展示，改资料搬进全站终端 #sgx-term 的账号层（shell/account/cmd/profile.js）；
- * 旧地址 /account/profile/ 301 → 首页 #acct=profile → 终端预填 profile。
  *
  * 覆盖：
  * - 账号卡片头部 姓名 · 昵称 · ✓ 已登录 · 编辑（→ 终端预填 profile）；本机缓存 sgx-profile 改过的值盖住默认值
@@ -75,13 +74,11 @@ test('卡片头部：姓名 · 昵称 · ✓ 已登录；接口值盖住默认�
   await expect(log(page)).toContainText('默认头像 · profile avatar');
 });
 
-test('profile set：空 / 太长 / 邮箱格式报错不发请求；保存只 PUT 这一项；旧地址 #acct=profile → 终端预填 profile', async ({ page }) => {
+test('profile set：空 / 太长 / 邮箱格式报错不发请求；保存只 PUT 这一项', async ({ page }) => {
   await mockAccount(page, { user: T.V6_USER('styrigx') });
   const puts = await mockProfile(page);
-  await T.goPage(page, '/zh/#acct=profile');
-  await expect(page.locator('#sgx-term')).toHaveAttribute('open', '');
-  await expect(termIn(page)).toHaveValue('profile');
-  await expect(page).toHaveURL(/\/zh\/$/);
+  await T.goPage(page);
+  await openTerm(page);
   await expect(ps(page)).toHaveText('styrigx@space:~$');
 
   /* 没给值 → 用法 */

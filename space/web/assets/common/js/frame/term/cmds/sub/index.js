@@ -1,4 +1,4 @@
-import { layer, notHere, v6RootGate, FLOW } from '../keys/gate.js';
+import { layer, v6RootGate, FLOW } from '../keys/gate.js';
 import { SUB_ARGS, subSubArgs } from './args.js';
 
 /**
@@ -18,7 +18,6 @@ export const SUB_CMD = {
     const no = v6RootGate(x);
     if (no) return no;
     const A = layer(x, 'acct');
-    if (!A) return notHere(x, 'sub');
     if (typeof A.sudo === 'function') A.sudo(null); /* 不是 sudo 的一条（sudo sub … 在 keys/sudo.js） */
     A.cmdSub(String(line || '').trim());
     return FLOW;

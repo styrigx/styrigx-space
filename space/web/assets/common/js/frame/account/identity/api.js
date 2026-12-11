@@ -5,10 +5,8 @@
  * 只 import auth/、lib/（check-layers 规则 3）。
  */
 import { postJSON } from '../../../auth/post-json.js';
+import { IDENTITY_API } from './whoami.js';
 import { getPasskeyAssertion, assertionOptions, assertionToJSON, isPasskeyCancel } from '../../../auth/passkey-assert.js';
-
-/** 接口地址 */
-export const IDENTITY_API = '/api/identity';
 
 /**
  * @param {string} action @param {Record<string, any>} [fields]
@@ -16,16 +14,6 @@ export const IDENTITY_API = '/api/identity';
  */
 export function post(action, fields) {
   return postJSON(IDENTITY_API, Object.assign({ action: action }, fields || {}));
-}
-
-/** 当前 v6 身份：user（对象）/ null（访客）/ undefined（没问到，网络错） @returns {Promise<any>} */
-export function whoami() {
-  return post('whoami').then(function (r) { return r && r.j && r.j.ok ? (r.j.user || null) : undefined; }, function () { return undefined; });
-}
-
-/** 页面上有没有 v6 登录标记 @param {Document} [d] */
-export function hasMarker(d) {
-  try { return /(?:^|;\s*)sgx-id=1(?:;|$)/.test((d || document).cookie || ''); } catch (e) { return false; }
 }
 
 /**

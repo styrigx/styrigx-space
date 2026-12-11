@@ -1,14 +1,12 @@
 {{- /* 奇趣 › 发现（2026-11 对齐 PR-C2）：奇趣首页 /curio/ 和 /curio/finds/ 同一份内容（设计稿 pg=curio：首页就是 ls curio/，默认 finds/ 这个 tab），curio.js 画。
    分类 chips（hash #c/<分类 id>）+ 封面卡（站点图标当封面，「finds · 域名」/ 名字 / #分类）；分页、排序、grep 在 curio-list.js。
-   能编辑（GET /curio/api/me 的 manage）：页头命令链 收藏 / 管理分类 / 导入 / 导出，长按卡片（或键盘 E）编辑。数据走 /curio/api/categories、/curio/api/links 等（接口 Worker space/workers/atlas，代码在 src/curio/）。
+   能编辑（GET /curio/api/me 的 manage）：页头命令链 收藏 / 管理分类（导入 / 导出是 root 档，浏览页不放，设计稿 v1.4 §十一第 11 条），长按卡片（或键盘 E）编辑。数据走 /curio/api/categories、/curio/api/links 等（接口 Worker space/workers/atlas，代码在 src/curio/）。
    参数（dict）：page、tr、lang、home（true = 奇趣首页） */ -}}
 {{- $p := .page }}{{ $tr := .tr }}{{ $lang := .lang -}}
 <main id="cu-main" class="cu-wrap" data-cu-page="finds">
-{{ partial "curio/page-head.html" (dict "page" $p "id" "finds" "tr" $tr "lang" $lang "home" .home "cmds" (slice
+{{ partial "curio/page-head.html" (dict "page" $p "id" "finds" "tr" $tr "home" .home "cmds" (slice
   (dict "id" "cu-fab" "k" "touch curio/ +" "d" $tr.cmd.addFind)
   (dict "id" "menu-cats" "k" "mkdir" "d" $tr.cmd.cats)
-  (dict "id" "menu-import" "k" "import" "d" $tr.cmd.import)
-  (dict "id" "menu-export" "k" "export" "d" $tr.cmd.export "href" (printf "%s?lang=%s" ("curio/api/links/export" | relURL) $lang) "dl" true)
 )) }}
   <section id="cu-pane-finds" class="cu-pane" aria-label="{{ $tr.finds.finds }}">
 {{ partial "curio/list.html" (dict "tr" $tr "pre" "cu" "chips" true "chipsLabel" $tr.finds.categories "label" $tr.finds.finds "loading" $tr.finds.loading "sorts" (slice
@@ -92,33 +90,5 @@
     </div>
   </div>
 </div>
-
-{{/* ===== 导入浏览器书签（me 的 manage） ===== */}}
-<div id="import-wrap" class="bk-overlay fixed inset-0 z-50" role="dialog" aria-modal="true" aria-labelledby="import-title">
-  <div class="bk-overlay-backdrop absolute inset-0" data-close="import"></div>
-  <div class="bk-panel bk-dialog text-m-on-surface shadow-2xl">
-    <div class="sheet-handle"></div>
-    <div class="bk-titlebar">
-      <div class="bk-titlebar-side" aria-hidden="true"></div>
-      <div class="bk-titlebar-mid"><h2 id="import-title" class="text-lg font-extrabold">{{ $tr.finds.importBookmarks }}</h2></div>
-      <div class="bk-titlebar-side"><button type="button" class="bk-icbtn" data-close="import" aria-label="{{ $tr.finds.close }}">{{ partial "curio/icon.html" (dict "name" "x-mark" "uid" "import-x") }}</button></div>
-    </div>
-    <div class="px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] flex flex-col gap-4">
-      <p class="text-sm leading-relaxed text-m-on-surface-variant">{{ $tr.finds.exportBookmarksFromSamsung }}</p>
-      <label class="cu-file">
-        <input id="imp-file" type="file" accept=".html,.htm,text/html" class="sr-only">
-        <span id="imp-file-name">{{ $tr.finds.chooseFile }}</span>
-      </label>
-      <label class="flex items-center gap-3 cursor-pointer">
-        <span class="flex-1 text-[15px]">{{ $tr.finds.importAsOnlyMe }}</span>
-        <input id="imp-private" type="checkbox" class="peer sr-only" checked>
-        <span class="shrink-0 w-12 h-7 rounded-full bg-[var(--sgx-switch-track-off)] peer-checked:bg-[var(--sgx-switch-track-on)] relative transition-colors after:content-[''] after:absolute after:top-1 after:left-1 after:w-5 after:h-5 after:rounded-full after:bg-[var(--sgx-switch-thumb-off)] peer-checked:after:bg-[var(--sgx-switch-thumb-on)] after:shadow-sm after:transition-transform peer-checked:after:translate-x-5"></span>
-      </label>
-      <p id="imp-msg" class="hidden text-sm"></p>
-      <button id="imp-go" type="button" class="h-12 rounded-full bg-m-primary-fill text-m-on-primary-fill text-[15px] font-bold disabled:opacity-50" disabled>{{ $tr.finds.import }}</button>
-    </div>
-  </div>
-</div>
-
 
 {{ partial "curio/common.html" (dict "tr" $tr "lang" $lang) }}

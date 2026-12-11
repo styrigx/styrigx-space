@@ -79,7 +79,11 @@ test('快捷面板（P5-1，替代抽屉；PR-4b 单页 + 导航面板）：非�
   assert.match(s, /\.dark \{ --sgx-qp-shadow: 0 4px 12px rgba\(0,0,0,\.22\), 0 16px 48px rgba\(0,0,0,\.5\)/);
   // 宽屏 400px（AI 440px），右缘对齐外壳框
   // （P4-3 顶栏长度统一：和顶栏一样按 --sgx-tb-w 对齐，100vw 算，不随滚动条变）
-  assert.match(s, /:root\[data-sgx-layout="desktop"\] \.sgx-qp-sheet \{ left: auto; right: calc\(\(100% - var\(--sgx-tb-w\)\) \/ 2\); width: min\(400px, var\(--sgx-tb-w\)\); margin: 0; \}\s*:root\[data-sgx-layout="desktop"\] \.sgx-ai \.sgx-qp-sheet \{ width: min\(440px, var\(--sgx-tb-w\)\); \}/);
+  assert.match(s, /:root\[data-sgx-layout="desktop"\] \.sgx-qp-sheet \{ left: auto; right: calc\(\(100% - var\(--sgx-tb-w\)\) \/ 2\); width: min\(400px, var\(--sgx-tb-w\)\); margin: 0; \}/);
+  /* AI 窗口与终端共用外框（§十一第 11 条）：桌面居中 min(1040px, 86vw) × 72vh，手机最宽 560 居中；不再是 440 宽的右上卡 */
+  assert.match(s, /width: min\(1040px, 86vw\); max-width: none; height: 72vh;/);
+  assert.match(s, /max-width: 560px;/);
+  assert.doesNotMatch(s, /\.sgx-ai \.sgx-qp-sheet \{ width: min\(440px/);
   // PR-4b：快捷面板只有一页（分段 / 双页滑动删除）；导航面板磁贴复用快捷面板磁贴，当前站 = 「开」态
   // 2026-11 第 7 步：frame.css 末尾多了 @frame music（奇趣音乐页封面横滑用 scroll-snap），这条只管快捷面板，查 music 段之前
   assert.doesNotMatch(s.split('/* ---- music ---- */')[0], /\.sgx-qp-(tab|tabs|pages|page|nav-item)\b|scroll-snap/, '两页页签 / 横向滑动 / 导航列表样式删了');
@@ -115,7 +119,7 @@ test('nav.json（顶栏 v3 NAVIGATE / tmux 页脚，2026-11 UI 重设计 PR-1）
   assert.deepEqual(nav.links, { github: 'https://github.com/styrigx', x: 'https://x.com/styrigx' });
   // 头像（子站链到主站账号页）；2026-11-07 个人资料：me.email = data/common/profile.yaml 的对外联系邮箱（gen-common 注入，子站 AI 窗口「联系我」默认值）
   const prof = yaml.load(readFileSync(path.join(REPO, 'space/web/data/common/profile.yaml'), 'utf8'));
-  assert.deepEqual(nav.me, { href: 'https://styrigx.com/account/', avatar: 'https://styrigx.com/avatar/192.webp', email: prof.email });
+  assert.deepEqual(nav.me, { avatar: 'https://styrigx.com/avatar/192.webp', email: prof.email }, '账号页地址删了（/account/* 直接 404）');
   assert.equal(prof.email, 'styrigx@gmail.com');
   const tr = { en: yaml.load(files['i18n-en.yaml']), zh: yaml.load(files['i18n-zh.yaml']) };
   assert.deepEqual(nav.items.map((i) => tr.zh.nav[i.id].title), ['主页', '博客', '日刻', '音乐', '奇趣', '游戏', '书库']);
@@ -194,8 +198,8 @@ test('顶栏 v3（2026-11 UI 重设计 PR-1；PR-2 字标换 SVG、加终端抽�
   assert.match(s, /:root \{ --sgx-tb-ic-svg: 20px; --sgx-tb-av-d: 30px; --sgx-tb-acts-gap: 2px; \}/);
   assert.match(s, /:root\[data-sgx-layout="desktop"\] \{ --sgx-tb-ic-svg: 22px; --sgx-tb-av-d: 32px; --sgx-tb-acts-gap: 4px; \}/);
   assert.match(s, /\.sgx-tb-acts \.sgx-tb-btn svg \{ width: var\(--sgx-tb-ic-svg\); height: var\(--sgx-tb-ic-svg\); \}/);
-  // AI 浮钮（右下角，主题实色）
-  assert.match(s, /\.sgx-tb-ai \{ position: fixed;[^}]*width: 56px; height: 56px; border-radius: 18px;[^}]*background-color: var\(--sgx-primary-fill\); color: var\(--sgx-on-primary-fill\);/);
+  // AI 进顶栏（§十一第 11 条）：右下角浮钮 .sgx-tb-ai 删干净，顶栏 .sgx-tb-ask 是普通顶栏按钮
+  assert.doesNotMatch(s, /\.sgx-tb-ai\b/);
   // 页名不在顶栏显示（只在页面顶栏里藏；锁屏顶栏照旧用它当标题）
   assert.match(s, /#site-nav \.sgx-tb-pill \{ display: none; \}/);
   assert.doesNotMatch(s, /--sgx-tb-acts-w|--sgx-tb-logo-w|\.sgx-tb-pill::before/, '旧胶囊居中弹簧删了');
@@ -205,23 +209,29 @@ test('顶栏 v3（2026-11 UI 重设计 PR-1；PR-2 字标换 SVG、加终端抽�
   assert.equal(files['topbar.html'], src);
   assert.doesNotMatch(src.replace(/\{\{-? \/\*[\s\S]*?\*\/ -?\}\}/g, ''), /\bpartial |site\.Data|hugo\.Data|resources\.Get/, '只用参数，不调别的 partial / 数据');
   const header = src.slice(src.indexOf('<header id="site-nav" class='), src.indexOf('</header>'));
-  const order = ['class="sgx-tb-logo"', 'sgx-tb-ps', 'sgx-tb-name', 'sgx-tb-cu', 'class="sgx-tb-pill', 'sgx-tb-quick', 'sgx-tb-grid', 'sgx-tb-music', 'sgx-tb-shield', 'sgx-tb-sep', 'sgx-tb-term', 'class="sgx-tb-av"', 'sgx-tb-prog', 'sgx-tb-ai'].map((k) => header.indexOf(k));
-  assert.ok(order.every((x, n) => x > 0 && (n === 0 || x > order[n - 1])), '字标（❯ SVG 字标 光标）→ 页名 → 外观 → 四格 → 音乐 → 盾牌 → 分隔 → >_ → 头像 → 进度条 → AI 浮钮（顶栏 v6，Gray 2026-11-13）');
+  /* 前后台分离 v1.4 §十一第 11 条：管理页 四格 · >_ | AI · 头像；浏览页 音乐 · 调色板 · 四格 | AI · 盾牌 */
+  const iAdm = header.indexOf('{{- if .admin }}'), iElse = header.indexOf('{{- else }}', iAdm);
+  const seq = (part, keys) => { const o = keys.map((k) => part.indexOf(k)); assert.ok(o.every((x, n) => x >= 0 && (n === 0 || x > o[n - 1])), keys.join(' → ')); };
+  seq(header.slice(0, iAdm), ['class="sgx-tb-logo"', 'sgx-tb-ps', 'sgx-tb-name', 'sgx-tb-cu', 'class="sgx-tb-pill']);
+  seq(header.slice(iAdm, iElse), ['sgx-tb-grid', 'sgx-tb-term', 'sgx-tb-sep', 'sgx-tb-ask', 'class="sgx-tb-av"']);
+  seq(header.slice(iElse), ['sgx-tb-music', 'sgx-tb-quick', 'sgx-tb-grid', 'sgx-tb-sep', 'sgx-tb-ask', 'sgx-tb-shield', 'sgx-tb-prog']);
+  assert.doesNotMatch(header.slice(iElse), /sgx-tb-term|sgx-tb-av"/, '浏览页没有 >_、没有头像');
+  assert.doesNotMatch(header.slice(iAdm, iElse), /sgx-tb-shield|sgx-tb-quick|sgx-tb-music/, '管理页不放盾牌、调色板、音乐');
+  assert.doesNotMatch(header, /sgx-tb-ai\b/);
   /* 四格 = NAVIGATE（tb-grid 图标），>_ = 终端（tb-term 图标，开 #sgx-term） */
   assert.match(header, /class="sgx-tb-btn sgx-tb-grid"[^>]*aria-controls="sgx-nav"[^>]*>\{\{ index \$i "tb-grid" \| safeHTML \}\}/);
   assert.match(header, /class="sgx-tb-btn sgx-tb-term"[^>]*aria-controls="sgx-term"[^>]*>\{\{ index \$i "tb-term" \| safeHTML \}\}/);
   /* PR-2（Gray 2026-11-08）：等宽文字 styrigx :~$ 换成 ❯ + SVG 字标（参数 .wordmark）+ 光标；没有 :~$、没有副标题 */
   assert.match(header, /<span class="sgx-tb-ps" aria-hidden="true">❯<\/span><span class="sgx-tb-name" aria-hidden="true" translate="no">\{\{ \.wordmark \| safeHTML \}\}<\/span><span class="sgx-tb-cu" aria-hidden="true"><\/span>/);
   assert.doesNotMatch(header, /sgx-tb-tl|:~\$|<small/, '没有 :~$、没有副标题');
-  // 终端抽屉 + NAVIGATE「$ terminal」
-  assert.match(src, /<dialog id="sgx-term" class="sgx-term-dlg"/);
+  // 终端 #sgx-term 与 NAVIGATE「$ terminal」只在管理页（admin 参数）
+  assert.match(src, /\{\{- if \.admin \}\}[\s\S]*<dialog id="sgx-term" class="sgx-term-dlg"/);
   assert.match(src, /data-qp="term"/);
-  assert.match(header, /<a class="sgx-tb-btn sgx-tb-shield" href="\{\{ \.security \}\}"/);
-  /* 盾牌带 /admin/ 地址（前后台分离 v1.2 §六）：主站 /admin/、其余语言 /<lang>/admin/，前缀 mainOrigin；顶栏没有「管理」按钮 */
+  /* 盾牌直达 /admin/（§六、§十一第 11 条）：主站 /admin/、其余语言 /<lang>/admin/，前缀 mainOrigin；首帧访客徽章 */
   assert.match(header, /\$adm := "\/admin\/" \}\}\{\{ if ne \$lang "en" \}\}\{\{ \$adm = printf "\/%s\/admin\/" \$lang \}\}/);
-  assert.match(header, /sgx-tb-shield" href="\{\{ \.security \}\}" data-sgx-admin="\{\{ printf "%s%s" \(\.mainOrigin \| default ""\) \$adm \}\}"/);
-  assert.doesNotMatch(header, /sgx-tb-admin/);
-  assert.match(header, /<a class="sgx-tb-av" href="\{\{ \.acct \}\}"[^>]*><img src="\{\{ \.avatar \}\}"/);
+  assert.match(header, /<a class="sgx-tb-btn sgx-tb-shield" href="\{\{ printf "%s%s" \(\.mainOrigin \| default ""\) \$adm \}\}" data-sgx-tier="guest"/);
+  assert.doesNotMatch(src, /\{\{ \.security \}\}|\{\{ \.acct \}\}|data-sgx-admin=/);
+  assert.match(header, /<button type="button" class="sgx-tb-av"[^>]*aria-controls="sgx-acct"[^>]*><img src="\{\{ \.avatar \}\}"/);
   assert.match(src, /<dialog id="sgx-nav" class="sgx-qp sgx-nav"/);
   assert.match(src, /<dialog id="sgx-qp" class="sgx-qp sgx-theme"/);
   assert.match(src, /<dialog id="sgx-ai" class="sgx-qp sgx-ai"/);
