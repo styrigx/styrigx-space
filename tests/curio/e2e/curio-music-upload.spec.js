@@ -262,20 +262,6 @@ test('批量 · 新建专辑：专辑歌手默认取多数（亲手改过就不�
   await expect(page.locator('#mu-up-artist')).toHaveValue('群星');
 });
 
-test('412 / 360 宽：上传窗开着时 AI 浮钮藏起来（不压底部「上传」键），关窗回来', async ({ page }) => {
-  test.skip(page.viewportSize().width > 600, '只测手机宽（桌面 1440 一档跳过）');
-  await mockMusic(page);
-  await page.goto('/music/zh/');
-  const fab = page.locator('.sgx-tb-ai');
-  await expect(fab).toBeVisible();
-  await page.locator('#mu-upload').click();
-  await expect(page.locator('#mu-up-wrap')).toHaveAttribute('data-state', 'open');
-  await expect(fab).toBeHidden();
-  await page.locator('#mu-up-x').click();
-  await expect(page.locator('#mu-up-wrap')).toHaveJSProperty('open', false);
-  await expect(fab).toBeVisible();
-});
-
 /* ---------- PR-b：并发 2、每文件状态、只重试失败、XHR 进度、拖放、去重提醒、手动配对、传一半留下的空记录 ---------- */
 const deferred = () => { let res; const p = new Promise((r) => { res = r; }); return { p, res }; };
 const STORAGE = { status: 503, json: { ok: false, error: { code: 'common.unavailable', message: 'common.unavailable', detail: { reason: 'storage' } } } };

@@ -104,22 +104,19 @@ test('账号未登录：余响居中一屏（命令行 · 日期行 · 引句 ·
   /* 前后日卡：明天是「明天见」（不是链接） */
   await expect(page.locator('#dm-nx a.sgx-nx-a')).toHaveAttribute('href', '#d/2026-10-19');
   await expect(page.locator('#dm-nx .is-off')).toHaveText('cat 2026-10-21 ›明天见');
-  /* 2026-11 UI 重设计 PR-1 顶栏 v3（四站同一个）：通栏 字标 · 页名标记（不显示）· 外观 · 盾牌 · | · >_ · 头像 + 底边进度条；AI 浮钮右下角；
-     抽屉、右圆分享删除；每页底部 tmux 页脚（当前窗口 3:daymark） */
+  /* 顶栏（前后台分离设计稿 v1.4 §十一第 11 条，浏览页）：通栏 字标 · 页名标记（不显示）· 音乐 · 调色板 · NAVIGATE | AI · 盾牌 + 底边进度条；
+     没有头像、>_、AI 浮钮、终端与账号卡；每页底部 tmux 页脚（当前窗口 3:daymark） */
   expect(await page.locator('.sgx-topbar > *').evaluateAll((els) => els.map((e) => e.className.split(' ')[0]))).toEqual(['sgx-tb-logo', 'sgx-tb-pill', 'sgx-tb-acts', 'sgx-tb-prog']);
   await expect(page.locator('#site-nav .sgx-tb-pill')).toBeHidden();
   await expect(page.locator('.sgx-tb-logo')).toHaveAttribute('href', '/zh/'); /* 2026-11-12：logo 四站统一回主站首页 */
   await expect(page.locator('.sgx-tb-acts .sgx-tb-quick')).toHaveAttribute('aria-controls', 'sgx-qp');
-  await expect(page.locator('#site-nav > .sgx-tb-ai')).toHaveAttribute('aria-controls', 'sgx-ai');
-  /* 头像在顶栏最右（也在 AI 窗口头部），去主站账号页（子站单独起服务时也能到主站：绝对地址） */
-  expect(await page.locator('.sgx-tb-acts > *').evaluateAll((els) => els.map((e) => e.className.split(' ').filter((c) => c !== 'sgx-tb-btn')[0]))).toEqual(['sgx-tb-quick', 'sgx-tb-grid', 'sgx-tb-music', 'sgx-tb-shield', 'sgx-tb-sep', 'sgx-tb-term', 'sgx-tb-av'] /* 顶栏 v6（Gray 2026-11-13） */);
+  await expect(page.locator('.sgx-tb-acts .sgx-tb-ask')).toHaveAttribute('aria-controls', 'sgx-ai');
+  expect(await page.locator('.sgx-tb-acts > *').evaluateAll((els) => els.map((e) => e.className.split(' ').filter((c) => c !== 'sgx-tb-btn')[0]))).toEqual(['sgx-tb-music', 'sgx-tb-quick', 'sgx-tb-grid', 'sgx-tb-sep', 'sgx-tb-ask', 'sgx-tb-shield']);
   await expect(page.locator('.sgx-tb-acts .sgx-tb-grid')).toHaveAttribute('aria-controls', 'sgx-nav');
-  await expect(page.locator('.sgx-tb-acts .sgx-tb-av')).toHaveAttribute('href', 'https://styrigx.com/zh/account/');
-  await expect(page.locator('.sgx-tb-acts .sgx-tb-shield')).toHaveAttribute('href', 'https://styrigx.com/zh/#sec');
-  /* 2026-11 PR-5：账号入口 = 顶栏头像 → 账号下拉（AI 窗口头部不再有头像）；2026-11-08 账号下拉 = 账号终端，没有去账号页的链接 */
-  await expect(page.locator('#sgx-acct')).toHaveCount(1);
-  await expect(page.locator('#sgx-acct a[href*="/account/"]')).toHaveCount(0);
-  await expect(page.locator('.sgx-tb-acts .sgx-tb-avatar')).toHaveAttribute('src', 'https://styrigx.com/avatar/192.webp');
+  /* 盾牌 = 去主站管理页的普通链接（子站绝对地址），首帧访客徽章 */
+  await expect(page.locator('.sgx-tb-acts .sgx-tb-shield')).toHaveAttribute('href', 'https://styrigx.com/zh/admin/');
+  await expect(page.locator('.sgx-tb-acts .sgx-tb-shield')).toHaveAttribute('data-sgx-tier', 'guest');
+  await expect(page.locator('#sgx-acct, #sgx-term, .sgx-tb-av, .sgx-tb-term, .sgx-tb-ai')).toHaveCount(0);
   await expect(page.locator('#sgx-ai .sgx-ai-me')).toHaveCount(0);
   await expect(page.locator('#site-nav .sgx-tb-me')).toHaveCount(0);
   await expect(page.locator('.sgx-tb-nav, #sgx-drawer, .sgx-tb-end, .sgx-tb-share, .sgx-topbar [data-sgx-share], .sgx-tb-end-group, .sgx-tb-guestbook, a[href*="guestbook"]')).toHaveCount(0);
@@ -289,7 +286,7 @@ test('主题跟主站 sgx-ui cookie：pal 换预设（深浅跟着调色板）�
   await mock(page, false);
   const enc = (o) => Buffer.from(JSON.stringify(o)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const set = (ui) => context.addCookies([{ name: 'sgx-ui', value: enc(ui), url: baseURL }]);
-  const ind = () => page.evaluate(() => getComputedStyle(document.querySelector('.sgx-tb-ai')).backgroundColor);
+  const ind = () => page.evaluate(() => getComputedStyle(document.querySelector('.sgx-tb-cu')).backgroundColor);
   await page.goto('/daymark/zh/');
   const base = await ind(); /* 没有 cookie：默认 terra */
   const matchaSeed = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', '..', '..', 'space/web/data/common/palette-list.json'), 'utf8')).presets.find((p) => p.id === 'matcha').seed;

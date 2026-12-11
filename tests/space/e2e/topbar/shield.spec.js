@@ -1,29 +1,39 @@
 /**
- * 盾牌 + 终端里的身份命令（v5 S5 终端合一：盾牌窗口 #sgx-sec 删了；v6 P4（定稿 v5.2 §六、§七、§十三 P4）起只有 v6 身份）。
- * - 盾牌 = 身份徽章四档（P4-3，定稿 v5.5 §七）；点击（前后台分离 v1.2 §六，Gray 2026-12-10 18:26）：站长与 root 进 /admin/（中文 /zh/admin/），访客打开终端预填 su 、普通用户预填 exit（不替人回车）；旧地址 #sec[=层] 只打开终端；
- *   Ctrl 点盾牌照旧按链接走（/#sec）。旧的「退出进站会话 [y/N]」随旧会话删了。
- * - 已登录：提示符 styrigx@space:~$；man 列 lock / passkey / device，不列 share（分享短链整套删除，定稿 §二）
- * - lock：POST /api/identity lock（清空身份栈、删服务端会话行）→ 回访客 nobody@space；lock passwd / passkey / --all 落到用法行
- * - 头像 = whoami（定稿 v5.5 §七）：访客预填 su ；站长与 root 开账号页；普通用户头像只作装饰、不可点
- * 测试构建（锁屏禁用、没有网关）：/api/identity 用替身（helpers/account-term.cjs mockAccount）。
+ * 盾牌（浏览页）+ 管理页终端里的身份命令（前后台分离设计稿 v1.4 §十一第 11 条，Gray 2026-12-11 16:59–17:12）。
+ * - 浏览页盾牌 = 普通链接，去主站 /admin/（中文 /zh/admin/），不开窗、不开终端；只显示三档徽章（访客 guest / 站长 webmaster / root），不分流。
+ * - 三档身份只在页面标记 data-sgx-lock-session=valid 时问一次轻量 whoami；没标记、locked、whoami 失败、普通 / 临时会话一律访客。
+ *   旧四档的 user 图形（.sgx-sh-u）删了。
+ * - 管理页（/zh/admin/）：>_ 打开终端；已登录提示符 styrigx@space:~$；man 列 lock / passkey / device，不列 share；
+ *   lock：POST /api/identity lock → 回访客；lock passwd / passkey / --all 落到用法行。头像角标 站长 $、root #。
+ * 测试构建（锁屏禁用、没有网关）：/api/identity 用替身（helpers/account-term.cjs mockAccount），页面标记自己注入。
  */
 const { test } = require('@playwright/test');
 const { blockExternalRequests, expect } = require('../helpers/helpers');
 const A = require('../helpers/account-term.cjs');
 
 /**
+ * 浏览页（默认 /zh/status/）：user = v6 身份（null = 访客）；mark = 网关注入的页面标记（不写 = 没标记）。
  * @param {import('@playwright/test').Page} page
- * @param {{user?: any, hash?: string, handlers?: Record<string, any>}} [o] user：v6 身份（默认 styrigx；null = 访客）
+ * @param {{user?: any, mark?: 'valid'|'locked', path?: string, whoami?: (r: any) => Promise<void>}} [o]
  */
 async function go(page, o = {}) {
   await blockExternalRequests(page);
-  await page.addInitScript(() => { try { localStorage.setItem('sgx-lang', 'zh'); } catch (e) {} });
-  const calls = await A.mockAccount(page, { user: o.user === undefined ? A.V6_USER('styrigx') : o.user, handlers: o.handlers });
-  await page.goto('/zh/status/' + (o.hash || ''), { waitUntil: 'domcontentloaded' });
+  const path = o.path || '/zh/status/';
+  await page.addInitScript((l) => { try { localStorage.setItem('sgx-lang', l); } catch (e) {} }, path.startsWith('/zh/') ? 'zh' : 'en');
+  const asks = [];
+  const calls = await A.mockAccount(page, { user: o.user === undefined ? A.V6_USER('styrigx') : o.user });
+  /* 记下 whoami（后注册的 route 先跑：记一笔再交给 mockAccount 的替身；o.whoami 可以自己回） */
+  await page.route(/\/api\/identity\/?(\?.*)?$/, async (r) => {
+    if (((r.request().postDataJSON() || {}).action) === 'whoami') { asks.push(1); if (o.whoami) return o.whoami(r); }
+    return r.fallback();
+  });
+  if (o.mark) await A.markPage(page, path, o.mark);
+  await page.goto(path, { waitUntil: 'domcontentloaded' });
   await expect(page.locator('.sgx-topbar')).toBeVisible({ timeout: 15000 });
   await page.waitForFunction(() => document.documentElement.hasAttribute('data-sgx-layout'));
-  return calls;
+  return { calls, asks };
 }
+const sh = (page) => page.locator('#site-nav .sgx-tb-shield');
 const term = (page) => page.locator('#sgx-term');
 const tIn = (page) => page.locator('#sgx-term-in');
 const tOut = (page) => page.locator('#sgx-term [data-term-out]');
@@ -35,12 +45,82 @@ async function type(page, text) {
   await tIn(page).press('Enter');
 }
 
-test.describe('盾牌 + 身份命令（v6，在全站终端里）', () => {
-  test('已登录：顶栏 >_ 打开终端（不预填），提示符 styrigx@space:~$；man 列 lock / passkey / device，不列 share；没有盾牌窗口了', async ({ page }) => {
-    await go(page);
-    await expect(page.locator('#sgx-sec')).toHaveCount(0);
-    await page.locator('#site-nav .sgx-tb-term').click();
-    await expect(term(page)).toHaveAttribute('open', '');
+test.describe('浏览页盾牌（三档徽章、普通链接）', () => {
+  test('没有登录标记：访客徽章、不发 whoami；盾牌是去 /zh/admin/ 的普通链接，点了跟链接走（不开终端、不开窗）', async ({ page }) => {
+    const { asks } = await go(page, { user: A.V6_USER('root') });
+    await expect(sh(page)).toHaveAttribute('data-sgx-tier', 'guest');
+    await expect(sh(page)).toHaveAttribute('href', '/zh/admin/');
+    expect(await sh(page).evaluate((el) => el.tagName)).toBe('A');
+    await expect(sh(page)).not.toHaveAttribute('aria-haspopup', /.*/);
+    await page.waitForTimeout(300);
+    expect(asks.length).toBe(0);
+    await sh(page).click();
+    await page.waitForURL(/\/zh\/admin\/$/);
+  });
+
+  test('英文页盾牌去 /admin/', async ({ page }) => {
+    await go(page, { path: '/status/', user: null });
+    await expect(sh(page)).toHaveAttribute('href', '/admin/');
+  });
+
+  test('标记 locked（访客、救援会话）：访客徽章，不发 whoami', async ({ page }) => {
+    const { asks } = await go(page, { user: A.V6_USER('root'), mark: 'locked' });
+    await expect(sh(page)).toHaveAttribute('data-sgx-tier', 'guest');
+    await page.waitForTimeout(300);
+    expect(asks.length).toBe(0);
+  });
+
+  for (const [who, tier] of [['styrigx', 'webmaster'], ['root', 'root'], ['alice', 'guest']]) {
+    test('标记 valid + whoami ' + who + '：徽章 ' + tier + '（普通 / 临时会话按访客显示），只问一次 whoami', async ({ page }) => {
+      const { asks, calls } = await go(page, { user: A.V6_USER(who), mark: 'valid' });
+      await expect.poll(() => asks.length).toBe(1);
+      await expect(sh(page)).toHaveAttribute('data-sgx-tier', tier);
+      await page.waitForTimeout(300);
+      expect(asks.length).toBe(1);
+      expect(calls.length).toBe(0);
+      await expect(term(page)).toHaveCount(0);
+    });
+  }
+
+  test('标记 valid + whoami 失败（500）：访客徽章，链接照常能点', async ({ page }) => {
+    const { asks } = await go(page, { user: A.V6_USER('root'), mark: 'valid', whoami: (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{"ok":false,"error":{"code":"common.internal"}}' }) });
+    await expect.poll(() => asks.length).toBe(1);
+    await expect(sh(page)).toHaveAttribute('data-sgx-tier', 'guest');
+    await sh(page).click();
+    await page.waitForURL(/\/zh\/admin\/$/);
+  });
+
+  test('徽章三档的图形：访客空盾；站长打勾（主题色）；root 实心盾上留勾（主题色，勾用底色）；旧 user 档小人图形删了', async ({ page }) => {
+    await go(page, { user: null });
+    await expect(sh(page).locator('.sgx-sh-u')).toHaveCount(0);
+    const look = () => sh(page).evaluate((el) => {
+      const cs = (/** @type {string} */ q) => getComputedStyle(/** @type {Element} */ (el.querySelector(q)));
+      return { ok: cs('.sgx-sh-ok').display, fill: cs('.sgx-sh-b').fill, color: getComputedStyle(el).color,
+        };
+    });
+    /** @type {Record<string, string>} */
+    const color = {};
+    for (const [t, ok, solid] of [['guest', false, false], ['webmaster', true, false], ['root', true, true]]) {
+      await sh(page).evaluate((el, v) => el.setAttribute('data-sgx-tier', v), t);
+      const l = await look();
+      expect(l.ok === 'none', t).toBe(!ok);
+      expect(l.fill !== 'none', t).toBe(solid);
+      color[t] = l.color;
+    }
+    /* 站长与 root 用主题色，访客不用 */
+    expect(color.webmaster).toBe(color.root);
+    expect(color.webmaster).not.toBe(color.guest);
+  });
+});
+
+test.describe('管理页终端里的身份命令（/zh/admin/）', () => {
+  test.beforeEach(async ({ page }) => { await A.zh(page); });
+
+  test('已登录：顶栏 >_ 打开终端（不预填），提示符 styrigx@space:~$；man 列 lock / passkey / device，不列 share', async ({ page }) => {
+    await A.mockAccount(page, { user: A.V6_USER('styrigx') });
+    await A.goPage(page);
+    await expect(page.locator('#site-nav .sgx-tb-shield')).toHaveCount(0);
+    await A.openTerm(page);
     await expect(ps(page)).toHaveText('styrigx@space:~$');
     await expect(tIn(page)).toHaveValue('');
     await type(page, 'man');
@@ -52,75 +132,21 @@ test.describe('盾牌 + 身份命令（v6，在全站终端里）', () => {
     expect(names).not.toContain('share');
   });
 
-  /* 盾牌点击（前后台分离 v1.2 §六，Gray 2026-12-10 18:26）：站长与 root 进主站 /admin/（中文页 /zh/admin/），不开终端；普通用户打开终端预填「exit」（不替人回车、不问 [y/N]、不发别的请求） */
-  for (const [who, tier] of [['styrigx', 'webmaster'], ['root', 'root']]) {
-    test('已登录（' + who + '）：盾牌徽章 ' + tier + '，点了进 /zh/admin/（不开终端、不预填 su root / exit）', async ({ page }) => {
-      const calls = await go(page, { user: A.V6_USER(who) });
-      const sh = page.locator('.sgx-tb-shield');
-      await expect(sh).toHaveAttribute('data-sgx-tier', tier);
-      await expect(sh).toHaveAttribute('data-sgx-admin', '/zh/admin/');
-      await sh.click();
-      await page.waitForURL(/\/zh\/admin\/$/);
-      expect(calls.filter((c) => c.action !== 'identity/whoami')).toHaveLength(0);
-    });
-  }
-  test('已登录（alice，普通用户）：盾牌徽章 user，点了打开终端、预填「exit」（不替人回车、不问 [y/N]）', async ({ page }) => {
-    const calls = await go(page, { user: A.V6_USER('alice') });
-    const sh = page.locator('.sgx-tb-shield');
-    await expect(sh).toHaveAttribute('data-sgx-tier', 'user');
-    await sh.click();
-    await expect(term(page)).toHaveAttribute('open', '');
-    await expect(tIn(page)).toHaveValue('exit');
-    await expect(tOut(page)).not.toContainText('[y/N]');
-    expect(calls.length).toBe(0);
-    expect(new URL(page.url()).pathname).toBe('/zh/status/');
-  });
-
-  test('徽章四档的图形（现有盾形换部件）：访客空盾、普通用户小人、站长打勾（主题色）、root 实心盾上留勾（主题色，勾用底色）', async ({ page }) => {
-    await go(page, { user: A.V6_USER('styrigx') });
-    const sh = page.locator('.sgx-tb-shield');
-    await expect(sh).toHaveAttribute('data-sgx-tier', 'webmaster');
-    const look = () => sh.evaluate((el) => {
-      const cs = (/** @type {string} */ q) => getComputedStyle(/** @type {Element} */ (el.querySelector(q)));
-      return { ok: cs('.sgx-sh-ok').display, u: cs('.sgx-sh-u').display, fill: cs('.sgx-sh-b').fill, color: getComputedStyle(el).color,
-        primary: getComputedStyle(document.documentElement).getPropertyValue('--sgx-primary').trim() };
-    });
-    const o = await look();
-    expect(o.ok).not.toBe('none');
-    expect(o.u).toBe('none');
-    expect(o.fill).toBe('none');
-    for (const [t, ok, u, solid] of [['guest', false, false, false], ['user', false, true, false], ['root', true, false, true]]) {
-      await sh.evaluate((el, v) => el.setAttribute('data-sgx-tier', v), t);
-      const l = await look();
-      expect(l.ok === 'none', t).toBe(!ok);
-      expect(l.u === 'none', t).toBe(!u);
-      expect(l.fill !== 'none', t).toBe(solid);
-    }
-  });
-
-  test('访客：点盾牌打开终端、预填 su （不替人回车）', async ({ page }) => {
-    const calls = await go(page, { user: null });
-    await page.locator('.sgx-tb-shield').click();
-    await expect(term(page)).toHaveAttribute('open', '');
-    await expect(tIn(page)).toHaveValue('su ');
-    await expect(ps(page)).toHaveText('nobody@space:~$');
-    expect(calls.length).toBe(0);
-    expect(new URL(page.url()).pathname).toBe('/zh/status/');
-  });
-
   test('lock：POST /api/identity lock → 回访客（nobody@space），不跳页', async ({ page }) => {
-    const calls = await go(page, { handlers: { 'identity/lock': [200, { ok: true, user: null }] } });
-    await page.locator('#site-nav .sgx-tb-term').click();
+    const calls = await A.mockAccount(page, { user: A.V6_USER('styrigx'), handlers: { 'identity/lock': [200, { ok: true, user: null }] } });
+    await A.goPage(page);
+    await A.openTerm(page);
     await expect(ps(page)).toHaveText('styrigx@space:~$');
     await type(page, 'lock');
     await expect(ps(page)).toHaveText('nobody@space:~$');
     expect(calls.filter((c) => c.action === 'identity/lock')).toHaveLength(1);
-    expect(new URL(page.url()).pathname).toBe('/zh/status/');
+    expect(new URL(page.url()).pathname).toBe('/zh/admin/');
   });
 
   test('旧的 lock passwd / lock passkey / lock --all 删了：落到用法行，不发请求', async ({ page }) => {
-    const calls = await go(page);
-    await page.locator('#site-nav .sgx-tb-term').click();
+    const calls = await A.mockAccount(page, { user: A.V6_USER('styrigx') });
+    await A.goPage(page);
+    await A.openTerm(page);
     for (const l of ['lock passwd', 'lock passkey add', 'lock --all']) {
       await type(page, l);
       await expect(tOut(page)).toContainText('用法：lock');
@@ -129,93 +155,14 @@ test.describe('盾牌 + 身份命令（v6，在全站终端里）', () => {
     expect(calls.length).toBe(0);
   });
 
-  test('旧地址 #sec=keys（/security/lock/ 301 过来）：打开终端，hash 去掉', async ({ page }) => {
-    await go(page, { hash: '#sec=keys' });
-    await expect(term(page)).toHaveAttribute('open', '');
-    expect(new URL(page.url()).hash).toBe('');
-  });
-
-  test('Ctrl 点盾牌不开终端（照旧按链接走：/#sec）', async ({ page, context }) => {
-    await go(page);
-    const pop = context.waitForEvent('page');
-    await page.locator('.sgx-tb-shield').click({ modifiers: ['Control'] });
-    const np = await pop;
-    await np.waitForLoadState('domcontentloaded');
-    const u = new URL(np.url());
-    expect(u.pathname + u.hash).toMatch(/^\/zh\/(#sec)?$/);
-    await expect(term(page)).not.toHaveAttribute('open', '');
-  });
-
-  test('头像 = whoami（R-33）：网关标了 locked（访客）= 弹登录小展示卡（不开终端、不跳页），点「登录」才开终端预填 su ；v6 root = 开账号卡片', async ({ page }) => {
-    await go(page, { user: null });
-    /* 测试构建没有网关：自己给页面打上网关的标记（后注册的 route 优先），再取一次 */
-    await page.route('**/zh/status/', async (r) => {
-      const res = await r.fetch();
-      const body = (await res.text()).replace(/<html /, '<html data-sgx-lock-session="locked" ');
-      await r.fulfill({ response: res, body });
+  for (const [who, mark] of [['styrigx', '$'], ['root', '#']]) {
+    test('头像角标：' + who + ' = 「' + mark + '」；点头像开账号卡片（不开终端）', async ({ page }) => {
+      await A.mockAccount(page, { user: A.V6_USER(who) });
+      await A.markPage(page, '/zh/admin/', 'valid');
+      await A.goPage(page);
+      await expect(page.locator('#site-nav .sgx-tb-av .sgx-tb-av-mark')).toHaveText(mark);
+      await A.openCard(page);
+      await expect(term(page)).not.toHaveAttribute('open', '');
     });
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    await expect(page.locator('html')).toHaveAttribute('data-sgx-lock-session', 'locked');
-    await page.waitForFunction(() => document.documentElement.hasAttribute('data-sgx-layout'));
-    const av = page.locator('.sgx-tb-av');
-    await expect(av).not.toHaveAttribute('aria-disabled', 'true');
-    const card = page.locator('#sgx-acct');
-    await expect.poll(async () => {
-      await av.click();
-      const st2 = await card.getAttribute('data-acct-state');
-      if (st2 !== 'guest') await page.keyboard.press('Escape');
-      return st2;
-    }, { timeout: 10000 }).toBe('guest');
-    await expect(card).toHaveAttribute('data-state', 'open');
-    await expect(term(page)).not.toHaveAttribute('open', '');
-    await expect(card.locator('.sgx-pop-edit')).toHaveCount(0);
-    await card.locator('.sgx-pop-list [data-at-run]').click();
-    await expect(term(page)).toHaveAttribute('open', '');
-    await expect(tIn(page)).toHaveValue('su ');
-    expect(new URL(page.url()).pathname).toBe('/zh/status/');
-    /* v6 root：点头像开账号卡片，不开终端、不预填 */
-    await go(page, { user: A.V6_USER('root') });
-    await page.route('**/zh/status/', async (r) => {
-      const res = await r.fetch();
-      const body = (await res.text()).replace(/<html /, '<html data-sgx-lock-session="valid" ');
-      await r.fulfill({ response: res, body });
-    });
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(() => document.documentElement.hasAttribute('data-sgx-layout'));
-    await expect.poll(async () => {
-      await page.locator('.sgx-tb-av').click();
-      const st2 = await page.locator('#sgx-acct').getAttribute('data-acct-state');
-      if (st2 !== 'in') await page.keyboard.press('Escape');
-      return st2;
-    }, { timeout: 10000 }).toBe('in');
-    await expect(page.locator('#sgx-acct')).toHaveAttribute('data-state', 'open');
-    await expect(term(page)).not.toHaveAttribute('open', '');
-    expect(new URL(page.url()).pathname).toBe('/zh/status/');
-  });
-
-  test('头像（R-33）：普通用户显示站点头像，点了弹小展示卡——自己的用户名、✓ 已登录，只一行 lock，没有编辑 / 个人资料 / 设备', async ({ page }) => {
-    await go(page, { user: A.V6_USER('alice') });
-    const av = page.locator('.sgx-tb-av');
-    await expect(page.locator('.sgx-tb-shield')).toHaveAttribute('data-sgx-tier', 'user');
-    await expect(av).not.toHaveAttribute('aria-disabled', 'true');
-    await expect(av.locator('img')).not.toHaveAttribute('src', /\/avatar\/u\d+-/);
-    const card = page.locator('#sgx-acct');
-    await expect.poll(async () => {
-      await av.click();
-      const st2 = await card.getAttribute('data-acct-state');
-      if (st2 !== 'user') await page.keyboard.press('Escape');
-      return st2;
-    }, { timeout: 10000 }).toBe('user');
-    await expect(card.locator('.sgx-at')).toHaveAttribute('data-at-layer', 'user');
-    await expect(card.locator('.sgx-pop-who b')).toHaveText('alice');
-    await expect(card.locator('.sgx-pop-who small')).toContainText('已登录');
-    await expect(card.locator('.sgx-pop-edit')).toHaveCount(0);
-    await expect(card.locator('[data-at-run]')).toHaveCount(1);
-    await expect(card.locator('[data-at-run]')).toHaveAttribute('data-at-run', 'lock');
-    await expect(term(page)).not.toHaveAttribute('open', '');
-    await card.locator('[data-at-run]').click();
-    await expect(term(page)).toHaveAttribute('open', '');
-    await expect(tIn(page)).toHaveValue('lock');
-    expect(new URL(page.url()).pathname).toBe('/zh/status/');
-  });
+  }
 });

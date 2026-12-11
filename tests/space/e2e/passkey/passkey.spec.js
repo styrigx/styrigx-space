@@ -18,13 +18,13 @@ test.describe('会话边界 e2e（预览站）', () => {
   h.requirePreview(test);
 
   test('旧进站会话 cookie（sgx-space-session=1）不算会话：接口 401，终端仍是访客（nobody）', async ({ page }) => {
-    /* 预览站 SGX_ENV=preview：网关不拦页面、不注入会话标记（只有正式域名才拦），这里只验接口和前端终端身份 */
+    /* 终端只在管理页（前后台分离设计稿 v1.4 §十一第 11 条）：没有 v6 会话 = 管理页骨架（页面标记 locked），这里只验接口和前端终端身份 */
     await page.context().addCookies([
       { name: 'sgx-space-session', value: '1', url: ORIGIN + '/', httpOnly: true, secure: ORIGIN.startsWith('https:'), sameSite: 'Lax' },
     ]);
     const pr = await h.apiGet(page, '/api/prefs');
     expect(pr.status).toBe(401);
-    await gotoLockTerm(page, BASE + '/status/?entry=1&test-no-local-bypass=1');
+    await gotoLockTerm(page, BASE + '/zh/admin/');
     await expect(page.locator(SEL.ps)).toHaveText('nobody@space:~$');
     await lockCmd(page, 'lock');
     await expect(page.locator(SEL.out)).toContainText('not signed in · su <user> first', { timeout: 15000 });

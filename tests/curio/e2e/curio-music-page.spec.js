@@ -74,7 +74,6 @@ async function mockMusic(page, who) {
       }
       calls.push(rec);
       if (rec.op === 'POST /albums') { const a = { id: 9, title: rec.title, artist: rec.artist, year: rec.year, cover: false, tracks: [] }; albums.push(a); return { status: 201, data: albumOut(a, true) }; }
-      if (rec.op === 'DELETE /albums/:id') albums = albums.filter((a) => a.id !== rec.id);
       return { data: { id: String(rec.id) } };
     },
     play: (id) => {
@@ -93,7 +92,7 @@ async function mockMusic(page, who) {
   return calls;
 }
 
-test('音乐（访客，没进站）：奇趣没有 music/ 入口（奇趣重组 PR 2 起整个 tab 行都没了）；歌单 / 封面照常；只看模式——播放键是锁；点播放 / 曲目不签令牌、不开播放器，打开终端预填 su ；没有上传 / 删除；页面没有播放条', async ({ page }) => {
+test('音乐（访客，没进站）：奇趣没有 music/ 入口（奇趣重组 PR 2 起整个 tab 行都没了）；歌单 / 封面照常；只看模式——播放键是锁；点播放 / 曲目不签令牌、不开播放器，只提示「登录后可用」（浏览页不挂终端）；没有上传 / 删除；页面没有播放条', async ({ page }) => {
   const calls = await mockMusic(page, 'visitor');
   await asVisitor(page);
   await page.goto('/curio/zh/');
@@ -103,35 +102,32 @@ test('音乐（访客，没进站）：奇趣没有 music/ 入口（奇趣重组
   await expect(page.locator('.mu-cover')).toHaveCount(2);
   await expect(page.locator('#mu-tracks .mu-track-title')).toHaveText(['All I Want', 'My Old Man']);
   await expect(page.locator('#mu-upload')).toBeHidden();
-  await expect(page.locator('.mu-album-acts')).toBeHidden();
+  await expect(page.locator('.mu-album-acts, #mu-album-del')).toHaveCount(0);
   await expect(page.locator('#mu-player, #mu-audio, #mu-lyrics, audio')).toHaveCount(0);
   await expect(page.locator('#mu-play-all .mu-ic-lock')).toBeVisible();
-  await expect(page.locator('#mu-play-all')).toHaveAttribute('aria-label', '登录后可听');
+  await expect(page.locator('#mu-play-all')).toHaveAttribute('aria-label', '登录后可用');
   let popups = 0;
   page.context().on('page', () => { popups++; });
   await page.locator('#mu-tracks .mu-track').first().click();
-  await expect(page.locator('#sgx-term')).toHaveAttribute('open', '');
-  await expect(page.locator('#sgx-term [data-term-in]')).toHaveValue('su ');
-  /* 关掉终端再点「播放整张」：同样只开终端，不开播放器 */
-  await page.keyboard.press('Escape');
-  await expect(page.locator('#sgx-term')).not.toHaveAttribute('open', '');
-  /* aria-disabled="true"：Playwright 当它不可点，直接派发点击（真人点得到，页面接住发 sgx:sudo） */
+  await expect(page.locator('#bk-toast')).toHaveText('登录后可用');
+  /* aria-disabled="true"：Playwright 当它不可点，直接派发点击（真人点得到，页面接住只提示） */
   await page.locator('#mu-play-all').dispatchEvent('click');
-  await expect(page.locator('#sgx-term')).toHaveAttribute('open', '');
-  /* 只看模式点播放是同步发 sgx:sudo（不握手、不开窗）：窗口数按 CDP 当场数（不等 page 事件） */
+  await expect(page.locator('#bk-toast')).toHaveText('登录后可用');
+  await expect(page.locator('#sgx-term')).toHaveCount(0);
+  /* 只看模式点播放是同步的（不握手、不开窗）：窗口数按 CDP 当场数（不等 page 事件） */
   expect(await openPages(page)).toBe(1);
   expect(popups).toBe(0);
   expect(new URL(page.url()).pathname).toBe('/music/zh/');
   expect(calls.filter((c) => c.play401 || c.play).length).toBe(0);
 });
 
-test('音乐（进站了，没账号写权限）：没有上传 / 删除专辑；本页不签令牌，点「播放整张」开播放器、播放器从第 1 首放', async ({ page }) => {
+test('音乐（进站了，没账号写权限）：没有上传；本页不签令牌，点「播放整张」开播放器、播放器从第 1 首放', async ({ page }) => {
   /* 假后端装在 context 上：弹出的播放器窗口也吃得到 */
   const calls = await mockMusic(page.context(), 'entered');
   await page.goto('/music/zh/');
   await expect(page.locator('.mu-cover')).toHaveCount(2);
   await expect(page.locator('#mu-upload')).toBeHidden();
-  await expect(page.locator('.mu-album-acts')).toBeHidden();
+  await expect(page.locator('.mu-album-acts, #mu-album-del')).toHaveCount(0);
   const [pl] = await Promise.all([page.context().waitForEvent('page'), page.locator('#mu-play-all').click()]);
   await pl.waitForURL(/\/music\/zh\/player\/\?album=1&t=0$/);
   await expect(pl.locator('#mp-title')).toHaveText('All I Want');
@@ -139,7 +135,7 @@ test('音乐（进站了，没账号写权限）：没有上传 / 删除专辑�
   await expect.poll(() => calls.filter((c) => c.play === 1).length).toBe(1);
 });
 
-test('音乐（有权限）：奇趣首页没有 music/ tab，直接开 /music/zh/；封面横滑切专辑；胶囊 = 音乐；上传 / 删除专辑都在', async ({ page }) => {
+test('音乐（有权限）：奇趣首页没有 music/ tab，直接开 /music/zh/；封面横滑切专辑；胶囊 = 音乐；有上传，没有删除专辑（root 档，浏览页拿掉）', async ({ page }) => {
   await mockMusic(page, 'owner');
   await page.goto('/curio/zh/');
   await expect(page.locator('#cu-tabs [data-ctab], #cu-tabs a[href*="/music/"]')).toHaveCount(0);
@@ -150,7 +146,8 @@ test('音乐（有权限）：奇趣首页没有 music/ tab，直接开 /music/z
   await expect(page.locator('#mu-album-sub')).toHaveText('Joni Mitchell · 1971 · 2 首');
   await expect(page.locator('#mu-tracks .mu-track-title')).toHaveText(['All I Want', 'My Old Man']);
   await expect(page.locator('#mu-upload')).toBeVisible();
-  await expect(page.locator('.mu-album-acts')).toBeVisible();
+  /* 删专辑是 root 档，浏览页拿掉（前后台分离设计稿 v1.4 §十一第 11 条） */
+  await expect(page.locator('.mu-album-acts, #mu-album-del')).toHaveCount(0);
   /* 横滑到第二张 → 当前专辑换成范特西 */
   await page.locator('#mu-covers').evaluate((el) => { el.scrollLeft = el.scrollWidth; });
   await expect(page.locator('#mu-album-title')).toHaveText('范特西');
@@ -323,18 +320,16 @@ test('播放器：随机模式下次打开还在；?album= 停在那张的第一
   await expect(page.locator('#mp-album')).toHaveText('范特西');
 });
 
-test('播放器（登录过期 / 没进站，签令牌 401）：给一句提示和「登录」，不静默卡住；点「登录」打开终端预填 su ', async ({ page }) => {
+test('播放器（会话已没 / 没登录，签令牌 401）：提示「登录后可用」，不静默卡住；没有「登录」按钮、不开终端', async ({ page }) => {
   const calls = await mockMusic(page, 'visitor');
   await page.goto('/music/zh/player/');
   await expect(page.locator('#mp-app')).toBeVisible();
   await page.locator('#mp-toggle').click();
   await expect.poll(() => calls.filter((c) => c.play401).length).toBe(1);
   await expect(page.locator('#mp-note')).toBeVisible();
-  await expect(page.locator('#mp-note-tx')).toHaveText('登录已过期，重新登录后才能继续听。');
-  await expect(page.locator('#mp-signin')).toBeVisible();
+  await expect(page.locator('#mp-note-tx')).toHaveText('登录后可用');
   await expect(page.locator('#mp-toggle')).not.toHaveClass(/is-playing/);
-  await page.locator('#mp-signin').click();
-  await expect(page.locator('#sgx-term [data-term-in]')).toHaveValue('su ');
+  await expect(page.locator('#mp-signin, #sgx-term')).toHaveCount(0);
 });
 
 test('播放器 ?album=<id>&t=<i>（第 3 步）：打开就从那张的第 i 首放；t 越界 = 停在那张第一首、不放；没有 t = 照旧只显示', async ({ page }) => {

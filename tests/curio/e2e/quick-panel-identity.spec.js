@@ -66,7 +66,7 @@ for (const [lang, pages] of Object.entries(SETS)) {
   });
 }
 
-test('子站真点开：外观面板 PALETTE 顺序四站相同、没有页签；NAVIGATE 里 语言 / 布局 / 终端 四站相同（v6 P4 拿掉分享）', async ({ page }) => {
+test('子站真点开：外观面板 PALETTE 顺序四站相同、没有页签；NAVIGATE 里 语言 / 布局 四站相同（v6 P4 拿掉分享；浏览页没有「$ terminal」，前后台分离设计稿 v1.4 §十一第 11 条）', async ({ page }) => {
   const seen = [];
   const navSeen = [];
   for (const p of ['/curio/', '/daymark/', '/blog/']) {
@@ -89,7 +89,7 @@ test('子站真点开：外观面板 PALETTE 顺序四站相同、没有页签�
   }
   expect(seen[1]).toEqual(seen[0]);
   expect(seen[2]).toEqual(seen[0]);
-  expect(navSeen[0]).toEqual(['lang:en', 'lang:system', 'lang:zh', 'seg:phone', 'seg:auto', 'seg:desktop', 'term'] /* v5 S6 去掉 lock；v6 P4 去掉 share */); /* 2026-11 PR-2：加「$ terminal」；2026-11-09：EN | Auto | 中文、Mobile | Auto | DeX */
+  expect(navSeen[0]).toEqual(['lang:en', 'lang:system', 'lang:zh', 'seg:phone', 'seg:auto', 'seg:desktop'] /* v5 S6 去掉 lock；v6 P4 去掉 share；§十一第 11 条「$ terminal」只在管理页 */); /* 2026-11-09：EN | Auto | 中文、Mobile | Auto | DeX */
   expect(navSeen[1]).toEqual(navSeen[0]);
   expect(navSeen[2]).toEqual(navSeen[0]);
 });

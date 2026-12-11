@@ -203,32 +203,26 @@ for (const [label, viewport] of VIEWPORTS) {
       await expect(page.locator('.st-card')).toHaveCount(5);
     });
 
-    test('没进站（401，v5 S3 三处上锁之一）：锁卡 Permission denied + 一行说明 + su；不显示横幅 / 卡片 / 凭证记录；点按钮打开终端预填 su ', async ({ page }) => {
+    test('没登录（401，v5 S3 三处上锁之一）：锁卡 Permission denied — 登录后可用 + 一行说明；没有 su 按钮（浏览页不挂终端，前后台分离设计稿 v1.4 §十一第 11 条）；不显示横幅 / 卡片 / 凭证记录', async ({ page }) => {
       await go(page, '/zh/status/', { api: { status: 401, body: { ok: false, error: { code: 'common.unauthorized' } } } });
       await expect(page.locator('#st-root')).toHaveAttribute('data-state', 'locked');
       await expect(page.locator('#st-locked')).toBeVisible();
-      await expect(page.locator('#st-locked .st-msg-title')).toHaveText('Permission denied — su 登录后可见');
+      await expect(page.locator('#st-locked .st-msg-title')).toHaveText('Permission denied — 登录后可用');
       await expect(page.locator('#st-locked .st-msg-sub')).toHaveText('服务状态、可用率和用量要登录后才能看。');
       await expect(page.locator('#st-error')).toBeHidden();
       await expect(page.locator('#st-banner')).toBeHidden();
       await expect(page.locator('.st-audit-wrap')).toBeHidden();
-      await page.locator('#st-locked [data-st="sudo"]').click();
-      await expect(page.locator('#sgx-term')).toHaveAttribute('open', '');
-      await expect(page.locator('#sgx-term [data-term-in]')).toHaveValue('su ');
-      await expect(page.locator('html')).toHaveAttribute('data-sgx-lock-session', 'locked');
+      await expect(page.locator('#st-locked [data-st="sudo"], #st-locked button, #sgx-term')).toHaveCount(0);
     });
 
-    test('已登录但不在 status 组（403，#404 未决项第 5 项）：锁卡换「当前用户没有这个权限 / 需要 status-use 组，先 su root」；按钮预填 su root，页面标记不改', async ({ page }) => {
+    test('已登录但不在 status 组（403）：锁卡换「当前身份无权限 / 需要 status-use 组」；没有按钮，页面标记不改', async ({ page }) => {
       await go(page, '/zh/status/', { api: { status: 403, body: { ok: false, error: { code: 'common.forbidden' } } } });
       await expect(page.locator('#st-root')).toHaveAttribute('data-state', 'locked');
       await expect(page.locator('#st-root')).toHaveAttribute('data-lock-perm', '');
-      await expect(page.locator('#st-locked .st-msg-title')).toHaveText('Permission denied — 当前用户没有这个权限');
-      await expect(page.locator('#st-locked .st-msg-sub')).toHaveText('服务状态、可用率和用量需要 status-use 组，先 su root。');
-      const before = await page.locator('html').getAttribute('data-sgx-lock-session');
-      await page.locator('#st-locked [data-st="sudo"]').click();
-      await expect(page.locator('#sgx-term')).toHaveAttribute('open', '');
-      await expect(page.locator('#sgx-term [data-term-in]')).toHaveValue('su root');
-      expect(await page.locator('html').getAttribute('data-sgx-lock-session')).toBe(before);
+      await expect(page.locator('#st-locked .st-msg-title')).toHaveText('Permission denied — 当前身份无权限');
+      await expect(page.locator('#st-locked .st-msg-sub')).toHaveText('服务状态、可用率和用量需要 status-use 组。');
+      await expect(page.locator('#st-locked button, #sgx-term')).toHaveCount(0);
+      expect(await page.locator('html').getAttribute('data-sgx-lock-session')).toBeNull();
     });
 
     test('加载中：骨架 + 「正在加载…」，aria-busy', async ({ page }) => {
@@ -606,7 +600,7 @@ test.describe('su / sudo 操作记录', () => {
     expect(audit.length).toBe(1);
   });
 
-  test('503：提示 + 重试，重试成功后显示列表；401：只提示重新解锁，没有重试按钮', async ({ page }) => {
+  test('503：提示 + 重试，重试成功后显示列表；401：只提示「登录后可用」，没有重试按钮', async ({ page }) => {
     await go(page, '/zh/status/');
     const audit = await mockAudit(page, (n) => (n === 1 ? { status: 503, body: { ok: false, error: { code: 'common.unavailable' } } } : { body: { ok: true, data: ITEMS } }));
     await page.locator('#st-audit summary').click();
@@ -619,7 +613,7 @@ test.describe('su / sudo 操作记录', () => {
     await mockAudit(page, () => ({ status: 401, body: { ok: false, error: { code: 'common.unauthorized' } } }));
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.locator('#st-audit summary').click();
-    await expect(page.locator('#st-audit-body .st-audit-msg')).toHaveText('会话已过期，su 登录后再看。');
+    await expect(page.locator('#st-audit-body .st-audit-msg')).toHaveText('登录后可用');
     await expect(page.locator('[data-audit-retry]')).toHaveCount(0);
   });
 

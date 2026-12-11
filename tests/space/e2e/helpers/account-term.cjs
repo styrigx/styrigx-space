@@ -149,6 +149,20 @@ async function mockAccount(page, o = {}) {
   return calls;
 }
 
+/**
+ * 给页面打上网关的会话标记 <html data-sgx-lock-session="valid|locked">（测试构建没有网关；本地与测试模拟登录自己注入 valid，
+ * 前后台分离设计稿 v1.4 §十一第 11 条：三档身份只在 valid 时问 whoami）。只改 path 这一页的 HTML。
+ * @param {import('@playwright/test').Page} page @param {string} path @param {'valid'|'locked'} state
+ */
+async function markPage(page, path, state) {
+  await page.route((u) => u.pathname === path, async (route) => {
+    if (route.request().resourceType() !== 'document') return route.fallback();
+    const res = await route.fetch();
+    const html = (await res.text()).replace(/<html([^>]*)>/, (m, a) => '<html' + a.replace(/\sdata-sgx-lock-session="[^"]*"/, '') + ' data-sgx-lock-session="' + state + '">');
+    await route.fulfill({ response: res, body: html, headers: { ...res.headers(), 'content-type': 'text/html; charset=utf-8' } });
+  });
+}
+
 /** 中文、挡外网 @param {import('@playwright/test').Page} page */
 async function zh(page) {
   await blockExternalRequests(page);
@@ -246,4 +260,4 @@ async function fakePasskey(page, o = {}) {
   }, { cancel: !!o.cancel, hang: !!o.hang });
 }
 
-module.exports = { json, V6_USER, mockAccount, zh, goPage, openTerm, openCard, log, termIn, ps, picks, hint, typeLine, mode, fakePasskey };
+module.exports = { json, V6_USER, mockAccount, markPage, zh, goPage, openTerm, openCard, log, termIn, ps, picks, hint, typeLine, mode, fakePasskey };
