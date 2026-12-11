@@ -20,6 +20,33 @@ const { BASE, ORIGIN } = h;
 const WEBMASTER_UID = 1000;
 const b64url = (buf) => Buffer.from(buf).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
+/**
+ * 管理页标记替身：预览站（SGX_ENV=preview，真实预览与本地模拟器同样）网关跳过会话检查（janus gate.js NON_PROD_ENVS），
+ * 不给管理页注入 data-sgx-lock-session——登录卡只在 locked 时显示。这里按网关 pageStateOf 的口径补上：
+ * 用这次请求的 cookie 问真实账号 Worker whoami（同源 POST /api/identity），有身份注入 valid，否则 locked。网关与账号 Worker 行为不动。
+ * @param {import('@playwright/test').Page} page
+ */
+async function adminGate(page) {
+  await page.route((u) => u.origin === ORIGIN && /^\/(zh\/)?admin(\/|$)/.test(u.pathname), async (route) => {
+    if (route.request().resourceType() !== 'document') return route.fallback();
+    const cookie = (await route.request().allHeaders()).cookie || '';
+    let signedIn = false;
+    try {
+      const r = await fetch(ORIGIN + '/api/identity', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: ORIGIN, Cookie: cookie },
+        body: JSON.stringify({ action: 'whoami' }),
+      });
+      const j = await r.json();
+      signedIn = !!(j && j.ok && j.data && j.data.user && !j.data.user.rescue);
+    } catch (e) {}
+    const res = await route.fetch();
+    const mark = signedIn ? 'valid' : 'locked';
+    const html = (await res.text()).replace(/<html([^>]*)>/, (m, a) => '<html' + a.replace(/\sdata-sgx-lock-session="[^"]*"/, '') + ' data-sgx-lock-session="' + mark + '">');
+    await route.fulfill({ response: res, body: html, headers: { ...res.headers(), 'content-type': 'text/html; charset=utf-8' } });
+  });
+}
+
 test.describe('会话边界与 GUI 登录 e2e（预览站）', () => {
   h.requirePreview(test);
 
@@ -29,6 +56,7 @@ test.describe('会话边界与 GUI 登录 e2e（预览站）', () => {
     ]);
     const pr = await h.apiGet(page, '/api/prefs');
     expect(pr.status).toBe(401);
+    await adminGate(page);
     await page.goto(BASE + '/zh/admin/', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('html')).toHaveAttribute('data-sgx-lock-session', 'locked');
     await expect(page.locator('#sgx-login')).toBeVisible({ timeout: 15000 });
@@ -66,6 +94,7 @@ test.describe('会话边界与 GUI 登录 e2e（预览站）', () => {
           signCount: 0,
         },
       });
+      await adminGate(page);
       const url = BASE + '/zh/admin/daymark/';
       await page.goto(url, { waitUntil: 'domcontentloaded' });
       await expect(page.locator('#sgx-login')).toBeVisible({ timeout: 15000 });
