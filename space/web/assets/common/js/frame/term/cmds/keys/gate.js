@@ -38,13 +38,9 @@ export function v6SelfGate(x) {
   return isV6(x.who()) ? null : { out: [needSu(x)] };
 }
 
-/** 这一行得在终端窗口里跑（要输入 / 选择 / 验证；AI 窗口里的 $ 命令没有这些）：拿那一层，拿不到 → null @param {any} x @param {'acct'|'ident'} which */
+/** 终端窗口给的那一层（要输入 / 选择 / 验证的命令交给它；终端只在管理页，层由 topbar/admin.js 交给视图） @param {any} x @param {'acct'|'ident'} which */
 export function layer(x, which) {
-  return x.v && x.v[which] ? x.v[which] : null;
-}
-/** @param {any} x @param {string} cmd */
-export function notHere(x, cmd) {
-  return { out: [{ t: 'line', seg: fill(x.S.notHere, { x: ['k', cmd] }), cls: 'o' }] };
+  return x.v[which];
 }
 
 /** 一行红字（{x} = 黄色命令） @param {any} x @param {string} key @param {string} cmd */

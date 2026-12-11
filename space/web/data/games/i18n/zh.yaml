@@ -52,6 +52,7 @@ js:
     noMatch: 这个筛选下没有。
     needName: 起个名字。
     failed: 出了点问题，请再试一次。
+    locked: 登录后可用
     loadFail: "error: 列表没能加载  # 刷新重试"
     saved: 已保存
     deleted: 已删除
@@ -74,7 +75,7 @@ js:
     editCmd: 编辑
     back: 回到列表
     notFound: 这个游戏不存在，或者你看不到它。
-    noPermission: 当前用户没有这个权限。
+    noPermission: 当前身份无权限
     count: '-- {n} / {total} --'
     orderSaved: 顺序已保存
     orderStale: 列表刚刚变了，刷新后再试一次。

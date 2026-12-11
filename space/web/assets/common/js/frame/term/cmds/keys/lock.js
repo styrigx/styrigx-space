@@ -1,4 +1,4 @@
-import { gate, layer, notHere, FLOW } from './gate.js';
+import { gate, layer, FLOW } from './gate.js';
 
 /**
  * lock（v6，定稿 v5.2 §六：lock 清空整个身份栈并删服务端会话行）：全部退出，回到访客（身份层 identity/layer.js）。
@@ -14,7 +14,6 @@ export default {
     if (no) return no;
     if (a.length) return { out: [x.k.plain(x.S.usageLock)] };
     const I = layer(x, /** @type {any} */ ('ident'));
-    if (!I) return notHere(x, 'lock');
     I.cmdLock();
     return FLOW;
   },

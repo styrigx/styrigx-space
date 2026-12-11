@@ -14,7 +14,6 @@ music:
   albums: 专辑
   playAlbum: 播放整张
   tracks: 曲目
-  deleteAlbum: 删除专辑
   noAlbumsYetTap: 还没有专辑。点「上传专辑」添加第一张。
   loading: 加载中…
   close: 关闭
@@ -57,15 +56,12 @@ music:
   artistName: 名字
   style: 风格
   bio: 简介
-  mergeInto: 合并到另一个歌手
-  merge: 合并…
-  hasWorksNote: 名下还有专辑或曲目，不能删除，只能合并到另一个歌手。
   cancel: 取消
 cmd:
   upload: 上传专辑
 js:
   musicPage:
-    locked: 登录后可听
+    locked: 登录后可用
     tracks: '{n} 首'
     failed: 出了点问题，请再试一次。
     loadFail: "error: 列表没能加载  # 刷新重试"
@@ -76,13 +72,12 @@ js:
     tooBig: '{name} 超过 95 MB 了。'
     badType: '{name} 不是能用的音频。'
     cover: 正在上传封面…
-    delAlbum: 确定删除这张专辑（连同音频文件）吗？
     del: 删除
     choose: 选音频（可多选）
     chosen: 已选 {n} 个
     coverNone: 封面（可选）
     lrcNone: 歌词 .lrc（可选，按文件名对上曲目）
-    noPermission: 当前用户没有这个权限。
+    noPermission: 当前身份无权限
     chooseOne: 选音频
     lrcOne: 歌词 .lrc（可选）
     needSong: 填一下歌名。
@@ -174,12 +169,4 @@ js:
     avatarHas: 已有头像，选一张图替换（可选）
     avatarUp: 正在传头像……
     needArtist: 给歌手起个名字。
-    mergePick: 选一位歌手
-    mergeTitle: 合并歌手
-    mergeMsg: 把「{from}」合并到「{to}」吗？「{from}」名下的专辑、单曲和曲目都改到「{to}」名下，「{from}」删除。
-    mergeOk: 合并
-    merged: 已合并
-    delArtistTitle: 删除歌手
-    delArtist: 确定删除歌手「{name}」吗？名下没有专辑或曲目。
-    errArtistExists: 已有同名歌手，用「合并」把两位并到一起。
-    errHasWorks: 名下还有专辑或曲目，只能合并。
+    errArtistExists: 已有同名歌手。

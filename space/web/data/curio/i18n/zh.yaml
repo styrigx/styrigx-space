@@ -17,8 +17,6 @@ finds:
   loading: 加载中…
   keep: 收藏
   manageCategories: 管理分类
-  importBrowserBookmarks: 导入浏览器书签
-  exportAsBookmarksFile: 导出为书签文件
   close: 关闭
   url: 网址
   autoFill: 自动填写
@@ -41,15 +39,8 @@ finds:
   save: 保存
   categories2: 管理分类
   aCategoryCanBe: 分类清空后才能删除。私密分类连同里面的收藏只在登录后显示。
-  importBookmarks: 导入浏览器书签
-  exportBookmarksFromSamsung: 在三星浏览器、Chrome 等浏览器里把书签导出成 .html 文件，再在这里选它。文件夹会变成分类，已经收藏过的网址自动跳过，原文件会另存一份备份。
-  chooseFile: 选择文件
-  importAsOnlyMe: 导入为仅自己可见
-  import: 导入
 curioCommon:
   cancel: 取消
-curioSignin:
-  signInToYour: su 登录后可编辑
 list:
   grep: 筛选
   grepPh: 名字或 #标签
@@ -65,8 +56,6 @@ sort:
 cmd:
   addFind: 收藏
   cats: 管理分类
-  import: 导入书签
-  export: 导出书签
 js:
   curio:
     all: 全部
@@ -75,13 +64,14 @@ js:
     saved: 已保存
     deleted: 已删除
     failed: 出了点问题，请再试一次。
+    locked: 登录后可用
     loadFail: "error: 列表没能加载  # 刷新重试"
     needUrl: 填一个有效的网址。
     needName: 起个名字。
     needCat: 选一个分类。
     dup: 这个网址已经收藏过了。
     priv: 仅自己可见
-    emptyAdmin: 还没有收藏。用上面的「收藏」，或者导入浏览器书签。
+    emptyAdmin: 还没有收藏。用上面的「收藏」。
     emptyVisitor: 这里还空着。
     noMatch: 没有找到。
     filling: 正在读取…
@@ -90,23 +80,13 @@ js:
     delCat: 确定删除这个分类吗？
     notEmpty: 先把分类清空。
     del: 删除
-    importing: 正在导入…
-    notBookmarks: 这不是书签文件。
-    emptyFile: 文件里没有网址。
-    tooLarge: 文件太大了。
     limit: 超出上限了。
-    backup: 备份原文件失败，所以没有导入。
     count: '{n} 条'
     makePrivate: 仅自己可见
     makePublic: 公开
     up: 上移
     down: 下移
-    signin: su 登录后可编辑
-    impAdded: 新增 {n} 条
-    impCats: 、{n} 个分类
-    impSkipped: ，{n} 条已经有了
-    impEnd: 。
-    noPermission: 当前用户没有这个权限。
+    noPermission: 当前身份无权限
   curioList:
     count: '-- {n} / {total} --'
     noMatch: 没有匹配的。

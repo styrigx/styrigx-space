@@ -55,6 +55,7 @@ js:
     noMatch: Nothing in this filter.
     needName: Give it a name.
     failed: Something went wrong. Please try again.
+    locked: Available after sign-in
     loadFail: "error: couldn't load the list  # refresh to retry"
     saved: Saved.
     deleted: Deleted.
@@ -77,7 +78,7 @@ js:
     editCmd: edit
     back: back to the list
     notFound: This game doesn't exist or isn't visible to you.
-    noPermission: Your current user doesn’t have permission for this.
+    noPermission: Your current identity has no permission
     count: '-- {n} / {total} --'
     orderSaved: Order saved.
     orderStale: The list changed in the meantime. Reload and try again.

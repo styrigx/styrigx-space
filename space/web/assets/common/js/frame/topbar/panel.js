@@ -1,79 +1,131 @@
 /**
- * @fileoverview 顶栏的三个弹出窗口（2026-11-04 P5-1；2026-11 UI 重设计 PR-1 顶栏 v3；v5 S6 顶栏 E：盾牌 · 外观 · 四格 | >_ · 头像）：NAVIGATE #sgx-nav（四格按钮）、外观 #sgx-qp（调色盘按钮）、AI 窗口 #sgx-ai（右下角浮钮），
- * 外加顶栏底边的滑页进度条 .sgx-tb-prog 和 tmux 页脚的 CST 时钟。
- * 共享外壳组件：四个站共用这一份（主站 topbar/quick-panel.js 调它，子站入口脚本调它）。
- * 自成一体：不 import 任何东西；状态机（modal-sheet.js）、外观 setter（主站 prefs/prefs.js / 子站 prefs-write.js）、AI 内容（ai.js）、
- * 键盘高度订阅（vk.js 的 onKeyboardHeight，转给 AI 窗口；P4-3 PR-3）都由调用方传进来。
+ * @fileoverview 顶栏的弹出窗口（2026-11-04 P5-1；2026-11 UI 重设计 PR-1 顶栏 v3；前后台分离设计稿 v1.4 §十一第 11 条顶栏重排）：
+ * NAVIGATE #sgx-nav（四格按钮）、外观 #sgx-qp（调色盘按钮，只在浏览页）、AI 窗口 #sgx-ai（顶栏 AI 聊天按钮 .sgx-tb-ask）、音乐小遥控层 #sgx-mu（只在浏览页），
+ * 外加顶栏底边的滑页进度条 .sgx-tb-prog、tmux 页脚的 CST 时钟、三档身份显示。
+ * 共享外壳组件：各站共用这一份（主站 topbar/quick-panel.js 调它，子站 / 博客入口脚本调它）。
+ * 自成一体：不 import 任何东西；状态机（modal-sheet.js）、外观 setter（主站 prefs/prefs.js / 子站 prefs-write.js）、AI 内容（ai/panel.js）、
+ * 键盘高度订阅（vk.js 的 onKeyboardHeight，转给 AI 窗口）、轻量 whoami（account/identity/whoami.js）都由调用方传进来。
  *
- * - 三个窗口都是非模态 <dialog>（modalSheet modal:false → show()）：从顶栏下方落下，顶栏留在上面可点；开合 / 系统返回 / Esc / bfcache 走 modalSheet。
- * - 互斥：一个开着时点顶栏（含 AI 浮钮）上别的东西，先关这个（等哨兵出栈）再补点那一下。
+ * - 窗口都是非模态 <dialog>（modalSheet modal:false → show()）：从顶栏下方落下，顶栏留在上面可点；开合 / 系统返回 / Esc / bfcache 走 modalSheet。
+ * - 互斥：一个开着时点顶栏上别的东西，先关这个（等哨兵出栈）再补点那一下。
  * - 点遮罩（面板以外）关闭；焦点打开时进面板，关上时还给按钮；Tab / Shift+Tab 圈在「按钮 + 面板控件」里。
- * - NAVIGATE：01 主页 … 04 日刻（当前项「开」态；05 旷野 2026-11-12 删除）；已在当前项那一页时点它只关面板，其余关完再跳（不留哨兵）。
+ * - NAVIGATE：00 主页 … 06 书库（当前项「开」态）；已在当前项那一页时点它只关面板，其余关完再跳（不留哨兵）。
  *   lang 分段 EN | Auto | 中文（选中即保存；明确的语言和本页不同就去另一种语言的同一页，Auto 只在主站首页换）、layout 分段（Mobile | Auto | DeX，模式规则见共享外壳 layout-mode.js）、
- *   STATUS（v6 P4 起「分享本页」磁贴随分享短链删除，Gray 11-11 17:47）、esc 关闭。
+ *   STATUS、esc 关闭；管理页页脚多一行「$ terminal ›」（开终端，由 topbar/admin.js 接）。
  * - 外观：PALETTE 色板列表 + 恢复默认（2026-11-12 调色板 v4：MODE 三段删除，深浅只由调色板决定）。
- * - 盾牌（v5 S6；v6 P4-3 起 = 身份徽章四档，定稿 v5.5 §七）：不开窗口。前后台分离 v1.2 §六（Gray 2026-12-10 18:26）起：站长与 root 进主站 /admin/（地址在 data-sgx-admin），
- *   访客打开终端预填 `su `（GUEST_LINE）、普通用户预填 `exit`（只预填、回车才生效）。
- *   旧地址 #sec / [data-sec-open] 同样只打开终端（访客预填）。v6 P4 起旧的「退出进站会话 [y/N]」（钥匙层 lock）随旧会话删除。
- * - 头像 = whoami（定稿 v5.5 §七）：头像一份，归站长。R-33（Gray 2026-11-14）起谁点都弹账号小展示卡：访客 = 登录卡（登录 → 终端预填 `su `）；普通用户 = 只有 lock；站长与 root = 原账号卡。
- *   卡片只展示，点一行 = 收起卡片、打开终端预填命令（account/window.js）。
+ * - 盾牌（浏览页）：普通链接，href 永远是对应语言的 /admin/，本文件不接点击；只画三档身份徽章（data-sgx-tier：guest / webmaster / root）。
+ * - 三档身份（mountIdent）：nobody / styrigx / root，只在页面标记 data-sgx-lock-session = valid 时问一次轻量 whoami；没标记、locked（含救援会话）、
+ *   whoami 失败、普通 / 临时会话一律 nobody。盾牌、主页 neofetch 提示符、页头提示符、AI 窗口登入登出标签都读它；
+ *   浏览页接口 401（会话已没）发 window 'sgx:session' { ok: false, live: true }，这里当场降回 nobody。
  * - 音乐图标（音乐方案 2c）：mountMusic——没开就弹出播放器小窗（手机是新标签页）、已开就切过去、被拦直接跳到播放器页；单窗口。
- * - >_ 终端按钮（v5 S6）：开合全站终端（同 Ctrl / ⌘ K）。
- * - 终端（v5 S5 终端合一）：调用方传 terminal（term/terminal.js 整个模块）、identityTerm（v6 身份层 identity/layer.js）、accountTerm（终端里的账号层
- *   account/cmd/layer.js mountAccountLayer）、account（账号卡片 account/window.js mountAccountWindow，只展示）；本文件仍不 import。每页一个终端 #sgx-term（桌面居中大窗、手机整块卡片）。
- *   每次打开终端都是干净的新会话（S9：view.fresh()，history 照旧）。页面上的账号入口（[data-acct-open]、旧地址 #acct=…）都去终端：子页 → 预填命令。
- *   顶栏 >_、Ctrl / ⌘ K 与 NAVIGATE 里的「$ terminal」打开它；盾牌也打开它（访客预填 su ）。命令的动作（滚动 / 跳转 / 外观 / AI / 账号窗口）都在这里接。
- * - 上锁的地方（v5 S3：AI 窗口、状态页 status 窗、奇趣音乐的播放，以及各处接口回 401）都只发 document 上的 `sgx:sudo` 事件（SUDO_EVENT），
- *   这里是唯一接它的地方：打开终端、输入行预填 `su `（v6 割接；不替人回车，用户名由人敲）；回车后在终端里验证。
+ * - 管理页（o.admin = topbar/admin.js mountAdmin，只由管理页入口传）：终端、账号卡、Ctrl / ⌘ K、>_ 都在那边；浏览页不传，不挂终端。
  */
 
 const QP_MS = 240;
-/** AI 窗口在减弱动效下的淡入淡出（2026-11-08 Gray：从浮钮展开；减弱动效只做短淡入淡出、不缩放） */
+/** AI 窗口在减弱动效下的淡入淡出（减弱动效只做短淡入淡出、不位移） */
 const AI_RM_MS = 120;
-/**
- * AI 窗口的展开原点（2026-11-08 Gray 16:14：从浮钮往左上长出）：开窗那一刻（<dialog> 已 show、is-open 还没加）量浮钮中心离窗口右缘 / 下缘多远，
- * 写成 --sgx-ai-ox / --sgx-ai-oy，CSS 用 transform-origin: calc(100% - ox) calc(100% - oy)——原点贴着窗口右下，键盘把窗口压矮也不跑。
- * 窗口位置用 offset*（不受正在进行的 scale 影响）+ dialog 的矩形算。量不到就用 CSS 默认（32px）。
- * @param {HTMLElement} btn @param {HTMLElement} dlg @param {HTMLElement|null} sheet
- */
-function aiOrigin(btn, dlg, sheet) {
-  if (!sheet) return;
-  try {
-    const b = btn.getBoundingClientRect();
-    const d = dlg.getBoundingClientRect();
-    if (!b.width || !sheet.offsetWidth) return;
-    const right = d.left + sheet.offsetLeft + sheet.offsetWidth;
-    const bottom = d.top + sheet.offsetTop + sheet.offsetHeight;
-    sheet.style.setProperty('--sgx-ai-ox', Math.round(right - (b.left + b.width / 2)) + 'px');
-    sheet.style.setProperty('--sgx-ai-oy', Math.round(bottom - (b.top + b.height / 2)) + 'px');
-  } catch (e) {}
-}
-/** 关键词搜索（v5 S4，网关 GET /api/find，公开） */
-const FIND_API = '/api/find';
-/** 上锁的地方要人进站时发的事件（= auth/sudo.js SUDO_EVENT，本文件不 import，抄一份） */
-export const SUDO_EVENT = 'sgx:sudo';
-/** 页面标记变了的事件（window 上；= auth/guard.js SESSION_EVENT，本文件不 import，抄一份）。detail { ok, live }：
- *  守卫首帧发的没有 live；2c 起 v6 命令就地切标记时发 live: true（云同步、名片、AI 窗口、服务状态页、守卫各自接） */
-export const SESSION_EVENT = 'sgx:session';
+
+/** 三档身份 → 盾牌徽章（data-sgx-tier） */
+export const SHIELD_TIER = Object.freeze({ nobody: 'guest', styrigx: 'webmaster', root: 'root' });
 
 /**
- * 2c：就地切页面标记 <html data-sgx-lock-session>（v6 su / exit / lock 之后，不整页刷新）。
- * 只在网关注入过标记（valid / locked）时切：没有标记 = 页面没经过网关（本地 / 测试构建），不动；没变不发事件。
- * @param {Document} doc @param {'valid'|'locked'} state @returns {boolean} 切了没有
+ * whoami 的 user → 三档身份（§十一第 11 条）：root（不含救援）· styrigx（站长，whoami 的 webmaster 标记）· 其余（访客、普通 / 临时会话、救援）nobody。
+ * @param {any} u @returns {'nobody'|'styrigx'|'root'}
  */
-export function switchPageSession(doc, state) {
-  const el = doc.documentElement;
-  const cur = el.getAttribute('data-sgx-lock-session');
-  if (cur !== 'valid' && cur !== 'locked') return false;
-  if (state !== 'valid' && state !== 'locked') return false;
-  if (cur === state) return false;
-  el.setAttribute('data-sgx-lock-session', state);
-  const w = doc.defaultView || (typeof window !== 'undefined' ? window : null);
-  try { if (w) w.dispatchEvent(new CustomEvent(SESSION_EVENT, { detail: { ok: state === 'valid', live: true } })); } catch (e) {}
-  return true;
+export function tierOfUser(u) {
+  if (!u || typeof u.name !== 'string' || !u.name || u.rescue === true) return 'nobody';
+  if (u.root === true) return 'root';
+  return u.webmaster === true ? 'styrigx' : 'nobody';
 }
-/** 访客入口预填（v6 割接，定稿 §七：访客头像点击预填「su 」；盾牌、上锁的地方、旧锁屏地址同一行；用户名由人敲） */
-export const GUEST_LINE = 'su ';
+
+/** 三档身份的提示符（主页 neofetch [data-sgx-ps]）：nobody@space:~$ · styrigx@space:~$ · root@space:~# @param {string} t */
+export function psOf(t) {
+  return t === 'root' ? 'root@space:~#' : (t === 'styrigx' ? 'styrigx' : 'nobody') + '@space:~$';
+}
+
+/**
+ * 三档身份状态（§十一第 11 条：盾牌、提示符、AI 标签共用一份、一次轻量 whoami）。
+ * - 首帧：页面标记是 valid 才问 whoami（o.whoami）；否则一直是 nobody（不发请求）。
+ * - window 'sgx:session'：ok:false（浏览页接口 401、管理页 exit / lock）→ nobody；ok:true live（管理页 su 之后）→ 跟着来源重问。
+ * - follow(who)：管理页把终端身份（term/core/who.js）交进来，以它为准，不另发 whoami。
+ * @param {Document} doc @param {(() => Promise<any>)|undefined} whoami
+ */
+export function mountIdent(doc, whoami) {
+  /** @type {'nobody'|'styrigx'|'root'} */
+  let tier = 'nobody';
+  /** @type {Array<(t: string) => void>} */
+  const subs = [];
+  /** @type {any} */
+  let src = null;
+  const valid = function () { return doc.documentElement.getAttribute('data-sgx-lock-session') === 'valid'; };
+  const set = function (/** @type {'nobody'|'styrigx'|'root'} */ t) {
+    if (t === tier) return;
+    tier = t;
+    paint();
+    subs.forEach(function (f) { try { f(t); } catch (e) {} });
+  };
+  const shield = /** @type {HTMLElement|null} */ (doc.querySelector('#site-nav .sgx-tb-shield'));
+  const paint = function () {
+    if (shield) shield.setAttribute('data-sgx-tier', SHIELD_TIER[tier]);
+    doc.querySelectorAll('[data-sgx-ps]').forEach(function (el) { el.textContent = psOf(tier); });
+    /* 环境提示符 / AI 窗提问行（<html data-sgx-account-session>，layout-mode.js 首帧按页面标记写 nobody / out）：nobody / out（styrigx@space）/ in（root@space） */
+    try {
+      const de = doc.documentElement;
+      de.setAttribute('data-sgx-account-session', tier === 'root' ? 'in' : tier === 'styrigx' ? 'out' : 'nobody');
+      if (tier === 'styrigx') {
+        de.style.setProperty('--sgx-ps-user', '"styrigx"');
+        doc.querySelectorAll('.sgx-envps-u').forEach(function (el) { el.textContent = 'styrigx'; });
+      } else de.style.removeProperty('--sgx-ps-user');
+    } catch (e) {}
+  };
+  /** @type {Promise<void>|null} */
+  let pending = null;
+  const refresh = function () {
+    if (src) return src.refresh().then(function () { set(tierOfUser(src.v6())); });
+    if (!valid() || !whoami) { set('nobody'); return Promise.resolve(); }
+    if (pending) return pending;
+    pending = whoami().then(function (u) {
+      pending = null;
+      set(u === undefined || !valid() ? 'nobody' : tierOfUser(u));
+    }, function () { pending = null; set('nobody'); });
+    return pending;
+  };
+  paint();
+  /** 首帧这一问（有标记时）；AI 窗的消息列表等它回答再显示 @type {Promise<any>} */
+  let first = valid() && whoami ? refresh() : Promise.resolve();
+  const win = doc.defaultView || window;
+  win.addEventListener('sgx:session', function (/** @type {any} */ e) {
+    const d = e && e.detail;
+    if (!d || !d.live) return;
+    if (!d.ok) { set('nobody'); return; }
+    if (!src) refresh();
+  });
+  return {
+    get: function () { return tier; },
+    refresh: refresh,
+    /** @param {(t: string) => void} f */
+    on: function (f) { subs.push(f); },
+    /** 管理页：以终端身份为准（它回答 / 变了就跟着画） @param {any} who */
+    follow: function (who) {
+      src = who;
+      who.on(function () { set(tierOfUser(who.v6())); });
+      set(tierOfUser(who.v6()));
+      if (valid()) first = who.refresh();
+    },
+    /**
+     * 首帧（AI 窗随页面恢复打开时）：有登录标记、whoami 还没回答前，AI 窗的消息列表（带 in / out 标签）先不显示，
+     * 免得 root 先看到 out 那组标签；回答后（或出错）再显示（Gray 11-11 19:47）。管理页由终端身份回答时放开。
+     * @param {HTMLElement|null} list
+     */
+    holdAiList: function (list) {
+      if (!list || !valid()) return;
+      list.style.visibility = 'hidden';
+      const show = function () { list.style.visibility = ''; };
+      first.then(show, show);
+      subs.push(show);
+    },
+  };
+}
 
 /**
  * 语言偏好 → 实际语言（跟随系统看浏览器语言；语言列表第一项是默认语言 = 英文）
@@ -108,14 +160,8 @@ export function resolveLang(v, nav, langs) {
  *   replace?: (url: string) => void,
  *   ai?: (dlg: HTMLDialogElement, o: { lang: 'zh'|'en', close: Function, navigate: Function, keyboard?: Function }) => ({ onOpen?: () => void } | void),
  *   keyboard?: (cb: (h: number) => void) => () => void,
- *   terminal?: any,
- *   account?: (o: any) => any,
- *   accountTerm?: (o: any) => any,
- *   accountLayer?: (n: string) => { cmd: string },
- *   identityTerm?: (o: any) => any,
- *   identityWhoami?: () => Promise<any>,
- *   identityMarker?: (d: Document) => boolean,
- *   pmUser?: string,
+ *   whoami?: () => Promise<any>,
+ *   admin?: (ctx: any) => any,
  *   subscribe?: (repaint: () => void) => void,
  *   reload?: () => void,
  *   doc?: Document,
@@ -123,13 +169,13 @@ export function resolveLang(v, nav, langs) {
  */
 export function mountTopbar(o) {
   const doc = o.doc || document;
-  /* 互斥的捕获点：整个 #site-nav（顶栏 + AI 浮钮） */
+  /* 互斥的捕获点：整个 #site-nav（顶栏） */
   const topbar = doc.getElementById('site-nav');
   const navBtn = /** @type {HTMLElement|null} */ (doc.querySelector('.sgx-tb-grid'));
   const navDlg = /** @type {HTMLDialogElement|null} */ (doc.getElementById('sgx-nav'));
   const qpBtn = /** @type {HTMLElement|null} */ (doc.querySelector('.sgx-tb-quick'));
   const qpDlg = /** @type {HTMLDialogElement|null} */ (doc.getElementById('sgx-qp'));
-  const aiBtn = /** @type {HTMLElement|null} */ (doc.querySelector('.sgx-tb-ai'));
+  const aiBtn = /** @type {HTMLElement|null} */ (doc.querySelector('#site-nav .sgx-tb-ask'));
   const aiDlg = /** @type {HTMLDialogElement|null} */ (doc.getElementById('sgx-ai'));
   const navigate = o.navigate || function (/** @type {string} */ u) { location.href = u; };
   const replace = o.replace || function (/** @type {string} */ u) { location.replace(u); };
@@ -249,6 +295,8 @@ export function mountTopbar(o) {
   }
 
   const P = o.prefs;
+  /** NAVIGATE 页脚「$ terminal ›」：只在管理页有，topbar/admin.js 经 onTerm 换成开终端 */
+  let openTerm = function () {};
   const pageLang = doc.documentElement.lang || 'en';
 
   /* ---------------- NAVIGATE ---------------- */
@@ -408,17 +456,13 @@ export function mountTopbar(o) {
   window.addEventListener('sgx-theme-changed', repaint);
   window.addEventListener('sgx-layout-change', repaint);
 
-  /* ---------------- AI 窗口 ---------------- */
-  /** tty4 的命令外壳（终端那一段建好后才有；AI 窗口打开时才取） @type {() => any} */
-  let term4Of = function () { return null; };
+  /* ---------------- AI 窗口（§十一第 11 条：顶栏普通按钮 .sgx-tb-ask 打开；从顶部轻落 / 淡入，CSS） ---------------- */
   let ai = null;
   if (aiBtn && aiDlg) {
     /** @type {any} */
     let chat = null;
-    const aiSheet = /** @type {HTMLElement|null} */ (aiDlg.querySelector('.sgx-qp-sheet'));
     ai = wire(aiBtn, aiDlg, 'sgxAi', function () {
-      aiOrigin(aiBtn, aiDlg, aiSheet);
-      if (!chat && o.ai) chat = o.ai(aiDlg, { lang: doc.documentElement.lang || 'en', close: function (/** @type {any} */ after) { if (ai) ai.ms.close(after); }, navigate: navigate, keyboard: o.keyboard, term: function () { return term4Of(); } }) || {};
+      if (!chat && o.ai) chat = o.ai(aiDlg, { lang: doc.documentElement.lang || 'en', close: function (/** @type {any} */ after) { if (ai) ai.ms.close(after); }, navigate: navigate, keyboard: o.keyboard }) || {};
       if (chat && chat.onOpen) chat.onOpen();
     }, AI_RM_MS);
     /* 头部 ×（2026-11 PR-5 ai-v1）：同 Esc / 点遮罩 */
@@ -431,7 +475,7 @@ export function mountTopbar(o) {
     }
   }
 
-  /** 外壳字符串表的一节（acct / sec）：{key} 占位由调用方替换 @param {string} sec @returns {Record<string, string>} */
+  /** 外壳字符串表的一节（account / identity / errors；管理页终端用）：{key} 占位由调用方替换 @param {string} sec @returns {Record<string, string>} */
   const trSec = function (sec) {
     try {
       const el = doc.getElementById('sgx-i18n-frame');
@@ -439,531 +483,9 @@ export function mountTopbar(o) {
       return j && j[sec] && typeof j[sec] === 'object' ? j[sec] : {};
     } catch (e) { return {}; }
   };
-  /* ---------------- 终端（v5 S5 终端合一：锁屏 tty1、主页 tty2、盾牌 tty3、账号 tty5 合成一个；term/terminal.js） ----------------
-     一个会话、一份历史；提示符按身份（nobody / link / styrigx / root，服务端说了算）。桌面是居中大窗、手机整块卡片（#sgx-term）；
-     v5 S7 起主页首屏是 neofetch、不再嵌终端，四站都用 #sgx-term（S8 删了主页嵌入终端的代码路径）。v6 身份层（o.identityTerm：identity/layer.js）和账号层（o.accountTerm：account/cmd/layer.js）共用它的输入行。 */
-  const T = o.terminal;
-  const termDlg = /** @type {HTMLDialogElement|null} */ (doc.getElementById('sgx-term'));
-  const acctBtn = /** @type {HTMLElement|null} */ (doc.querySelector('#site-nav .sgx-tb-av'));
-  const acctDlg = /** @type {HTMLDialogElement|null} */ (doc.getElementById('sgx-acct'));
-  const secBtn = /** @type {HTMLElement|null} */ (doc.querySelector('#site-nav .sgx-tb-shield'));
-  /** 顶栏 >_ 终端按钮（v5 S6 顶栏 E） */
-  const termBtn = /** @type {HTMLElement|null} */ (doc.querySelector('#site-nav .sgx-tb-term'));
-  /** @type {any} */
-  let termSheet = null;
-  /** @type {any} */
-  let view = null;
-  /** @type {any} */
-  let term = null;
-  /** @type {any} */
-  let acctWin = null;
-  /** @type {any} */
-  let acct = null;
-  const reducedM = function () {
-    try { return doc.documentElement.classList.contains('reduced-motion') || window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; }
-  };
-  const fetchFn = function () { return o.fetch || (typeof fetch === 'function' ? fetch : null); };
-  /** 先关掉开着的顶栏窗口 / 终端，再做 f（放到下一个任务里：哨兵出栈的 popstate 还要派给别的窗口，同一个事件里开新窗口会被当成「系统返回」关掉，同上面的互斥） */
-  const closeAll = function (/** @type {() => void} */ f) {
-    const later = function () { window.setTimeout(f, 0); };
-    if (termSheet && termSheet.isOpen()) { termSheet.close(later); return; }
-    const open = sheets.find(function (x) { return x.ms.isOpen(); });
-    if (open) { open.ms.close(later); return; }
-    f();
-  };
-  /** 开终端窗口；正在滑出收起（哨兵还没出栈）时等它收完再开（最多约 1 秒） @param {number} [n] */
-  const openDrawer = function (n) {
-    if (!termSheet) return;
-    if (!termSheet.isOpen()) { termSheet.open(); return; }
-    const left = typeof n === 'number' ? n : 16;
-    if (!termSheet.isShown() && left > 0) window.setTimeout(function () { openDrawer(left - 1); }, 60);
-  };
-  /** 打开终端窗口，然后 f @param {() => void} [f] */
-  const showTerm = function (f) {
-    const then = function () { if (f) f(); if (view) view.focus(); };
-    if (!termSheet) { closeAll(then); return; }
-    if (termSheet.isShown() && !sheets.some(function (x) { return x.ms.isOpen(); })) { then(); return; }
-    closeAll(function () { openDrawer(); then(); });
-  };
-  /** NAVIGATE 页脚「Ctrl K 终端 ›」：打开终端窗口 */
-  const openTerm = function () { showTerm(); };
-  /** 收起终端窗口，然后 after（主页首屏的终端收不起：直接 after） @param {() => void} [after] */
-  const closeTerm = function (after) {
-    const f = after || function () {};
-    if (termSheet && termSheet.isOpen()) termSheet.close(f);
-    else f();
-  };
-  /** 地址参数 @param {string} k */
-  const qparam = function (k) { try { return new URLSearchParams(location.search).get(k) || ''; } catch (e) { return ''; } };
 
-  /* 终端身份（v6 P4 起只有 v6）：POST /api/identity whoami；登录标记 cookie sgx-id 在才在首帧问，以回答为准 */
-  /** @type {any} */
-  const who = T && typeof T.createWho === 'function' ? T.createWho({
-    whoami: o.identityWhoami,
-    v6Hint: function () { return !!(o.identityMarker && o.identityMarker(doc)); },
-  }) : null;
-  /** 终端那一头（给终端里的账号层） */
-  const termLink = { close: closeTerm, shown: function () { return !!(termSheet && termSheet.isShown()); } };
-
-  /* ---------------- 账号卡片（头像，account/window.js；S9 起只展示）：第一次打开时画 ---------------- */
-  /** 入口名（旧地址 #acct=<子页>、[data-acct-open]）→ 在终端里怎么开：o.accountLayer = account/commands.js layerFromPath
-   * @param {string} n @returns {{cmd: string}} */
-  const acctLayer = function (n) { return o.accountLayer ? o.accountLayer(n) : { cmd: '' }; };
-  /** 打开账号卡片 */
-  let openAcct = function () {};
-  /** 打开终端、输入行预填一条命令（账号卡片的行、页面入口的子页） @type {(cmd: string) => void} */
-  let termPrefill = function () {};
-  /* 访客（没有 v6 身份）：判断同步看终端身份（首帧 = 网关注入的页面标记，问过服务端以回答为准）；页面没有网关标记（本地 / 测试构建）不当访客。盾牌徽章分档用 */
-  const avGuest = function () {
-    if (!who) return false;
-    const pg = doc.documentElement.getAttribute('data-sgx-lock-session');
-    if (pg !== 'valid' && pg !== 'locked') return false;
-    return who.get().indexOf('u:') !== 0;
-  };
-  /**
-   * 徽章四档（定稿 v5.5 §七）：root（含救援）· webmaster 站长 styrigx · user 普通用户 · guest 访客（页面有网关标记、没有 v6 身份）；
-   * 都不是（本地 / 测试构建没有网关标记、还没问到身份）→ ''。
-   * @returns {''|'guest'|'user'|'webmaster'|'root'}
-   */
-  const tierOf = function () {
-    const u = who && who.v6 ? who.v6() : null;
-    if (u) return u.root ? 'root' : u.webmaster === true ? 'webmaster' : 'user';
-    return avGuest() ? 'guest' : '';
-  };
-  /** 盾牌点了进 /admin/ 的档（前后台分离 v1.2 §六）：站长与 root @param {string} t */
-  const shieldAdmin = function (t) { return t === 'webmaster' || t === 'root'; };
-  /** 徽章点击预填（不进 /admin/ 的两档）：访客 su 、普通用户 exit @param {string} t */
-  const shieldCmd = function (t) {
-    if (t === 'user') return 'exit';
-    return t === 'guest' || !who || who.get() === 'nobody' ? GUEST_LINE : '';
-  };
-  /* 头像 = whoami（定稿 v5.5 §七）：全站只有一份配置，头像归站长——谁登录都显示站点头像（不再按 uid 取 /avatar/u<uid>-*），root 叠一个「#」标记；
-     R-33（Gray 2026-11-14 22:40 / 23:06）起谁点头像都弹账号小展示卡（account/window.js 按身份画三种）：
-     站长与 root = 原账号卡；普通用户 = 去掉编辑类、只留 lock；访客 = 登录卡（登录按钮仍是终端预填命令）。不再直接开终端、不再有不可点的头像。 */
-  const paintAvV6 = function () {
-    if (!acctBtn) return;
-    const u = who && who.v6 ? who.v6() : null;
-    const img = /** @type {HTMLImageElement|null} */ (acctBtn.querySelector('img.sgx-tb-avatar'));
-    if (img) {
-      if (!img.hasAttribute('data-sgx-src0')) img.setAttribute('data-sgx-src0', img.getAttribute('src') || '');
-      const src0 = img.getAttribute('data-sgx-src0') || '';
-      if (img.getAttribute('src') !== src0) img.setAttribute('src', src0);
-    }
-    /* 头像角标：root「#」、站长「$」（同提示符末字，Gray 11-12 00:33）；普通用户、访客不加 */
-    const ch = u ? (u.root ? '#' : u.webmaster === true ? '$' : '') : '';
-    let mark = acctBtn.querySelector('.sgx-tb-av-mark');
-    if (ch) {
-      if (!mark) {
-        mark = doc.createElement('span');
-        mark.className = 'sgx-tb-av-mark';
-        mark.setAttribute('aria-hidden', 'true');
-        acctBtn.appendChild(mark);
-      }
-      if (mark.textContent !== ch) mark.textContent = ch;
-    } else if (mark) mark.remove();
-    if (u) acctBtn.setAttribute('data-sgx-v6', u.root ? 'root' : 'user');
-    else acctBtn.removeAttribute('data-sgx-v6');
-  };
-  if (acctBtn) {
-    paintAvV6();
-    if (who) who.on(paintAvV6);
-  }
-  /* 盾牌身份徽章（定稿 v5.5 §七）：四档图形（CSS 按 data-sgx-tier 换部件与颜色，partials/common/icon.html tb-shield）。
-     没有 v6 身份且页面不是网关标记的访客（本地 / 测试构建）→ 不写档，原样 */
-  const paintShield = function () {
-    if (!secBtn) return;
-    const t = tierOf();
-    if (t) secBtn.setAttribute('data-sgx-tier', t);
-    else secBtn.removeAttribute('data-sgx-tier');
-  };
-  if (secBtn) {
-    paintShield();
-    if (who) who.on(paintShield);
-  }
-  /* 环境提示符 / AI 窗提问行（<html data-sgx-account-session>，layout-mode.js 首帧写 nobody / out）：谁登录显示谁，和终端提示符一致（Gray 11-11 22:46）——
-     访客 = nobody（nobody@space），普通用户 / 站长 = out（<名>@space：名字写进 .sgx-envps-u 和 --sgx-ps-user），root（u:root）= in（root@space）。
-     身份变了就改；首帧有登录标记的，whoami 回答后按回答再画一次（回答是访客时 who.on 不会触发） */
-  if (who) {
-    const paintEnvPs = function (/** @type {string} */ w) {
-      try {
-        const de = doc.documentElement;
-        const nm = w.indexOf('u:') === 0 ? w.slice(2) : '';
-        de.setAttribute('data-sgx-account-session', !nm ? 'nobody' : nm === 'root' ? 'in' : 'out');
-        if (nm && nm !== 'root' && /^[a-z][a-z0-9-]{0,31}$/.test(nm)) {
-          de.style.setProperty('--sgx-ps-user', '"' + nm + '"');
-          doc.querySelectorAll('.sgx-envps-u').forEach(function (el) { el.textContent = nm; });
-        } else de.style.removeProperty('--sgx-ps-user');
-      } catch (e) {}
-    };
-    who.on(paintEnvPs);
-    if (who.v6Hinted()) who.refresh().then(function () { paintEnvPs(who.get()); }, function () {});
-  }
-  /* 首帧（AI 窗随页面恢复打开时）：有 v6 登录标记、whoami 还没回答前，AI 窗的消息列表（带 in / out 标签）先不显示，
-     免得 root 先看到 out 那组标签；whoami 回答后（上面按结果设好 in / out）再显示，出错也照常显示（Gray 11-11 19:47） */
-  if (who && aiDlg && who.v6Hinted()) {
-    const aiList = /** @type {HTMLElement|null} */ (aiDlg.querySelector('[data-ai-list]'));
-    if (aiList) {
-      aiList.style.visibility = 'hidden';
-      const showList = function () { aiList.style.visibility = ''; };
-      who.refresh().then(showList, showList);
-    }
-  }
-  if (acctBtn && acctDlg && o.account) {
-    acct = wire(acctBtn, acctDlg, 'sgxAcct', function () {
-      if (!acctWin) acctWin = o.account({ dlg: acctDlg, ms: acct.ms, S: trSec('account'), who: who, run: function (/** @type {string} */ c) { termPrefill(c); } });
-      acctWin.onOpen();
-    }, undefined, function () { if (acctWin) acctWin.onClose(); });
-    if (acct) {
-      openAcct = function () {
-        if (acct.ms.isOpen()) return;
-        closeAll(function () { acct.ms.open(); });
-      };
-    }
-  }
-  /** 页面入口 → 终端（子页预填命令）或账号卡片（没指定）。v6 P4 起旧的 reset / reauth / 奇趣日刻授权同意入口删了 @param {string} name */
-  const acctEntry = function (name) {
-    const lay = acctLayer(name);
-    if (lay.cmd) { termPrefill(lay.cmd); return; }
-    openAcct();
-  };
-  /* 页面上的入口：[data-acct-open="<名字>"] */
-  doc.addEventListener('click', function (e) {
-    const tg = /** @type {Element|null} */ (e.target);
-    const a = tg && /** @type {HTMLElement|null} */ (tg.closest('[data-acct-open]'));
-    if (!a || (acctDlg && acctDlg.contains(a))) return;
-    const me2 = /** @type {MouseEvent} */ (e);
-    if (me2.button !== 0 || me2.metaKey || me2.ctrlKey || me2.shiftKey || me2.altKey) return;
-    e.preventDefault();
-    e.stopPropagation();
-    acctEntry(a.getAttribute('data-acct-open') || '');
-  });
-  /* 旧地址（/account/、/account/devices/ …）跳到这里带 #acct=<名字>：同上，去掉 hash（O1；&app= 随应用授权删除，v6 P4） */
-  const fromHash = function () {
-    const m = /^#acct(?:=([a-z]*))?$/.exec(location.hash || '');
-    if (!m) return;
-    try { history.replaceState(history.state, '', location.pathname + location.search); } catch (e) {}
-    window.setTimeout(function () { acctEntry(m[1] || ''); }, 0);
-  };
-  window.setTimeout(fromHash, 0);
-  window.addEventListener('hashchange', fromHash);
-
-  if (T && typeof T.createShell === 'function' && termDlg) {
-    const tile = function (/** @type {string} */ id) { return /** @type {HTMLAnchorElement|null} */ (navDlg ? navDlg.querySelector('a.sgx-nav-tile[data-nav="' + id + '"]') : null); };
-    const hrefOf = function (/** @type {string} */ id, /** @type {string} */ dflt) { const a = tile(id); return a ? a.href : dflt; };
-    const cur = navDlg ? navDlg.querySelector('a.sgx-nav-tile[aria-current="page"]') : null;
-    const curId = cur ? cur.getAttribute('data-nav') || '' : '';
-    /** 命令的动作（终端和 AI 窗口里的 $ 命令共用） @type {any} */
-    const act = {
-      cd: function (/** @type {string} */ dir) {
-        /* 主页上有这一节（[data-term-dir]）就滚过去；~ 回到首屏；其余去那个站。
-           v5 S7：主页首屏不再嵌终端，终端是窗口——先收起窗口再滚（窗口开着时页面滚不动） */
-        const sec = dir === '~' ? doc.getElementById('home-hero') : doc.querySelector('[data-term-dir="' + dir + '"]');
-        if (sec) {
-          const scroll = function () { try { sec.scrollIntoView({ behavior: reducedM() ? 'auto' : 'smooth', block: 'start' }); } catch (e) {} };
-          if (termSheet && termSheet.isOpen()) termSheet.close(scroll);
-          else scroll();
-          return { kind: 'scroll', label: dir === '~' ? '' : sec.getAttribute('data-term-label') || dir };
-        }
-        const href = hrefOf(dir === '~' ? 'home' : dir, '/');
-        return { kind: 'nav', href: href, go: function () { closeAll(function () { navigate(href); }); } };
-      },
-      /** ls ~/proxy：来源列表（GET /proxy/api/sources，信封 data.sources；没登录 / 读不到 → null） @returns {Promise<any[]|null>} */
-      proxyList: function () {
-        const f = fetchFn();
-        if (!f) return Promise.resolve(null);
-        return f('/proxy/api/sources', { method: 'GET', credentials: 'same-origin' })
-          .then(function (/** @type {Response} */ r) { return r.ok ? r.json() : null; })
-          .then(function (/** @type {any} */ j) { return j && j.ok && j.data ? j.data.sources || [] : null; }, function () { return null; });
-      },
-      /** theme [调色板 id]：没参数开外观面板；有参数切调色板（id 由终端命令校验） */
-      theme: function (/** @type {string} */ id) {
-        if (!id) { closeAll(function () { if (qp) qp.ms.open(); }); return; }
-        P.setPalette(id);
-        paint();
-      },
-      /** 调色板 id 列表（theme 命令补全 / 校验，顺序 = 面板顺序） @returns {string[]} */
-      palettes: function () {
-        return qpDlg ? Array.from(qpDlg.querySelectorAll('[data-qp-palette]')).map(function (b) { return b.getAttribute('data-qp-palette') || ''; }).filter(Boolean) : [];
-      },
-      ask: function (/** @type {string} */ q) {
-        closeAll(function () {
-          if (!ai || !aiDlg) return;
-          if (!ai.ms.isOpen()) ai.ms.open();
-          if (!q) return;
-          window.setTimeout(function () {
-            const inp = /** @type {HTMLTextAreaElement|null} */ (aiDlg.querySelector('[data-ai-in]'));
-            const fm = /** @type {HTMLFormElement|null} */ (aiDlg.querySelector('[data-ai-form]'));
-            if (!inp || !fm) return;
-            inp.value = q.slice(0, inp.maxLength > 0 ? inp.maxLength : 200);
-            inp.dispatchEvent(new Event('input', { bubbles: true }));
-            if (fm.requestSubmit) fm.requestSubmit();
-            else fm.dispatchEvent(new Event('submit', { cancelable: true }));
-          }, 0);
-        });
-      },
-      today: function () {
-        const f = fetchFn();
-        if (!f) return Promise.reject(new Error('no fetch'));
-        return f('/daymark/api/today', { credentials: 'same-origin' }).then(function (r) {
-          if (!r || !r.ok) throw new Error('http');
-          return r.json();
-        }).then(function (/** @type {any} */ j) {
-          const q = j && j.ok && j.data && j.data.quote; /* 信封 {ok, data: {picked_on, quote}}（API 契约 A4 daymark） */
-          if (!q || !q.text) return null;
-          const by = [q.author, q.source].filter(Boolean).join(' · ');
-          return { text: String(q.text), by: by ? '— ' + by : '' };
-        });
-      },
-      /** find <词>（v5 S4）：GET /api/find（公开，不走模型），A3 起回信封 { ok, data: { q, results, degraded? } }，这里交出 data。429 → { limited }；别的失败 → { degraded }（终端打一行固定文案） */
-      find: function (/** @type {string} */ q) {
-        const f = fetchFn();
-        if (!f) return Promise.resolve({ degraded: true });
-        const lang = /^zh/i.test(doc.documentElement.lang || '') ? 'zh' : 'en';
-        return f(FIND_API + '?q=' + encodeURIComponent(q) + '&lang=' + lang, { credentials: 'same-origin' }).then(function (/** @type {Response} */ r) {
-          if (r && r.status === 429) return { limited: true };
-          if (!r || !r.ok) return { degraded: true };
-          return r.json();
-        }).then(function (/** @type {any} */ j) { return j && j.limited ? j : j && j.ok && j.data && typeof j.data === 'object' ? j.data : { degraded: true }; }, function () { return { degraded: true }; });
-      },
-      daymarkHref: function () { return hrefOf('daymark', '/daymark/'); },
-      /* open ~/account：打开账号卡片（S9 起只展示，没有层） */
-      account: function () {
-        return { href: '~/account', go: function () { closeAll(openAcct); } };
-      },
-      /* exit：收起终端窗口 */
-      close: function () { closeTerm(); },
-    };
-    term = T.createShell({
-      str: T.termStrings(doc),
-      cwd: ['blog', 'daymark', 'music', 'curio', 'games', 'book'].indexOf(curId) >= 0 ? curId : '~',
-      act: act,
-      who: who,
-    });
-    /* tty4：AI 窗口里以 $ 开头的输入走同一张命令表；自己的 cwd、自己的历史 sgx-term-hist-4（终端统一 T6c；要输入 / 验证的命令提示去终端跑） */
-    /** @type {any} */
-    let t4 = null;
-    term4Of = function () {
-      if (!t4) t4 = { shell: T.createShell({ str: T.termStrings(doc), act: act, histKey: 'sgx-term-hist-4', who: who }), complete: T.complete };
-      return t4;
-    };
-    const coarse = function () { try { return window.matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } };
-    const termEl = termDlg ? termDlg.querySelector('[data-sgx-term]') || termDlg : null;
-    if (termDlg && typeof termDlg.showModal === 'function') {
-      const opener = termBtn || navBtn || /** @type {HTMLElement} */ (doc.body);
-      termSheet = o.modalSheet(termDlg, opener, {
-        ms: QP_MS,
-        stateKey: 'sgxTerm',
-        onOpen: function () {
-          /* 每次打开都是干净的新会话（S9） */
-          if (view) view.fresh();
-          if (who) who.refresh();
-          /* 触屏不直接聚焦输入框（会弹键盘 / 桌面版网站下放大），点一下输入行再打字 */
-          if (view && !coarse()) view.focus();
-        },
-        onClosed: function () {
-          if (view) view.closed();
-          const a = doc.activeElement;
-          if (!a || a === doc.body || termDlg.contains(a)) { try { opener.focus({ preventScroll: true }); } catch (e) {} }
-        },
-      });
-      /* 点遮罩（窗口外）关 */
-      termDlg.addEventListener('click', function (e) { if (e.target === termDlg && termSheet) termSheet.close(); });
-      /* 键盘跟随（Gray 2026-11-12 16:37）：触屏输入框聚焦时把键盘高度写进 --sgx-kb，窗口缩到键盘上方、输入行贴着键盘；收起 / 失焦 / 关窗恢复。桌面不动 */
-      /** @type {(() => void)|null} */ let termKbStop = null;
-      let termKbSeen = false;
-      const termBody = /** @type {HTMLElement|null} */ (termDlg.querySelector('[data-term-body]'));
-      const termCard = /** @type {HTMLElement|null} */ (termDlg.querySelector('.sgx-term'));
-      /** @type {number} */ let termKbH = 0;
-      /** @type {(() => void)|null} */ let termVvStop = null;
-      /* 窗口下沿 = min(键盘上沿, 可视区底) − 8px：浏览器平移 / 缩小可视区时（三星真机）也不让窗口越过可视区，
-         否则浏览器为露出光标把整页往上推、顶栏出屏（Gray 2026-11-12 真机视频）。直接给 px，不靠百分比解析 */
-      const termKbFit = function () {
-        if (!(termKbH > 0)) return;
-        const vv = window.visualViewport;
-        let bottom = window.innerHeight - termKbH;
-        if (vv && vv.scale <= 1.01) bottom = Math.min(bottom, vv.offsetTop + vv.height);
-        const top = termCard ? termCard.getBoundingClientRect().top : 0;
-        termDlg.style.setProperty('--sgx-term-kb-max', Math.max(120, Math.floor(bottom - top - 8)) + 'px');
-        if (termBody) termBody.scrollTop = termBody.scrollHeight;
-      };
-      let termFitRaf = 0;
-      const termKbFitSoon = function () {
-        if (!termFitRaf) termFitRaf = requestAnimationFrame(function () { termFitRaf = 0; termKbFit(); });
-      };
-      const termKbSet = function (/** @type {number} */ h) {
-        termKbH = h > 0 ? Math.round(h) : 0;
-        termDlg.style.setProperty('--sgx-kb', termKbH + 'px');
-        termDlg.toggleAttribute('data-kb', termKbH > 0);
-        /* 先挂 data-kb 再算、再滚到底：滚动要按收窄后的正文高度算 */
-        if (termKbH > 0) termKbFit(); else termDlg.style.setProperty('--sgx-term-kb-max', '');
-        /* 键盘弹着时：可视区 resize / scroll、打字、输出变长都重算（VirtualKeyboard API 只在键盘几何变时发 geometrychange） */
-        if (termKbH > 0 && !termVvStop) {
-          const vv = window.visualViewport;
-          /** @type {MutationObserver|null} */ let mo = null;
-          if (vv) { vv.addEventListener('resize', termKbFitSoon); vv.addEventListener('scroll', termKbFitSoon); }
-          termDlg.addEventListener('input', termKbFitSoon);
-          try { if (termBody) { mo = new MutationObserver(termKbFitSoon); mo.observe(termBody, { childList: true, subtree: true }); } } catch (e) { mo = null; }
-          termVvStop = function () {
-            if (vv) { vv.removeEventListener('resize', termKbFitSoon); vv.removeEventListener('scroll', termKbFitSoon); }
-            termDlg.removeEventListener('input', termKbFitSoon);
-            if (mo) mo.disconnect();
-            if (termFitRaf) { cancelAnimationFrame(termFitRaf); termFitRaf = 0; }
-          };
-        } else if (!(termKbH > 0) && termVvStop) {
-          const st = termVvStop;
-          termVvStop = null;
-          st();
-        }
-      };
-      const termKbEnd = function () {
-        const s = termKbStop;
-        termKbStop = null;
-        termKbSeen = false;
-        if (s) { try { s(); } catch (e) {} }
-        termKbSet(0);
-      };
-      termDlg.addEventListener('focusin', function (e) {
-        const t = /** @type {any} */ (e.target);
-        if (termKbStop || !o.keyboard || !coarse() || !t || t.tagName !== 'INPUT') return;
-        termKbSeen = false;
-        try {
-          termKbStop = o.keyboard(function (/** @type {number} */ h) {
-            if (h > 0) { termKbSeen = true; termKbSet(h); return; }
-            /* 键盘升起过、现在收了而输入框还聚焦（系统返回 / 手势收键盘）→ 交出焦点，下次点输入行再弹 */
-            const a = /** @type {any} */ (doc.activeElement);
-            if (termKbSeen && a && a.tagName === 'INPUT' && termDlg.contains(a)) { a.blur(); return; }
-            termKbSet(0);
-          }) || null;
-        } catch (err) { termKbStop = null; }
-      });
-      termDlg.addEventListener('focusout', function (e) {
-        const n = /** @type {any} */ (e.relatedTarget);
-        if (n && n.tagName === 'INPUT' && termDlg.contains(n)) return;
-        termKbEnd();
-      });
-      termDlg.addEventListener('close', termKbEnd);
-    }
-    if (termEl) {
-      view = T.mountTerminal(termEl, term, {
-        kh: 'cmdDrawer',
-        onBack: function () { if (termSheet) termSheet.close(); },
-        isShown: function () { return !!(termSheet && termSheet.isShown()); },
-        pmUser: o.pmUser || '',
-        layers: function (/** @type {any} */ line) {
-          const acctTerm = o.accountTerm && who ? o.accountTerm({ S: trSec('account'), E: trSec('errors'), line: line, who: who, term: termLink, replace: replace, reload: o.reload }) : null;
-          const ident = o.identityTerm && who ? o.identityTerm({ S: trSec('identity'), line: line, who: who }) : null;
-          return { acct: acctTerm, ident: ident };
-        },
-      });
-    }
-    termPrefill = function (/** @type {string} */ c) { showTerm(function () { if (view) view.prefill(c); }); };
-    /* 首帧有 v6 登录标记（sgx-id）才问 whoami；没有 = 访客，等 su / 盾牌 / 401 时再问 */
-    if (who && who.v6Hinted()) who.refresh();
-    /* R-28：AI 窗口锁 → su 的那一趟；没登录就关了终端（close 事件）算放弃 */
-    let backToAi = false;
-    if (termDlg) termDlg.addEventListener('close', function () { backToAi = false; });
-    window.addEventListener(SESSION_EVENT, function (/** @type {any} */ e) {
-      const d = e && e.detail;
-      if (!backToAi || !d || !d.live || !d.ok) return;
-      /* 终端已经关了（Esc / × / 点外部）= 放弃这一趟；不靠 close 事件先到（它排在任务队列里，CI 上会晚于这条 session 事件） */
-      if (!termDlg || !termDlg.open) { backToAi = false; return; }
-      backToAi = false;
-      closeAll(function () { if (ai && !ai.ms.isOpen()) ai.ms.open(); });
-    });
-    /* 上锁的地方要进站（SUDO_EVENT，发事件的都是服务端说了没进站：页面标记 locked 或接口 401）：打开终端、预填 su （不替人回车） */
-    doc.addEventListener(SUDO_EVENT, function (/** @type {any} */ ev) {
-      /* detail.line（auth/sudo.js askSudo 第二个参数，如 /status/ 403 的 su root，#404 未决项第 5 项）：已登录、只是权限不够——只预填这一行，不动页面标记和身份 */
-      const want = ev && ev.detail && typeof ev.detail.line === 'string' ? ev.detail.line : '';
-      if (want) { showTerm(function () { if (view) view.prefill(want); }); return; }
-      /* R-28（term-design-v5 第 14 行「解锁后回 AI」）：从 AI 窗口锁来的记一笔，su 成功后收终端、回 AI 窗口 */
-      backToAi = !!(ev && ev.detail && ev.detail.from === 'ai');
-      /* 页面标记跟着改成 locked（AI 窗口锁、听歌等按它画访客态） */
-      doc.documentElement.setAttribute('data-sgx-lock-session', 'locked');
-      if (who) who.drop();
-      showTerm(function () { if (view) view.prefill(GUEST_LINE); });
-    });
-    /* 旧地址 ?entry=… / ?lock=…（旧书签；v5 S5 起没有锁屏界面）：没登录就打开终端、预填 su （v6 P4 起 ?entry=sudo 也一样，旧 sudo styrigx 删了） */
-    const ent = qparam('entry') || qparam('lock');
-    if (ent && view && (!who || who.get() === 'nobody')) {
-      window.setTimeout(function () { showTerm(function () { view.prefill(GUEST_LINE); }); }, 0);
-    }
-    /* 旧地址 #sec[=<层>] / [data-sec-open]：打开终端；没进站预填 su （不问退出） */
-    const openShield = function () {
-      showTerm(function () {
-        if (!view) return;
-        /* 身份以服务端为准：问过再决定预填不预填（首帧的页面标记可能还是访客） */
-        const w = who ? who.refresh() : Promise.resolve('nobody');
-        w.then(function (/** @type {string} */ x) { if (x === 'nobody' && !view.input.value) view.prefill(GUEST_LINE); });
-      });
-    };
-    /* 盾牌 = 身份徽章（定稿 v5.5 §七）；点击（前后台分离 v1.2 §六，Gray 2026-12-10 18:26）：站长与 root 进主站 /admin/（topbar.html 写在 data-sgx-admin，JS 不拼地址）；
-       访客打开终端预填「su 」、普通用户预填「exit」（只预填、回车才生效）。身份以服务端为准：问过再决定 */
-    /* 只认主站的 /admin/ 与 /zh/admin/（子站带主站 origin）；属性被改成别的值就不跳 */
-    const adminAttr = secBtn ? secBtn.getAttribute('data-sgx-admin') || '' : '';
-    const adminM = /^(https:\/\/styrigx\.com)?\/(zh\/)?admin\/$/.exec(adminAttr);
-    const adminHref = adminM ? (adminM[1] ? 'https://styrigx.com' : '') + (adminM[2] ? '/zh/admin/' : '/admin/') : '';
-    const shieldClick = function () {
-      const w = who ? who.refresh() : Promise.resolve('nobody');
-      w.then(function () {
-        const t = tierOf();
-        if (shieldAdmin(t) && adminHref) { window.location.assign(adminHref); return; }
-        showTerm(function () {
-          if (!view) return;
-          const c = shieldCmd(t);
-          if (c && !view.input.value) view.prefill(c);
-        });
-      });
-    };
-    if (secBtn) {
-      secBtn.addEventListener('click', function (e) {
-        const me2 = /** @type {MouseEvent} */ (e);
-        if (me2.button !== 0 || me2.metaKey || me2.ctrlKey || me2.shiftKey || me2.altKey) return;
-        e.preventDefault();
-        e.stopPropagation();
-        shieldClick();
-      });
-    }
-    /* >_ 终端按钮（v5 S6）：开合终端（同 Ctrl / ⌘ K） */
-    if (termBtn) {
-      termBtn.addEventListener('click', function (e) {
-        e.preventDefault();
-        if (!termSheet) return;
-        if (termSheet.isShown()) termSheet.close();
-        else showTerm();
-      });
-    }
-    /* 主页 neofetch（v5 S7）的提示符跟身份：[data-sgx-ps]（nobody@space:~$ / styrigx@space:~$ / root@space:~#，路径 ~） */
-    const psEls = Array.prototype.slice.call(doc.querySelectorAll('[data-sgx-ps]'));
-    if (psEls.length && who && typeof T.ps1 === 'function') {
-      const paintPs = function () { psEls.forEach(function (/** @type {HTMLElement} */ el) { el.textContent = T.ps1(who.get(), '~'); }); };
-      paintPs();
-      who.on(paintPs);
-    }
-    doc.addEventListener('click', function (e) {
-      const tg = /** @type {Element|null} */ (e.target);
-      const a = tg && tg.closest('[data-sec-open]');
-      if (!a) return;
-      const me2 = /** @type {MouseEvent} */ (e);
-      if (me2.button !== 0 || me2.metaKey || me2.ctrlKey || me2.shiftKey || me2.altKey) return;
-      e.preventDefault();
-      openShield();
-    });
-    const secHash = function () {
-      if (!/^#sec(?:=[a-z]*)?$/.test(location.hash || '')) return;
-      try { history.replaceState(history.state, '', location.pathname + location.search); } catch (e) {}
-      window.setTimeout(openShield, 0);
-    };
-    secHash();
-    window.addEventListener('hashchange', secHash);
-    /* Ctrl / ⌘ K（全站，桌面）：开合终端窗口（输入法组字时不理） */
-    doc.addEventListener('keydown', function (e) {
-      if (e.isComposing || e.altKey || e.shiftKey || !(e.ctrlKey || e.metaKey) || (e.key !== 'k' && e.key !== 'K')) return;
-      e.preventDefault();
-      if (!termSheet) return;
-      if (termSheet.isShown()) termSheet.close();
-      else showTerm();
-    });
-  }
+  /* ---------------- 三档身份（§十一第 11 条）：盾牌、主页 neofetch 提示符、页头提示符、AI 窗口登入登出标签共用这一份 ---------------- */
+  const ident = mountIdent(doc, o.whoami);
 
   mountProgress(doc);
   mountPrefetch(doc);
@@ -982,13 +504,17 @@ export function mountTopbar(o) {
   if (mu) doc.addEventListener('sgx-music-off', function () { if (mu.ms.isShown()) mu.ms.close(); });
   const status = mountStatus(doc);
   if (status && navBtn) navBtn.addEventListener('click', function () { status(); });
-  /* 2c：v6 命令（su / exit / lock / 空闲弹回）之后页面标记就地切；登录了顺手重取 NAVIGATE STATUS（之前 401 是灰的） */
-  if (who && typeof who.onV6 === 'function') {
-    who.onV6(function (/** @type {'valid'|'locked'} */ st) {
-      if (switchPageSession(doc, st) && st === 'valid' && status) status();
-    });
+  const out = { nav: nav && nav.ms, qp: qp && qp.ms, ai: ai && ai.ms, mu: mu && mu.ms, ident: ident, paint: paint, paintNav: paintNav };
+  /* 管理页（只由管理页入口传 o.admin = topbar/admin.js mountAdmin）：终端、账号卡、Ctrl / ⌘ K、>_；浏览页不传，本文件不碰终端 */
+  if (o.admin) {
+    Object.assign(out, o.admin({
+      doc: doc, sheets: sheets, wire: wire, modalSheet: o.modalSheet, ms: QP_MS, navigate: navigate, replace: replace, reload: o.reload, keyboard: o.keyboard, fetch: o.fetch,
+      prefs: P, qp: qp, qpDlg: qpDlg, paint: paint, ai: ai, aiDlg: aiDlg, navDlg: navDlg, navBtn: navBtn,
+      ident: ident, status: status, onTerm: function (/** @type {() => void} */ f) { openTerm = f; }, trSec: trSec,
+    }) || {});
   }
-  return { nav: nav && nav.ms, qp: qp && qp.ms, ai: ai && ai.ms, acct: acct && acct.ms, mu: mu && mu.ms, openAccount: function () { openAcct(); }, term: termSheet, termShell: term, termView: view, who: who, paint: paint, paintNav: paintNav };
+  if (aiDlg) ident.holdAiList(/** @type {HTMLElement|null} */ (aiDlg.querySelector('[data-ai-list]')));
+  return out;
 }
 
 /** 弹出播放器的窗口名（音乐分层方案 v1.13 §7.1「只开一个」：入口固定这个名字，播放器页自己也把 window.name 设成它） */
@@ -1414,9 +940,9 @@ export function mountProgress(d) {
 }
 
 /**
- * 浮钮给页脚让位（2026-11-08 PR-A）：tmux 页脚 .sgx-foot 露出视口多高，就把 --sgx-foot-lift 写成多少 px（不露 = 0），
- * 写到 AI 浮钮、博客回顶按钮、AI 窗口（桌面浮窗在浮钮上方）这几个元素自己身上——CSS 的 bottom 用 max(安全区, --sgx-foot-lift) 叠在基准上，
- * 所以滑到底时浮钮停在页脚上沿之上、不压状态栏和「联系」。只写这几个元素、值不变不写，不让整页重算样式；滚动 / 尺寸变化按帧合并。
+ * 浮钮给页脚让位（2026-11-08 PR-A；§十一第 11 条起只有回到顶部与 [data-sgx-foot-lift]，AI 浮钮已删）：tmux 页脚 .sgx-foot 露出视口多高，就把 --sgx-foot-lift 写成多少 px（不露 = 0），
+ * 写到博客回顶按钮 [data-scroll-top-button]、音乐页迷你播放条等 [data-sgx-foot-lift] 元素自己身上——CSS 的 bottom 用 max(安全区, --sgx-foot-lift) 叠在基准上，
+ * 所以滑到底时它们停在页脚上沿之上、不压状态栏和「联系」。只写这几个元素、值不变不写，不让整页重算样式；滚动 / 尺寸变化按帧合并。
  * @param {Document} [d]
  * @returns {(() => void) | null} 立刻重算一次（测试 / 内容变长后用）
  */
@@ -1434,7 +960,7 @@ export function mountFootLift(d) {
     if (lift === last) return;
     last = lift;
     const v = lift + 'px';
-    doc.querySelectorAll('#site-nav .sgx-tb-ai, [data-scroll-top-button], #sgx-ai, [data-sgx-foot-lift]').forEach(function (el) {
+    doc.querySelectorAll('[data-scroll-top-button], [data-sgx-foot-lift]').forEach(function (el) {
       /** @type {HTMLElement} */ (el).style.setProperty('--sgx-foot-lift', v);
     });
   };

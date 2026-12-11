@@ -15,7 +15,7 @@
 
   {{/* status：systemctl status space.target。#st-root 及其子节点 id 不变（apps/space-status.js、tests/space/e2e/space/space-status.spec.js 按 id 找）；
      状态 data-state：loading 骨架 · ready 有数据 · empty 还没有任何检查结果 · error 第一次就失败（之后刷新失败只在末行提示，保留旧数据）
-     · locked 没进站（接口 401；v5 S3 三处上锁之一）：只剩锁卡 #st-locked，按钮发 sgx:sudo（终端预填 su ，v6 割接） */}}
+     · locked 没登录（接口 401；v5 S3 三处上锁之一）或身份不够（403）：只剩锁卡 #st-locked，不给按钮、不指向入口（前后台分离 v1.4 §十一第 11 条） */}}
   <section class="status-sec" id="status" aria-labelledby="status-sys-h">
     <div class="sgx-term sgx-term--static trm-win st-wrap" id="st-root" data-state="loading" aria-busy="true">
       <div class="sgx-term-bar"><span class="sgx-term-dots" aria-hidden="true"><i></i><i></i><i></i></span><h2 class="sgx-term-title" id="status-sys-h" translate="no">status</h2><em class="sgx-term-count" id="st-checked" translate="no"></em></div>
@@ -27,14 +27,13 @@
           <p class="st-banner-l2"><span class="trm-dim" translate="no">Active:</span> <b class="st-banner-active" data-st="active">{{ $tr.status.loading }}</b>{{/* R-06（P4）：since 行，起点同首页 neofetch Uptime（2026-10-07，Gray 2026-11-09）；构建时写一份，apps/space-status.js 按今天重算 */}}{{ $since := "2026-10-07" }}{{ $up := int (math.Floor (div (sub now.Unix ((time.AsTime (printf "%sT00:00:00+08:00" $since)).Unix)) 86400.0)) }} <span class="trm-dim st-banner-since" data-st="since" data-since="{{ $since }}" translate="no">since {{ $since }} · {{ $up }} {{ cond (eq $up 1) "day" "days" }}</span> <span class="st-banner-title" data-st="title"></span><span class="st-banner-sub" data-st="sub"></span></p>
         </div>
 
-        {{/* 没进站（/api/status 回 401）：锁标 + Permission denied + 一行说明 + su 按钮（v6 割接；点了终端预填 su ）。
-             403（已登录但不在 status 组，#404 未决项第 5 项）：apps/space-status.js 换成 data-perm 的文案，按钮预填 su root */}}
+        {{/* 没登录（/api/status 回 401）：锁标 + Permission denied + 「登录后可用」+ 一行说明。
+             403（已登录但不在 status 组）：apps/space-status.js 换成 data-perm 的文案「当前身份无权限」 */}}
         <div id="st-locked" class="st-msg st-locked" hidden>
           <span class="st-locked-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>
           <div class="st-locked-tx">
             <p class="st-msg-title"><span translate="no">Permission denied</span> <span class="trm-dim" data-st="lock-hint" data-auth="— {{ $tr.status.lockedHint }}" data-perm="— {{ $tr.status.lockedPermHint }}">— {{ $tr.status.lockedHint }}</span></p>
             <p class="st-msg-sub trm-dim" data-st="lock-sub" data-auth="{{ $tr.status.lockedSub }}" data-perm="{{ $tr.status.lockedPermSub }}">{{ $tr.status.lockedSub }}</p>
-            <button type="button" class="st-btn trm-cmdbtn" data-st="sudo" translate="no">su</button>
           </div>
         </div>
 

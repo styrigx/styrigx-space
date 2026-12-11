@@ -18,13 +18,9 @@
 import { esc } from '../../core/util.js';
 import { readCache, effectiveProfile, profileDefaults, fetchProfile, PROFILE_EVENT } from '../../prefs/profile.js';
 import { flatStrings } from '../term/core/strings.js';
-import { layerFromPath } from './commands.js';
 
 /** 嵌套字符串表 → 点号键：终端统一 T1 起在 term/core/strings.js，这里转出 */
 export { flatStrings };
-
-/** 页面入口给的名字 → 怎么开（commands.js；topbar/panel.js 的 accountLayer） */
-export { layerFromPath };
 
 /** 卡片的行 → 终端里预填的命令（行和外观同 v5 卡片；「登录」行 sudo root → su root，Gray 11-11 17:51，定稿 §十三 P4；
  * P4-3：账号安全行删除、退出行 exit → lock，定稿 v5.5 §七） */
@@ -120,10 +116,10 @@ export function mountAccountWindow(o) {
   try {
     window.addEventListener(PROFILE_EVENT, function () { if (o.ms.isShown()) render(); });
   } catch (e) {}
-  /* 终端身份问完服务端（whoami）晚于卡片打开时（首帧、旧地址 #acct）：开着就按新身份重画（同 main 里 GET /api/account 回来后校正） */
+  /* 终端身份问完服务端（whoami）晚于卡片打开时（首帧）：开着就按新身份重画（同 main 里 GET /api/account 回来后校正） */
   if (o.who && typeof o.who.on === 'function') o.who.on(function () { if (o.ms.isShown()) onOpen(); });
 
-  /** 打开时（topbar/panel.js 的 onOpen）：按终端的 v6 身份画（数据源从旧 GET /api/account 改接 v6，外观不变） */
+  /** 打开时（topbar/admin.js 的 onOpen）：按终端的 v6 身份画（数据源从旧 GET /api/account 改接 v6，外观不变） */
   function onOpen() {
     const u = me();
     setSt(!u ? 'guest' : u.root || u.webmaster === true ? 'in' : 'user');

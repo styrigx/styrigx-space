@@ -135,9 +135,6 @@
 /* 桌面两栏：左栏的选音频框不跟右栏一样撑高（右栏的封面 / 歌词框照旧撑满） */
 :root[data-sgx-layout="desktop"] #mu-up-form .mu-up-col:first-child > .cu-file { flex: none; min-height: 56px; }
 #mu-up-form .cu-file:has(input:disabled) { opacity: .5; cursor: default; border-style: solid; }
-/* 412 宽（手机布局）时右下角 AI 浮钮（#site-nav 里，z 56）压在上传 / 编辑窗（.sgx-up，z 45）底部「上传 / 保存」的右端（13.4 记的单独一项；M2 顺手、只动 CSS）：
-   有 .sgx-up 窗开着就先把浮钮藏起来，关了窗就回来。桌面布局窗是居中的，碰不到浮钮，不动。 */
-:root:not([data-sgx-layout="desktop"]):has(dialog.sgx-up[open]) .sgx-tb-ai { opacity: 0; visibility: hidden; pointer-events: none; }
 /* 音乐页分段「专辑 · 单曲」（方案 A，Gray 2026-11-14 17:33）：封面横滑上方；单曲 = 列表（小封面 · 歌名 · 歌手 · 时长），外框同曲目表 .mu-tracks */
 .mu-seg { justify-content: center; }
 .mu-single { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 8px 16px 8px 10px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
@@ -231,9 +228,6 @@
 .mu-ar-rel-a:focus-visible { outline: 2px solid var(--sgx-focus-ring); outline-offset: 1px; }
 /* 名字栏的错就贴在名字栏下面 */
 .mu-ar-name-err { margin: -4px 2px 2px; }
-.mu-ar-merge { display: flex; align-items: flex-end; gap: 8px; }
-.mu-ar-merge .cu-field { flex: 1 1 auto; min-width: 0; }
-.mu-ar-merge .cu-btn-text { flex: none; height: 46px; padding: 0 12px; }
 /* 歌手栏近似名提示（7.5）：一行小字按钮，点一下换成已有的歌手 */
 .mu-hint { align-self: flex-start; margin: -8px 0 0; padding: 2px 0; border: 0; background: transparent; color: var(--sgx-primary); font-size: 12px; text-align: left; cursor: pointer; }
 .mu-hint:focus-visible { outline: 2px solid var(--sgx-focus-ring); outline-offset: 2px; }
@@ -267,6 +261,5 @@
 .mu-dock-open:focus-visible, .mu-dock-btn:focus-visible { outline: 2px solid var(--sgx-focus-ring); outline-offset: -2px; border-radius: 12px; }
 .mu-dock-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--sgx-slider-inactive); pointer-events: none; }
 .mu-dock-bar i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--sgx-primary); }
-/* 播放条开着：页面底部垫出它的高度，最后几行不被盖住；手机布局 AI 浮钮抬到播放条上方（不盖住「队列」键） */
+/* 播放条开着：页面底部垫出它的高度，最后几行不被盖住 */
 :root.mu-dock-on .mu-wrap { padding-bottom: 96px; }
-:root.mu-dock-on:not([data-sgx-layout="desktop"]) .sgx-tb-ai { bottom: calc(12px + 64px + 12px + max(env(safe-area-inset-bottom, 0px), var(--sgx-foot-lift, 0px))); }

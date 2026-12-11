@@ -19,8 +19,6 @@ finds:
   loading: Loading…
   keep: Keep
   manageCategories: Manage categories
-  importBrowserBookmarks: Import browser bookmarks
-  exportAsBookmarksFile: Export as bookmarks file
   close: Close
   url: URL
   autoFill: Auto-fill
@@ -43,15 +41,8 @@ finds:
   save: Save
   categories2: Categories
   aCategoryCanBe: A category can be deleted once it's empty. Private categories, with everything in them, are only shown when you're signed in.
-  importBookmarks: Import bookmarks
-  exportBookmarksFromSamsung: Export bookmarks from Samsung Internet, Chrome or any browser as an .html file, then pick it here. Folders become categories, links you already have are skipped, and the original file is kept as a backup.
-  chooseFile: Choose file
-  importAsOnlyMe: Import as only me
-  import: Import
 curioCommon:
   cancel: Cancel
-curioSignin:
-  signInToYour: Sign in with su to edit
 list:
   grep: Filter
   grepPh: name or #tag
@@ -67,8 +58,6 @@ sort:
 cmd:
   addFind: keep a find
   cats: categories
-  import: import bookmarks
-  export: export bookmarks
 js:
   curio:
     all: All
@@ -77,13 +66,14 @@ js:
     saved: Saved.
     deleted: Deleted.
     failed: Something went wrong. Please try again.
+    locked: Available after sign-in
     loadFail: "error: couldn't load the list  # refresh to retry"
     needUrl: Enter a valid web address.
     needName: Give it a name.
     needCat: Pick a category.
     dup: You already kept this one.
     priv: Only you can see this
-    emptyAdmin: Nothing kept yet. Use "keep a find" above, or import your browser bookmarks.
+    emptyAdmin: Nothing kept yet. Use "keep a find" above.
     emptyVisitor: Nothing here yet.
     noMatch: Nothing matches.
     filling: Fetching…
@@ -92,26 +82,14 @@ js:
     delCat: Delete this category?
     notEmpty: Empty the category first.
     del: Delete
-    importing: Importing…
-    notBookmarks: That isn't a bookmarks file.
-    emptyFile: No links in that file.
-    tooLarge: The file is too large.
     limit: That would go over the limit.
-    backup: Couldn't back up the file, so nothing was imported.
     count: '{n} links'
     count_one: '{n} link'
     makePrivate: Only me
     makePublic: Visible to visitors
     up: Move up
     down: Move down
-    signin: Sign in with su to edit
-    impAdded: Added {n} links
-    impCats: ', {n} new categories'
-    impSkipped: ; {n} already here
-    impEnd: .
-    impAdded_one: Added {n} link
-    impCats_one: ', {n} new category'
-    noPermission: Your current user doesn’t have permission for this.
+    noPermission: Your current identity has no permission
   curioList:
     count: '-- {n} / {total} --'
     noMatch: Nothing matches.

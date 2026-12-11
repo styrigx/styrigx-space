@@ -1,4 +1,4 @@
-// 顶栏（2026-11-04 P5-1 全大椭圆，四站同一个，标记 partials/common/frame/topbar.html）：快捷面板（导航 / 快捷设置，含「分享本页」）+ AI 窗口。
+// 顶栏（2026-11-04 P5-1 全大椭圆，各站同一个，标记 partials/common/frame/topbar.html）：NAVIGATE / 外观 / AI 窗口 / 音乐 / 盾牌徽章（浏览页，不挂终端）。
 // 文章页阅读进度不在这里：2026-11-15 R-10 起画在共享外壳的顶栏底边滑页进度条上（panel.js mountProgress 按 #article-start 正文区间算）。
 // 开合 / 互斥 / 两页 / 磁贴都在共享外壳 topbar.js；这里把状态机、外观写端、AI 内容、分享传进去。整页跳转，末尾的 initTopbar() 直接初始化。
 import { mountTopbar } from '../../../common/js/frame/topbar/panel.js';
@@ -6,11 +6,7 @@ import { modalSheet } from '../../../common/js/ui/modal-sheet.js';
 import { mountAiChat } from '../../../common/js/frame/ai/panel.js';
 import { onKeyboardHeight } from '../../../common/js/ui/vk.js';
 import * as prefs from '../../../common/js/prefs/prefs-write.js';
-import * as terminal from '../../../common/js/frame/term/terminal.js';
-import { KEY_SPACE_PASSWORD } from '../../../common/js/core/key-names.js';
-import { mountAccountLayer } from '../../../common/js/frame/account/cmd/layer.js';
-import { mountIdentityLayer } from '../../../common/js/frame/account/identity/layer.js';
-import { whoami as identityWhoami, hasMarker as identityMarker } from '../../../common/js/frame/account/identity/api.js';
+import { whoami } from '../../../common/js/frame/account/identity/whoami.js';
 
 function initTopbar() {
   const r = document.querySelector<HTMLElement>('[data-sgx-topbar-root]');
@@ -35,15 +31,8 @@ function initTopbar() {
       setLayout: prefs.setLayout,
     },
     ai: mountAiChat,
-    /* 全站终端（Ctrl / ⌘ K、NAVIGATE「Ctrl K 终端 ›」、盾牌；v5 S5 终端合一）：v6 身份层和账号层（账号命令）在终端里原地跑 */
-    terminal,
-    accountTerm: mountAccountLayer,
-    /* v6 身份层（同主站 quick-panel.js；全站一个终端：博客终端里 su / su root / sudo / exit / lock / whoami … 同样能用） */
-    identityTerm: mountIdentityLayer,
-    identityWhoami: identityWhoami,
-    identityMarker: identityMarker,
-    /* 密码输入行的隐藏用户名（密码管理器认它；v6 su / sudo 的 Password: 行用同一个） */
-    pmUser: KEY_SPACE_PASSWORD,
+    /* 三档身份（盾牌、提示符、AI 标签）的轻量 whoami；博客是浏览页，不挂终端（前后台分离设计稿 v1.4 §十一第 11 条） */
+    whoami,
     keyboard: onKeyboardHeight,
   });
 }

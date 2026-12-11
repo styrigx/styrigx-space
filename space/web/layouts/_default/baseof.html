@@ -149,7 +149,6 @@ __sgxLayoutWatch(__applyLayout);
 <body class="text-m-on-surface min-h-screen antialiased{{ if not .IsHome }} subpage{{ end }}">
 {{ partial "common/icon-sprite.html" . }}
 {{/* 2.4.0-C：调度器 / 边缘模糊 / 可见性定时器已移入 ES Module（assets/common/js/ui/、nav/），此处不再内联定义 */}}
-{{ $acctUrl := (partial "common/lang-path.html" (dict "path" "/account/" "lang" $pageLang)) }}
 
 {{/* 顶栏（2026-11-04 P5-1，全站同一个：方案 6.2–6.5；P4-3 PR-4b Gray 2026-11-07 定稿）：一整条胶囊 [字标] [页名胶囊] [九宫格 · 快捷设置 · AI]，
    连同导航面板、快捷面板、AI 窗口，标记都在 partials/common/frame/topbar.html（共享外壳单一来源，gen-common 生成 topbar.html 给三个子站）。
@@ -188,8 +187,6 @@ __sgxLayoutWatch(__applyLayout);
   "site" $navSite
   "icons" $tbIcons
   "wordmark" (partial "common/frame/wordmark.html" .)
-  "acct" $acctUrl
-  "security" (printf "%s#sec" (partial "common/lang-path.html" (dict "path" "/" "lang" $pageLang)))
   "status" (partial "common/lang-path.html" (dict "path" "/status/" "lang" $pageLang))
   "music" (partial "common/lang-path.html" (dict "path" "/music/player/" "lang" $pageLang))
   "langHref" $otherLangHref
@@ -198,6 +195,7 @@ __sgxLayoutWatch(__applyLayout);
   "nick" hugo.Data.common.profile.nickname
   "email" hugo.Data.common.profile.email
   "pal" $tbPal
+  "admin" (eq .Layout "admin")
 ) }}
 
 

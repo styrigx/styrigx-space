@@ -1,5 +1,5 @@
 /**
- * @fileoverview 终端的命令表（v5 S5 终端合一：锁屏 tty1、主页 tty2、盾牌 tty3、账号 tty5 合成一张；AI 窗口 tty4 里的 $ 命令也用这张）。
+ * @fileoverview 终端的命令表（v5 S5 终端合一：锁屏 tty1、主页 tty2、盾牌 tty3、账号 tty5 合成一张；终端只在管理页，§十一第 11 条）。
  * 顺序 = man 索引顺序 = 补全顺序。v6 身份命令（P2b，cmds/ident）排最后。v6 P4 起分享短链命令 share 删除（定稿 §二、v6-commands「删除」）。哪些身份列哪些命令由各命令的 audience 决定（core/who.js listedFor，唯一判断点）。
  */
 import man from './base/man.js';

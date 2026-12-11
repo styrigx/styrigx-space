@@ -43,7 +43,6 @@
       </div>
       <ol id="mu-tracks" class="mu-tracks" aria-label="{{ $tr.music.tracks }}"></ol>
       <ul id="mu-singles" class="mu-tracks mu-singles hidden" aria-label="{{ $tr.music.singles }}"></ul>
-      <div class="mu-album-acts"><button id="mu-album-del" type="button" class="cu-btn-text mu-del-btn">{{ $tr.music.deleteAlbum }}</button></div>
       <p id="mu-empty" class="hidden text-center py-16 text-[15px] text-m-on-surface-variant">{{ $tr.music.noAlbumsYetTap }}</p>
       </div>
       {{/* 歌手页（M4，音乐 v1.19 7.5 / 十二 M4）：不加新路由，本页 ?artist=<id> 视图（music-page.js 页内换视图）。
@@ -267,15 +266,9 @@
           <span class="mu-ed-cover-im mu-ar-av-im" aria-hidden="true"><img id="mu-ar-av-img" alt="" class="hidden"></span>
           <label class="cu-file"><input id="mu-ar-av" type="file" accept="image/*" class="sr-only"><span id="mu-ar-av-name"></span></label>
         </div>
-        <div id="mu-ar-merge-row" class="mu-ar-merge">
-          <label class="cu-field"><span>{{ $tr.music.mergeInto }}</span><select id="mu-ar-into" class="it-select"></select></label>
-          <button id="mu-ar-merge" type="button" class="cu-btn-text disabled:opacity-50">{{ $tr.music.merge }}</button>
-        </div>
-        <p id="mu-ar-del-note" class="hidden text-xs text-m-on-surface-variant">{{ $tr.music.hasWorksNote }}</p>
       </div>
     </form>
-    <div class="mu-up-foot mu-ed-foot">
-      <button id="mu-ar-del" type="button" class="mu-ed-del disabled:opacity-50">{{ $tr.music.delete }}</button>
+    <div class="mu-up-foot">
       <button id="mu-ar-save" type="button" class="mu-up-go disabled:opacity-50">{{ $tr.music.save }}</button>
     </div>
   </div>

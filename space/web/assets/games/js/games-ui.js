@@ -4,7 +4,6 @@
  *     取消 / 点遮罩（data-close="confirm"）/ Esc 关，确定先关再调 fn。
  *   - toast(msg)：提示条（#bk-toast），2.4 秒后藏起。
  *   - openOverlay / closeOverlay：bk-overlay 弹层开关（编辑弹层 #gm-edit-wrap）；[data-close="x"] 关 #x-wrap；Esc 关最上面那个。
- *   - sudo()：请人进站，发 sgx:sudo（顶栏终端预填 su ；= common/js/auth/sudo.js SUDO_EVENT）。
  *   - 条目页路由（同 curio.js 的 showItem / showList / goItem / onItemRoute，参数名换成 ?game=<id>，同 music 的 ?album=；旧 ?id= 也认）：
  *     列表（页头、命令链、#cu-pane-games）和条目页（#cu-item）二选一显示；点卡片 pushState，返回键 popstate 回到列表。
  *     面包屑 cat ~/games/<名字>（游戏是自己的子站，不再是 ~/curio/games/）。
@@ -34,8 +33,6 @@ if (typeof module !== 'undefined' && module.exports) { module.exports = pure; re
 var doc = G.document;
 var $ = function(s){ return doc.querySelector(s); };
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-
-function sudo(){ try { doc.dispatchEvent(new CustomEvent('sgx:sudo')); } catch (e) {} }
 
 var toastTimer = null;
 function toast(msg){
@@ -133,7 +130,6 @@ if (/[?&]id=\d+/.test(G.location.search) && !/[?&]game=/.test(G.location.search)
 G.SgxGamesUI = {
   ask: function(m, l, f){ ask(m, l, f); },
   toast: function(m){ toast(m); },
-  sudo: sudo,
   openOverlay: openOverlay, closeOverlay: closeOverlay,
   itemId: function(){ return gameIdOf(G.location.search); },
   showItem: showItem, showList: showList, goItem: goItem, onItemRoute: onItemRoute, slug: slugOf,

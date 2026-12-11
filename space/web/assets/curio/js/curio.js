@@ -2,21 +2,20 @@
  *
  * - 「发现」= 奇趣首页 /curio/ 和 /curio/finds/（中文 /curio/zh/…；2026-11 对齐 PR-C2 起同一份内容）：分类 chips（全部 + 每个分类，hash #c/<分类 id>，只用 replaceState）。
  *   奇趣重组后奇趣只剩这一页（PR 2 游戏搬成子站 /games/、音乐早已是 /music/，PR 3 删了设备 / 电影子页和它们的条目页 ?id=），
- *   本文件不再给别的子页用；window.SgxCurioUI 只留确认框 / 提示条 / 弹层 / 进站这些（没有 #cu-list 时后面「发现」的部件不启动）。
+ *   本文件不再给别的子页用；window.SgxCurioUI 只留确认框 / 提示条 / 弹层（没有 #cu-list 时后面「发现」的部件不启动）。
  *   grep / 排序 / 分页在 curio-list.js（只动画好的卡片）；filterCats 的搜索词留给以后。
  * - 封面卡（设计稿 .cc）：封面位放站点图标（/api/links/<id>/icon，R2 缓存；取不到显示首字母方块）、「finds · 域名」、名字、#分类；私密的带小锁（只有账号已登录看得到私密的）。
  *   点卡片在新标签页打开网址。
- * - 能编辑（GET /api/me 回 manage：curio-manage）：页头命令链「收藏 / 管理分类 / 导入书签 / 导出书签」；长按卡片（或键盘 E 键）编辑。
+ * - 能编辑（GET /api/me 回 manage：curio-manage）：页头命令链「收藏 / 管理分类」；长按卡片（或键盘 E 键）编辑。
+ *   导入 / 导出书签是 root 档（sudo 票），浏览页不放（前后台分离设计稿 v1.4 §十一第 11 条；接口不动，U2 搬进 /admin 时接通行密钥单次票）。
  *   编辑弹层：网址（「自动填写」抓标题、简介、图标）、名字、英文名和英文简介、简介、分类（可就地新建）、自定义图标、仅自己可见、上移 / 下移、删除。
- * - 不能编辑（manage=false）：命令链里只有一条（#cu-signin，signinHint）：
- *   没登录 →「su · su 登录后可编辑」，点了打开顶栏终端、预填 su （2c，v6 割接；data-sec-open）；
- *   已以 v6 用户登录但不在 curio-manage → 无权限句「当前用户没有这个权限。」（「未获账号授权 → 应用授权」那一层随应用授权删除，v6 P4）。
+ * - 不能编辑（manage=false）：命令链空着（同 /music/、/games/；§十一第 11 条删了「su 登录后可编辑」入口）。
  * - 中英文：名字、简介各两份，当前语言那份为空时显示另一份。
  *
  * 数据（API 契约 A4 curio，信封 {ok, data, page?} / {ok:false, error:{code, detail?}}）：GET /api/me、/api/categories、/api/links（跟着 cursor 拉完，拼成分类树）；
- * 写：POST /api/categories、PATCH / DELETE /api/categories/<id>、POST /api/categories/reorder，links 同样四个，POST /api/links/import（原文）；
- * POST /api/previews {url}；导出是 /api/links/export 的下载链接。写成功后整页重拉一次列表。id 都是字符串。
- * 读接口公开；写请求回 401 = 没进站 → 发 sgx:sudo（顶栏终端预填 su ）。纯函数导出给 tests/curio/curio.test.mjs。
+ * 写：POST /api/categories、PATCH / DELETE /api/categories/<id>、POST /api/categories/reorder，links 同样四个；POST /api/previews {url}。写成功后整页重拉一次列表。id 都是字符串。
+ * 读接口公开；写请求回 401 = 会话已没 → 降回访客（页面标记 locked + window 'sgx:session' { ok: false, live: true }，顶栏三档身份跟着降）、收起写入口、提示「登录后可用」；
+ * 403 common.forbidden =「当前身份无权限」，不降身份。纯函数导出给 tests/curio/curio.test.mjs。
  */
 (function(){
 "use strict";
@@ -119,11 +118,6 @@ function isLockedReply(status){
   return status === 401;
 }
 
-/** 导入结果的一句话（文案在字符串表 js.curio.imp*） @param {{added:number, categories_added:number, skipped:number}} r @param {(k:string, v?:object)=>string} tr */
-function importSummary(r, tr){
-  return tr('impAdded', { n: r.added }) + (r.categories_added ? tr('impCats', { n: r.categories_added }) : '') + (r.skipped ? tr('impSkipped', { n: r.skipped }) : '') + tr('impEnd');
-}
-
 /**
  * 分类、收藏两张列表拼成分类树：[{id, name, private, links:[...]}]（分类按列表顺序，收藏挂到 category_id 对得上的分类下，顺序照列表）。
  * @param {Array<{id:string}>} categories @param {Array<{category_id:string}>} links
@@ -166,7 +160,7 @@ function makeTr(dict, lang){
   };
 }
 
-var pure = { readDict: readDict, makeTr: makeTr, pick: pick, hostOf: hostOf, initial: initial, parseHash: parseHash, catHash: catHash, filterCats: filterCats, countLinks: countLinks, moveId: moveId, normalizeUrl: normalizeUrl, importSummary: importSummary, buildTree: buildTree, contentLangs: contentLangs, contentPair: contentPair, isLockedReply: isLockedReply };
+var pure = { readDict: readDict, makeTr: makeTr, pick: pick, hostOf: hostOf, initial: initial, parseHash: parseHash, catHash: catHash, filterCats: filterCats, countLinks: countLinks, moveId: moveId, normalizeUrl: normalizeUrl, buildTree: buildTree, contentLangs: contentLangs, contentPair: contentPair, isLockedReply: isLockedReply };
 if (typeof module !== 'undefined' && module.exports) { module.exports = pure; return; }
 G.SgxCurio = pure;
 
@@ -193,28 +187,19 @@ var toastTimer = null;
 function esc(s){
   return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; });
 }
-/** 请人进站：顶栏终端预填 su （topbar/panel.js 接 sgx:sudo，= common/js/auth/sudo.js SUDO_EVENT）；子页经 SgxCurioUI.sudo 用同一个 */
-function askSudo(){ try { doc.dispatchEvent(new CustomEvent('sgx:sudo')); } catch (e) {} }
-/* D-3 a′「先验后发票」（偏离稿 v3.12 第 9 节）：root 档的操作（奇趣导出 / 导入，音乐删专辑经 SgxCurioUI.sudoTicket）。当前身份是 root → 直接发；
-   否则在 window 上登记待办（键名同 common/js/auth/sudo.js SUDO_GRANT_KEY）并预填终端 sudo 行，回车验过自己的凭据后终端交回一次性票，
-   带 X-Sgx-Sudo 头只发一次真请求（文件只传一遍）。没回车就一直等，下次点会顶掉这笔待办。 */
-var SUDO_GRANT_KEY = '__sgxSudoGrant', SUDO_HEADER = 'X-Sgx-Sudo';
-function whoIsRoot(){
-  return fetch('/api/identity', { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: '{"action":"whoami"}' })
-    .then(function(r){ return r.json(); }).then(function(j){ return !!(j && j.ok && j.data && j.data.user && j.data.user.root); }, function(){ return false; }); /* A2 起是信封 data.user */
+/** 会话已没（写请求 401）：降回访客——页面标记 valid → locked，发 window 'sgx:session' { ok: false, live: true }（顶栏 topbar/panel.js mountIdent 接）；
+ *  收起写入口（命令链、长按编辑）、提示「登录后可用」 */
+function dropGuest(){
+  var de = doc.documentElement;
+  /* 标记翻转 + 发事件只在页面标记是 valid（顶栏当成已登录）时做：访客本来就是访客，不重复发；收起写入口和提示照做 */
+  if (de.getAttribute('data-sgx-lock-session') === 'valid') {
+    de.setAttribute('data-sgx-lock-session', 'locked');
+    try { G.dispatchEvent(new CustomEvent('sgx:session', { detail: { ok: false, live: true } })); } catch (e) {}
+  }
+  canManage = false; showPrivate = false;
+  applyManage();
+  toast(T.locked);
 }
-/** @returns {Promise<string>} 票（root 时空串） */
-function sudoTicket(line, grant){
-  return whoIsRoot().then(function(root){
-    if (root) return '';
-    return new Promise(function(resolve){
-      G[SUDO_GRANT_KEY] = { line: line, grant: grant, done: resolve, at: Date.now() };
-      try { doc.dispatchEvent(new CustomEvent('sgx:sudo', { detail: { line: line } })); } catch (e) {}
-    });
-  });
-}
-/** 票 → 请求头 @param {string} t @param {Object} [h] */
-function sudoHeaders(t, h){ h = h || {}; if (t) h[SUDO_HEADER] = t; return h; }
 
 var API = '/curio/api';
 /** 失败信封 → Error（code = error.code） @param {any} j @param {number} status */
@@ -246,15 +231,15 @@ function getAll(path){
 function reload(){
   return Promise.all([getAll('/categories'), getAll('/links')]).then(function(r){ cats = buildTree(r[0], r[1]); render(); });
 }
-/** 写请求 → 信封的 data；401 = 没进站（发 sgx:sudo） */
-function send(method, path, body, type, extra){
+/** 写请求 → 信封的 data；401 = 会话已没（降回访客） */
+function send(method, path, body, type){
   return fetch(API + path, {
     method: method, credentials: 'same-origin',
-    headers: sudoHeaders(extra || '', body === undefined ? {} : { 'Content-Type': type || 'application/json' }),
+    headers: body === undefined ? {} : { 'Content-Type': type || 'application/json' },
     body: body === undefined ? undefined : type ? body : JSON.stringify(body),
   }).then(function(r){
     return r.json().catch(function(){ return {}; }).then(function(j){
-      if (isLockedReply(r.status)) { askSudo(); throw Object.assign(new Error('locked'), { sgxLocked: true }); }
+      if (isLockedReply(r.status)) { dropGuest(); throw Object.assign(new Error('locked'), { sgxLocked: true }); }
       if (!r.ok || !j.ok) throw apiError(j, r.status);
       return j.data;
     });
@@ -274,25 +259,8 @@ function errText(e){
   var field = e && e.detail && e.detail.field;
   return c === 'curio.duplicate_url' ? T.dup : c === 'curio.category_not_empty' ? T.notEmpty
     : c === 'common.bad_params' && field === 'url' ? T.needUrl : c === 'common.bad_params' && field === 'name' ? T.needName
-    : c === 'curio.not_bookmarks' ? T.notBookmarks : c === 'curio.import_empty' ? T.emptyFile : c === 'common.too_large' ? T.tooLarge
-    : c === 'curio.limit_reached' ? T.limit : c === 'curio.backup_failed' ? T.backup
+    : c === 'curio.limit_reached' ? T.limit
     : c === 'common.forbidden' ? (T.noPermission || T.failed) : T.failed; /* v6 身份档不够（403 common.forbidden） */
-}
-
-/**
- * 不能编辑时那一条（2c 起是 su 入口，data-sec-open）：没登录 → su；已以 v6 用户登录但不在写组 → 无权限句，仍是 su。
- * @returns {string} 说明文字
- */
-function signinHint(){
-  /* 2d：已经以 v6 用户登录（登录标记 sgx-id=1，同 identity/api.js hasMarker）、只是不在写组 → 命令仍是 su（缺组时提示 su），
-     文字换成站内已上线的无权限句 noPermission「当前用户没有这个权限。」，不再说「su 登录后可编辑」 */
-  if (v6SignedIn() && T.noPermission) return T.noPermission;
-  /* 2c（v6 割接）：没登录 → 「su 登录后可编辑」（入口 su / data-sec-open / #sec 在模板里） */
-  return T.signin;
-}
-/** 有没有 v6 登录标记（服务端随 sgx-session 写的 sgx-id=1；不含秘密） */
-function v6SignedIn(){
-  try { return /(?:^|;\s*)sgx-id=1(?:;|$)/.test(doc.cookie || ''); } catch (e) { return false; }
 }
 
 /** 长按（≈550ms，手指不挪）触发 fn；触发后吞掉随后的那次点击（不打开网址） */
@@ -333,18 +301,7 @@ function ask(msg, okLabel, fn){
 }
 $('#confirm-cancel').addEventListener('click', function(){ confirmFn = null; closeOverlay('confirm-wrap'); });
 $('#confirm-ok').addEventListener('click', function(){ var f = confirmFn; confirmFn = null; closeOverlay('confirm-wrap'); if (f) f(); });
-/** 页底那一行（#cu-signin）：能编辑就藏起来；不能编辑时按有没有账号会话换字和链接 */
-function applySignin(can){
-  var hint = $('#cu-signin');
-  if (!hint) return;
-  hint.classList.toggle('hidden', !!can);
-  if (!can) {
-    var t = hint.querySelector('[data-signin-text]');
-    if (t) t.textContent = signinHint();
-  }
-}
-
-G.SgxCurioUI = { ask: function(m, l, f){ ask(m, l, f); }, toast: function(m){ toast(m); }, sudo: askSudo, sudoTicket: sudoTicket, openOverlay: openOverlay, closeOverlay: closeOverlay, signin: applySignin };
+G.SgxCurioUI = { ask: function(m, l, f){ ask(m, l, f); }, toast: function(m){ toast(m); }, openOverlay: openOverlay, closeOverlay: closeOverlay };
 /* 下面是「发现」（奇趣首页）自己的部件 */
 if (!doc.getElementById('cu-list')) return;
 
@@ -515,9 +472,8 @@ $('#cu-list').addEventListener('keydown', function(e){
   if (hit) { e.preventDefault(); openEdit(hit.link, hit.cat.id); }
 });
 
-/* ---------- 管理分类 / 导入（页头命令链；导出是命令链里的下载链接） ---------- */
+/* ---------- 管理分类（页头命令链） ---------- */
 $('#menu-cats').addEventListener('click', function(){ renderCatsSheet(); openOverlay('cats-wrap'); });
-$('#menu-import').addEventListener('click', function(){ resetImport(); openOverlay('import-wrap'); });
 
 function renderCatsSheet(){
   var ids = cats.map(function(c){ return c.id; });
@@ -562,70 +518,13 @@ $('#cats-add').addEventListener('click', function(){
   catOp('POST', '/categories', { name: contentPair(lang, v, '') }).then(function(){ $('#cats-new').value = ''; });
 });
 
-var impFile = null;
-function impMsg(text, bad){
-  var el = $('#imp-msg');
-  el.textContent = text || '';
-  el.classList.toggle('hidden', !text); el.classList.toggle('text-m-error', !!bad);
-}
-function resetImport(){
-  impFile = null;
-  $('#imp-file').value = '';
-  var nameEl = $('#imp-file-name');
-  nameEl.textContent = nameEl.dataset.ph || nameEl.textContent;
-  nameEl.dataset.ph = nameEl.textContent;
-  $('#imp-go').disabled = true;
-  impMsg('');
-}
-$('#imp-file').addEventListener('change', function(){
-  impFile = this.files && this.files[0] || null;
-  var nameEl = $('#imp-file-name');
-  nameEl.dataset.ph = nameEl.dataset.ph || nameEl.textContent;
-  nameEl.textContent = impFile ? impFile.name : nameEl.dataset.ph;
-  $('#imp-go').disabled = !impFile;
-  impMsg('');
-});
-/** @returns {Promise<void>} */
-function runImport(){
-  if (!impFile) return Promise.resolve();
-  var btn = $('#imp-go');
-  btn.disabled = true;
-  impMsg(T.importing);
-  return impFile.text().then(function(text){
-    return sudoTicket('sudo curio import', { method: 'POST', path: API + '/links/import' }).then(function(t){
-      return send('POST', '/links/import' + ($('#imp-private').checked ? '' : '?private=0'), text, 'text/html', t);
-    });
-  }).then(function(d){
-    return reload().then(function(){ return d; });
-  }).then(function(d){
-    impMsg(importSummary(d, tr));
-    impFile = null;
-  }).catch(function(e){
-    if (e.sgxLocked) return;
-    impMsg(errText(e), true);
-    btn.disabled = false;
-  });
-}
-$('#imp-go').addEventListener('click', function(){ runImport(); });
-
-/* 导出（D-3 a′）：不再直接跟下载链接走（非 root 会下到一份 403），先拿票，再取文件存下来 */
-$('#menu-export').addEventListener('click', function(e){
-  e.preventDefault();
-  var href = this.getAttribute('href');
-  sudoTicket('sudo curio export', { method: 'GET', path: API + '/links/export' }).then(function(t){
-    return fetch(href, { credentials: 'same-origin', cache: 'no-store', headers: sudoHeaders(t) });
-  }).then(function(r){
-    if (!r.ok) return r.json().catch(function(){ return {}; }).then(function(j){ throw apiError(j, r.status); });
-    var m = /filename="([^"]+)"/.exec(r.headers.get('Content-Disposition') || '');
-    return r.blob().then(function(b){
-      var u = URL.createObjectURL(b), a = doc.createElement('a');
-      a.href = u; a.download = m ? m[1] : 'curio.html'; doc.body.appendChild(a); a.click(); a.remove();
-      setTimeout(function(){ URL.revokeObjectURL(u); }, 1000);
-    });
-  }).catch(function(err){ toast(errText(err)); });
-});
-
 /* ---------- 启动 ---------- */
+/** 写入口跟着 canManage：命令链「收藏 / 管理分类」、长按编辑（cu-can-write） */
+function applyManage(){
+  doc.documentElement.classList.toggle('cu-can-write', canManage);
+  ['#cu-fab', '#menu-cats'].forEach(function(id){ $(id).classList.toggle('hidden', !canManage); });
+  if (loaded) render();
+}
 function boot(){
   cat = parseHash(G.location.hash);
   Promise.all([getJSON(API + '/me'), getAll('/categories'), getAll('/links')]).then(function(r){
@@ -634,11 +533,8 @@ function boot(){
     showPrivate = !!me.use;
     cats = buildTree(r[1], r[2]);
     loaded = true;
-    doc.documentElement.classList.toggle('cu-can-write', canManage);
-    ['#cu-fab', '#menu-cats', '#menu-import', '#menu-export'].forEach(function(id){ $(id).classList.toggle('hidden', !canManage); });
-    applySignin(canManage);
     $('#cu-loading').classList.add('hidden');
-    render();
+    applyManage();
   }).catch(function(e){
     if (e && e.sgxLocked) return;
     $('#cu-loading').textContent = (T.loadFail || T.failed);

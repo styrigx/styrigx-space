@@ -23,7 +23,7 @@ var lang = doc.documentElement.lang || 'en';
 var T = L.readDict(doc, 'daymark');
 var tr = L.makeTr(T, lang);
 var FRAME = L.readDict(doc, 'frame');
-var W = L.web(G, { lockOnRead: true });
+var W = L.web(G, { admin: true });
 var esc = L.esc, toast = W.toast;
 var $ = function(s){ return doc.querySelector(s); };
 /* 出处类型名：字符串表 js.daymark.st_<类型> */

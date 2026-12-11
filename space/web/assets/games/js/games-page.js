@@ -4,7 +4,8 @@
  *   读 GET /games/api/me → {use, manage}；GET /games/api/games?limit=200 跟着 cursor 拉完（按「我的顺序」pos、id 排好；最多 2000 个）；
  *   写 POST /games/api/games（201 新游戏）、PATCH / DELETE /games/api/games/<id>（改后的这一条 / {id}）、POST /games/api/games/reorder {ids}；
  *   写接口只回这一条，本页就地更新列表；封面 /games/api/games/<id>/cover（GET 图、PUT 传、DELETE 删，回这一条游戏）。
- *   写请求回 401 = 没进站 → 发 sgx:sudo（顶栏终端预填 su ）。
+ *   写请求回 401 = 会话已没 → 降回访客（页面标记 locked + window 'sgx:session' { ok: false, live: true }，顶栏三档身份跟着降）、收起写入口、提示「登录后可用」；
+ *   403 common.forbidden =「当前身份无权限」，不降身份（前后台分离设计稿 v1.4 §十一第 11 条：浏览页不挂终端，不发 sgx:sudo）。
  * 列表：状态 chips（全部 / 想玩 / 在玩 / 通关 / 搁置）+ 封面卡（封面、「games · 平台」、名字、状态 · 评分）；排序 / 分页在 games-list.js（只动画好的卡片）。
  * 条目页 = 本页 ?game=<id>（旧 ?id= 也认；路由、画法在 games-ui.js）：spec 表（状态、评分、平台、版本），评价当短评；
  *   底部两卡：‹ cd ../prev（第一个时 cd .. 回列表）│ 相关文章 ›（博客里标题 / 标签提到它的那篇，relatedPost；没有就 cd ../next）。
@@ -212,7 +213,25 @@ function getAll(){
   }
   return next('');
 }
-/** 写请求 → 信封的 data；401（没进门）→ 请人进站 */
+/** 会话已没（写请求 401）：降回访客、收起写入口（命令链、编辑）、提示「登录后可用」 */
+function dropGuest(){
+  var de = doc.documentElement;
+  /* 标记翻转 + 发事件只在页面标记是 valid（顶栏当成已登录）时做：访客本来就是访客，不重复发；收起写入口和提示照做 */
+  if (de.getAttribute('data-sgx-lock-session') === 'valid') {
+    de.setAttribute('data-sgx-lock-session', 'locked');
+    try { G.dispatchEvent(new CustomEvent('sgx:session', { detail: { ok: false, live: true } })); } catch (e) {}
+  }
+  canManage = false; showPrivate = false;
+  applyManage();
+  toast(T.locked);
+}
+/** 写入口跟着 canManage：命令链「touch games/ +」「sort games/」，卡片 / 条目页的编辑 */
+function applyManage(){
+  $('#gm-fab').classList.toggle('hidden', !canManage);
+  $('#gm-order-open').classList.toggle('hidden', !canManage);
+  if (loaded) render();
+}
+/** 写请求 → 信封的 data；401（会话已没）→ 降回访客 */
 function send(method, path, body, type){
   return fetch(API + path, {
     method: method, credentials: 'same-origin',
@@ -220,7 +239,7 @@ function send(method, path, body, type){
     body: body === undefined ? undefined : type ? body : JSON.stringify(body),
   }).then(function(r){
     return r.json().catch(function(){ return {}; }).then(function(j){
-      if (r.status === 401) { if (UI && UI.sudo) UI.sudo(); throw Object.assign(new Error('locked'), { sgxLocked: true }); }
+      if (r.status === 401) { dropGuest(); throw Object.assign(new Error('locked'), { sgxLocked: true }); }
       if (!r.ok || !j.ok) throw apiError(j, r.status);
       return j.data;
     });
@@ -650,10 +669,8 @@ Promise.all([getJSON(API + '/me'), getAll()]).then(function(r){
   var me = r[0].data || {};
   canManage = !!me.manage; showPrivate = !!me.use; games = r[1]; loaded = true;
   /* 命令链：只有 canManage 时显示「touch games/ +」「sort games/」；不能编辑时空着（同 /music/） */
-  $('#gm-fab').classList.toggle('hidden', !canManage);
-  $('#gm-order-open').classList.toggle('hidden', !canManage);
   $('#gm-loading').classList.add('hidden');
-  render();
+  applyManage();
 }).catch(function(e){
   if (e && e.sgxLocked) return;
   $('#gm-loading').textContent = (T.loadFail || T.failed);

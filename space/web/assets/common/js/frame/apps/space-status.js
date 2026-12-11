@@ -4,8 +4,9 @@
  * 2026-10-24 PR4 前是顶栏三栏的「状态」页，之后挪进账号页、再搬到设置。
  *
  * - v5 S3：状态页（原旷野页）对所有人公开，这张卡是三处上锁之一。/api/status 要进站会话（网关访问表 entry）；进站凭证使用记录（/api/audits）另要账号会话。
- * - 同源 cookie（credentials: 'same-origin'），no-store；没进站 401 → 锁卡（data-state=locked，#st-locked：Permission denied + 一行说明 +
- *   su 按钮（v6 割接），点了发 sgx:sudo，顶栏终端预填 su ）。锁了就不再自动重试；进站后页面会重新取（guard.js proceed）。
+ * - 同源 cookie（credentials: 'same-origin'），no-store；401（会话已没）→ 锁卡（data-state=locked，#st-locked：Permission denied「登录后可用」+ 一行说明），
+ *   并把轻量身份当场降回访客（页面标记 valid → locked，发 window 'sgx:session' { ok: false, live: true }，顶栏盾牌等跟着换）；
+ *   403（已登录但身份不够）→ 同一张锁卡换「当前身份无权限」，不降身份。锁卡不给按钮、不指向入口。锁了就不再自动重试。
  * - 首帧（2026-10-24 PR3）：本机存着上次成功拿到的数据（localStorage sgx-status-cache，24 小时内）就先直接画出来，
  *   页脚是那份数据的「更新于 hh:mm」，同时照常请求，回来再换成新数据；没有缓存才出骨架。401 时清掉缓存。
  * - 第一次就失败（非 401）→ 错误卡，按钮重试；
@@ -16,12 +17,11 @@
  *   null → 「额度未配置 / 暂时拿不到」一行提示；没有 quota 字段（旧版监测 Worker）→ 整块不显示。额度卡有 Workers 请求时，用量卡不再重复那一行。
  * - 再下面是「用量」（PR3）：data.usage 有 → 每项值 / 上限 / 进度条 + 「更新于 N 分钟前」；null → 「用量未配置」等一行提示。
  * - 页底「进站凭证使用记录」折叠区（<details id="st-audit">）：默认收起，第一次展开才请求 GET /api/audits（KV list + 最多 50 次 get，
- *   所以不随页面加载、也不随 60 秒刷新）；成功后本页不再重复取，失败可点「重试」，401 只提示重新解锁，403（v6 身份不是 root，2b）提示 su root。
+ *   所以不随页面加载、也不随 60 秒刷新）；成功后本页不再重复取，失败可点「重试」，401「登录后可用」（并降回访客），403（身份不是 root）「只有 root 能看这份记录」。
  *   页面不做角色判断（进门二值，没有角色）；接口照样由服务端判断。
  * 渲染全在 status/view.js（纯函数，单测覆盖）；这里只管 DOM 和请求。
  */
 import { on } from '../../core/events.js';
-import { askSudo } from '../../auth/sudo.js';
 import { loadI18n, pageLang } from '../../i18n/i18n.js';
 import { visibleInterval } from '../../ui/scheduler.js';
 import { bannerInfo, bjDay, buildSlots, esc, fmtBjTime, isEmptySummary, renderAudit, renderIncidents, renderQuota, renderSite, renderUnits, renderUsage, slotText, unitList } from '../status/view.js';
@@ -178,10 +178,11 @@ function init() {
         dropCache();
         data = null;
         setState('locked');
-        /* 2d：403 = 已登录（只是不在 status 组）：凭据记录折叠区照常留着（它另归 root，展开后按服务端回答显示同一处已上线的
-           auditErrPerm「只有 root 能看这份记录，先 su root」）；401 访客照旧整块藏起来 */
+        /* 403 = 已登录（只是不在 status 组）：不降身份；凭据记录折叠区照常留着（它另归 root，展开后按服务端回答显示
+           auditErrPerm「只有 root 能看这份记录」）；401 = 会话已没：降回访客，凭据记录整块藏起来 */
         root.toggleAttribute('data-lock-perm', status === 403);
         lockCopy(status === 403);
+        if (status === 401) dropGuest();
       } else if (data && !isEmptySummary(data)) {
         /* 已经有数据：保留，页脚提示 */
         foot.textContent = fmt('stale', { time: fmtBjTime(gotAt, lang, bjDay(Date.now())) });
@@ -246,8 +247,9 @@ function init() {
     } catch (e) {
       auditState = 'error';
       const auth = status === 401;
-      /* 2b：403 = 已登录但不是 root（v6 styrigx 等，网关 403 forbidden）：提示 su root，不说「会话过期」 */
+      /* 403 = 已登录但不是 root：「只有 root 能看这份记录」，不降身份；401 = 会话已没：「登录后可用」，降回访客 */
       const perm = status === 403;
+      if (auth) dropGuest();
       auditBody.innerHTML = '<p class="st-audit-msg">' + esc(t(perm ? 'auditErrPerm' : auth ? 'auditErrAuth' : 'auditErr')) + '</p>' +
         (auth || perm ? '' : '<button type="button" class="st-btn st-audit-retry" data-audit-retry>' + esc(t('retry')) + '</button>');
     } finally {
@@ -275,8 +277,8 @@ function init() {
     render();
   }
 
-  /* #404 未决项第 5 项（Gray 11-11 15:37）：403 = 已登录但不在 status 组，锁卡换「当前用户没有这个权限 / 需要 status 组，先 su root」，按钮预填 su root；
-     401 访客照旧（文案在 status.html 的 data-auth / data-perm 里，页面语言由 Hugo 定） */
+  /* 403 = 已登录但不在 status 组，锁卡换「当前身份无权限 / 需要 status-use 组」；401「登录后可用」
+     （文案在 status.html 的 data-auth / data-perm 里，页面语言由 Hugo 定） */
   /** @param {boolean} perm */
   function lockCopy(perm) {
     if (!lockedEl) return;
@@ -286,11 +288,16 @@ function init() {
     });
   }
 
-  if (lockedEl) on(lockedEl, 'click', (e) => {
-    if (/** @type {HTMLElement} */ (e.target).closest('[data-st="sudo"]')) askSudo(document, root.hasAttribute('data-lock-perm') ? 'su root' : '');
-  });
+  /** 会话已没（401）：页面标记 valid → locked，发 window 'sgx:session' { ok: false, live: true }（顶栏 topbar/panel.js mountIdent 接）；
+   *  只在标记是 valid 时发：访客本来就是访客，不重复发（本页自己的 sgx:session 监听也不会因此再进一次） */
+  function dropGuest() {
+    const de = document.documentElement;
+    if (de.getAttribute('data-sgx-lock-session') !== 'valid') return;
+    de.setAttribute('data-sgx-lock-session', 'locked');
+    try { window.dispatchEvent(new CustomEvent('sgx:session', { detail: { ok: false, live: true } })); } catch (e) { /* 老浏览器没有 CustomEvent 构造 */ }
+  }
 
-  /* 2c：v6 su / exit / lock 之后页面标记就地切（window 'sgx:session'，detail.live）：登录了当场重取（锁卡换成数据），
+  /* 2c：身份就地切（AI / 其它写请求 401 降访客，或管理页登录后同页）时页面标记就地切（window 'sgx:session'，detail.live）：登录了当场重取（锁卡换成数据），
      回访客当场换锁卡、清缓存；凭据记录作废上次的结论（展开着就重取）。守卫首帧那次没有 live，不管 */
   window.addEventListener('sgx:session', (/** @type {any} */ e) => {
     const d = e && e.detail;
