@@ -2,7 +2,7 @@
 
 > 范围：本 Worker 现在的职责、入口、路由、绑定、钥匙、数据与部署；v6 身份的设计见 `docs/decisions/ADR-0006-identity-v6.md`，路由档盘点见 `docs/architecture/v6-route-inventory.md`，骨架见 `../README.md`。
 > 依据：`wrangler.toml`；`src/index.js`、`src/rpc/*.js`、`src/gate.js`、`src/router.js`、`src/secrets.js`、`src/access/route-access.js`、`src/access/groups.js`、`src/lib/http.js`、`src/errors.js`；deploy.yml 的 deploy-account-worker。
-> 对账：2026-12-12（v6.5 权限设计稿 v6.5.4，`feat/perm-console-groups`）
+> 对账：2026-12-13（v6.5 权限设计稿 v6.5.4，`fix/styrigx-book-manage`：迁移 0014 补 styrigx 的 book-manage）
 
 ## 职责
 
@@ -62,7 +62,7 @@ Secrets Store（`src/secrets.js` 换成字符串，60 秒缓存）：
 
 ## 数据与迁移
 
-D1 `styrigx-account`，一个绑定 `D1_ACCOUNT`（`src/lib/db.js`）；表只由迁移建，代码不建表。迁移账本在 `migrations/`（见 `migrations/README.md`），`0001`–`0013`。预览环境的 D1 与站点核心共用同一个测试库。
+D1 `styrigx-account`，一个绑定 `D1_ACCOUNT`（`src/lib/db.js`）；表只由迁移建，代码不建表。迁移账本在 `migrations/`（见 `migrations/README.md`），`0001`–`0014`。预览环境的 D1 与站点核心共用同一个测试库。
 
 ### 现状表
 
