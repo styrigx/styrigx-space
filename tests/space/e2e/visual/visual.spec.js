@@ -158,7 +158,7 @@ test('baseline-admin-term-open', async ({ page: pg }) => {
   if (SHOTS) await expect(pg).toHaveScreenshot('baseline-admin-term-open.png', { animations: 'disabled', caret: 'hide' });
 });
 
-/* 手机触屏终端打开（终端触屏附加键设计稿 v1.2 §九「基线」）：412×915、isMobile + hasTouch、命令行状态，最底一行是键排 esc tab ↑ ↓ ^C ^L。
+/* 手机触屏终端打开（终端触屏附加键设计稿 v1.2 §九「基线」，#585；图由 update-snapshots.yml 机器人拍）：412×915、isMobile + hasTouch、命令行状态，最底一行是键排 esc tab ↑ ↓ ^C ^L。
    Playwright 的 hasTouch 不改 matchMedia('(pointer: …)')：按真机改成粗指针真、精确指针假（同 topbar/terminal.spec.js 的 fakeTouchKeyboard）。上面那张不是触屏，仍是文字提示 */
 test.describe('触屏', () => {
   test.use({ viewport: VIEWPORTS.mobile, isMobile: true, hasTouch: true });
