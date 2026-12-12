@@ -1,0 +1,128 @@
+name: D1 read-only query (games + uid>=1001 users, temporary)
+
+# 临时、只读（Gray 2026-12-13 01:15 批准），沿用 #589 的做法：给「删除 games」与 v6.5.5 第 38 条（删普通用户 / 临时用户）做生产底账。
+# - atlas：.github/d1/games-readonly.sql（D1 styrigx-atlas：games 总数 + 每行 id / title / status / private / cover，cover 即 R2 封面 key）
+# - account：.github/d1/users-readonly.sql（D1 styrigx-account：games-* 组成员；uid ≥ 1001 用户 + 各自密码 / 通行密钥 / 会话 / su 栈行数）
+# 只有 workflow_dispatch、没有任何 input，SQL 不能从外面注入；只跑仓库里提交的这两个文件，每条语句单独 `wrangler d1 execute --remote`。
+# token 与 deploy.yml 同一把，不加新 token、不加权限：
+#   atlas   → 环境 STYRIGX_ATLAS_DEPLOY 的同名环境密钥（deploy-atlas 用的那把）
+#   account → 环境 STYRIGX_ACCOUNT_DEPLOY 的同名环境密钥（deploy-account-worker 用的那把）
+#   账号 id 都是 CLOUDFLARE_STYRIGX_ACCOUNT_ID。两个环境都只允许 main，所以只能在 main 上手动触发。
+# 不查任何密值（密码 / 通行密钥 record、user_handle、会话 id）；结果列不在白名单里就红。跑完结果确认后连同两个 .sql 一起删掉。
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: '24'
+  # 与 deploy.yml 同一个固定版本
+  WRANGLER_VERSION: '4.152.0'
+
+jobs:
+  query:
+    name: query (${{ matrix.db }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - db: styrigx-atlas
+            # 环境名与其中的密钥名相同
+            env_name: STYRIGX_ATLAS_DEPLOY
+            workdir: space/workers/atlas
+            sql: .github/d1/games-readonly.sql
+            cols: games_total,id,title,status,private,cover
+          - db: styrigx-account
+            env_name: STYRIGX_ACCOUNT_DEPLOY
+            workdir: space/workers/account
+            sql: .github/d1/users-readonly.sql
+            cols: uid,grp,name,created_at,expires_at,disabled,password_rows,passkey_rows,session_rows,su_stack_rows
+    environment: ${{ matrix.env_name }}
+    env:
+      SQL_FILE: ${{ matrix.sql }}
+      ALLOWED_COLS: ${{ matrix.cols }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Guard (every statement is a read-only SELECT)
+        # 整个文件（注释也算）出现任何写 / 结构类关键字就红；去掉注释后按 ; 切开，每条都必须以 SELECT 开头
+        run: |
+          set -eu
+          if grep -inE '\b(INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|REPLACE|PRAGMA|ATTACH|DETACH|VACUUM|REINDEX|ANALYZE|TRUNCATE|UPSERT)\b' "$SQL_FILE"; then
+            echo "::error::$SQL_FILE contains a non-read-only keyword (see above)"; exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/q"
+          sed -e 's/--.*$//' "$SQL_FILE" | tr '\n' ' ' | tr ';' '\n' | sed -e 's/[[:space:]]\+/ /g' -e 's/^ //' -e 's/ $//' | grep -v '^$' > "$RUNNER_TEMP/q/all.txt" || true
+          n=0
+          while IFS= read -r stmt; do
+            case "$stmt" in
+              [Ss][Ee][Ll][Ee][Cc][Tt]\ *) ;;
+              *) echo "::error::$SQL_FILE statement must start with SELECT: $stmt"; exit 1 ;;
+            esac
+            n=$((n + 1))
+            printf '%s' "$stmt" > "$RUNNER_TEMP/q/$n.sql"
+          done < "$RUNNER_TEMP/q/all.txt"
+          [ "$n" -ge 1 ] || { echo "::error::$SQL_FILE holds no statement"; exit 1; }
+          echo "$n" > "$RUNNER_TEMP/q/count"
+          echo "OK: $n read-only SELECT statement(s)."
+
+      - name: Setup Node
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Run SELECTs on production D1 (--remote)
+        working-directory: ${{ matrix.workdir }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets[matrix.env_name] }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_STYRIGX_ACCOUNT_ID }}
+          DB: ${{ matrix.db }}
+        run: |
+          set -eu
+          n=$(cat "$RUNNER_TEMP/q/count")
+          for i in $(seq 1 "$n"); do
+            npx --yes "wrangler@$WRANGLER_VERSION" d1 execute "$DB" --remote --json \
+              --command "$(cat "$RUNNER_TEMP/q/$i.sql")" > "$RUNNER_TEMP/q/$i.json"
+          done
+
+      - name: Print result (job log + step summary, CST times)
+        env:
+          DB: ${{ matrix.db }}
+        run: |
+          node - "$RUNNER_TEMP/q" <<'JS'
+          const fs = require('node:fs');
+          const dir = process.argv[2];
+          const n = Number(fs.readFileSync(dir + '/count', 'utf8'));
+          const allowed = new Set(process.env.ALLOWED_COLS.split(','));
+          const cst = (ms) => (ms == null || ms === '' || Number(ms) === 0 ? '—' : new Date(Number(ms) + 8 * 3600e3).toISOString().replace('T', ' ').slice(0, 19) + ' CST');
+          const out = [`### D1 ${process.env.DB} (read-only)`, ''];
+          for (let i = 1; i <= n; i++) {
+            const sql = fs.readFileSync(`${dir}/${i}.sql`, 'utf8');
+            const raw = JSON.parse(fs.readFileSync(`${dir}/${i}.json`, 'utf8'));
+            const set = Array.isArray(raw) ? raw[0] : raw;
+            if (!set || set.success === false) { console.log(`::error::statement ${i} failed`); process.exit(1); }
+            const rows = set.results || [];
+            const cols = rows.length ? Object.keys(rows[0]) : [];
+            for (const r of rows) for (const k of Object.keys(r)) if (!allowed.has(k)) { console.log('::error::unexpected result column: ' + k); process.exit(1); }
+            const cell = (k, v) => (/_at$/.test(k) ? cst(v) : String(v ?? '—')).replace(/\|/g, '\\|');
+            out.push(`#### ${i}. \`${sql}\``, '', `rows: ${rows.length}`, '');
+            if (rows.length) {
+              out.push('| ' + cols.join(' | ') + ' |', '|' + cols.map(() => '---').join('|') + '|');
+              for (const r of rows) out.push('| ' + cols.map((k) => cell(k, r[k])).join(' | ') + ' |');
+              out.push('');
+            }
+            out.push('raw rows (ms):', '', '```json', JSON.stringify(rows, null, 2), '```', '');
+          }
+          const md = out.join('\n');
+          console.log(md);
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md + '\n');
+          JS
