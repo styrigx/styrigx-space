@@ -4,7 +4,7 @@
  * - 触屏首帧不自动聚焦、不弹键盘；精确指针聚焦用户名
  * - 触屏输入框字号 ≥ 16px（聚焦不放大页面）；html touch-action = manipulation（不触发双击放大）
  * - 手机：卡片在顶栏下方区域垂直居中略偏上（终端触屏附加键设计稿 v1.2 §十一之二第 2 条）
- * - 平板 / 桌面：日刻管理页登录卡按内容高、在顶栏下方区域竖直居中（不再撑满区块）
+ * - 平板 / 桌面：/admin/ 与日刻管理页登录卡按内容高、在顶栏下方区域竖直居中略偏上（同手机；不再撑满区块 / 贴着正文顶）
  * - 软键盘（假的 VirtualKeyboard，同稿第 1 条，与终端窗口同一条几何）：聚焦锁滚动，卡片下沿停在 min(键盘上沿, 可视区底) − 12px、上沿不进顶栏；
  *   键盘很高时压缩、卡片自己滚；可视区缩小跟可视区底；收起 / 失焦复位。e2e 只做回归，键盘体验以真机为准
  */
@@ -59,9 +59,12 @@ for (const f of FRAMES) {
     });
 
     if (f.vp.width >= 600) {
-      test('平板 / 桌面：日刻管理页登录卡按内容高（不撑满区块）、在顶栏下方区域竖直居中', async ({ page }) => {
-        /* 日刻管理页的登录区块是 <body> 里 flex:1 撑满的一块，曾因 align-items: stretch 把卡片拉成全高长条（#585 后单独修）。
-           卡片高 = 内容高（同 /admin/ 那张）；中心落在顶栏下沿到视口底这一段的 35%–50%（同手机，略偏上） */
+      test('平板 / 桌面：/admin/ 与日刻管理页登录卡按内容高（不撑满区块）、在顶栏下方区域竖直居中略偏上（同手机）', async ({ page }) => {
+        /* 日刻管理页的登录区块是 <body> 里 flex:1 撑满的一块，曾因 align-items: stretch 把卡片拉成全高长条；/admin/ 的卡片在 <main> 里，
+           平板 / 桌面曾贴着正文顶（#586 一并修，与手机同一条规则）。
+           - 卡片高 = 内容高（两页同高）
+           - 区块撑满顶栏与页脚之间（区块 → 外层逐层撑到父元素内容框底，最外层底 = 页脚外边距顶），卡片在区块内容框里竖直居中
+           - 卡片中心落在顶栏下沿到视口底这一段的 35%–50%（同手机，略偏上） */
         const card = (page) => page.evaluate(() => {
           const c = document.querySelector('#sgx-login .sgx-login-card');
           const r = c.getBoundingClientRect();
@@ -72,17 +75,33 @@ for (const f of FRAMES) {
             bottom = Math.max(bottom, k.getBoundingClientRect().bottom + parseFloat(getComputedStyle(k).marginBottom));
           }
           const gap = r.bottom - bottom - parseFloat(cs.paddingBottom) - parseFloat(cs.borderBottomWidth);
-          return { h: r.height, cy: r.top + r.height / 2, gap, tb: document.querySelector('.sgx-topbar').getBoundingClientRect().bottom, vh: innerHeight };
+          const sec = document.getElementById('sgx-login');
+          const sr = sec.getBoundingClientRect();
+          const ss = getComputedStyle(sec);
+          const centre = (r.top - (sr.top + parseFloat(ss.paddingTop))) - ((sr.bottom - parseFloat(ss.paddingBottom)) - r.bottom);
+          let fill = 0;
+          let e = sec;
+          while (e.parentElement !== document.body) {
+            const p = e.parentElement;
+            fill = Math.max(fill, Math.abs(e.getBoundingClientRect().bottom - (p.getBoundingClientRect().bottom - parseFloat(getComputedStyle(p).paddingBottom))));
+            e = p;
+          }
+          const foot = document.querySelector('body > footer');
+          fill = Math.max(fill, Math.abs(e.getBoundingClientRect().bottom - (foot ? foot.getBoundingClientRect().top - parseFloat(getComputedStyle(foot).marginTop) : innerHeight)));
+          return { h: r.height, cy: r.top + r.height / 2, gap, centre, fill, tb: document.querySelector('.sgx-topbar').getBoundingClientRect().bottom, vh: innerHeight };
         });
-        await gotoLogin(page, '/zh/admin/');
-        const ref = await card(page);
-        await gotoLogin(page, '/zh/admin/daymark/');
-        const g = await card(page);
-        expect(Math.abs(g.gap)).toBeLessThan(2);
-        expect(Math.abs(g.h - ref.h)).toBeLessThan(2);
-        const frac = (g.cy - g.tb) / (g.vh - g.tb);
-        expect(frac).toBeGreaterThanOrEqual(0.35);
-        expect(frac).toBeLessThanOrEqual(0.5);
+        const got = {};
+        for (const url of ['/zh/admin/', '/zh/admin/daymark/']) {
+          await gotoLogin(page, url);
+          const g = (got[url] = await card(page));
+          expect(Math.abs(g.gap), url + ' 卡片高 = 内容高').toBeLessThan(2);
+          expect(g.fill, url + ' 区块撑满顶栏与页脚之间').toBeLessThan(2);
+          expect(Math.abs(g.centre), url + ' 卡片在区块里竖直居中').toBeLessThan(2);
+          const frac = (g.cy - g.tb) / (g.vh - g.tb);
+          expect(frac, url + ' 卡片中心在顶栏下方区域 35%–50%').toBeGreaterThanOrEqual(0.35);
+          expect(frac, url + ' 卡片中心在顶栏下方区域 35%–50%').toBeLessThanOrEqual(0.5);
+        }
+        expect(Math.abs(got['/zh/admin/daymark/'].h - got['/zh/admin/'].h)).toBeLessThan(2);
       });
     }
 
