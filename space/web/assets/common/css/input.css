@@ -5741,6 +5741,29 @@ html:not([data-sgx-account-session="out"]) .sgx-envps-g, html:not([data-sgx-acco
 .sgx-login-back { margin: -8px 0 10px -6px; font-size: 13px; }
 .sgx-login-left { margin: 8px 0 0; font-family: var(--sgx-font-mono); font-size: 28px; font-weight: 600; letter-spacing: 0; color: var(--sgx-warning); }
 .sgx-login-acts { display: flex; flex-direction: column; }
+/* 宽屏横卡（登录卡宽屏横卡设计稿 v1.1 §三、§四、§八）：只按视口定，不看 data-sgx-layout——宽 ≥1024 且横屏且高 ≥560 才横卡，否则一律竖卡
+   （竖屏 iPad 1024×1366、手机「桌面模式」≈980 宽、矮窗口都是竖卡）。同一份 DOM：形态块 [data-login-view] 在横卡里 display: contents，
+   它的 .sgx-login-brand（标题 + 副标题）进左栏、.sgx-login-body（表单等）进右栏，救援形态的返回钮与「会话已过期」在右栏顶；读屏与 Tab 顺序不变。
+   卡宽 clamp(720px, 62vw, 800px)，左右 1fr : 2fr；高按内容、最小 360（错误提示、首登改密不挤）；单列到双列一次切换，不做动画。
+   左栏底色是调色板 token（稿里写的 --sgx-surface-2 调色板里没有，用最近的 --sgx-surface-container-low），与右栏之间一条 --sgx-term-line 竖线；
+   左栏顶的文字站标（字标 SVG，aria-hidden，顶栏已有）只在横卡显示。竖直居中（#586）与键盘几何（#585）规则不动：键盘弹起时卡片照旧 fixed、下沿停键盘上方 12px */
+.sgx-login-mark { display: none; }
+@media (min-width: 1024px) and (orientation: landscape) and (min-height: 560px) {
+  .sgx-login-card { position: relative; display: grid; grid-template-columns: 1fr 2fr; grid-template-rows: 28px auto auto 1fr 26px;
+    max-width: clamp(720px, 62vw, 800px); min-height: 360px; padding: 0; }
+  .sgx-login-card::before { content: ""; grid-column: 1; grid-row: 1 / -1; border-right: 1px solid var(--sgx-term-line); border-radius: 15px 0 0 15px;
+    background: var(--sgx-surface-container-low); }
+  .sgx-login-card > [data-login-view] { display: contents; }
+  .sgx-login-mark { display: block; position: absolute; top: 30px; left: 28px; color: var(--sgx-text-primary); line-height: 0; }
+  .sgx-login-mark .sgx-wordmark { display: block; width: auto; height: 20px; }
+  .sgx-login-mark .wm-dot { fill: var(--sgx-primary); }
+  .sgx-login-brand { grid-column: 1; grid-row: 2 / 5; min-width: 0; padding: 44px 28px 0; overflow-wrap: anywhere; }
+  .sgx-login-brand .sgx-login-sub { margin-bottom: 0; }
+  .sgx-login-exp { grid-column: 2; grid-row: 2; margin: 0 40px 14px; }
+  .sgx-login-back { grid-column: 2; grid-row: 3; justify-self: start; margin: 0 40px 10px 34px; }
+  .sgx-login-body { grid-column: 2; grid-row: 4; align-self: center; min-width: 0; padding: 0 40px; }
+  :root[data-sgx-lock-session="locked"] .sgx-login[data-kb] .sgx-login-card { min-height: min(360px, var(--sgx-login-kb-max, 360px)); }
+}
 /* @frame:end terminal */
 
 /* @frame:begin music（共用播放器：.mu-* 音乐页 /music/ 与播放器共用的控件、.mp-* 弹出播放器 /music/player/（music 搬家第 3 步起；音乐页的播放条 / 同步歌词 / 随机 / 倍速随页面不出声一起删了）；2026-11 第 7 步从 curio/css/input.css 原样搬来（规范 v1.12 §3.5、D2）；共享外壳：gen-common 抽到 frame.css，子站 @import；只用 --sgx-* 角色） */

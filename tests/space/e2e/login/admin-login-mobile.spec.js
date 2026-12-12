@@ -1,6 +1,6 @@
 /**
  * 管理页 GUI 登录 · 三画幅（管理页 GUI 登录设计稿 v1.1 §三、§九第 11 条；login 套件，生产构建）。取代锁屏终端时代的 lock-mobile.spec.js（§七）。
- * - 412×915 触屏、1024×1366 触屏、1280×800：卡片约 400px 定宽居中、在视口里、手机留页边距
+ * - 412×915 触屏、1024×1366 触屏（竖屏平板，竖卡）：卡片约 400px 定宽居中、在视口里、手机留页边距；1280×800 是横卡（720–800 宽，admin-login-wide.spec.js）
  * - 触屏首帧不自动聚焦、不弹键盘；精确指针聚焦用户名
  * - 触屏输入框字号 ≥ 16px（聚焦不放大页面）；html touch-action = manipulation（不触发双击放大）
  * - 手机：卡片在顶栏下方区域垂直居中略偏上（终端触屏附加键设计稿 v1.2 §十一之二第 2 条）
@@ -16,7 +16,8 @@ const ADMIN = /^\/(?:zh\/)?admin\//;
 const FRAMES = [
   { name: '412×915 触屏', vp: { width: 412, height: 915 }, touch: true },
   { name: '1024×1366 触屏', vp: { width: 1024, height: 1366 }, touch: true },
-  { name: '1280×800', vp: { width: 1280, height: 800 }, touch: false },
+  /* 1280×800 是宽屏横卡（登录卡宽屏横卡设计稿 v1.1：宽 ≥1024 且横屏且高 ≥560）；横卡的尺寸 / 栏比 / 形态在 admin-login-wide.spec.js */
+  { name: '1280×800', vp: { width: 1280, height: 800 }, touch: false, wide: true },
 ];
 
 for (const f of FRAMES) {
@@ -39,12 +40,15 @@ for (const f of FRAMES) {
       await identity(page, st);
     });
 
-    test('卡片布局：约 400px 定宽、在视口里居中、留页边距；首帧聚焦按指针', async ({ page }) => {
+    test('卡片布局：竖卡约 400px 定宽（横卡 720–800）、在视口里居中、留页边距；首帧聚焦按指针', async ({ page }) => {
       for (const url of ['/zh/admin/', '/zh/admin/daymark/']) {
         await gotoLogin(page, url);
         const r = await page.locator('#sgx-login .sgx-login-card').boundingBox();
         const vw = f.vp.width;
-        expect(r.width).toBeLessThanOrEqual(400.5);
+        if (f.wide) {
+          expect(r.width).toBeGreaterThanOrEqual(719.5);
+          expect(r.width).toBeLessThanOrEqual(800.5);
+        } else expect(r.width).toBeLessThanOrEqual(400.5);
         expect(r.x).toBeGreaterThanOrEqual(12);
         expect(r.x + r.width).toBeLessThanOrEqual(vw - 12);
         expect(Math.abs(r.x + r.width / 2 - vw / 2)).toBeLessThan(2);
@@ -94,7 +98,8 @@ for (const f of FRAMES) {
         for (const url of ['/zh/admin/', '/zh/admin/daymark/']) {
           await gotoLogin(page, url);
           const g = (got[url] = await card(page));
-          expect(Math.abs(g.gap), url + ' 卡片高 = 内容高').toBeLessThan(2);
+          /* 横卡是网格（左右栏 + 上下留白行、最小 360），卡高 = 内容高这条只对竖卡；横卡的高在 admin-login-wide.spec.js */
+          if (!f.wide) expect(Math.abs(g.gap), url + ' 卡片高 = 内容高').toBeLessThan(2);
           expect(g.fill, url + ' 区块撑满顶栏与页脚之间').toBeLessThan(2);
           expect(Math.abs(g.centre), url + ' 卡片在区块里竖直居中').toBeLessThan(2);
           const frac = (g.cy - g.tb) / (g.vh - g.tb);
