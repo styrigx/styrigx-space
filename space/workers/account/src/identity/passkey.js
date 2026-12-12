@@ -3,7 +3,9 @@
  *
  * - 断言用可发现凭据（allowCredentials 为空）：不按用户名列钥匙，所以不会透露某个用户有哪些验证方式（防枚举，定稿 v4 §十）。
  *   验完按 credential_id 找到 uid，再和要登录的那个用户比；对不上 / 找不到 → 同一个 verify 错误。
- * - userHandle：断言带回的 userHandle 必须等于这把钥匙的 user_handle 或 legacy_handle（迁移照抄，逐字节；RP 不变）。
+ *   公开登录不带用户名（v6.5.4 第 6–8 条，§5.3）：不比用户，由钥匙认人（expectUid = null）。
+ * - userHandle：断言带回的 userHandle 必须等于这把钥匙的 user_handle 或 legacy_handle（迁移照抄，逐字节；RP 不变）；
+ *   不带用户名时必须带回 userHandle（第 7 条），带名字的路径带了才比。
  * - 注册：user.id = 这个用户已有钥匙的 user_handle（第一把时新生成 32 字节随机，同 docs/archive/architecture/v6-identity-migration@2026-11-21--2026-12-01.md（历史） §3）；user.name / displayName = 用户名
  *   （密码管理器里 styrigx / root 分得开，定稿 v4 §二）。UV 必须。
  * - 通行密钥不计入用户名冷却（identity/auth.js）。
