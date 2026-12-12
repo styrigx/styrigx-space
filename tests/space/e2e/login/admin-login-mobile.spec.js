@@ -227,3 +227,118 @@ for (const f of FRAMES) {
     });
   });
 }
+
+/* #585 重开（Gray 2026-12-12 20:04 三星真机录屏）：
+   1) 「桌面版网页」：布局宽 980、页面缩到 visualViewport.scale≈0.37。VirtualKeyboard 的 boundingRect 是 DIP（Chromium 只除浏览器缩放、不除页面缩放），
+      以前原样当 CSS px 用，键盘只算到实际的 37%，下沿锚定的卡片整张落在键盘后面（录屏 4.1s 卡片消失）；ui/vk.js 现在除以 scale。
+   2) 键盘高度短暂报 0 又回来（推断：Samsung Pass 建议条 / 键盘重排）：不切回流内、不失焦，卡片不来回跳（录屏 2.0–3.1s）。
+   3) 键盘弹着时不再逐个 scroll 事件 scrollTo 钉回（推断：和三星「滚到焦点」轮流写滚动位置 → 来回跳、双重影，录屏 11.3–12.3s）；收尾滚回一次。
+   e2e 只证明几何算对了；重影是否消失只能真机逐帧验收 */
+test.describe('#585 重开：桌面版网页（980 布局宽、scale 0.367）与键盘抖动', () => {
+  const S = 0.367;
+  const DESK = { width: 980, height: Math.round(780 / S) };
+  const touchInit = (page, scale) => page.addInitScript((s) => {
+    try { localStorage.setItem('sgx-lang', 'zh'); } catch (e) {}
+    const mm = window.matchMedia.bind(window);
+    const noop = () => {};
+    const fake = (q, m) => ({ matches: m, media: q, onchange: null, addEventListener: noop, removeEventListener: noop, addListener: noop, removeListener: noop });
+    window.matchMedia = (q) => (/pointer:\s*coarse/.test(q) ? fake(q, true) : /pointer:\s*fine/.test(q) ? fake(q, false) : mm(q));
+    if (s !== 1) Object.defineProperty(window.visualViewport, 'scale', { configurable: true, get: () => s });
+    const vk = new EventTarget();
+    Object.defineProperty(vk, 'overlaysContent', { value: false, writable: true });
+    /** @type {any} */ (vk).boundingRect = { height: 0, y: 0, top: 0 };
+    Object.defineProperty(navigator, 'virtualKeyboard', { value: vk, configurable: true });
+    /* h 是 DIP（真机 boundingRect 的单位），overlaysContent 时可视区不缩 */
+    /** @type {any} */ (window).__kb = (h) => {
+      /** @type {any} */ (vk).boundingRect = { height: h, y: innerHeight - h, top: innerHeight - h };
+      vk.dispatchEvent(new Event('geometrychange'));
+    };
+  }, scale);
+  const card = (page) => page.evaluate(() => {
+    const c = document.querySelector('#sgx-login .sgx-login-card').getBoundingClientRect();
+    return { vh: innerHeight, top: c.top, bottom: c.bottom, kb: document.querySelector('#sgx-login').hasAttribute('data-kb'), sy: scrollY,
+      focused: !!(document.activeElement && document.activeElement.id === 'sgx-login-user') };
+  });
+
+  test.describe('桌面版网页', () => {
+    test.use({ viewport: DESK, isMobile: false, hasTouch: true });
+    test('键盘 300 DIP = 817 CSS px：卡片整张在键盘上沿上方 12px，不落到键盘后面', async ({ page }) => {
+      await blockExternalRequests(page);
+      await touchInit(page, S);
+      const st = await gateway(page, ADMIN);
+      await identity(page, st);
+      await gotoLogin(page, '/zh/admin/');
+      await page.locator(SEL.user).focus();
+      const dip = 300;
+      await page.evaluate((h) => /** @type {any} */ (window).__kb(h), dip);
+      await expect(page.locator('#sgx-login')).toHaveAttribute('data-kb', '');
+      const kbTop = DESK.height - dip / S;
+      await expect.poll(async () => Math.round(kbTop - 12 - (await card(page)).bottom), { timeout: 5000 }).toBeLessThanOrEqual(1);
+      const g = await card(page);
+      expect(Math.abs(kbTop - 12 - g.bottom)).toBeLessThanOrEqual(1);
+      expect(g.top).toBeGreaterThan(0);
+      expect(g.bottom).toBeLessThan(kbTop);
+      expect(g.sy).toBe(0);
+    });
+  });
+
+  test.describe('手机网页 412×915', () => {
+    test.use({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true });
+    test('键盘高度短暂报 0 又回来：不切回流内、不失焦；持续报 0 才收起、交出焦点', async ({ page }) => {
+      await blockExternalRequests(page);
+      await touchInit(page, 1);
+      const st = await gateway(page, ADMIN);
+      await identity(page, st);
+      await gotoLogin(page, '/zh/admin/');
+      await page.locator(SEL.user).focus();
+      await page.evaluate(() => /** @type {any} */ (window).__kb(320));
+      await expect(page.locator('#sgx-login')).toHaveAttribute('data-kb', '');
+      const b0 = (await card(page)).bottom;
+      /* 0 → 40ms 后回来（同一帧序列里读几何：一次也不该回到流内） */
+      const seen = await page.evaluate(() => new Promise((res) => {
+        const root = document.querySelector('#sgx-login');
+        let dropped = false;
+        const mo = new MutationObserver(() => { if (!root.hasAttribute('data-kb')) dropped = true; });
+        mo.observe(root, { attributes: true, attributeFilter: ['data-kb'] });
+        /** @type {any} */ (window).__kb(0);
+        setTimeout(() => { /** @type {any} */ (window).__kb(320); setTimeout(() => { mo.disconnect(); res(dropped); }, 300); }, 40);
+      }));
+      expect(seen).toBe(false);
+      const g = await card(page);
+      expect(g.kb).toBe(true);
+      expect(g.focused).toBe(true);
+      expect(Math.round(g.bottom - b0)).toBe(0);
+      /* 真收起：交出焦点、复位 */
+      await page.evaluate(() => /** @type {any} */ (window).__kb(0));
+      await expect(page.locator('#sgx-login')).not.toHaveAttribute('data-kb', '', { timeout: 3000 });
+      expect((await card(page)).focused).toBe(false);
+      await expect(page.locator('html')).not.toHaveAttribute('data-sgx-kb-lock', '');
+    });
+
+    test('键盘弹着时页面被滚动（浏览器滚到焦点）：不逐帧 scrollTo 钉回；卡片 fixed 不动；收尾滚回聚焦前的位置', async ({ page }) => {
+      await blockExternalRequests(page);
+      await touchInit(page, 1);
+      const st = await gateway(page, ADMIN);
+      await identity(page, st);
+      await gotoLogin(page, '/zh/admin/');
+      /* 页面要能滚：正文底部垫高 */
+      await page.evaluate(() => { const d = document.createElement('div'); d.style.height = '1200px'; document.body.appendChild(d); });
+      await page.locator(SEL.user).focus();
+      await page.evaluate(() => /** @type {any} */ (window).__kb(320));
+      await expect(page.locator('#sgx-login')).toHaveAttribute('data-kb', '');
+      const b0 = (await card(page)).bottom;
+      const calls = await page.evaluate(() => new Promise((res) => {
+        let n = 0;
+        const orig = window.scrollTo.bind(window);
+        /** @type {any} */ (window).scrollTo = (...a) => { n++; return orig(...a); };
+        document.documentElement.scrollTop = 200;
+        setTimeout(() => res(n), 300);
+      }));
+      expect(calls).toBe(0);
+      expect(Math.round((await card(page)).bottom - b0)).toBe(0);
+      await page.evaluate(() => { const a = /** @type {HTMLElement|null} */ (document.activeElement); if (a && a.blur) a.blur(); });
+      await expect(page.locator('html')).not.toHaveAttribute('data-sgx-kb-lock', '');
+      await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+    });
+  });
+});
