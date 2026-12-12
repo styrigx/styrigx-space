@@ -396,6 +396,7 @@ test.describe('登录卡基线', () => {
   });
 
   test('login card desktop baseline screenshot', async ({ page }) => {
+    /* 桌面卡片按内容高、在顶栏与页脚之间竖直居中略偏上（同手机，#586 起；1280×800 上沿约 104px） */
     await en(page);
     const st = await gateway(page, ADMIN);
     await identity(page, st);
