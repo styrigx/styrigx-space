@@ -32,11 +32,11 @@ export const PAGES = Object.freeze({
     auth: 'signed in; asks your current password first', see: ['passkey'],
   },
   passkey: { d: 'list, add or remove account passkeys', syn: ['passkey [add | rm <n>]'], auth: 'signed in; add and rm first ask for your password or a passkey', see: ['passwd', 'device'] },
-  device: { d: 'list signed-in devices, or sign one out', syn: ['device [rm <n>]', 'device rm --all'], opt: [['--all', 'sign out every other device.']], auth: 'signed in', see: ['passkey'] },
+  device: { d: 'list signed-in devices, or sign one out', syn: ['device [rm <n>]', 'device rm --all'], opt: [['--all', 'sign out every other device.']], auth: 'the list needs site-manage; signing a device out needs root', see: ['passkey'] },
   profile: {
     d: 'show or change your profile and photo', syn: ['profile [avatar]', 'profile set name | nick | sign | email <value>'],
     desc: ['profile: name, nickname, signature and email (a site default shows when you haven’t set one).', 'set: change one field; the whole site follows at once. Name up to 40, nickname up to 32, email checked for format.', 'avatar: pick a photo and crop it, or remove yours.'],
-    auth: 'signed in',
+    auth: 'viewing needs no sign-in; changing needs site-manage',
   },
   /* 代理订阅（sub v1.13）：一条 sub + 子命令，root 档 */
   sub: {
@@ -73,7 +73,7 @@ export const PAGES = Object.freeze({
   },
   groups: {
     d: 'list a user’s groups', syn: ['groups [<user>]'], see: ['usermod', 'whoami'],
-    desc: ['Without a name, prints your own groups as <name> : <group> <group> …; with a name, that user’s groups.', 'Product groups come in pairs: <product>-use (use it) and <product>-manage (also manage it; webmaster only).'],
+    desc: ['Without a name, prints your own groups as <name> : <group> <group> …; with a name, that user’s groups.', 'Product groups come in pairs: <product>-use (use it) and <product>-manage (also manage it; webmaster only).', 'console (Admin Panel): only lets you into the admin page, with no management rights; what you can manage depends on the manage groups. site-manage manages the site settings (avatar, profile, settings, device list); ai-manage manages AI private recall and model switching.'],
     auth: 'signed in; another user’s groups need root',
     notes: ['A group change takes effect after that user signs in again.'],
     ex: ['groups', 'groups alice'],
@@ -96,6 +96,7 @@ export const PAGES = Object.freeze({
     see: ['useradd', 'groups'],
     desc: ['The user’s sessions end and it signs in again.'],
     auth: 'root, or sudo usermod (sudoers)',
-    notes: ['Removing the last member of wheel or sudoers asks first.'],
+    /* v6.5.4 第 5a 条：console 硬护栏；wheel / sudoers 两档（styrigx 不能自己退出，root 能移除，最后一个先问） */
+    notes: ['console (Admin Panel): styrigx is always in it; nobody can remove styrigx from it.', 'styrigx can’t leave wheel or sudoers on its own; root can remove members, and removing the last one asks first.'],
   },
 });

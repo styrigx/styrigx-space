@@ -261,13 +261,13 @@ manBody:
   device:
     opt:
       - "sign out every other device."
-    auth: "signed in"
+    auth: "the list needs site-manage; signing a device out needs root"
   profile:
     desc:
       - "profile: name, nickname, signature and email (a site default shows when you haven’t set one)."
       - "set: change one field; the whole site follows at once. Name up to 40, nickname up to 32, email checked for format."
       - "avatar: pick a photo and crop it, or remove yours."
-    auth: "signed in"
+    auth: "viewing needs no sign-in; changing needs site-manage"
   sub:
     desc:
       - "sub: the public key (head and tail), the token state and each source: name · airport host or file · nodes · unmatched (airports) · enabled / disabled / error."
@@ -300,6 +300,7 @@ manBody:
     desc:
       - "Without a name, prints your own groups as <name> : <group> <group> …; with a name, that user’s groups."
       - "Product groups come in pairs: <product>-use (use it) and <product>-manage (also manage it; webmaster only)."
+      - "console (Admin Panel): only lets you into the admin page, with no management rights; what you can manage depends on the manage groups. site-manage manages the site settings (avatar, profile, settings, device list); ai-manage manages AI private recall and model switching."
     auth: "signed in; another user’s groups need root"
     notes:
       - "A group change takes effect after that user signs in again."
@@ -327,7 +328,8 @@ manBody:
       - "remove the user from these groups."
     auth: "root, or sudo usermod (sudoers)"
     notes:
-      - "Removing the last member of wheel or sudoers asks first."
+      - "console (Admin Panel): styrigx is always in it; nobody can remove styrigx from it."
+      - "styrigx can’t leave wheel or sudoers on its own; root can remove members, and removing the last one asks first."
 # 终端窗口底部的按键提示行（Gray 2026-11-09 细节 1；term/core/strings.js KH_EN 是英文底）：键名 = 终端状态；触屏换成键排 esc tab ↑ ↓ ^C ^L（*Aria = 读屏名，终端触屏附加键设计稿 v1.2 §八）；back 留给 man 阅读页与 AI 窗口
 kh:
   cmd: "enter run · esc close"
@@ -566,6 +568,8 @@ identity:
   notFound: "no such user"
   protected: "root and styrigx can’t be deleted"
   protectedPasswd: "the webmaster’s credentials can only be changed by the webmaster or through rescue"
+  protectedConsole: "console (Admin Panel) can’t be removed from styrigx"
+  protectedSelf: "you can’t leave {g} yourself · root has to remove it"
   unknown: "failed ({c})"
   network: "network error · try again"
   rootOn: "✓ root"

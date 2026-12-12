@@ -91,7 +91,7 @@ test('#406 未决 3：passkey 用法行带 ls（v6 P4 起只有这一种）', ()
   assert.equal(TERM_EN.usagePasskey, undefined, '旧用法行删了');
 });
 
-test('第 4 项：man lock / passwd / sub 的 AUTH 行按 v6 改写（pages.js / en / zh 同步）；v6 P4：share 页删了，device / profile = 已登录；app 页随应用授权删了', () => {
+test('第 4 项：man lock / passwd / sub 的 AUTH 行按 v6 改写（pages.js / en / zh 同步）；v6 P4：share 页删了；v6.5.4 第 27 条：device / profile 按 site-manage；app 页随应用授权删了', () => {
   const want = {
     lock: ['no verification', '不用验证'],
     passwd: ['signed in; asks your current password first', '已登录；先输当前密码'],
@@ -109,10 +109,15 @@ test('第 4 项：man lock / passwd / sub 的 AUTH 行按 v6 改写（pages.js /
   assert.equal(ZH.manBody.app, undefined);
   assert.equal(EN.manBody.share, undefined);
   assert.equal(ZH.manBody.share, undefined);
-  for (const c of ['device', 'profile']) {
-    assert.equal(PAGES[c].auth, 'signed in', c);
-    assert.equal(EN.manBody[c].auth, 'signed in', c);
-    assert.equal(ZH.manBody[c].auth, '已登录', c);
+  /* v6.5.4 第 27 条：设备列表、改资料挂 site-manage（不再是「已登录」） */
+  const want27 = {
+    device: ['the list needs site-manage; signing a device out needs root', 'site-manage 组看列表；退出设备要 root'],
+    profile: ['viewing needs no sign-in; changing needs site-manage', '看不用登录；改要 site-manage 组'],
+  };
+  for (const [c, [en, zh]] of Object.entries(want27)) {
+    assert.equal(PAGES[c].auth, en, c);
+    assert.equal(EN.manBody[c].auth, en, c);
+    assert.equal(ZH.manBody[c].auth, zh, c);
   }
 });
 
