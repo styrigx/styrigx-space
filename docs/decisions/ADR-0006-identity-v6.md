@@ -175,3 +175,17 @@
 改名记录（2026-11-12，Gray）：站长档 `owner` 改名 `webmaster`（whoami 字段同改），上文保留当时的写法。
 
 路径注记（2026-12-03）：命名稿二批次 2b（PR #556）把 `styrigx-space-core` 改名 `styrigx-janus`、`SpaceVerifier` 改名 `JanusVerifier`；稿四（PR #557）把 `workers/` 整体搬进 `space/workers/`。上文 `workers/account/…` 现为 `space/workers/account/…`，`SpaceVerifier` 现为 `JanusVerifier`，「旧 space-core 8 张表」指的是现在 `styrigx-janus` 的表。上文保留当时的写法。
+
+## 附录（2026-12-13，v6.5.4）：公开登录的 Passkey 不要用户名；访客 root 一律通用 bad_credentials
+
+> docs/decisions 只追加不改写（Gray 2026-12-12 22:54），§2 保留原文，本附录记录取代关系。条款号指 space-tasks「账号与身份/2026-12-12 v6.5.0-权限设计稿」现行 v6.5.4；依据另见同目录「2026-12-12 Passkey 免用户名登录核对」（67960ed）。自 Passkey PR（`feat/passkey-usernameless`）合并起生效。
+
+B.1 **取代**：§2「`su <用户>`：输目标用户的凭据」对通行密钥的语义（第 8 条）。公开登录（访客在管理页 GUI 登录卡上发 `POST /api/identity` action `su`）用通行密钥时**不带用户名**，由所选的钥匙认人：challenge 本来就是可发现凭据（`allowCredentials` 为空），验签按 credential ID 找到 uid；这时断言的 `userHandle` **必须存在**且等于这把钥匙的 `user_handle`（迁来的钥匙另认 `legacy_handle`），缺或不等一律拒（第 6、7 条）。卡片上填了用户名也忽略、不发。密码登录仍要用户名。服务端保留「带了名字就必须是这个人的钥匙」，留给带名字的调用方（第 8 条）。
+
+B.2 **root 的钥匙**：§2「公开登录端点拒收 root 凭据」不变，回包改为与其它失败同一句通用 `account.bad_credentials`（v6 §十防枚举），不再回 `account.permission_denied { need: wheel }`；审计只记 `login-fail su`，不带用户名、不透露是 root 的钥匙；验签在先，这把钥匙的 signCount / lastUsedAt 照样回写（第 9 条）。
+
+B.3 **访客 root + 密码**：同样回通用 `account.bad_credentials` 并记 `login-fail su root`（审计写法同其它用户名的密码失败）。实现上不比对 root 的密码记录、按名字分桶记失败（同不存在的用户名），密码对不对从回包、耗时、冷却都看不出，也不占 root 自己 `uid:0` 的退避桶（第 14 条）。**已登录的 `su root` 不变**：仍只限 wheel，`need: wheel` 只留给已登录身份（第 13、14 条）。
+
+B.4 **救援卡文案**：救援会话卡写「只能重置站长密码（passwd styrigx）和 root 的通行密钥」，与救援白名单、R-34 一致；白名单不收窄（第 19、19a 条）。
+
+B.5 **不变**：challenge 绑用途 / 一次性 / 300 秒、UV 必须、signCount 递增；通行密钥不计入用户名冷却；sudo / self 复验与 `su root` 照旧按会话里的 uid 比钥匙；条件式中介本轮不做（第 10、12 条）。

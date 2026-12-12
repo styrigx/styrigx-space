@@ -3,14 +3,14 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-SPEC-004 |
-| 版本 | 1.10 |
-| 日期 | 2026-12-12 |
+| 版本 | 1.11 |
+| 日期 | 2026-12-13 |
 | 状态 | 现行 |
 
 
 > 机器可读的唯一来源是 `space/workers/account/src/access/route-access.js` 的 `ROUTE_ACCESS`；
 > 本页由它生成，`tests/workers/account/identity-route-access.test.mjs` 核对两边一致、并核对每个 Worker 的路由表都在表里（漏一条 CI 红）。
-> 权限设计以 space-tasks `账号与身份/2026-12-12 v6.5.0-权限设计稿.md`（现行 v6.5.4）为准；1.10 起按 v6.5.4 第 5b、26–28 条改：加 `console` 档、删 webmaster 档、站点设置迁 `site-manage`、AI 私密召回迁 `ai-manage`、自己的会话与凭据按「本人」。
+> 权限设计以 space-tasks `账号与身份/2026-12-12 v6.5.0-权限设计稿.md`（现行 v6.5.4）为准；1.10 起按 v6.5.4 第 5b、26–28 条改：加 `console` 档、删 webmaster 档、站点设置迁 `site-manage`、AI 私密召回迁 `ai-manage`、自己的会话与凭据按「本人」。1.11 起按 v6.5.4 第 6–9、14 条：公开登录的通行密钥不带用户名、访客遇 root 一律通用 `account.bad_credentials`。
 > 相关：ADR-0006（v6 身份统一）、ADR-0007（组权限重设计 v1.1：use / manage）、ADR-0010（前后台分离；/admin 按 console 组拦见其附录（2026-12-12，v6.5.4），取代 §2.5「按 manage 拦」）、`docs/archive/architecture/v6-identity-migration@2026-11-21--2026-12-01.md`（历史）。
 
 ## 规则
@@ -68,7 +68,7 @@
 
 user 档的硬要求（ADR-0006）：所有 user 档 handler 的 uid 只取服务端会话，绝不取客户端参数 / 请求体；每条 user 路由都要有「传他人 uid 被拒 / 被忽略」的测试。
 
-另有一档 **user**：无组的临时用户也要能 passwd 改自己的密码、读设置云同步，不加这一档就只能给它一个组。`su root` 走 `POST /api/identity` 的 action `su`（public 档），由 `api/identity.js` 另要求 **wheel** 组。
+另有一档 **user**：无组的临时用户也要能 passwd 改自己的密码、读设置云同步，不加这一档就只能给它一个组。`su root` 走 `POST /api/identity` 的 action `su`（public 档），由 `http/identity.js` 另要求已登录且在 **wheel** 组；访客的 `su`（公开登录）遇到 root——填 `root` + 密码或选了 root 的通行密钥——一律回通用 `account.bad_credentials` 并记 login-fail（v6.5.4 第 9、14 条，ADR-0006 附录 B）。公开登录用通行密钥时不带用户名，由钥匙认人（v6.5.4 第 6–8 条）。
 
 ## 全表
 
