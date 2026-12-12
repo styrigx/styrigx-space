@@ -3,7 +3,9 @@
  *
  * - 断言用可发现凭据（allowCredentials 为空）：不按用户名列钥匙，所以不会透露某个用户有哪些验证方式（防枚举，定稿 v4 §十）。
  *   验完按 credential_id 找到 uid，再和要登录的那个用户比；对不上 / 找不到 → 同一个 verify 错误。
- * - userHandle：断言带回的 userHandle 必须等于这把钥匙的 user_handle 或 legacy_handle（迁移照抄，逐字节；RP 不变）。
+ *   公开登录不带用户名（v6.5.4 第 6–8 条，§5.3）：不比用户，由钥匙认人（expectUid = null）。
+ * - userHandle：断言带回的 userHandle 必须等于这把钥匙的 user_handle 或 legacy_handle（迁移照抄，逐字节；RP 不变）；
+ *   不带用户名时必须带回 userHandle（第 7 条），带名字的路径带了才比。
  * - 注册：user.id = 这个用户已有钥匙的 user_handle（第一把时新生成 32 字节随机，同 docs/archive/architecture/v6-identity-migration@2026-11-21--2026-12-01.md（历史） §3）；user.name / displayName = 用户名
  *   （密码管理器里 styrigx / root 分得开，定稿 v4 §二）。UV 必须。
  * - 通行密钥不计入用户名冷却（identity/auth.js）。
@@ -62,8 +64,10 @@ export async function v6AssertionChallenge(env, rp, purpose) {
 }
 
 /**
- * 断言第二步：消费 challenge → 按 credential_id 找钥匙 → 验签（UV 必须）→ userHandle 对得上 → 回写 signCount。
- * expectUid 给了就必须是这个人的钥匙。永不抛错：{ ok:true, uid } | { ok: false, reason:'challenge'|'verify'|'uv-required' }。
+ * 断言第二步：消费 challenge → 按 credential_id 找钥匙 → 验签（UV 必须）→ userHandle 对得上 → 回写 signCount / lastUsedAt。
+ * expectUid 给了就必须是这个人的钥匙。expectUid 为 null = 免用户名登录（v6.5.4 第 6、7 条，§5.3）：由钥匙认人，
+ * 这时断言的 userHandle 必须存在且等于这把钥匙的 user_handle（迁来的钥匙另认 legacy_handle）；缺或不等一律拒。
+ * 永不抛错：{ ok:true, uid } | { ok: false, reason:'challenge'|'verify'|'uv-required' }。
  * @param {any} env @param {{rpId:string, origin:string}} rp @param {string} purpose @param {any} body { cid, credential }
  * @param {number|null} expectUid
  */
@@ -82,6 +86,8 @@ export async function v6CheckAssertion(env, rp, purpose, body, expectUid) {
       storedPublicKey: stored.publicKey, storedSignCount: stored.signCount, requireUV: true,
     });
     const uh = cred.response && cred.response.userHandle;
+    /* v6.5.4 第 7 条（§5.3）：不带用户名时 userHandle 必须有（可发现凭据的断言按规范一定带）；带名字的调用方照旧「带了才比」 */
+    if (expectUid === null && !uh) throw new Error('userHandle');
     if (uh && uh !== row.user_handle && (!row.legacy_handle || uh !== row.legacy_handle)) throw new Error('userHandle');
     stored.signCount = checked.signCount;
     stored.lastUsedAt = Date.now();
@@ -96,7 +102,7 @@ export async function v6CheckAssertion(env, rp, purpose, body, expectUid) {
 
 /**
  * 注册第一步（passkey add，给自己加）：user.id = 已有钥匙的 user_handle（没有 → 新生成）；name = 用户名。
- * displayName 固定 Sloan Gray（Gray 2026-11-12：Samsung Pass 第一行站长名、第二行 root / styrigx）；passkey-* 是 webmaster 档，只有站长和 root 走得到这里。
+ * displayName 固定 Sloan Gray（Gray 2026-11-12：Samsung Pass 第一行站长名、第二行 root / styrigx）；passkey-* 按「本人」（v6.5.4 第 26 条），只作用于调用者自己的 uid。
  * @param {any} env @param {{rpId:string}} rp @param {{uid:number, name:string}} user
  */
 export async function v6RegistrationChallenge(env, rp, user) {

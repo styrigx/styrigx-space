@@ -5,6 +5,8 @@
    四个形态（data-login-view，同一时刻只显示一张）：signin（用户名 + 密码 + 登录、或、Passkey、救援登录）· newpw（首登改密）· rescue（恢复钥匙）· rescued（救援会话卡）。
    不放头像、不预填用户名、不放注册 / 找回 / 第三方登录；只有文字站标（§十 第 7 条）。读屏：标签真关联、错误区 aria-live=polite；
    Tab 顺序 用户名 → 密码 → 眼睛 → 登录 → Passkey → 救援。
+   用户名只给密码登录用：Passkey 不要用户名，点按钮直接弹系统验证、由所选的钥匙认人，填了也忽略（v6.5.4 第 6–8 条，§5.3；取代本稿 v1.1 §四第 2 条、§十第 1 条）。
+   救援会话卡的 rescueOnly 与救援白名单一致：站长密码（passwd styrigx）和 root 的通行密钥（v6.5.4 第 19a 条）。
    宽屏横卡（登录卡宽屏横卡设计稿 v1.1 §三、§四）：同一份 DOM，每个形态里包一层 .sgx-login-brand（标题 + 副标题）与 .sgx-login-body（其余）；
    窄屏 / 竖屏上下排即原样，宽 ≥1024 且横屏且高 ≥560 时卡片排成 1fr 2fr 两栏（frame.css「admin-login」段）。卡片级文字站标 .sgx-login-mark 只在横卡显示、aria-hidden
    （顶栏已有站标）。形态切换仍是 [data-login-view] 整块 hidden，读屏与 Tab 顺序不变。

@@ -3,7 +3,8 @@
  *
  * 标记在 layouts/partials/common/frame/admin-login.html（网关守卫的管理页布局都 include）；显示由 CSS 按 <html data-sgx-lock-session="locked"> 切，
  * 本文件只管交互。四个形态（<html data-sgx-login>）：
- * - signin：用户名 + 密码（真 <form>，autocomplete username / current-password）、Passkey、救援入口；
+ * - signin：用户名 + 密码（真 <form>，autocomplete username / current-password）、Passkey（不要用户名，钥匙认人，v6.5.4 第 6–8 条）、救援入口；
+ * - 救援会话卡文案 rescueOnly 与救援白名单一致：只能重置站长密码（passwd styrigx）和 root 的通行密钥（v6.5.4 第 19a 条；白名单不收窄，第 19 条）；
  * - newpw：首登改密（账号 Worker 回 account.must_change_password，§四第 1 条）；
  * - rescue：输恢复钥匙（§四第 3 条，卡片原地切换，§十 第 2 条）；
  * - rescued：救援会话卡（root · 剩 mm:ss、打开终端、结束救援；终端自动打开一次，只有白名单命令能成功——服务端拦，§六）。
@@ -49,12 +50,11 @@ export const LOGIN_EN = Object.freeze({
   rateLimitedFor: 'Too many tries · try again in {s} s',
   unavailable: 'Can’t sign in right now · try again later',
   expired: 'Your session has expired · sign in again',
-  passkeyNeedUser: 'Enter your username first',
   passkeyUnavailable: 'Passkey isn’t available',
   passkeyCancelled: 'Cancelled',
   rescueSession: 'Rescue session · root',
   rescueLeft: '{t} left',
-  rescueOnly: 'Only resets the webmaster’s credentials: passwd styrigx, passkeys',
+  rescueOnly: 'Only resets the webmaster’s password (passwd styrigx) and root’s passkeys',
   openTerminal: 'Open terminal',
   endRescue: 'End rescue',
   busy: 'Signing in…',
@@ -207,7 +207,7 @@ export function mountLoginCard(o) {
   }
 
   /* ---------- 用户名密码（§四第 1 条） ---------- */
-  /** @param {{user: string, password?: string, cid?: string, credential?: any, new_password?: string}} body @param {'signin'|'newpw'} from */
+  /** @param {{user?: string, password?: string, cid?: string, credential?: any, new_password?: string}} body 通行密钥不带 user（v6.5.4 第 6 条） @param {'signin'|'newpw'} from */
   function su(body, from) {
     setBusy(true);
     return post('su', body).then(function (r) {
@@ -226,7 +226,7 @@ export function mountLoginCard(o) {
       /* 凭据错（含改密时旧密码已不对）：一句不分原因，清空密码、焦点回密码框 */
       if (from === 'newpw') show('signin');
       say(errEl, errorText(r, S));
-      if (e === 'account.bad_credentials' && pw) { pw.value = ''; paintGo(); try { pw.focus(); } catch (x) {} }
+      if (e === 'account.bad_credentials' && pw && typeof body.password === 'string') { pw.value = ''; paintGo(); try { pw.focus(); } catch (x) {} }
     }, function () {
       setBusy(false);
       say(from === 'newpw' ? npErr : errEl, S.unavailable);
@@ -243,7 +243,7 @@ export function mountLoginCard(o) {
   });
   /* 两项都填才亮；程序化填充（浏览器 / Samsung Pass 触发 input / change）同样点亮 */
   ['input', 'change'].forEach(function (ev) {
-    if (user) user.addEventListener(ev, function () { paintGo(); if (pkNote && pkNote.textContent && user.value.trim()) say(pkNote, ''); });
+    if (user) user.addEventListener(ev, paintGo);
     if (pw) pw.addEventListener(ev, paintGo);
   });
   /** 显示 / 隐藏密码 @param {boolean} on */
@@ -268,17 +268,16 @@ export function mountLoginCard(o) {
     su({ user: pending.user, password: pending.password, new_password: a }, 'newpw');
   });
 
-  /* ---------- Passkey（§四第 2 条；用户名必填，§十 第 1 条） ---------- */
+  /* ---------- Passkey（v6.5.4 第 6–8 条，§5.3：不要用户名，由所选的钥匙认人；取代 GUI 登录设计稿 v1.1 §四第 2 条、§十第 1 条） ----------
+     su 请求体不带 user：卡片上填了什么名字都不影响，钥匙说了算。选了 root 的钥匙 → 同一句 bad_credentials，不出专门提示（第 9 条）。 */
   if (pkBtn) pkBtn.addEventListener('click', function () {
     if (busy) return;
     clearErrs();
-    const u = user.value.trim();
-    if (!u) { say(pkNote, S.passkeyNeedUser); try { user.focus(); } catch (e) {} return; }
     if (!(/** @type {any} */ (window)).PublicKeyCredential || !navigator.credentials || typeof navigator.credentials.get !== 'function') { say(pkNote, S.passkeyUnavailable); return; }
     setBusy(true);
     passkeyProof('su-challenge').then(function (proof) {
       setBusy(false);
-      su(Object.assign({ user: u }, proof), 'signin');
+      su(proof, 'signin');
     }, function (/** @type {any} */ e) {
       setBusy(false);
       if (e && e.res) { say(errEl, errorText(e.res, S)); return; }

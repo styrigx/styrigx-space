@@ -134,12 +134,22 @@ test('su styrigx：访客 → 普通用户；cookie HttpOnly / Secure / SameSite
   for (const a of audits) for (const p of Object.values(PW)) assert.ok(!a.includes(p), '审计里没有密码');
 });
 
-test('root 代码级禁止公开登录：访客 su root 403；issueSession 拒签 uid 0；防枚举：不存在的用户 = 密码错 = 401 auth', async () => {
+test('root 代码级禁止公开登录：访客 su root + 密码 → 通用 401 bad_credentials + login-fail（v6.5.4 第 14 条）；issueSession 拒签 uid 0；防枚举：不存在的用户 = 密码错 = 401 auth', async () => {
   const env = await setup();
   const r = await id(env, { action: 'su', user: 'root', password: PW.root }, undefined, freshIp());
-  assert.equal(r.status, 403);
-  assert.equal(r.json.error, 'account.permission_denied');
+  assert.equal(r.status, 401, '不再 403 permission_denied { need: wheel }');
+  assert.deepEqual(r.json, { ok: false, error: 'account.bad_credentials' });
+  const wrongRoot = await id(env, { action: 'su', user: 'root', password: 'wrong-root-1' }, undefined, freshIp());
+  assert.deepEqual(wrongRoot.json, r.json, 'root 密码对不对，回包一样');
   assert.equal(rows(env, 'SELECT * FROM account_sessions').length, 0);
+  const fails = rows(env, "SELECT command, uid, ok FROM account_user_audit WHERE command LIKE 'login-fail%'");
+  assert.deepEqual(fails, [{ command: 'login-fail su root', uid: null, ok: 0 }, { command: 'login-fail su root', uid: null, ok: 0 }], '审计同其它用户名的密码失败');
+  /* 不比对 root 的密码记录、不碰 uid:0 的退避桶（root 在终端 su root 用的那个）：按名字分桶，同不存在的用户名 */
+  assert.equal(rows(env, "SELECT bucket FROM account_attempt_limit WHERE kind = 'v6-uid' AND bucket = 'uid:0'").length, 0);
+  assert.equal(rows(env, "SELECT strikes FROM account_attempt_limit WHERE kind = 'v6-uid' AND bucket = 'name:root'").length, 1, '记在 name:root 桶（对的密码也算失败，冷却上看不出对错）');
+  /* 已登录的 su root 不受影响：root 的 uid 桶没被访客打满，styrigx 照样 su root（v6.5.4 第 13、14 条） */
+  const st = await login(env, 'styrigx');
+  await suRoot(env, st);
   await assert.rejects(() => stack.issueSession(env, { uid: 0, epoch: 0 }), /root-login-forbidden/);
   const a = await id(env, { action: 'su', user: 'nobody', password: 'whatever-1' }, undefined, freshIp());
   const b = await id(env, { action: 'su', user: 'alice', password: 'wrong-pass-1' }, undefined, freshIp());
@@ -773,6 +783,64 @@ test('su / su root / sudo 用通行密钥：challenge 不列钥匙（防枚举�
   const ch7 = await id(env, { action: 'su-challenge' }, tok);
   const cross = await id(env, { action: 'sudo', cid: ch7.json.cid, credential: await fx.assertion(sk.kp, sk.credId, ch7.json.challenge, 'h-sty', { signCount: 7 }), command: { action: 'who' } }, tok, freshIp());
   assert.equal(cross.status, 401);
+});
+
+test('免用户名 Passkey 登录（v6.5.4 第 6–9 条，§5.3）：不带 user 由钥匙认人；userHandle 必须有且对得上；root 的钥匙同一句 bad_credentials、只记 login-fail su；回写 signCount / lastUsedAt', async () => {
+  const env = await setup();
+  const sk = await seedV6Passkey(env, 1000, 'h-sty', 'h-legacy-lock');
+  const rk = await seedV6Passkey(env, 0, 'h-root');
+  const ghost = await seedV6Passkey(env, 1000, 'h-ghost');
+  env.D1_ACCOUNT.raw.prepare('DELETE FROM account_user_passkey WHERE credential_id = ?').run(ghost.credId); /* 库里没有的钥匙 */
+  const rec = (credId) => JSON.parse(rows(env, 'SELECT record FROM account_user_passkey WHERE credential_id = ?', credId)[0].record);
+  const audits = () => rows(env, 'SELECT command, uid, ok FROM account_user_audit ORDER BY ts, rowid');
+  const keyless = async (key, handle, extra = {}, o = {}) => {
+    const ch = await id(env, { action: 'su-challenge' });
+    assert.deepEqual(ch.json.allowCredentials, []);
+    return id(env, { action: 'su', cid: ch.json.cid, credential: await fx.assertion(key.kp, key.credId, ch.json.challenge, handle, o), ...extra }, undefined, freshIp());
+  };
+  const BAD = { ok: false, error: 'account.bad_credentials' };
+
+  /* 缺 userHandle / userHandle 不对 → 拒（第 7 条）；带名字的调用方照旧「带了才比」不受影响 */
+  assert.deepEqual((await keyless(sk, null)).json, BAD, '不带用户名时 userHandle 必须有');
+  assert.deepEqual((await keyless(sk, 'h-root')).json, BAD, 'userHandle 不是这把钥匙的');
+  assert.deepEqual((await keyless(ghost, 'h-ghost')).json, BAD, '认不出的钥匙同一句');
+  assert.equal(rows(env, 'SELECT * FROM account_sessions').length, 0);
+
+  /* root 的钥匙：验签成功后拒，同一句、不签会话；审计只记 login-fail su（不带名字）；signCount / lastUsedAt 已回写（第 9 条，接受） */
+  const before = Date.now();
+  const r0 = await keyless(rk, 'h-root', {}, { signCount: 4 });
+  assert.equal(r0.status, 401);
+  assert.deepEqual(r0.json, BAD, '不回 permission_denied { need: wheel }，没有专门提示');
+  assert.equal(rows(env, 'SELECT * FROM account_sessions').length, 0);
+  assert.equal(rec(rk.credId).signCount, 4);
+  assert.ok(rec(rk.credId).lastUsedAt >= before);
+  /* 访客带名字 root + root 的钥匙：同样拒 */
+  assert.deepEqual((await keyless(rk, 'h-root', { user: 'root' }, { signCount: 5 })).json, BAD);
+  assert.equal(rows(env, 'SELECT * FROM account_sessions').length, 0);
+  const a0 = audits();
+  assert.deepEqual(a0, Array(5).fill({ command: 'login-fail su', uid: null, ok: 0 }), '失败只记 login-fail su：不带用户名、不透露是 root 的钥匙');
+  assert.ok(!a0.some((a) => /root/.test(a.command)));
+
+  /* styrigx 的钥匙，不带 user → 登录为 styrigx；user: '' 同样；迁来的钥匙带旧 handle 也认 */
+  const ok1 = await keyless(sk, 'h-sty', {}, { signCount: 2 });
+  assert.equal(ok1.status, 200, JSON.stringify(ok1.json));
+  assert.equal(ok1.json.user.name, 'styrigx');
+  assert.equal(ok1.json.user.uid, 1000);
+  assert.equal(rec(sk.credId).signCount, 2);
+  assert.ok(rec(sk.credId).lastUsedAt >= before);
+  assert.deepEqual(audits().at(-1), { command: 'su styrigx', uid: 1000, ok: 1 }, '成功记钥匙主人的名字');
+  await id(env, { action: 'lock' }, tokenOf(ok1));
+  const ok2 = await keyless(sk, 'h-legacy-lock', { user: '' }, { signCount: 3 });
+  assert.equal(ok2.status, 200);
+  assert.equal(ok2.json.user.name, 'styrigx');
+  /* 已登录再 su（不带 user）→ exit-first，同带名字时 */
+  const ch = await id(env, { action: 'su-challenge' }, tokenOf(ok2));
+  const again = await id(env, { action: 'su', cid: ch.json.cid, credential: await fx.assertion(sk.kp, sk.credId, ch.json.challenge, 'h-sty', { signCount: 6 }) }, tokenOf(ok2), freshIp());
+  assert.equal(again.json.error, 'account.exit_first');
+
+  /* 密码一定要用户名：不带 user 的密码 → 同一句 */
+  assert.deepEqual((await id(env, { action: 'su', password: PW.styrigx }, undefined, freshIp())).json, BAD);
+  assert.deepEqual(audits().at(-1), { command: 'login-fail su', uid: null, ok: 0 });
 });
 
 test('passkey ls / add / rm：只管自己的；add 的 user.id = 已有钥匙的 handle、name = 用户名（styrigx / root 分得开）；改了 → epoch +1，当前会话续命', async () => {

@@ -3,6 +3,7 @@
  * - 错误映射：凭据错（含钥匙错）一句不分原因；限速有 retry_after_ms 才写秒数；其余一律「暂时登录不了」（§四第 1 条、§一第 6 条）
  * - 救援倒计时 mm:ss；有 sgx-id 标记 cookie 才探测 whoami（§六）
  * - 只走现有 POST /api/identity 的 su / su-challenge / rescue / exit / whoami（不新增接口、签发者、会话类型，§四）
+ * - Passkey 不要用户名（v6.5.4 第 6–8 条）；救援卡文案与白名单一致（v6.5.4 第 19a 条）
  * - 文案：login 节中英键一致，英文表 = card.js LOGIN_EN（英文底同步，§八）
  * - partial 只给网关守卫的管理页布局 include，book/admin.html 不带（§三、§三之二）
  * 运行：node --test tests/space/ui/account/login-card.test.mjs
@@ -70,6 +71,20 @@ test('文案（§八）：login 节中英键一致，英文表 = LOGIN_EN；锁�
     assert.equal(t.man.rescue, undefined);
     assert.equal(t.manBody.rescue, undefined);
   }
+});
+
+test('Passkey 不要用户名（v6.5.4 第 6–8 条，§5.3）：su 只带 passkeyProof 的 { cid, credential }；「先填用户名」文案删了；救援卡文案 = 白名单（第 19a 条）', () => {
+  const js = rd('space/web/assets/common/js/frame/account/login/card.js');
+  const pk = js.slice(js.indexOf("if (pkBtn) pkBtn.addEventListener('click'"), js.indexOf('/* ---------- 救援'));
+  assert.ok(pk.length > 0);
+  assert.match(pk, /su\(proof, 'signin'\)/, '请求体就是 { cid, credential }，不带 user');
+  assert.doesNotMatch(pk, /user\.value|\buser:/, 'Passkey 路不读、不发用户名');
+  const en = yaml.load(rd('space/web/data/common/frame/i18n/en.yaml'));
+  const zh = yaml.load(rd('space/web/data/common/frame/i18n/zh.yaml'));
+  for (const t of [en, zh]) assert.equal(t.login.passkeyNeedUser, undefined);
+  assert.equal(LOGIN_EN.passkeyNeedUser, undefined);
+  assert.equal(zh.login.rescueOnly, '只能重置站长密码（passwd styrigx）和 root 的通行密钥');
+  assert.equal(en.login.rescueOnly, 'Only resets the webmaster’s password (passwd styrigx) and root’s passkeys');
 });
 
 test('partial（§三、§三之二）：网关守卫的四个管理页布局 include，book/admin.html 不带；表单 autocomplete 与 Tab 顺序', () => {

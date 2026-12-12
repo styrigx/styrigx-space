@@ -3,8 +3,8 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-API-002 |
-| 版本 | 1.13 |
-| 日期 | 2026-12-12 |
+| 版本 | 1.14 |
+| 日期 | 2026-12-13 |
 | 状态 | 现行（分批落地，进度见 SGX-API-001 第 11 节） |
 
 > 规则在 [`api-contract.md`](api-contract.md)（SGX-API-001），决定在 [ADR-0009](../decisions/ADR-0009-api-contract.md)。本页是**登记处**：域、动作、资源、CLI 保留命令族。
@@ -131,7 +131,7 @@ atlas 本身不是域，它是五个产品域的宿主。
 
 | 命令 | `/api/identity` 的 action | 语义（ADR-0006） |
 |---|---|---|
-| `su` | `su-challenge`、`su` | 输入目标用户的凭据换身份并压栈；`su root` 只限 wheel，只压栈，最长 1 小时 |
+| `su` | `su-challenge`、`su` | 输入目标用户的凭据换身份并压栈；公开登录用通行密钥时不带用户名、由钥匙认人，root 一律回 `account.bad_credentials`（ADR-0006 附录 B）；`su root` 只限 wheel，只压栈，最长 1 小时 |
 | `sudo` | `sudo-challenge`、`sudo`、`sudo-grant` | 只限 sudoers，每次输入自己的凭据，借 root 执行一条；不压栈 |
 | `exit` | `exit` | 弹出一层 |
 | `idle` | `idle` | 只弹出 root 那一层 |
