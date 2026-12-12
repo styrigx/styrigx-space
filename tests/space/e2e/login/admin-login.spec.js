@@ -369,7 +369,7 @@ test.describe('管理页 sudo 票与浏览页访客', () => {
   });
 });
 
-/* 基线（§九「基线」：登录卡手机 / 桌面各一张、救援形态一张；由 update-snapshots.yml 机器人拍）。CI「Login baseline screenshot」那一步按名字跑这几条 */
+/* 基线（§九「基线」：登录卡手机 / 桌面各一张、救援形态一张；宽屏横卡设计稿 v1.1 §六 起桌面是横卡、另加宽屏 1440 一张；由 update-snapshots.yml 机器人拍）。CI「Login baseline screenshot」那一步按名字跑这几条 */
 test.describe('登录卡基线', () => {
   const shot = async (page, name, vp, touch) => {
     await page.setViewportSize(vp);
