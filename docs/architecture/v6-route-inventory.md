@@ -11,7 +11,7 @@
 > 机器可读的唯一来源是 `space/workers/account/src/access/route-access.js` 的 `ROUTE_ACCESS`；
 > 本页由它生成，`tests/workers/account/identity-route-access.test.mjs` 核对两边一致、并核对每个 Worker 的路由表都在表里（漏一条 CI 红）。
 > 权限设计以 space-tasks `账号与身份/2026-12-12 v6.5.0-权限设计稿.md`（现行 v6.5.4）为准；1.10 起按 v6.5.4 第 5b、26–28 条改：加 `console` 档、删 webmaster 档、站点设置迁 `site-manage`、AI 私密召回迁 `ai-manage`、自己的会话与凭据按「本人」。
-> 相关：ADR-0006（v6 身份统一）、ADR-0007（组权限重设计 v1.1：use / manage）、ADR-0010（前后台分离；§2.5 已改为 /admin 按 console 组拦）、`docs/archive/architecture/v6-identity-migration@2026-11-21--2026-12-01.md`（历史）。
+> 相关：ADR-0006（v6 身份统一）、ADR-0007（组权限重设计 v1.1：use / manage）、ADR-0010（前后台分离；/admin 按 console 组拦见其附录（2026-12-12，v6.5.4），取代 §2.5「按 manage 拦」）、`docs/archive/architecture/v6-identity-migration@2026-11-21--2026-12-01.md`（历史）。
 
 ## 规则
 
