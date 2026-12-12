@@ -5681,8 +5681,14 @@ html:not([data-sgx-account-session="out"]) .sgx-envps-g, html:not([data-sgx-acco
 .sgx-login { display: none; }
 #site-nav .sgx-tb-lang { display: none; }
 :root[data-sgx-lock-session="locked"] .sgx-login { display: flex; justify-content: center; box-sizing: border-box; width: 100%; padding: 16px var(--sgx-page-m, 16px) 48px; }
-/* 日刻管理页的登录卡不在 <main> 里（<main> 才有正文顶部偏移）：自己让出顶栏 */
-:root[data-sgx-lock-session="locked"] body > .sgx-login { flex: 1 0 auto; padding-top: calc(var(--sgx-content-top, 88px) + 16px); }
+/* 卡片在顶栏与页脚之间按内容高、竖直居中、略偏上（同 Komari；手机 / 平板 / 桌面同一条：终端触屏附加键设计稿 v1.2 §十一之二第 2 条，
+   平板与桌面 #586 跟上）：区块撑满正文那一截、自己是横排 flex，align-items: center（默认 stretch 会把卡片拉成区块全高）；
+   下边距（48px）比上边距大，视觉中心落在可视区中线上方。
+   /admin/ 的卡片在 <main> 里：locked 时 <main> 换成竖排 flex，让区块能撑满。日刻管理页的区块不在 <main> 里，是 <body>（竖排 flex）里
+   flex:1 的那一块，<main> 才有正文顶部偏移，所以它自己让出顶栏 */
+:root[data-sgx-lock-session="locked"] main:has(> .sgx-login) { display: flex; flex-direction: column; }
+:root[data-sgx-lock-session="locked"] :is(main, body) > .sgx-login { flex: 1 0 auto; align-items: center; }
+:root[data-sgx-lock-session="locked"] body > .sgx-login { padding-top: calc(var(--sgx-content-top, 88px) + 16px); }
 :root[data-sgx-lock-session="locked"] [data-sgx-admin-body] { display: none !important; }
 :root[data-sgx-lock-session="locked"] #site-nav[data-sgx-admin] :is(.sgx-tb-grid, .sgx-tb-ask, .sgx-tb-av, .sgx-tb-sep) { display: none; }
 :root[data-sgx-lock-session="locked"]:not([data-sgx-login="rescued"]) #site-nav[data-sgx-admin] .sgx-tb-term { display: none; }
@@ -5691,11 +5697,6 @@ html:not([data-sgx-account-session="out"]) .sgx-envps-g, html:not([data-sgx-acco
 .sgx-tb-lang:hover { color: var(--sgx-text-primary); }
 .sgx-login-card { box-sizing: border-box; width: 100%; max-width: 400px; padding: 28px 24px 22px; border: 1px solid var(--sgx-term-line); border-radius: 16px;
   background: var(--sgx-surface); color: var(--sgx-text-primary); box-shadow: 0 30px 80px rgba(0,0,0,.14); }
-/* 手机：卡片在顶栏与页脚之间垂直居中、略偏上（同 Komari；终端触屏附加键设计稿 v1.2 §十一之二第 2 条）——区块撑满正文那一截、竖直居中，
-   下边距（48px）比上边距大，视觉中心落在可视区中线上方。平板与桌面（data-sgx-layout="desktop"）定宽居中不变。
-   /admin/ 的卡片在 <main> 里：locked 时 <main> 换成竖排 flex，让区块能撑满（日刻管理页的区块本来就是 <body> 里 flex:1 的那一块） */
-:root[data-sgx-lock-session="locked"]:not([data-sgx-layout="desktop"]) main:has(> .sgx-login) { display: flex; flex-direction: column; }
-:root[data-sgx-lock-session="locked"]:not([data-sgx-layout="desktop"]) .sgx-login { flex: 1 0 auto; align-items: center; }
 /* 软键盘（同上第 1 条；account/login/card.js 经 term/view/kb-geometry.js 写 --sgx-kb / data-kb，只在触屏）：与终端窗口同一条几何——
    卡片固定在视口里，下沿停在 min(键盘上沿, 可视区底) − 12px（--sgx-login-kb-bottom），最高到顶栏下方一个页边距（--sgx-login-kb-max），
    不够就压缩卡片上方留白、卡片自己滚；不做过渡（键盘动画里卡片和页面不重影）。区块本身留在原处占位，页面不跳。
