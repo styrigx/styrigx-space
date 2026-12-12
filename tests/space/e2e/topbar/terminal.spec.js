@@ -42,7 +42,7 @@ async function run(page, line, inp) {
 const lastLine = (root) => root.locator('[data-term-out] > *').last();
 /** 站长（wheel）身份替身：whoami 回 styrigx（测试构建没有网关、没有页面标记，终端打开时问一次 whoami）；别的动作一律 400 */
 async function asStyrigx(page) {
-  const u = { uid: 1000, name: 'styrigx', groups: ['wheel', 'sudoers'], root: false, rescue: false, via: '', path: 'styrigx', webmaster: true, wheel: true, sudoers: true, layerExpiresAt: Date.now() + 86400000, idleMs: 0 };
+  const u = { uid: 1000, name: 'styrigx', groups: ['console', 'sudoers', 'wheel'], root: false, rescue: false, via: '', path: 'styrigx', webmaster: true, wheel: true, sudoers: true, layerExpiresAt: Date.now() + 86400000, idleMs: 0 };
   await page.route(/\/api\/identity\/?(\?.*)?$/, (r) => {
     let b = {};
     try { b = JSON.parse(r.request().postData() || '{}'); } catch (e) {}

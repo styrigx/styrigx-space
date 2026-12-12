@@ -37,7 +37,7 @@ const SEL = Object.freeze({
 });
 
 /** 站长（webmaster）/ 救援会话的 whoami 视图（同 space/workers/account/src/http/identity.js view()） */
-const STYRIGX = () => ({ uid: 1000, name: 'styrigx', groups: ['wheel', 'sudoers'], root: false, rescue: false, via: '', path: 'styrigx', webmaster: true, wheel: true, sudoers: true, layerExpiresAt: Date.now() + 30 * 86400000, idleMs: 0 });
+const STYRIGX = () => ({ uid: 1000, name: 'styrigx', groups: ['console', 'sudoers', 'wheel'], root: false, rescue: false, via: '', path: 'styrigx', webmaster: true, wheel: true, sudoers: true, layerExpiresAt: Date.now() + 30 * 86400000, idleMs: 0 });
 const ROOT_VIA = () => ({ uid: 0, name: 'root', groups: [], root: true, rescue: false, via: 'styrigx', path: 'root via styrigx', webmaster: false, wheel: false, sudoers: false, layerExpiresAt: Date.now() + 3600000, idleMs: 0 });
 const RESCUE = (ms = 15 * 60 * 1000) => ({ uid: 0, name: 'root', groups: [], root: true, rescue: true, via: '', path: 'root (rescue)', webmaster: false, wheel: false, sudoers: false, layerExpiresAt: Date.now() + ms, idleMs: 0 });
 
