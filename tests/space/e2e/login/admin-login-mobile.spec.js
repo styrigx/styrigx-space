@@ -3,7 +3,9 @@
  * - 412×915 触屏、1024×1366 触屏、1280×800：卡片约 400px 定宽居中、在视口里、手机留页边距
  * - 触屏首帧不自动聚焦、不弹键盘；精确指针聚焦用户名
  * - 触屏输入框字号 ≥ 16px（聚焦不放大页面）；html touch-action = manipulation（不触发双击放大）
- * - 软键盘弹起（假的 VirtualKeyboard）：卡片上移，下沿停在键盘上方 12px（同终端几何）；收起复位
+ * - 手机：卡片在顶栏下方区域垂直居中略偏上（终端触屏附加键设计稿 v1.2 §十一之二第 2 条）
+ * - 软键盘（假的 VirtualKeyboard，同稿第 1 条，与终端窗口同一条几何）：聚焦锁滚动，卡片下沿停在 min(键盘上沿, 可视区底) − 12px、上沿不进顶栏；
+ *   键盘很高时压缩、卡片自己滚；可视区缩小跟可视区底；收起 / 失焦复位。e2e 只做回归，键盘体验以真机为准
  */
 const { test } = require('@playwright/test');
 const { blockExternalRequests, expect } = require('../helpers/helpers');
@@ -66,31 +68,109 @@ for (const f of FRAMES) {
       for (const s of sizes) expect(s).toBeGreaterThanOrEqual(16);
     });
 
-    test('软键盘弹起：卡片上移，下沿停在键盘上方 12px；收起复位', async ({ page }) => {
-      /* 假的 VirtualKeyboard API（ui/vk.js 优先用它） */
-      await page.addInitScript(() => {
-        const vk = new EventTarget();
-        Object.defineProperty(vk, 'overlaysContent', { value: false, writable: true });
-        /** @type {any} */ (vk).boundingRect = { height: 0, y: 0, top: 0 };
-        Object.defineProperty(navigator, 'virtualKeyboard', { value: vk, configurable: true });
-        /** @type {any} */ (window).__kb = (h) => {
-          /** @type {any} */ (vk).boundingRect = { height: h, y: innerHeight - h, top: innerHeight - h };
-          vk.dispatchEvent(new Event('geometrychange'));
-        };
+    if (f.vp.width < 600) {
+      test('手机：卡片在顶栏下方区域垂直居中略偏上（中心落在该区域 35%–50%）', async ({ page }) => {
+        /* 终端触屏附加键设计稿 v1.2 §十一之二第 2 条（同 Komari）；平板与桌面定宽居中不变 */
+        for (const url of ['/zh/admin/', '/zh/admin/daymark/']) {
+          await gotoLogin(page, url);
+          const g = await page.evaluate(() => {
+            const c = document.querySelector('#sgx-login .sgx-login-card').getBoundingClientRect();
+            return { tb: document.querySelector('.sgx-topbar').getBoundingClientRect().bottom, vh: innerHeight, cy: c.top + c.height / 2 };
+          });
+          const frac = (g.cy - g.tb) / (g.vh - g.tb);
+          expect(frac, url).toBeGreaterThanOrEqual(0.35);
+          expect(frac, url).toBeLessThanOrEqual(0.5);
+        }
       });
+    }
+
+    /* 软键盘（终端触屏附加键设计稿 v1.2 §十一之二第 1 条：与终端窗口同一条键盘几何，term/view/kb-geometry.js）：
+       聚焦起锁住页面滚动（<html data-sgx-kb-lock>）；卡片下沿停在 min(键盘上沿, 可视区底) − 12px，上沿不进顶栏；抬不够压缩上方留白、卡片自己滚；收起 / 失焦全部恢复。
+       假的 VirtualKeyboard API（ui/vk.js 优先用它）；e2e 只做回归，键盘体验以真机为准 */
+    const fakeVk = (page) => page.addInitScript(() => {
+      const vk = new EventTarget();
+      Object.defineProperty(vk, 'overlaysContent', { value: false, writable: true });
+      /** @type {any} */ (vk).boundingRect = { height: 0, y: 0, top: 0 };
+      Object.defineProperty(navigator, 'virtualKeyboard', { value: vk, configurable: true });
+      /** @type {any} */ (window).__kb = (h) => {
+        /** @type {any} */ (vk).boundingRect = { height: h, y: innerHeight - h, top: innerHeight - h };
+        vk.dispatchEvent(new Event('geometrychange'));
+      };
+    });
+    const geo = (page) => page.evaluate(() => {
+      const c = document.querySelector('#sgx-login .sgx-login-card').getBoundingClientRect();
+      const a = document.activeElement && document.activeElement.getBoundingClientRect();
+      return { vh: innerHeight, top: c.top, bottom: c.bottom, tb: document.querySelector('.sgx-topbar').getBoundingClientRect().bottom,
+        lock: document.documentElement.hasAttribute('data-sgx-kb-lock'), sy: scrollY, aTop: a ? a.top : -1, aBottom: a ? a.bottom : -1 };
+    });
+
+    test('软键盘弹起：卡片下沿 = 视口高 − 键盘 − 12、上沿不进顶栏；聚焦时锁滚动（data-sgx-kb-lock），失焦清掉、复位', async ({ page }) => {
+      await fakeVk(page);
       await gotoLogin(page, '/zh/admin/');
-      /* 键盘刚好盖住卡片下沿 40px：卡片要上移 40 + 12 */
       const r0 = await page.locator('#sgx-login .sgx-login-card').boundingBox();
+      /* 键盘刚好盖住卡片下沿 40px */
       const kb = Math.round(f.vp.height - (r0.y + r0.height) + 40);
       await page.locator(SEL.pw).focus();
+      await expect(page.locator('html')).toHaveAttribute('data-sgx-kb-lock', '');
       await page.evaluate((h) => /** @type {any} */ (window).__kb(h), kb);
-      await expect.poll(async () => {
-        const r = await page.locator('#sgx-login .sgx-login-card').boundingBox();
-        return Math.round(f.vp.height - kb - (r.y + r.height));
-      }, { timeout: 5000 }).toBe(12);
+      await expect.poll(async () => { const g = await geo(page); return Math.round(g.vh - kb - 12 - g.bottom); }, { timeout: 5000 }).toBe(0);
+      const g = await geo(page);
+      expect(g.top).toBeGreaterThanOrEqual(g.tb);
+      expect(g.lock).toBe(true);
+      expect(g.sy).toBe(0);
+      expect(g.aBottom).toBeLessThanOrEqual(g.bottom);
+      /* 焦点在卡片里换输入框：不解锁 */
+      await page.locator(SEL.user).focus();
+      expect((await geo(page)).lock).toBe(true);
+      /* 收起 + 失焦：全部恢复 */
       await page.evaluate(() => /** @type {any} */ (window).__kb(0));
-      await page.locator(SEL.pw).blur();
-      await expect.poll(async () => page.evaluate(() => getComputedStyle(document.querySelector('#sgx-login .sgx-login-card')).getPropertyValue('--sgx-login-lift').trim())).toBe('0px');
+      await page.evaluate(() => { const a = /** @type {HTMLElement|null} */ (document.activeElement); if (a && a.blur) a.blur(); });
+      await expect(page.locator('html')).not.toHaveAttribute('data-sgx-kb-lock', '');
+      await expect(page.locator('#sgx-login')).not.toHaveAttribute('data-kb', '');
+      await expect.poll(async () => Math.round((await page.locator('#sgx-login .sgx-login-card').boundingBox()).y - r0.y)).toBe(0);
+    });
+
+    test('软键盘很高：卡片上沿停在顶栏下方、下沿仍在键盘上方 12px，卡片自己滚、聚焦的输入框露出来；页面不滚', async ({ page }) => {
+      await fakeVk(page);
+      await gotoLogin(page, '/zh/admin/');
+      const r0 = await page.locator('#sgx-login .sgx-login-card').boundingBox();
+      const tb = await page.evaluate(() => document.querySelector('.sgx-topbar').getBoundingClientRect().bottom);
+      /* 键盘上沿到顶栏下沿只剩卡片高度的一半多一点 */
+      const kb = Math.round(f.vp.height - tb - r0.height * 0.6);
+      await page.locator(SEL.pw).focus();
+      await page.evaluate((h) => /** @type {any} */ (window).__kb(h), kb);
+      await expect.poll(async () => { const g = await geo(page); return Math.round(g.vh - kb - 12 - g.bottom); }, { timeout: 5000 }).toBe(0);
+      const g = await geo(page);
+      expect(g.top).toBeGreaterThanOrEqual(g.tb);
+      expect(g.bottom - g.top).toBeLessThan(r0.height - 1);
+      expect(await page.evaluate(() => { const c = document.querySelector('#sgx-login .sgx-login-card'); return c.scrollHeight > c.clientHeight; })).toBe(true);
+      expect(g.aTop).toBeGreaterThanOrEqual(g.top - 1);
+      expect(g.aBottom).toBeLessThanOrEqual(g.bottom + 1);
+      expect(g.sy).toBe(0);
+      expect(g.lock).toBe(true);
+      await page.evaluate(() => /** @type {any} */ (window).__kb(0));
+      await page.evaluate(() => { const a = /** @type {HTMLElement|null} */ (document.activeElement); if (a && a.blur) a.blur(); });
+      await expect(page.locator('html')).not.toHaveAttribute('data-sgx-kb-lock', '');
+    });
+
+    test('可视区比键盘上沿还小（只发 visualViewport resize）：卡片下沿跟着可视区底 − 12', async ({ page }) => {
+      await fakeVk(page);
+      await gotoLogin(page, '/zh/admin/');
+      const r0 = await page.locator('#sgx-login .sgx-login-card').boundingBox();
+      const kb = Math.round(f.vp.height - (r0.y + r0.height) + 20);
+      await page.locator(SEL.pw).focus();
+      await page.evaluate((h) => /** @type {any} */ (window).__kb(h), kb);
+      await expect(page.locator('#sgx-login')).toHaveAttribute('data-kb', '');
+      const shrink = kb + 60;
+      await page.evaluate((s) => {
+        const vv = window.visualViewport;
+        Object.defineProperty(vv, 'height', { configurable: true, get: () => window.innerHeight - s });
+        vv.dispatchEvent(new Event('resize'));
+      }, shrink);
+      await expect.poll(async () => { const g = await geo(page); return Math.round(g.vh - shrink - 12 - g.bottom); }, { timeout: 5000 }).toBe(0);
+      const g = await geo(page);
+      expect(g.top).toBeGreaterThanOrEqual(g.tb);
+      expect(g.sy).toBe(0);
     });
   });
 }
