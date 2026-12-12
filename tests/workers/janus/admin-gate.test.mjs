@@ -1,8 +1,8 @@
 /**
- * /admin 前缀守卫（前后台分离 v1.2 §六，Gray 2026-12-10 16:46 / 17:03）：
- * - ADMIN_PROBE（PUT /api/prefs）在账号路由表里是 webmaster 档、救援会话走不了
+ * /admin 前缀守卫（前后台分离 v1.2 §六，Gray 2026-12-10 16:46 / 17:03；v6.5.4 第 5、5b 条起按 console 组）：
+ * - ADMIN_PROBE（GET /api/console）在账号路由表里是 console 档、救援会话走不了；console 档只有这一条
  * - isAdminPath：/admin、/zh/admin 及其下；/administrator/、/blog/admin/ 不算
- * - webmaster（styrigx / root）→ 回源、valid；已登录非 webmaster → 404、valid；没登录 / 过期 / 救援 → 骨架、locked；RPC 出错 → 不放行
+ * - console 成员（styrigx，含没有任何 manage 组的 styrigx）/ root → 回源、valid；已登录不在 console → 404、valid；没登录 / 过期 / 救援 → 骨架、locked；RPC 出错 → 不放行
  * 放行判断用 ../_v6admit.mjs（真的 ROUTE_ACCESS + permits）。
  * 运行：node --test tests/workers/janus/admin-gate.test.mjs
  */
@@ -39,10 +39,13 @@ async function get(env, path, cookie) {
   return { status: res.status, state: m ? m[1] : null, body: html, cc: res.headers.get('Cache-Control') };
 }
 
-test('ADMIN_PROBE：账号路由表里是 webmaster 档，救援会话走不了', () => {
-  assert.deepEqual({ ...IA.ADMIN_PROBE }, { method: 'PUT', path: '/api/prefs' });
-  assert.equal(RA.levelOf(IA.ADMIN_PROBE.method, IA.ADMIN_PROBE.path), 'webmaster');
+test('ADMIN_PROBE（v6.5.4 第 5b 条）：GET /api/console，账号路由表里是 console 档（唯一一条），救援会话走不了，不是本人', () => {
+  assert.deepEqual({ ...IA.ADMIN_PROBE }, { method: 'GET', path: '/api/console' });
+  assert.equal(RA.levelOf(IA.ADMIN_PROBE.method, IA.ADMIN_PROBE.path), 'console');
   assert.equal(RA.rescueOf(IA.ADMIN_PROBE.method, IA.ADMIN_PROBE.path), false);
+  assert.equal(RA.selfOf(IA.ADMIN_PROBE.method, IA.ADMIN_PROBE.path), false);
+  assert.deepEqual(RA.ROUTE_ACCESS.filter((r) => r.level === 'console' || Object.values(r.actions || {}).includes('console')).map((r) => r.method + ' ' + r.path), ['GET /api/console']);
+  assert.notDeepEqual({ ...IA.ADMIN_PROBE }, { ...IA.PAGE_PROBE }, '进控制台与「已登录」分开问');
 });
 
 test('isAdminPath：/admin、/zh/admin 及其下算；相近路径和子站下的不算', () => {
@@ -50,8 +53,8 @@ test('isAdminPath：/admin、/zh/admin 及其下算；相近路径和子站下�
   for (const p of ['/', '/administrator/', '/admins/', '/zh/', '/zh/admins/', '/blog/admin/', '/daymark/admin/', '/en/admin/']) assert.equal(G.isAdminPath(p), false, p);
 });
 
-test('webmaster（styrigx / root）→ 回源原页、valid、no-store；按 ADMIN_PROBE 问一次', async () => {
-  for (const who of ['styrigx', 'root']) {
+test('console 成员（styrigx、只有 console 的 styrigx、只有 manage 组的 styrigx）/ root → 回源原页、valid、no-store；按 ADMIN_PROBE 问一次', async () => {
+  for (const who of ['styrigx', 'plain', 'keeper', 'root']) {
     for (const p of ['/admin/', '/zh/admin/daymark/']) {
       const { env, rec } = setup();
       const r = await get(env, p, 'sgx-session=' + who);
@@ -59,13 +62,13 @@ test('webmaster（styrigx / root）→ 回源原页、valid、no-store；按 ADM
       assert.equal(r.state, 'valid');
       assert.match(r.body, /admin/);
       assert.equal(r.cc, 'private, no-store');
-      assert.deepEqual(rec.calls, [['PUT', '/api/prefs']]);
+      assert.deepEqual(rec.calls, [['GET', '/api/console']]);
     }
   }
 });
 
-test('已登录但不是 webmaster（alice / 无组临时用户）→ 404 页、valid，不回 /admin 原页', async () => {
-  for (const who of ['alice', 'temp']) {
+test('已登录但不在 console（alice / 无组临时用户 / 只有 ai-use 的 bob）→ 404 页、valid，不回 /admin 原页', async () => {
+  for (const who of ['alice', 'temp', 'bob']) {
     const { env, rec } = setup();
     const r = await get(env, '/admin/daymark/', 'sgx-session=' + who);
     assert.equal(r.status, 404, who);

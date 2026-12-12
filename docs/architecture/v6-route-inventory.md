@@ -3,18 +3,19 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-SPEC-004 |
-| 版本 | 1.9 |
-| 日期 | 2026-12-09 |
+| 版本 | 1.10 |
+| 日期 | 2026-12-12 |
 | 状态 | 现行 |
 
 
 > 机器可读的唯一来源是 `space/workers/account/src/access/route-access.js` 的 `ROUTE_ACCESS`；
 > 本页由它生成，`tests/workers/account/identity-route-access.test.mjs` 核对两边一致、并核对每个 Worker 的路由表都在表里（漏一条 CI 红）。
-> 相关：ADR-0006（v6 身份统一）、ADR-0007（组权限重设计 v1.1：use / manage）、`docs/archive/architecture/v6-identity-migration@2026-11-21--2026-12-01.md`（历史）。
+> 权限设计以 space-tasks `账号与身份/2026-12-12 v6.5.0-权限设计稿.md`（现行 v6.5.4）为准；1.10 起按 v6.5.4 第 5b、26–28 条改：加 `console` 档、删 webmaster 档、站点设置迁 `site-manage`、AI 私密召回迁 `ai-manage`、自己的会话与凭据按「本人」。
+> 相关：ADR-0006（v6 身份统一）、ADR-0007（组权限重设计 v1.1：use / manage）、ADR-0010（前后台分离；/admin 按 console 组拦见其附录（2026-12-12，v6.5.4），取代 §2.5「按 manage 拦」）、`docs/archive/architecture/v6-identity-migration@2026-11-21--2026-12-01.md`（历史）。
 
 ## 规则
 
-1. 档（`access/groups.js` `ACCESS_LEVELS`）：**public**（谁都行）/ **user**（任一已登录身份，含无组的临时用户）/ **组名**（`access/groups.js` `GROUPS`：特殊组 wheel、sudoers；use 组 music-use、curio-use、daymark-use、status-use、ai-use、games-use、book-use；manage 组 music-manage、curio-manage、daymark-manage、games-manage、book-manage；manage 包含 use，在 permits 一处实现）/ **webmaster**（站长 = styrigx 的 uid）/ **root**。判断全站只有一处：`access/groups.js` `permits()`，顺序固定：① 救援会话只放标了「救援可用」的路由 / action，其余一律拒、不往下走；② root 一律放行；③ 按档。
+1. 档（`access/groups.js` `ACCESS_LEVELS`）：**public**（谁都行）/ **user**（任一已登录身份；表里已没有行用它，随各站搬迁删，v6.5.4 第 28 条）/ **组名**（`access/groups.js` `GROUPS`：特殊组 wheel、sudoers、console（控制台 / Admin Panel，只是进 /admin 的资格）；use 组 music-use、curio-use、daymark-use、status-use、ai-use、games-use、book-use；manage 组 music-manage、curio-manage、daymark-manage、games-manage、book-manage、site-manage、ai-manage；manage 包含 use，在 permits 一处实现）/ **root**。**webmaster 档已删**（v6.5.4 第 28 条：「webmaster」只指 styrigx 这个身份，不是档）。判断全站只有一处：`access/groups.js` `permits()`，顺序固定：① 救援会话只放标了「救援可用」的路由 / action，其余一律拒、不往下走；② root 一律放行；②′ 「本人」（下面第 11 条）有已登录身份就放；③ 按档。
 8. 救援白名单：路由标「救援可用」；一条路由多个 action 的，只放列出的那几个（`rescueActions`，判断用 `rescueOf()`）。
 2. 未列入的接口一律拒绝（fail closed）；页面与静态文件（不在 `/api/`、`/<子站>/api/` 下）一律 public，不进表。
 3. 路径参数写 `:名`，每个参数精确一段：代理主机 `proxy.styrigx.com` 的 `/s/:token/:source`、`/:rules` 按主机单独认；主站上带参数的行（`/avatar/:file`、API 契约 A2 起的 `/api/devices/:id/revoke`、`/proxy/api/sources/:name…`、`/proxy/api/maps/:word`，A4 book 起的 `/book/api/books/:id…`、`/book/api/uploads/:id…`，A4 daymark 起的 `/daymark/api/quotes/:id`、`/daymark/api/collections/:id`，A4 music 起的 `/music/api/albums/:id…`、`/music/api/tracks/:id…`、`/music/api/artists/:id…`，A4 games 起的 `/games/api/games/:id…`）逐段比对，字面路径优先。
@@ -22,14 +23,16 @@
 5. 删除两级：**单条内容删除归 manage 组**；**批量 / 结构删除只属 root**。
 6. 需要再验证的操作一律 **root 档**：sudoers 经 `sudo` 每次输自己的凭据借 root 执行（atlas 的 root 档接口用一次性 sudo 票，`sudoTicket`）。
 9. **private / manage**（组权限 v1.1 §七、§八）：公开读接口里的私密行与 canManage 提示分两档。GET 的档是 public（谁都能读公开部分），「action 另定」里的 `private` 是能看私密行的那一档（= `<产品>-use`，v1.1 §七 方案 A），`manage` 是能管内容的那一档（= `<产品>-manage`，前端据此显示管理入口）；atlas 的公用 `visibility(context)`（`space/workers/atlas/src/common/visibility.js`）读完路由后分别按 action `private`、`manage` 问 admit，不自己比组。前端从各产品的 `GET …/api/me` 拿这两档（`{use, manage}`）。
-10. **product / kind**（组权限 v1.1 §八）：产品组的组名不手写，行上写 `product`（和 `kind`），组名由它推出——`kind: 'read'` → 档 public、`private` = `<产品>-use`、`manage` = `<产品>-manage`；`kind: 'use'` → 档 `<产品>-use`；`kind: 'manage'` → 档 `<产品>-manage`。手写的档 / action 仍可覆盖，覆盖处写 `overrideWhy`（目前只有 `POST /api/answers` 的 `private` = webmaster）。单测断言推出的组都在 `GROUPS` 里。
+10. **product / kind**（组权限 v1.1 §八）：产品组的组名不手写，行上写 `product`（和 `kind`），组名由它推出——`kind: 'read'` → 档 public、`private` = `<产品>-use`、`manage` = `<产品>-manage`；`kind: 'use'` → 档 `<产品>-use`；`kind: 'manage'` → 档 `<产品>-manage`。手写的档 / action 仍可覆盖，覆盖处写 `overrideWhy`（目前只有 `POST /api/answers` 的 `private` = ai-manage，v6.5.4 第 27 条）。单测断言推出的组都在 `GROUPS` 里。
+11. **本人**（v6.5.4 第 26 条；写法 Gray 2026-12-12 22:32 定）：对自己会话、凭据的操作不是档。路由标 `self: true`，或多 action 的行列 `selfActions`；这些 action 的档写 public，判断用 `selfOf()` 交给 `permits()` 的 `opts.self`（有已登录身份就放，访客拒；救援仍只看白名单）。「本人」不是档。现在只有 `/api/identity` 的 `self-challenge`、`passwd`、`passkey-*`、`groups`、`who`。`whoami` 仍 public（访客要拿到 `user: null`）。
+12. **console**（v6.5.4 第 5b 条）：`GET /api/console` 是唯一一条 console 档的路由（204、不标救援），网关 /admin 守卫的 ADMIN_PROBE 只问它；表自检钉住「有且只有这一条」。styrigx 由代码强制在 console 里（`withForcedGroups`），谁都移不掉。
 
 ## 摘要
 
 | 档 | 路由数 |
 |---|---|
 | public | 33 |
-| user | 1 |
+| console | 1 |
 | ai-use | 2 |
 | status-use | 1 |
 | music-use | 3 |
@@ -39,25 +42,26 @@
 | games-manage | 6 |
 | book-use | 2 |
 | book-manage | 9 |
-| webmaster | 5 |
+| site-manage | 6 |
 | root | 24 |
-| **合计** | **110**（另有 11 个只经服务绑定 / RPC 的入口） |
+| **合计** | **111**（另有 11 个只经服务绑定 / RPC 的入口） |
 
-按 Worker：站点核心 6、账号 26、奇趣 15、音乐 19（奇趣、音乐、日刻、游戏都在 atlas）、日刻 13、游戏 9、书库 16、代理 6。有 action 另定档的接口 18 个（identity；`private`：curio me / categories / links / links/:id/icon、music me / albums、daymark me / quotes / collections、games me / games / games/:id/cover、book me / books / books/:id/file / books/:id/cover 的 GET，这些 GET 另有 `manage`；`POST /api/answers` 的 `private`）。
+按 Worker：站点核心 6、账号 27、奇趣 15、音乐 19（奇趣、音乐、日刻、游戏都在 atlas）、日刻 13、游戏 9、书库 16、代理 6。有 action 另定档的接口 18 个（identity；`private`：curio me / categories / links / links/:id/icon、music me / albums、daymark me / quotes / collections、games me / games / games/:id/cover、book me / books / books/:id/file / books/:id/cover 的 GET，这些 GET 另有 `manage`；`POST /api/answers` 的 `private`）。
 
 ### 已定（Gray 2026-11-11）
 
-28 条由 Gray 定稿（设备会话 3 条、代理订阅管理 15 条在下表各合成一行）；表里「已定」列与 `ROUTE_ACCESS` 的 `decided` 字段一致。
+28 条由 Gray 2026-11-11 定稿（设备会话 3 条、代理订阅管理 15 条在下表各合成一行），另 1 条 `GET /api/console` 由 v6.5.4 第 5b 条定（共 29 条）；表里「已定」列与 `ROUTE_ACCESS` 的 `decided` 字段一致。v6.5.3（Gray 2026-12-12 21:56）把下表里 webmaster / user 档的几条改挂 `site-manage`。
 
 | 路由 | 定稿 | 理由 |
 |---|---|---|
-| `GET /api/devices`、`POST /api/devices/:id/revoke`、`POST /api/devices/revoke`（A2 前是 `POST /api/account/devices` 的三个 action） | user → **webmaster**（P4-3：列表 webmaster、踢出 root） | P2：管自己的会话；P4-3 按定稿 v5.5 §五 / §七改为后台控制、全站视图 |
+| `GET /api/devices`、`POST /api/devices/:id/revoke`、`POST /api/devices/revoke`（A2 前是 `POST /api/account/devices` 的三个 action） | user → webmaster（P4-3）→ 列表 **site-manage**（v6.5.4 第 27 条）、踢出 root | P2：管自己的会话；P4-3 按定稿 v5.5 §五 / §七改为后台控制、全站视图 |
 | `/proxy/api/*` 15 条（A2 前是 `POST /api/account/proxy`） | root | 全放 root，不加新组 |
-| `PUT` / `DELETE /api/avatar` | user → **webmaster**（P4-3） | P2 按 uid 分；P4-3 按定稿 v5.5 §五 / §七改为一份配置、写入 webmaster |
+| `PUT` / `DELETE /api/avatar` | user → webmaster（P4-3）→ **site-manage**（v6.5.4 第 27 条） | P2 按 uid 分；P4-3 按定稿 v5.5 §五 / §七改为一份配置、写入 webmaster |
 | `GET /api/profile` | public | 资料本身是公开数据（主页名片） |
-| `PUT /api/profile` | **webmaster**（P2 定稿 v4；P1 为 root） | 站长（styrigx）+ root（root 由 permits 放行），其余一律拒；名片只有一份，属于站长 |
-| `GET` / `PUT /api/prefs`（A2 前写是 POST） | user；写 → **webmaster**（P4-3） | P2 加 uid；P4-3 按定稿 v5.5 §五 / §七改为一份配置、写入 webmaster，普通用户只能看 |
+| `PUT /api/profile` | webmaster（P2 定稿 v4；P1 为 root）→ **site-manage**（v6.5.4 第 27 条） | 站长（styrigx）+ root（root 由 permits 放行），其余一律拒；名片只有一份，属于站长 |
+| `GET` / `PUT /api/prefs`（A2 前写是 POST） | user；写 → webmaster（P4-3）→ 读写都 **site-manage**（v6.5.4 第 27 条） | P2 加 uid；P4-3 按定稿 v5.5 §五 / §七改为一份配置、写入 webmaster，普通用户只能看 |
 | `GET /curio/api/links` | public | 私密行给 curio-use（组权限 v1.1 §七） |
+| `GET /api/console` | **console**（v6.5.4 第 5b 条，Gray 2026-12-12 21:56） | 控制台入口资格的代表，只回 204；网关 /admin 守卫只问它 |
 | `GET /curio/api/links/export` | **root** | 导出全部收藏含私密 |
 | `GET /daymark/api/quotes` | public | 私密句子给 daymark-use（组权限 v1.1 §七） |
 | `DELETE /daymark/api/collections/:id` | root | 删整个专题 = 结构删除 |
@@ -72,7 +76,7 @@ user 档的硬要求（ADR-0006）：所有 user 档 handler 的 uid 只取服�
 
 | 方法 | 路径 | 档 | action 另定 | 删除 | 去向 | 说明 | 已定 |
 |---|---|---|---|---|---|---|---|
-| POST | `/api/answers` | **ai-use** | `private` → webmaster |  | 保留 | AI 问答（answers create，A3 起；转 styrigx-ai /ask）；私密召回与切模型只给 webmaster（2c） |  |
+| POST | `/api/answers` | **ai-use** | `private` → ai-manage |  | 保留 | AI 问答（answers create，A3 起；转 styrigx-ai /ask）；私密召回与切模型给 ai-manage（v6.5.4 第 27 条，原 webmaster） |  |
 | GET | `/api/models` | **ai-use** |  |  | 保留 | AI 可选模型列表（A3 起；转 styrigx-ai /models） |  |
 | GET | `/api/find` | **public** |  |  | 保留 | 关键词搜索，只回公开页面元数据（IP 限流） |  |
 | GET | `/api/geo` | **public** |  |  | 保留 | 只回调用者自己的城市 / 时区 |  |
@@ -83,8 +87,9 @@ user 档的硬要求（ADR-0006）：所有 user 档 handler 的 uid 只取服�
 
 | 方法 | 路径 | 档 | action 另定 | 删除 | 去向 | 说明 | 已定 |
 |---|---|---|---|---|---|---|---|
-| POST | `/api/identity` | **public**（救援可用：`whoami`、`exit`、`lock`、`passwd`、`passkey-*`、`groups`） | `passwd` / `groups` / `who` → user；`passkey-list` / `passkey-add-challenge` / `passkey-add` / `passkey-delete` → webmaster（P4-3）；`sudo-challenge` / `sudo` → sudoers；`useradd` / `userdel` / `usermod` / `passwd-user` → root；`whoami` / `su-challenge` / `su` / `exit` / `idle` / `lock` / `rescue` → public |  | 保留（P2 新增） | v6 身份命令：whoami / su / sudo / exit / lock / passwd / passkey / groups / who / useradd / userdel / usermod / passwd <名>；P3 救援入口 rescue |  |
-| GET | `/api/devices` | **webmaster** |  |  | 保留（A2 拆出） | 设备会话列表（全站视图：列出全站会话，2g 按 sgx-device 合并同一台设备） | 定稿 v5.5 §五：列表与踢出属后台控制，root 档（站长 sudo），列表为全站视图；§七：站长打开账号页时设备卡列表直接可读 → 列表 webmaster、踢出 root |
+| GET | `/api/console` | **console** |  |  | 保留（v6.5.3 新增） | 控制台入口资格（204、不带数据）；网关 /admin 守卫的 ADMIN_PROBE | v6.5.4 第 5b 条（Gray 2026-12-12 21:56）：console 档、不标救援；console 档的路由有且只有这一条 |
+| POST | `/api/identity` | **public**（救援可用：`whoami`、`exit`、`lock`、`passwd`、`passkey-*`、`groups`） | 本人（v6.5.4 第 26 条，`selfActions`，档写 public）：`self-challenge` / `passwd` / `passkey-list` / `passkey-add-challenge` / `passkey-add` / `passkey-delete` / `groups` / `who`；`sudo-challenge` / `sudo` → sudoers；`useradd` / `userdel` / `usermod` / `passwd-user` → root；`whoami` / `su-challenge` / `su` / `exit` / `idle` / `lock` / `rescue` → public |  | 保留（P2 新增） | v6 身份命令：whoami / su / sudo / exit / lock / passwd / passkey / groups / who / useradd / userdel / usermod / passwd <名>；P3 救援入口 rescue |  |
+| GET | `/api/devices` | **site-manage** |  |  | 保留（A2 拆出） | 设备会话列表（全站视图：列出全站会话，2g 按 sgx-device 合并同一台设备） | 定稿 v5.5 §五：踢出属后台控制（root）；v6.5.4 第 27 条：列表由 webmaster 改挂 site-manage |
 | POST | `/api/devices/:id/revoke` | **root** |  |  | 保留（A2 拆出） | 踢出第 n 台设备（它的全部会话） | 定稿 v5.5 §五：同上 |
 | POST | `/api/devices/revoke` | **root** |  |  | 保留（A2 拆出） | 踢出自己（本会话栈底用户）的其他全部会话 | 定稿 v5.5 §五：同上；范围同 main（Gray 2026-11-11 22:35） |
 | GET | `/proxy/api/sources` | **root** |  |  | 保留（A2 拆出） | 代理订阅管理：状态：公钥头尾、令牌状态、各源（sub） | Gray 2026-11-11 定 root，不加新组 |
@@ -102,13 +107,13 @@ user 档的硬要求（ADR-0006）：所有 user 档 handler 的 uid 只取服�
 | PUT | `/proxy/api/key` | **root** |  |  | 保留（A5 改名，原 POST keys） | 代理订阅管理：换 age 公钥并重加密（sub key） | Gray 2026-11-11 定 root，不加新组 |
 | GET | `/proxy/api/fp` | **root** |  |  | 保留（A5 改名，原 fingerprints） | 代理订阅管理：看指纹（sub fp） | Gray 2026-11-11 定 root，不加新组 |
 | PUT | `/proxy/api/fp` | **root** |  |  | 保留（A5 改名，原 POST fingerprints） | 代理订阅管理：改指纹（sub fp <值>） | Gray 2026-11-11 定 root，不加新组 |
-| PUT | `/api/avatar` | **webmaster** |  |  | 保留 | 换站点头像（全站一份配置，归站长 styrigx） | 定稿 v5.5 §五：avatar、prefs 写入 webmaster（站长 + root）；§七：全站只有一份配置 |
-| DELETE | `/api/avatar` | **webmaster** |  | 单条 → manage 组 | 保留 | 删站点头像（回默认） | 定稿 v5.5 §五：同上 |
+| PUT | `/api/avatar` | **site-manage** |  |  | 保留 | 换站点头像（全站一份配置） | 定稿 v5.5 §七：全站只有一份配置；v6.5.4 第 27 条：由 webmaster 改挂 site-manage |
+| DELETE | `/api/avatar` | **site-manage** |  | 单条 → manage 组 | 保留 | 删站点头像（回默认） | v6.5.4 第 27 条：同上 |
 | GET | `/avatar/:file` | **public** |  |  | 保留 | 头像图片（页面路径） |  |
 | GET | `/api/profile` | **public** |  |  | 保留 | 站点个人资料（公开数据） | Gray 2026-11-11 定 public：资料是公开数据（KV_PROFILE 只放公开数据） |
-| PUT | `/api/profile` | **webmaster** |  |  | 保留 | 改站点个人资料（站长资料，不是每个用户一份） | Gray 2026-11-11 定稿 v4：站长（styrigx）+ root（root 由 permits 放行），其余一律拒；名片只有一份，属于站长 |
-| GET | `/api/prefs` | **user** |  |  | 保留 | 读设置云同步（全站一份配置，归站长 styrigx；普通用户只能看） | Gray 2026-11-11 定 user：P2 加 uid（uid 只取服务端会话） |
-| PUT | `/api/prefs` | **webmaster** |  |  | 保留（A2 起由 POST 改 PUT） | 写设置云同步（全站一份配置） | 定稿 v5.5 §五：avatar、prefs 写入 webmaster（站长 + root） |
+| PUT | `/api/profile` | **site-manage** |  |  | 保留 | 改站点个人资料（名片只有一份） | v6.5.4 第 27 条：由 webmaster 改挂 site-manage（root 仍由 permits 放行） |
+| GET | `/api/prefs` | **site-manage** |  |  | 保留 | 读设置云同步（全站一份配置） | v6.5.4 第 27 条：由 user 改挂 site-manage；页面状态不再拿它当探针（第 5c 条） |
+| PUT | `/api/prefs` | **site-manage** |  |  | 保留（A2 起由 POST 改 PUT） | 写设置云同步（全站一份配置） | v6.5.4 第 27 条：由 webmaster 改挂 site-manage |
 
 ### 奇趣接口 styrigx-atlas（styrigx.com/curio/api/*，不经网关）
 

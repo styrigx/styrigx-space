@@ -11,12 +11,13 @@
  *
  * | 路径            | 绑定    | 进门之后（要不要 v6 会话只看 gate.js 的访问表 ROUTE_ACCESS）              |
  * |-----------------|---------|---------------------------------------------------------------------------|
- * | /api/devices*   | ACCOUNT | 设备会话（A2 起资源路径：列表 webmaster、踢出 root，档在账号 Worker 的访问表）   |
+ * | /api/devices*   | ACCOUNT | 设备会话（A2 起资源路径：列表 site-manage（v6.5.4 第 27 条）、踢出 root，档在账号 Worker 的访问表） |
  * | /proxy/api/*    | ACCOUNT | 代理订阅管理（A2 起挂 /proxy/api/，root；账号 Worker 做门卫，转 styrigx-proxy） |
  * | /api/prefs*     | ACCOUNT | 账号会话 + prefs.sync 在账号 Worker 里查                                    |
  * | /api/avatar*    | ACCOUNT | PUT / DELETE 在账号 Worker 里查账号会话 + avatar.write                      |
- * | /api/profile*   | ACCOUNT | GET 公开（v6 P2c），PUT 在账号 Worker 里查账号会话 + profile.write / v6 站长 + root |
+ * | /api/profile*   | ACCOUNT | GET 公开（v6 P2c），PUT 要 site-manage（v6.5.4 第 27 条；root 由 permits 放行） |
  * | /api/identity   | ACCOUNT | v6 身份命令（P2）：公开入口，每个 action 的档在账号 Worker 判（permits）       |
+ * | /api/console    | ACCOUNT | 控制台入口资格（v6.5.4 第 5b 条）：console 档，204；/admin 守卫的 ADMIN_PROBE 只问它 |
  * | /avatar/*       | ACCOUNT | 页面路径，公开                                                              |
  *
  * 匹配（只决定转给谁，不决定能不能进）：/api/* 条目 = 路径本身或其子路径（p 或 p + '/…'；
@@ -55,6 +56,7 @@ export const FORWARDING = Object.freeze([
   Object.freeze({ path: '/api/avatar', binding: 'ACCOUNT' }),
   Object.freeze({ path: '/api/profile', binding: 'ACCOUNT' }),
   Object.freeze({ path: '/api/identity', binding: 'ACCOUNT' }),
+  Object.freeze({ path: '/api/console', binding: 'ACCOUNT' }),
   Object.freeze({ path: '/avatar/', binding: 'ACCOUNT' }),
 ]);
 

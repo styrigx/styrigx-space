@@ -50,7 +50,7 @@ async function prefsCall(kv, method, body, cookie, origin, envOverrides) {
 }
 const adminCo = async () => V6_COOKIE;
 
-test('v6 会话 + 路由档 user：没有 v6 会话 401 session（只带旧进站 / 旧账号会话 cookie、令牌不对都一样）；styrigx、alice 都放行', async () => {
+test('v6 会话 + 路由档 site-manage（v6.5.4 第 27 条，原 user）：没有 v6 会话 401 session（只带旧进站 / 旧账号会话 cookie、令牌不对都一样）；styrigx（site-manage）放行，alice 拒', async () => {
   const kv = makeKV();
   for (const ck of ['', 'sgx-space-session=a.b.c', 'sgx-account-session=a.b.c', 'sgx-space-session=a.b.c; sgx-account-session=d.e.f', 'sgx-session=' + 'x'.repeat(43)]) {
     const r = await prefsCall(kv, 'GET', null, ck);
@@ -60,7 +60,7 @@ test('v6 会话 + 路由档 user：没有 v6 会话 401 session（只带旧进�
   const ok = await prefsCall(kv, 'GET', null, V6_COOKIE);
   assert.equal(ok.status, 200);
   assert.deepEqual(unwrap(await ok.json()).items, {});
-  assert.equal((await prefsCall(kv, 'GET', null, V6_COOKIE_ALICE)).status, 200, 'user 档：任一已登录身份');
+  assert.equal((await prefsCall(kv, 'GET', null, V6_COOKIE_ALICE)).status, 401, 'v6.5.4 第 27 条：读也要 site-manage（纵深防御门 401；网关先 403）');
   /* POST 同一道门 */
   const pNo = await prefsCall(kv, 'PUT', { changes: { 'sgx-theme': { v: 'dark', t: Date.now() - 1000 } } }, 'sgx-account-session=a.b.c');
   assert.equal(pNo.status, 401);

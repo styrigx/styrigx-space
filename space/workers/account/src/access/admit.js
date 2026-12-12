@@ -7,7 +7,7 @@
  *
  * 只 import core/。
  */
-import { levelOf, ruleOf, rescueOf } from './route-access.js';
+import { levelOf, ruleOf, rescueOf, selfOf } from './route-access.js';
 import { permits, precedence, ACCESS, ACCESS_LEVELS, ROOT_UID } from './groups.js';
 import { admitRequest } from '../identity/session.js';
 
@@ -26,7 +26,7 @@ function conclusion(o) {
  * 0. 不认识的档 → 拒（P2c：先于 root 快速放行，和 permits 第 0 步一样，root 也不例外）
  * 1–2. root 快速放行：和 permits 共用 groups.js precedence（救援先判，root 后放），不另写判断
  * 3. 其余按档 permits
- * @param {import('./groups.js').Identity|null} identity @param {string|null} level @param {{rescue?:boolean}} ropts
+ * @param {import('./groups.js').Identity|null} identity @param {string|null} level @param {{rescue?:boolean, self?:boolean}} ropts
  * @returns {boolean}
  */
 export function admitDecision(identity, level, ropts) {
@@ -50,7 +50,7 @@ export async function admitRoute(env, request, method, pathname, now, opts) {
     if (!rule || !level) return conclusion({ reason: 'not-listed' });
     const adm = await admitRequest(env, request, now);
     const identity = adm.ok ? adm.identity : null;
-    const ropts = { rescue: rescueOf(method, pathname, q) };
+    const ropts = { rescue: rescueOf(method, pathname, q), self: selfOf(method, pathname, q) }; /* self：v6.5.4 第 26 条「本人」 */
     const allowed = admitDecision(identity, level, ropts);
     if (!adm.ok) return conclusion({ allowed, level, reason: allowed ? 'ok' : adm.reason });
     return conclusion({

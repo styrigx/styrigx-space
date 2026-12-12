@@ -1,7 +1,7 @@
 /**
  * 2b（v6 割接后续）：纯 v6 登录的页面视为已登录——网关这一侧。
  * - 页面状态（data-sgx-lock-session，gate.js pageStateOf）：只有 v6 / 只有旧（v6 P4 起不认）/ 都没有 / v6 过期 / 救援 / RPC 出错；主站、子站、旧 /en/ 404 页同一套
- * - PAGE_PROBE 在账号路由表里是 user 档、不是救援可用（判断只在 ROUTE_ACCESS + permits）
+ * - PAGE_PROBE（v6.5.4 第 5c 条：只查本人）= POST /api/identity action who，在账号路由表里是本人、不是救援可用、不挂组（判断只在 ROUTE_ACCESS + permits）
  * - 云同步 GET /api/prefs：纯 v6 过网关门、转给账号 Worker（数据归谁由账号 Worker dataUid 按 v6 uid 定）
  * - 网关自己的接口：/api/status（status-use 组）、/api/models、/api/answers（ai-use 组）认 v6；有 v6 身份但档不够 403 forbidden；访客 401
  * 放行判断用 ../_v6admit.mjs（真的 ROUTE_ACCESS + permits）。
@@ -45,18 +45,21 @@ async function page(env, path, cookie) {
 /** 旧进站会话 cookie 的样子（v6 P4 起网关不再验它，任何值都一样） */
 const oldCookie = async () => 'sgx-space-session=password.0.9999999999999.sig';
 
-test('PAGE_PROBE：账号路由表里是 user 档（任一已登录身份），不是救援可用', () => {
-  assert.equal(RA.levelOf(IA.PAGE_PROBE.method, IA.PAGE_PROBE.path), 'user');
-  assert.equal(RA.rescueOf(IA.PAGE_PROBE.method, IA.PAGE_PROBE.path), false);
+test('PAGE_PROBE（v6.5.4 第 5c 条）：只查本人——POST /api/identity action who 是 selfActions、档 public（不挂任何组）、不是救援可用', () => {
+  assert.deepEqual({ ...IA.PAGE_PROBE }, { method: 'POST', path: '/api/identity', action: 'who' });
+  const q = { action: IA.PAGE_PROBE.action };
+  assert.equal(RA.levelOf(IA.PAGE_PROBE.method, IA.PAGE_PROBE.path, q), 'public', '不挂组');
+  assert.equal(RA.selfOf(IA.PAGE_PROBE.method, IA.PAGE_PROBE.path, q), true, '本人');
+  assert.equal(RA.rescueOf(IA.PAGE_PROBE.method, IA.PAGE_PROBE.path, q), false, '救援会话不算登录');
 });
 
-test('页面状态：只有 v6（styrigx / root / alice / 无组临时用户）→ valid；按 PAGE_PROBE 问一次', async () => {
-  for (const who of ['styrigx', 'root', 'alice', 'temp']) {
+test('页面状态：只有 v6（styrigx / 没有任何 manage 组的 styrigx / root / alice / 无组临时用户）→ valid；按 PAGE_PROBE 问一次', async () => {
+  for (const who of ['styrigx', 'plain', 'root', 'alice', 'temp']) {
     const { env, rec } = setup();
     const r = await page(env, '/', 'sgx-session=' + who);
     assert.equal(r.state, 'valid', who);
     assert.equal(r.cc, 'private, no-store');
-    assert.deepEqual(rec.calls, [['sgx-session=' + who, 'GET', '/api/prefs']], who);
+    assert.deepEqual(rec.calls, [['sgx-session=' + who, 'POST', '/api/identity']], who);
   }
 });
 

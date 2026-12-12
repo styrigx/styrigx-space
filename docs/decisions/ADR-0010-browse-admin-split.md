@@ -7,6 +7,8 @@
 | 决策者 | Sloan Gray |
 | 关联 | space-tasks「2026-12-10 前后台分离设计稿-v1.0」（定稿）；ADR-0006（v6 身份）、ADR-0007（组权限，§2.1、§2.4 将被本记录取代）、ADR-0009（API 契约）；SGX-API-001、SGX-API-002 |
 
+> **本记录即 v6.5（v6.5.4）。** 仓库侧的 v6.5 权限设计以 space-tasks「账号与身份/2026-12-12 v6.5.0-权限设计稿」现行 v6.5.4（Gray 2026-12-12 22:32）为准，条款号指该稿。总则：权限等于组，用户与权限无直接关联；除 root 外，webmaster（styrigx）身份本身不带权限，「webmaster」只指身份、不是访问档（第一节，第 1、28 条）。§2.5 的「按 manage 拦」已被 v6.5.4 取代为「按 console 组拦」，见文末附录（2026-12-12，v6.5.4；第 1、2、5、5a、5b、28 条），§2.5 原文不动；§2.2、§2.4 里「webmaster 登录时」「webmaster 已登录」读作「该产品 manage 组成员」（第 25 条）。`console` 组、删 webmaster 档、路由改挂组随权限 PR（`feat/perm-console-groups`）生效，不等 U7（第七节、第 28 条）；`curio-use`、`daymark-use`、`games-use`、`book-use` 与 user 档的删除仍按 §2.6 随各站搬迁。代码里的 v6 标识（`v6Of`、`sgx-session`、测试文件名）不随版本号改名（第七节）。
+
 ## 1. 背景
 
 1.1 现在内容能不能看由访客的档位决定：`<产品>-use` 组给临时用户看私密行（ADR-0007 §2.1、§2.4），浏览页因此要按登录身份分情况；写操作的控件也混在浏览页里。
@@ -41,3 +43,15 @@
 - 不给 su root 做 UI，不让 root 登录 /admin。
 - 不接 movies、devices（2026-11-30 已删）。
 - 不留 `private`、`visibility` 与新 `use` 并存的兼容层。
+
+## 附录（2026-12-12，v6.5.4）：/admin 改按 `console` 组拦
+
+> docs/decisions 只追加不改写（Gray 2026-12-12 22:54），§2.5 保留原文，本附录记录取代关系。
+
+A.1 **取代**：§2.5「只有 webmaster 能登录，已登录即 manage。/admin 只认 webmaster，网关按 manage 拦」自权限 PR（`feat/perm-console-groups`，#591）合并起被 space-tasks「账号与身份/2026-12-12 v6.5.0-权限设计稿」现行 v6.5.4（Gray 2026-12-12 22:32）取代，条款号指该稿；不等 U7（第七节、第 28 条）。
+
+A.2 **现行规则**：/admin 网关只看 `console` 组（控制台 / Admin Panel；第 5 条）。ADMIN_PROBE = `GET /api/console`（`console` 档、只回 204、不标救援，第 5b 条）：在 `console` 组 → 回源；已登录但不在 → 404（同不存在）；未登录 → 骨架即 GUI 登录卡（管理页 GUI 登录设计稿 v1.1，#584）。进得去 ≠ 改得了：站内各数据接口仍按各自 `<产品>-manage` 组判（第 5 条）。styrigx 由代码强制在 `console` 里，谁都移不掉；`wheel` / `sudoers` 是 styrigx 不能自己退出、root 能移除的两档（第 5a 条）。
+
+A.3 **理由**：权限等于组，用户与权限无直接关联；除 root 外，webmaster（styrigx）身份本身不带权限（第一节，第 1 条）。「只有 styrigx 能登录」是登录（认证）层的事实，不是权限，「已登录即 manage」作废（第 2 条）。`console` 是进入组：登录看身份，进 /admin 看 `console` 组，能管什么看 root 把他加进哪些 manage 组（第 5、5a 条）。webmaster 档已删，「webmaster」只指身份、不是访问档；访问档只剩 public、组名、root（第 28 条）。
+
+A.4 **不变**：§2.5 其余部分（去掉临时用户；root 不作 /admin 登录身份，UI 只接 sudo 单次票，终端 su root + sudo，API token 永不给 root；终端管理命令保留，不新增 use 命令）照旧。`curio-use`、`daymark-use`、`games-use`、`book-use` 与 user 档仍按 §2.6 随各站搬迁删，`ai-use`、`status-use`、`music-use` 保留（第四节、第 28 条）。

@@ -3,8 +3,8 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-ARCH-010 |
-| 版本 | 1.4 |
-| 日期 | 2026-12-11 |
+| 版本 | 1.5 |
+| 日期 | 2026-12-12 |
 | 状态 | 现行 |
 
 ## 1. 范围
@@ -47,7 +47,7 @@
 
 4.1 外观、语言、布局偏好存在主站 localStorage（`sgx-*` 键）；镜像到 `sgx-ui` cookie 供子站首帧读取（SGX-SPEC-003）。
 
-4.2 设置云同步：全站一份配置，归站长。已登录时 `prefs/cloud-sync.js` 读 `GET /api/prefs`（`user` 档）；写 `PUT /api/prefs` 是 `webmaster` 档，普通用户只能看。
+4.2 设置云同步：全站一份配置，归站长。已登录时 `prefs/cloud-sync.js` 读写 `GET` / `PUT /api/prefs` 都是 `site-manage` 档（v6.5 权限设计稿 v6.5.4 第 27 条），不在组里的身份不读不写。
 
 ## 5. 测试
 

@@ -1,5 +1,5 @@
 /**
- * v6 身份统一（P1）：全站路由访问表——每条路由要哪一档（access/groups.js ACCESS_LEVELS：public / user / 组名 / root）。
+ * v6 身份统一（P1）：全站路由访问表——每条路由要哪一档（access/groups.js ACCESS_LEVELS：public / user / 组名 / root；v6.5.4 第 28 条删 webmaster 档）。
  *
  * 规则：
  * 1. 只认表里逐条写出的「主机 + 方法 + 路径」；不在表里的接口一律拒绝（fail closed）。页面和静态文件（不在 /api/、/<子站>/api/ 下）
@@ -15,13 +15,18 @@
  * 7. decided：盘点时拿不准、由 Gray 定稿的条目（2026-11-11；docs/architecture/v6-route-inventory.md「已定」汇总）。
  * 8. rescue：救援会话能走的路由（白名单）。一条路由有多个 action 时，rescueActions 列出救援能用的那几个（没列 = 整条都能用）；
  *    判断用 rescueOf(method, path, { action })，结果交给 permits 的 opts.rescue（P2，定稿 v4 §三 / §九）。
- * 9. webmaster：站长档（= styrigx 的 uid；名片属于站长），root 由 permits 第 2 步放行（P2）。
+ * 9. webmaster 档已删（v6.5.4 第 28 条）：原来挂它的路由迁到组——站点设置（头像、资料、设置读写、设备列表）→ site-manage，
+ *    AI 私密召回与切模型 → ai-manage，自己的通行密钥 → 本人（第 13 条）。root 仍由 permits 第 2 步放行。
+ * 13. self / selfActions（v6.5.4 第 26 条「本人」；写法 Gray 2026-12-12 22:32 定，原 10.3 B2 / B5）：对自己会话、凭据的操作不是档。
+ *    整条路由标 self: true，或多 action 的行列 selfActions；这些 action 的档写 public（不新增访问档），判断交给 permits 的 opts.self
+ *    （救援 / root 两步之后：有已登录身份就放，访客拒）。用 selfOf(method, path, { action }) 查。表自检：self 的档必须是 public。
+ * 14. console（v6.5.4 第 5b 条）：GET /api/console 是唯一一条 console 档的路由（ADMIN_PROBE 只问它）；表自检：console 档有且只有这一条。
  * 10. private / manage（组权限 v1.1 §七、§八）：公开读接口里的私密行与 canManage 提示分两档问——GET 路由档是 public（谁都能读公开部分），
  *    actions.private 是能看私密行的那一档（= `<产品>-use`，v1.1 §七 方案 A），actions.manage 是能管内容的那一档（= `<产品>-manage`，
  *    前端据此显示管理入口）；atlas 的公用 visibility() 读完路由后分别按 action 'private'、'manage' 问 admit（同一张表、同一个 permits），
  *    不自己比组。
- *    2c：POST /api/answers（A3 起；原 POST /api/ai）也挂 private（= webmaster：站长 styrigx + root，覆盖产品推导，见 overrideWhy）——AI 回答召回私密条目、能切模型
- *    （GET /api/models 的 can_choose 问同一条）；跨奇趣 / 日刻 / 博客的私密内容，对应旧「账号会话」（= 站长本人），不按某一个产品组。
+ *    2c：POST /api/answers（A3 起；原 POST /api/ai）也挂 private——AI 回答召回私密条目、能切模型（GET /api/models 的 can_choose 问同一条）；
+ *    v6.5.4 第 27 条起 = ai-manage（原 webmaster；覆盖产品推导的 ai-use，见 overrideWhy），ai-manage ⊇ ai-use。
  *
  * 12. product / kind（组权限 v1.1 §八「路由表写 product，组名由它推出」）：产品组的组名不再手写——行上写 product（access/groups.js PRODUCTS）
  *    和 kind，R() 推出组名：
@@ -50,7 +55,7 @@ export const PROXY_HOST = 'proxy.styrigx.com';
 /**
  * @typedef {{ host?: string, method: string, path: string, level: string, worker: string, why: string,
  *   actions?: Readonly<Record<string, string>>, rescue?: boolean, rescueActions?: ReadonlyArray<string>, del?: 'item'|'bulk', retire?: string, decided?: string,
- *   sudoTicket?: boolean, product?: string, kind?: 'read'|'use'|'manage', overrideWhy?: string }} RouteRule
+ *   sudoTicket?: boolean, product?: string, kind?: 'read'|'use'|'manage', overrideWhy?: string, self?: boolean, selfActions?: ReadonlyArray<string> }} RouteRule
  */
 
 /** 路由行的 kind（第 12 条） */
@@ -95,14 +100,15 @@ const R = (r) => {
   if (overridden && !(typeof r.overrideWhy === 'string' && r.overrideWhy)) throw new Error('route-access: override without overrideWhy for ' + r.method + ' ' + r.path);
   if (typeof level !== 'string') throw new Error('route-access: no level for ' + r.method + ' ' + r.path);
   return Object.freeze(Object.assign({ host: MAIN_HOST }, r, { level }, actions ? { actions: Object.freeze(actions) } : {},
-    r.rescueActions ? { rescueActions: Object.freeze(r.rescueActions.slice()) } : {}));
+    r.rescueActions ? { rescueActions: Object.freeze(r.rescueActions.slice()) } : {},
+    r.selfActions ? { selfActions: Object.freeze(r.selfActions.slice()) } : {}));
 };
 
 /** @type {ReadonlyArray<Readonly<RouteRule>>} */
 export const ROUTE_ACCESS = Object.freeze([
   /* ---------- 站点核心 styrigx-janus 自己的接口（space/workers/janus/src/router.js API_ROUTES） ---------- */
-  R({ method: 'POST', path: '/api/answers', product: 'ai', kind: 'use', worker: 'janus', why: 'AI 问答（answers create，A3 起；转 styrigx-ai /ask；私密召回与切模型只给 webmaster，见 actions.private）', actions: { private: 'webmaster' },
-    overrideWhy: '组权限 v1.1 §六：AI 的私密召回跨奇趣 / 日刻 / 博客，仍只给站长与 root（webmaster），不按 ai-use' }),
+  R({ method: 'POST', path: '/api/answers', product: 'ai', kind: 'use', worker: 'janus', why: 'AI 问答（answers create，A3 起；转 styrigx-ai /ask；私密召回与切模型给 ai-manage，见 actions.private）', actions: { private: 'ai-manage' },
+    overrideWhy: 'v6.5.4 第 27 条：AI 私密召回与切模型挂 ai-manage（manage ⊇ use），不是推导出的 ai-use；取代组权限 v1.1 §六「只给站长与 root（webmaster）」' }),
   R({ method: 'GET', path: '/api/models', product: 'ai', kind: 'use', worker: 'janus', why: 'AI 可选模型列表（A3 起；转 styrigx-ai /models）' }),
   R({ method: 'GET', path: '/api/find', level: 'public', worker: 'janus', why: '关键词搜索，只回公开页面元数据（IP 限流）' }),
   R({ method: 'GET', path: '/api/geo', level: 'public', worker: 'janus', why: '只回调用者自己的城市 / 时区' }),
@@ -110,22 +116,27 @@ export const ROUTE_ACCESS = Object.freeze([
   R({ method: 'GET', path: '/api/audits', level: 'root', worker: 'janus', why: '状态页审计卡：v6 su / sudo 身份审计（含 IP 前缀；网关经 AccountVerifier.listAudits 读，users/audit.js）' }),
 
   /* ---------- 账号 styrigx-account（网关 FORWARDING 转来；space/workers/account/src/router.js API_ROUTES） ---------- */
+  R({ method: 'GET', path: '/api/console', level: 'console', worker: 'account', why: '控制台入口资格（只回 204、不带数据、不改任何东西）：网关 /admin 守卫的 ADMIN_PROBE 只问这一条',
+    decided: 'v6.5.4 第 5b 条（Gray 2026-12-12 21:56）：console 档、不标救援；console 档的路由有且只有这一条' }),
   R({ method: 'POST', path: '/api/identity', level: 'public', worker: 'account', why: 'v6 身份命令（P2）：whoami / su / sudo / exit / lock / passwd / passkey（R-34 起先验证，self-challenge） / groups / who / useradd / userdel / usermod / passwd <名>；P3 救援入口 rescue；每个 action 一档',
     actions: {
       whoami: 'public', 'su-challenge': 'public', su: 'public', exit: 'public', idle: 'public', lock: 'public', rescue: 'public',
-      /* 定稿 v5.5 §五：通行密钥增删与列表 webmaster（站长 + root）；普通用户只能 passwd 改自己的密码（§八） */
-      /* R-34（稿 v3.11 第 8 节）：自己改凭据（passwd、passkey add、passkey rm）先验证，通行密钥那条用 self-challenge（用途 v6-self，与 su / sudo 分开） */
-      'self-challenge': 'user',
-      passwd: 'user', 'passkey-list': 'webmaster', 'passkey-add-challenge': 'webmaster', 'passkey-add': 'webmaster', 'passkey-delete': 'webmaster', groups: 'user', who: 'user',
+      /* v6.5.4 第 26 条「本人」：self-challenge、passwd、passkey-*、groups、who 不是档——写 public，由 selfActions 交给 permits 的 opts.self
+         （有已登录身份就放）；原 user 档 / webmaster 档（定稿 v5.5 §五「通行密钥 webmaster」）作废。passkey-list、passkey-add-challenge 归本人
+         （原 10.3 B5，Gray 22:32 定）。whoami 仍 public、不进 selfActions：访客要拿到 user:null、失效 Cookie 靠它清掉（v6.5.4 第 26 条，Gray 22:32 定）。
+         R-34（稿 v3.11 第 8 节）：自己改凭据（passwd、passkey add、passkey rm）先验证，通行密钥那条用 self-challenge（用途 v6-self，与 su / sudo 分开） */
+      'self-challenge': 'public',
+      passwd: 'public', 'passkey-list': 'public', 'passkey-add-challenge': 'public', 'passkey-add': 'public', 'passkey-delete': 'public', groups: 'public', who: 'public',
       'sudo-challenge': 'sudoers', sudo: 'sudoers', 'sudo-grant': 'sudoers',
       useradd: 'root', userdel: 'root', usermod: 'root', 'passwd-user': 'root',
     },
     /* R-34：救援白名单加 passwd-user（passwd styrigx），服务端只收站长 styrigx（users/admin.js passwdReset rescue，按 uid 判） */
-    rescue: true, rescueActions: ['whoami', 'exit', 'lock', 'passwd', 'passwd-user', 'passkey-list', 'passkey-add-challenge', 'passkey-add', 'passkey-delete', 'groups'] }),
+    rescue: true, rescueActions: ['whoami', 'exit', 'lock', 'passwd', 'passwd-user', 'passkey-list', 'passkey-add-challenge', 'passkey-add', 'passkey-delete', 'groups'],
+    selfActions: ['self-challenge', 'passwd', 'passkey-list', 'passkey-add-challenge', 'passkey-add', 'passkey-delete', 'groups', 'who'] }),
   /* v6 P4：旧账号会话（GET /api/account、/session、/reauth、/reset、/keys）删除 */
   /* 设备会话（API 契约 A2：原 POST /api/account/devices { action } 按 SGX-API-001 §3 拆成资源路径；:id = 列表里的编号 n） */
-  R({ method: 'GET', path: '/api/devices', level: 'webmaster', worker: 'account', why: '设备会话列表（全站视图：列出全站会话，2g 按 sgx-device 合并同一台设备）',
-    decided: '定稿 v5.5 §五：设备会话的列表与踢出属后台控制，root 档（站长 sudo），列表为全站视图；§七：站长打开账号页时设备卡列表直接可读，只有改动才预填 sudo（Gray 2026-11-11 19:59）→ 列表 webmaster、踢出 root' }),
+  R({ method: 'GET', path: '/api/devices', level: 'site-manage', worker: 'account', why: '设备会话列表（全站视图：列出全站会话，2g 按 sgx-device 合并同一台设备）',
+    decided: '定稿 v5.5 §五：设备会话的列表与踢出属后台控制，踢出 root；v6.5.4 第 27 条：列表由 webmaster 档改挂 site-manage' }),
   R({ method: 'POST', path: '/api/devices/:id/revoke', level: 'root', worker: 'account', why: '踢出第 n 台设备（它的全部会话）', decided: '定稿 v5.5 §五：同上' }),
   R({ method: 'POST', path: '/api/devices/revoke', level: 'root', worker: 'account', why: '踢出自己（本会话栈底用户）的其他全部会话', decided: '定稿 v5.5 §五：同上；范围同 main（Gray 2026-11-11 22:35）' }),
   /* 代理订阅管理（终端 sub；本 Worker 做门卫，转 styrigx-proxy ProxyAdmin）。API 契约 A2：原 POST /api/account/proxy { action } 拆成
@@ -147,14 +158,14 @@ export const ROUTE_ACCESS = Object.freeze([
     ['GET', '/proxy/api/fp', '看指纹（sub fp）'],
     ['PUT', '/proxy/api/fp', '改指纹（sub fp <值>）'],
   ].map(([method, path, why]) => R({ method, path, level: 'root', worker: 'account', why: '代理订阅管理：' + why, decided: 'Gray 2026-11-11 定 root，不加新组' })),
-  R({ method: 'PUT', path: '/api/avatar', level: 'webmaster', worker: 'account', why: '换站点头像（全站一份配置，归站长 styrigx）', decided: '定稿 v5.5 §五：avatar、prefs 写入 webmaster（站长 + root）；§七：全站只有一份配置（Gray 2026-11-11 18:10–18:39）' }),
-  R({ method: 'DELETE', path: '/api/avatar', level: 'webmaster', worker: 'account', why: '删站点头像（回默认）', del: 'item', decided: '定稿 v5.5 §五：同上' }),
+  R({ method: 'PUT', path: '/api/avatar', level: 'site-manage', worker: 'account', why: '换站点头像（全站一份配置）', decided: '定稿 v5.5 §七：全站只有一份配置；v6.5.4 第 27 条：由 webmaster 档改挂 site-manage' }),
+  R({ method: 'DELETE', path: '/api/avatar', level: 'site-manage', worker: 'account', why: '删站点头像（回默认）', del: 'item', decided: 'v6.5.4 第 27 条：同上' }),
   R({ method: 'GET', path: '/avatar/:file', level: 'public', worker: 'account', why: '头像图片（页面路径）' }),
   R({ method: 'GET', path: '/api/profile', level: 'public', worker: 'account', why: '站点个人资料（公开数据）', decided: 'Gray 2026-11-11 定 public：资料是公开数据（KV_PROFILE 只放公开数据）' }),
-  R({ method: 'PUT', path: '/api/profile', level: 'webmaster', worker: 'account', why: '改站点个人资料（站长资料，不是每个用户一份）',
-    decided: 'Gray 2026-11-11 定稿 v4：站长（styrigx）+ root（root 由 permits 放行），其余一律拒；名片只有一份，属于站长' }),
-  R({ method: 'GET', path: '/api/prefs', level: 'user', worker: 'account', why: '读设置云同步（全站一份配置，归站长 styrigx；普通用户只能看）', decided: '定稿 v5.5 §七：全站只有一份配置，普通用户只能看' }),
-  R({ method: 'PUT', path: '/api/prefs', level: 'webmaster', worker: 'account', why: '写设置云同步（全站一份配置）', decided: '定稿 v5.5 §五：avatar、prefs 写入 webmaster（站长 + root）' }),
+  R({ method: 'PUT', path: '/api/profile', level: 'site-manage', worker: 'account', why: '改站点个人资料（名片只有一份，不是每个用户一份）',
+    decided: 'v6.5.4 第 27 条：由 webmaster 档改挂 site-manage（root 仍由 permits 放行）；取代 Gray 2026-11-11「站长 + root」' }),
+  R({ method: 'GET', path: '/api/prefs', level: 'site-manage', worker: 'account', why: '读设置云同步（全站一份配置）', decided: 'v6.5.4 第 27 条：由 user 档改挂 site-manage（原冲突 C6）；页面状态不再拿它当探针（第 5c 条）' }),
+  R({ method: 'PUT', path: '/api/prefs', level: 'site-manage', worker: 'account', why: '写设置云同步（全站一份配置）', decided: 'v6.5.4 第 27 条：由 webmaster 档改挂 site-manage' }),
   /* v6 P4：数字健康 POST / GET /api/wellbeing 随数字健康整套删除（定稿 v5.5 §四、§五） */
 
   /* ---------- 奇趣接口 styrigx-atlas（styrigx.com/curio/api/*，不经网关；space/workers/atlas/src/curio/routes.js；路径按 API 契约 A4 curio，Gray 2026-12-08 定） ---------- */
@@ -353,6 +364,21 @@ export function levelOf(method, pathname, opts) {
 }
 
 /**
+ * 这一请求是不是「本人」操作（v6.5.4 第 26 条；交给 permits 的 opts.self）：路由标了 self: true → 整条都是；有 selfActions →
+ * 只有列出的 action（没给 action → false）；都没标 → false。
+ * @param {string} method @param {string} pathname @param {{host?: string, action?: string}} [opts]
+ * @returns {boolean}
+ */
+export function selfOf(method, pathname, opts) {
+  const r = ruleOf(method, pathname, opts);
+  if (!r) return false;
+  if (r.self === true) return true;
+  if (!r.selfActions) return false;
+  const a = opts && typeof opts.action === 'string' ? opts.action : null;
+  return a !== null && r.selfActions.indexOf(a) !== -1;
+}
+
+/**
  * 救援会话能不能走这一请求（白名单，交给 permits 的 opts.rescue）：路由没标 rescue → false；标了且有 rescueActions →
  * 只有列出的 action（没给 action → false）；标了没有 rescueActions → 整条都行。
  * @param {string} method @param {string} pathname @param {{host?: string, action?: string}} [opts]
@@ -380,12 +406,30 @@ for (const r of ROUTE_ACCESS) {
   if (r.worker === 'account' || roots.length === 0) throw new Error('route-access: bad sudoTicket for ' + r.method + ' ' + r.path);
 }
 if (KEYS.size !== ROUTE_ACCESS.length) throw new Error('route-access: duplicate rule');
+/* 本人（第 13 条，v6.5.4 第 26 条）：self 行 / selfActions 的档必须是 public（本人不是档，判断只在 permits 的 opts.self），selfActions ⊆ actions */
+for (const r of ROUTE_ACCESS) {
+  if (r.self === true && r.level !== 'public') throw new Error('route-access: self route must be public for ' + r.method + ' ' + r.path);
+  for (const a of r.selfActions || []) {
+    if (!r.actions || !Object.prototype.hasOwnProperty.call(r.actions, a) || r.actions[a] !== 'public') throw new Error('route-access: bad self action ' + a + ' for ' + r.path);
+  }
+}
+/* console 档（第 14 条，v6.5.4 第 5b 条）：有且只有 GET /api/console 一条，且不标救援 */
+{
+  const hits = [];
+  for (const r of ROUTE_ACCESS) {
+    if (r.level === 'console') hits.push(r.method + ' ' + r.path);
+    for (const [a, l] of Object.entries(r.actions || {})) if (l === 'console') hits.push(r.method + ' ' + r.path + ' ' + a);
+  }
+  if (hits.length !== 1 || hits[0] !== 'GET /api/console') throw new Error('route-access: console level must be exactly GET /api/console, got ' + hits.join(', '));
+  const c = KEYS.get(MAIN_HOST + ' GET /api/console');
+  if (!c || c.rescue === true) throw new Error('route-access: /api/console must not be rescue');
+}
 /* 产品组名档只认本行产品的组（第 12 条）：带 product 的行，组名档（不是 public / user / webmaster / root）必须是 `<本产品>-use|manage` */
 for (const r of ROUTE_ACCESS) {
   if (r.product === undefined) continue;
   const own = [useGroupOf(r.product), manageGroupOf(r.product)];
   for (const l of [r.level].concat(r.actions ? Object.values(r.actions) : [])) {
-    if (['public', 'user', 'webmaster', 'root'].indexOf(l) !== -1) continue;
+    if (['public', 'user', 'root'].indexOf(l) !== -1) continue;
     if (own.indexOf(l) === -1) throw new Error('route-access: group ' + l + ' is not ' + r.product + "'s for " + r.method + ' ' + r.path);
   }
 }

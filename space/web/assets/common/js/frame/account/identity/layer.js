@@ -92,7 +92,9 @@ export function mountIdentityLayer(o) {
       'account.bad_group': t('group', { g: j.group || '' }), 'account.bad_expiry': t('expiry'), 'account.bad_name': t('name'), 'account.user_exists': t('exists'),
       'common.not_found': t('notFound'), 'account.weak_password': t('weak'), 'common.unauthorized': t('notSignedIn'),
       /* 同一个 403 account.protected_user，按命令分开说（R-34，Gray 02:36）：passwd styrigx →「站长凭据只能本人修改或走救援」；userdel 照旧 */
-      'account.protected_user': /^(?:sudo\s+)?passwd\b/.test(String(cmd || '')) ? t('protectedPasswd') : t('protected'),
+      /* v6.5.4 第 5a 条：console 从 styrigx 身上移不掉（target console）；styrigx 不能自己退出特殊组（target self） */
+      'account.protected_user': j.target === 'console' ? t('protectedConsole') : j.target === 'self' ? t('protectedSelf', { g: j.group || '' })
+        : /^(?:sudo\s+)?passwd\b/.test(String(cmd || '')) ? t('protectedPasswd') : t('protected'),
       'account.permission_denied': j.need === 'wheel' ? t('notWheel') : t('permission', { c: cmd || '' }),
     };
     if (e === 'common.bad_params' && j.field === 'action') {
@@ -107,10 +109,10 @@ export function mountIdentityLayer(o) {
     if (e === 'account.permission_denied' && j.need === 'root' && cmd) C.note(t('trySudo'), 'sudo ' + cmd);
   }
   function net() { C.err(t('network')); C.toCmd(); }
-  /** 命令里第一个只给站长的组（wheel、sudoers、<产品>-manage；同服务端 access/groups.js isGuardedGroup） @param {any} obj @returns {string} */
+  /** 命令里第一个只给站长的组（wheel、sudoers、console、<产品>-manage 含 site-manage / ai-manage；同服务端 access/groups.js isGuardedGroup，v6.5.4 第四节） @param {any} obj @returns {string} */
   function guardedOf(obj) {
     const gs = obj && Array.isArray(obj.groups) ? obj.groups : [];
-    for (let i = 0; i < gs.length; i++) if (/^(?:wheel|sudoers|[a-z]+-manage)$/.test(String(gs[i]))) return String(gs[i]);
+    for (let i = 0; i < gs.length; i++) if (/^(?:wheel|sudoers|console|[a-z]+-manage)$/.test(String(gs[i]))) return String(gs[i]);
     return '';
   }
 

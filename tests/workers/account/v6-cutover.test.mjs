@@ -44,7 +44,8 @@ async function setup() {
     raw.prepare("INSERT INTO account_user_password (uid, record, pepper_id, must_change, expires_at) VALUES (?, ?, 'account', 0, 0)").run(uid, JSON.stringify(await makePasswordRecord(PW[name], PEP)));
   };
   await addUser(0, 'root', []);
-  await addUser(1000, 'styrigx', ['wheel', 'sudoers', 'music-use', 'curio-use', 'daymark-use', 'status-use', 'ai-use', 'music-manage', 'curio-manage', 'daymark-manage']);
+  /* 割接时的十个组 + v6.5.4 第四节「迁移」加的 console、site-manage、ai-manage */
+  await addUser(1000, 'styrigx', ['wheel', 'sudoers', 'music-use', 'curio-use', 'daymark-use', 'status-use', 'ai-use', 'music-manage', 'curio-manage', 'daymark-manage', 'console', 'site-manage', 'ai-manage']);
   await addUser(1001, 'alice', ['music-use', 'sudoers']);
   return env;
 }
@@ -144,7 +145,7 @@ test('AccountVerifier.admit 带 action：按 action 的档、回答带回 action
   assert.equal(r.sessionId, undefined, '会话行 id 不出账号 Worker');
 });
 
-test('路由表：action private 挂在奇趣 / 日刻 / 音乐公开 GET 上（= <产品>-use，另有 manage = <产品>-manage，组权限 v1.1 §七、§八）和 POST /api/answers 上（2c：= webmaster）', () => {
+test('路由表：action private 挂在奇趣 / 日刻 / 音乐公开 GET 上（= <产品>-use，另有 manage = <产品>-manage，组权限 v1.1 §七、§八）和 POST /api/answers 上（2c；v6.5.4 第 27 条起 = ai-manage）', () => {
   const withPrivate = RA.ROUTE_ACCESS.filter((r) => r.actions && Object.prototype.hasOwnProperty.call(r.actions, 'private'));
   assert.deepEqual(withPrivate.map((r) => r.method + ' ' + r.path).sort(), [
     'GET /book/api/books', 'GET /book/api/books/:id/cover', 'GET /book/api/books/:id/file', 'GET /book/api/me',
@@ -154,9 +155,9 @@ test('路由表：action private 挂在奇趣 / 日刻 / 音乐公开 GET 上（
   for (const r of withPrivate) {
     if (r.path === '/api/answers') {
       assert.deepEqual(Object.keys(r.actions), ['private'], r.path);
-      /* AI 私密召回跨站（奇趣 / 日刻 / 博客），对应旧「账号会话」= 站长本人：webmaster；进接口本身是 ai-use */
+      /* AI 私密召回跨站（奇趣 / 日刻 / 博客）：v6.5.4 第 27 条挂 ai-manage（原 webmaster）；进接口本身是 ai-use */
       assert.equal(r.level, 'ai-use');
-      assert.equal(r.actions.private, 'webmaster');
+      assert.equal(r.actions.private, 'ai-manage');
       assert.equal(RA.rescueOf('POST', '/api/answers', { action: 'private' }), false, '救援不可用');
       continue;
     }
@@ -169,7 +170,7 @@ test('路由表：action private 挂在奇趣 / 日刻 / 音乐公开 GET 上（
   }
 });
 
-test('2c：POST /api/answers 的 action private 经 admit + permits 判——styrigx（站长）、root 放行；alice、临时用户、救援、访客拒；回答带回 action', async () => {
+test('2c：POST /api/answers 的 action private 经 admit + permits 判——ai-manage 成员（styrigx）、root 放行；alice、临时用户、救援、访客拒；不在 ai-manage 的 styrigx 也拒（v6.5.4 第 27 条）；回答带回 action', async () => {
   const env = await setup();
   const sty = 'sgx-session=' + (await login(env, 'styrigx'));
   const ali = 'sgx-session=' + (await login(env, 'alice'));
@@ -180,8 +181,12 @@ test('2c：POST /api/answers 的 action private 经 admit + permits 判——sty
   r = await a(rt);
   assert.equal(r.allowed, true); assert.equal(r.root, true);
   r = await a(ali);
-  assert.equal(r.allowed, false); assert.equal(r.reason, 'need-webmaster'); assert.equal(r.action, 'private');
+  assert.equal(r.allowed, false); assert.equal(r.reason, 'need-ai-manage'); assert.equal(r.action, 'private');
   assert.equal((await a('')).allowed, false, '访客');
+  env.D1_ACCOUNT.raw.prepare("DELETE FROM account_user_groups WHERE uid = 1000 AND grp = 'ai-manage'").run();
+  r = await a(sty);
+  assert.equal(r.allowed, false, '身份不带权限：不在 ai-manage 的 styrigx 没有私密召回'); assert.equal(r.reason, 'need-ai-manage');
+  assert.equal((await checkAdmit(env, sty, 'POST', '/api/answers')).allowed, true, 'ai-use 还在：能问，只是不召回私密');
   /* GET /api/models 没列 action：不退回路由档 */
   assert.equal((await checkAdmit(env, sty, 'GET', '/api/models', { action: 'private' })).reason, 'action');
 });

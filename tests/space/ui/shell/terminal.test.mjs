@@ -195,11 +195,11 @@ test('man 按身份列（P4-3，定稿 v5.5 §四：root → 站长 → 普通�
   const names = async (w) => (await run(createShell({ act, storage: mem(), who: fixedWho(w) }), 'man')).out.slice(1).map((o) => o.seg[0][1]);
   const base = ['man', 'open', 'cd', 'ls', 'cat', 'clear', 'history', 'exit', 'pwd', 'theme'];
   assert.deepEqual(await names('nobody'), base.concat(['find']));
-  /* 普通用户（没有 whoami 回答 = 不知道组：ask / sudo 不列） */
-  assert.deepEqual(await names('u:alice'), ['lock', 'passwd', 'profile', 'whoami', 'su', 'groups', 'who', ''].concat(base, ['find']));
-  /* 站长（按保留名 styrigx 认）：站长层 passkey / device 在前 */
-  assert.deepEqual(await names('u:styrigx'), ['passkey', 'device', '', 'lock', 'passwd', 'profile', 'whoami', 'su', 'groups', 'who', ''].concat(base, ['find']));
-  assert.deepEqual(await names('u:root'), ['sub', 'useradd', 'userdel', 'usermod', '', 'sudo', 'passkey', 'device', '', 'ask', 'lock', 'passwd', 'profile', 'whoami', 'su', 'groups', 'who', ''].concat(base, ['find']));
+  /* 普通用户（没有 whoami 回答 = 不知道组：ask / sudo / device 不列）；v6.5.4 第 26 条：passkey 按「本人」，进普通用户层 */
+  assert.deepEqual(await names('u:alice'), ['lock', 'passwd', 'passkey', 'profile', 'whoami', 'su', 'groups', 'who', ''].concat(base, ['find']));
+  /* 站长（按保留名 styrigx 认），没有 whoami 回答 = 不知道组：device 按 site-manage 组列（v6.5.4 第 27 条），这里不列 */
+  assert.deepEqual(await names('u:styrigx'), ['lock', 'passwd', 'passkey', 'profile', 'whoami', 'su', 'groups', 'who', ''].concat(base, ['find']));
+  assert.deepEqual(await names('u:root'), ['sub', 'useradd', 'userdel', 'usermod', '', 'sudo', 'device', '', 'ask', 'lock', 'passwd', 'passkey', 'profile', 'whoami', 'su', 'groups', 'who', ''].concat(base, ['find']));
   /* Tab 补全也只补这个身份列出的命令 */
   assert.deepEqual(createShell({ act, storage: mem(), who: fixedWho('nobody') }).complete('a'), { line: 'a', options: [] });
   assert.deepEqual(createShell({ act, storage: mem(), who: fixedWho('u:root') }).complete('a'), { line: 'ask ', options: [] });

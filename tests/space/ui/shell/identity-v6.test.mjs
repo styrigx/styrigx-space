@@ -73,16 +73,18 @@ test('man（P4-3，定稿 v5.5 §四）：按 root → 站长 → 普通用户 �
   assert.ok(n0.includes('find') && n0.includes('man'));
   const alice = { name: 'alice', webmaster: false, groups: ['music-use', 'ai-use'] };
   const u = await names('u:alice', alice);
-  for (const c of ['whoami', 'su', 'groups', 'who', 'lock', 'passwd', 'profile', 'exit', 'ask', 'find']) assert.ok(u.includes(c), 'user 列 ' + c);
-  for (const c of ['passkey', 'device', 'sudo', 'useradd', 'userdel', 'usermod', 'sub', 'app', 'share']) assert.ok(!u.includes(c), 'user 不列 ' + c);
+  /* v6.5.4 第 26 条：passkey 按「本人」，普通用户也列；device 按 site-manage 组（第 27 条） */
+  for (const c of ['whoami', 'su', 'groups', 'who', 'lock', 'passwd', 'passkey', 'profile', 'exit', 'ask', 'find']) assert.ok(u.includes(c), 'user 列 ' + c);
+  for (const c of ['device', 'sudo', 'useradd', 'userdel', 'usermod', 'sub', 'app', 'share']) assert.ok(!u.includes(c), 'user 不列 ' + c);
   assert.ok(!(await names('u:alice', { name: 'alice', webmaster: false, groups: ['music-use'] })).includes('ask'), '不在 ai-use 组不列 ask');
   assert.ok(!(await names('u:alice', { name: 'alice', webmaster: false, groups: ['ai'] })).includes('ask'), '旧组名 ai 不算');
-  const sty = { name: 'styrigx', webmaster: true, groups: ['wheel', 'sudoers', 'music-use', 'curio-use', 'daymark-use', 'status-use', 'ai-use', 'music-manage', 'curio-manage', 'daymark-manage'] };
+  const sty = { name: 'styrigx', webmaster: true, groups: ['wheel', 'sudoers', 'console', 'music-use', 'curio-use', 'daymark-use', 'status-use', 'ai-use', 'music-manage', 'curio-manage', 'daymark-manage', 'site-manage', 'ai-manage'] };
   const o = await names('u:styrigx', sty);
   for (const c of ['passkey', 'device', 'sudo', 'ask', 'passwd', 'whoami', 'find', 'man']) assert.ok(o.includes(c), '站长列 ' + c);
   for (const c of ['useradd', 'userdel', 'usermod', 'sub']) assert.ok(!o.includes(c), '站长不列 root 层 ' + c);
   const ol = await out('u:styrigx', sty);
-  assert.ok(ol.indexOf('passkey') < ol.indexOf('passwd') && ol.indexOf('passwd') < ol.indexOf('man'), '站长层在前、普通用户层其次、访客层最后');
+  assert.ok(ol.indexOf('device') < ol.indexOf('passwd') && ol.indexOf('passwd') < ol.indexOf('man'), '站长层在前、普通用户层其次、访客层最后');
+  assert.ok(!(await names('u:styrigx', { ...sty, groups: ['wheel', 'sudoers', 'console'] })).includes('device'), 'v6.5.4 第 27 条：不在 site-manage 不列 device');
   assert.ok(ol.includes(''), '段与段之间空一行');
   const r = await names('u:root', { name: 'root', root: true, groups: [] });
   for (const c of ['whoami', 'groups', 'who', 'useradd', 'userdel', 'usermod', 'passwd', 'lock', 'sub', 'device', 'profile', 'passkey', 'sudo', 'ask', 'su', 'find']) assert.ok(r.includes(c), 'root6 看全部：' + c);
