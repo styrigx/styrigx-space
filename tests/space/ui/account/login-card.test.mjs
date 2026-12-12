@@ -89,3 +89,26 @@ test('partial（§三、§三之二）：网关守卫的四个管理页布局 in
   assert.ok(order.every((v, i) => v > 0 && (i === 0 || v > order[i - 1])), 'Tab 顺序 用户名 → 密码 → 眼睛 → 登录 → Passkey → 救援');
   assert.doesNotMatch(p, /<img|avatar/, '不放头像（§十 第 7 条）');
 });
+
+test('partial（登录卡宽屏横卡设计稿 v1.1 §四）：同一份 DOM，每个形态包 .sgx-login-brand（标题在左栏）+ .sgx-login-body；卡内站标只有一个、aria-hidden', () => {
+  const p = rd('space/web/layouts/partials/common/frame/admin-login.html');
+  const views = [...p.matchAll(/<div data-login-view="(\w+)"/g)].map((m) => m[1]);
+  assert.deepEqual(views, ['signin', 'newpw', 'rescue', 'rescued']);
+  for (let i = 0; i < views.length; i++) {
+    const from = p.indexOf('data-login-view="' + views[i] + '"');
+    const to = i + 1 < views.length ? p.indexOf('data-login-view="' + views[i + 1] + '"') : p.length;
+    const v = p.slice(from, to);
+    const brand = v.indexOf('class="sgx-login-brand"');
+    const h1 = v.indexOf('id="sgx-login-h-' + views[i] + '"');
+    const body = v.indexOf('class="sgx-login-body"');
+    assert.ok(brand > 0 && h1 > brand && body > h1, views[i] + '：标题在 .sgx-login-brand 里、.sgx-login-body 在其后');
+    assert.equal([...v.matchAll(/class="sgx-login-brand"/g)].length, 1, views[i]);
+    assert.equal([...v.matchAll(/class="sgx-login-body"/g)].length, 1, views[i]);
+  }
+  assert.equal([...p.matchAll(/class="sgx-login-mark"/g)].length, 1, '卡内文字站标只有一个（卡片级）');
+  assert.match(p, /<span class="sgx-login-mark" aria-hidden="true"[^>]*>\{\{ partial "common\/frame\/wordmark\.html"/);
+  const css = rd('space/web/assets/common/css/input.css');
+  assert.match(css, /@media \(min-width: 1024px\) and \(orientation: landscape\) and \(min-height: 560px\) \{\n  \.sgx-login-card \{[^}]*grid-template-columns: 1fr 2fr;[^}]*max-width: clamp\(720px, 62vw, 800px\); min-height: 360px;/,
+    '只按视口：宽 ≥1024 且横屏且高 ≥560 才横卡；1fr 2fr；clamp(720px, 62vw, 800px)；最小 360');
+  assert.doesNotMatch(css.slice(css.indexOf('.sgx-login-mark { display: none; }'), css.indexOf('/* @frame:end terminal */')), /data-sgx-layout/, '横卡不看 data-sgx-layout 开关');
+});

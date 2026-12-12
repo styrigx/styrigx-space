@@ -10,8 +10,8 @@
  *  7 救援：钥匙 → 救援形态、倒计时、终端自动打开、passwd styrigx 可走、非白名单被拒；刷新仍是救援形态（whoami 探测）；结束救援回登录卡
  *  8 会话过期：valid 页面接口 401 → 登录卡 + 「会话已过期」
  *  9 exit / lock 到无身份 → 终端关、登录卡出现
- *  另：浏览页访客不挂终端、不画登录卡；管理页 sgx:sudo 带 line（sudo 票）照旧预填；登录卡基线截图（手机 / 桌面 / 救援形态）
- * （10 已登录非 webmaster → 404 是网关的事：tests/workers/janus/admin-gate.test.mjs 现有用例；11 三画幅在 admin-login-mobile.spec.js）
+ *  另：浏览页访客不挂终端、不画登录卡；管理页 sgx:sudo 带 line（sudo 票）照旧预填；登录卡基线截图（手机 / 桌面（横卡）/ 宽屏 1440 横卡 / 救援形态）
+ * （10 已登录非 webmaster → 404 是网关的事：tests/workers/janus/admin-gate.test.mjs 现有用例；11 三画幅在 admin-login-mobile.spec.js；宽屏横卡在 admin-login-wide.spec.js）
  */
 const { test } = require('@playwright/test');
 const { blockExternalRequests, freezeTime, expect } = require('../helpers/helpers');
@@ -396,13 +396,22 @@ test.describe('登录卡基线', () => {
   });
 
   test('login card desktop baseline screenshot', async ({ page }) => {
-    /* 桌面卡片按内容高、在顶栏与页脚之间竖直居中略偏上（同手机，#586 起；1280×800 上沿约 104px） */
+    /* 桌面卡片按内容高、在顶栏与页脚之间竖直居中略偏上（同手机，#586 起）；1280×800 是横卡（登录卡宽屏横卡设计稿 v1.1：宽 ≥1024 且横屏且高 ≥560） */
     await en(page);
     const st = await gateway(page, ADMIN);
     await identity(page, st);
     await page.setViewportSize({ width: 1280, height: 800 });
     await gotoLogin(page, '/admin/');
     await shot(page, 'login-desktop.png', { width: 1280, height: 800 });
+  });
+
+  test('login card wide 1440 baseline screenshot', async ({ page }) => {
+    /* 宽屏横卡（登录卡宽屏横卡设计稿 v1.1 §六）：1440×900 卡宽到顶 800、左栏站标 + 标题 + 副标题、右栏表单 */
+    const st = await gateway(page, ADMIN);
+    await identity(page, st);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await gotoLogin(page, '/zh/admin/');
+    await shot(page, 'login-wide-1440.png', { width: 1440, height: 900 });
   });
 
   test('rescue card baseline screenshot', async ({ page }) => {
