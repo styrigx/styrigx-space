@@ -142,7 +142,10 @@ export async function checkRow(env, row, password, now) {
 /**
  * 「输一次密码」：冷却 → 读用户 → 验 → 失败两维计数 / 成功清计数 → pepper 不是 account 就重算。
  * 永不抛错：{ ok:true, uid, name, mustChange } | { ok: false, reason:'auth'|'cooldown'|'server'|'config' }。
- * @param {any} env @param {{ip:string, name?:string, uid?:number, password:any, now?:number}} q 按名字或 uid 找人
+ * q.refuse（v6.5.4 第 14 条：访客在公开登录端点填 root + 密码）：照样读一次行（同一条耗时路径），然后当作「用户不存在」——
+ * 不比对这个账号的密码记录、不碰它的 uid 退避桶（按名字分桶，同不存在的用户名），算一次哈希、记一次失败、回 auth。
+ * 所以密码对不对从回包、耗时、冷却上都看不出来，也不会让访客把 root 自己在终端 su root 用的 uid:0 退避桶打满。
+ * @param {any} env @param {{ip:string, name?:string, uid?:number, password:any, now?:number, refuse?:boolean}} q 按名字或 uid 找人
  */
 export async function verifyUserPassword(env, q) {
   const now = typeof q.now === 'number' ? q.now : Date.now();
@@ -154,6 +157,7 @@ export async function verifyUserPassword(env, q) {
   } catch (e) {
     return { ok: false, reason: 'server' };
   }
+  if (q.refuse) row = null;
   const bucket = accountBucket(row, q);
   try {
     if (await inCooldown(env, q.ip, bucket)) return { ok: false, reason: 'cooldown' };

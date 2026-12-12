@@ -7,7 +7,8 @@
  * | action                   | 档      | 做什么 |
  * |--------------------------|---------|--------|
  * | whoami                   | public  | 当前身份（访客 user:null）；顺手做滑动续期 |
- * | su-challenge / su        | public  | su <用户>：访客 → 普通用户（输对方的密码或通行密钥；root 一律拒——root 代码级禁止公开登录）；
+ * | su-challenge / su        | public  | 公开登录：访客 → 普通用户。密码要用户名；通行密钥不带用户名、由钥匙认人（v6.5.4 第 6–8 条，§5.3；
+ * |                          |         | 带了名字仍须是这个人的钥匙）。root 一律拒——root 代码级禁止公开登录，回通用 bad_credentials + login-fail（第 9、14 条）；
  * |                          |         | su root：仅 wheel，输 root 的凭据，压 root 层（≤ 1 小时）。普通用户态不能 su 到另一个普通用户（exit-first） |
  * | exit                     | public  | 弹一层：root → 普通用户 → 访客；救援直接回访客 |
  * | idle                     | public  | 前台空闲 15 分钟（前端 Page Visibility 计时）：只弹 root 层，普通用户层不动 |
@@ -120,7 +121,9 @@ function challengeIssueError(e) {
 
 /**
  * 验「这个人」的凭据：password 或 { cid, credential }（通行密钥）。永不抛错。
- * @param {any} env @param {string} ip @param {any} body @param {{uid?:number, name?:string}} who @param {string} purpose 通行密钥 challenge 用途
+ * who.anyKey（只用于公开 su 不带用户名，v6.5.4 第 6、7 条，§5.3）：通行密钥由钥匙认人，不比用户名，userHandle 必须有且对得上。
+ * who.refuse（只用于访客公开 su root + 密码，v6.5.4 第 14 条）：密码按「用户不存在」走同一条路径，必失败。
+ * @param {any} env @param {string} ip @param {any} body @param {{uid?:number, name?:string, anyKey?:boolean, refuse?:boolean}} who @param {string} purpose 通行密钥 challenge 用途
  * @returns {Promise<{ok:true, uid:number, mustChange:boolean, by:'password'|'passkey'}|{ok:false, reason:string}>}
  */
 async function verifyCreds(env, ip, body, who, purpose) {
@@ -128,7 +131,7 @@ async function verifyCreds(env, ip, body, who, purpose) {
     const rp = rpConfig(env);
     if (!rp) return { ok: false, reason: 'config' };
     let expect = typeof who.uid === 'number' ? who.uid : null;
-    if (expect === null) {
+    if (expect === null && !who.anyKey) {
       try { const u = await userByName(env, String(who.name || '')); expect = u ? u.uid : -1; } catch (e) { return { ok: false, reason: 'server' }; }
     }
     const r = await v6CheckAssertion(env, rp, purpose, body, expect);
@@ -138,7 +141,8 @@ async function verifyCreds(env, ip, body, who, purpose) {
     if (!isUserActive(u, Date.now())) return { ok: false, reason: 'auth' };
     return { ok: true, uid: r.uid, mustChange: false, by: 'passkey' };
   }
-  const r = await verifyUserPassword(env, typeof who.uid === 'number' ? { ip, uid: who.uid, password: body && body.password } : { ip, name: String(who.name || ''), password: body && body.password });
+  if (who.anyKey) return { ok: false, reason: 'auth' }; /* 免用户名只给通行密钥；密码一定要用户名（§5.3 第 6 条） */
+  const r = await verifyUserPassword(env, typeof who.uid === 'number' ? { ip, uid: who.uid, password: body && body.password } : { ip, name: String(who.name || ''), password: body && body.password, refuse: !!who.refuse });
   if (!r.ok) return r;
   return { ok: true, uid: r.uid, mustChange: r.mustChange, by: 'password' };
 }
@@ -306,8 +310,8 @@ async function dispatch(c) {
 
     case 'su': {
       const target = typeof body.user === 'string' ? body.user.trim() : '';
-      if (target === 'root') {
-        if (!identity) return fail('account.permission_denied', { need: 'wheel' }); /* root 代码级禁止公开登录 */
+      if (target === 'root' && identity) {
+        /* 已登录的 su root：仍走 wheel 判断，不变（v6.5.4 第 13、14 条：need: wheel 只留给已登录身份） */
         if (identity.uid === ROOT_UID) return fail('account.already_root');
         if (!permits(identity, 'wheel')) return fail('account.permission_denied', { need: 'wheel' });
         const v = await verifyCreds(env, ip, body, { uid: ROOT_UID }, V6_PURPOSE.su);
@@ -320,10 +324,19 @@ async function dispatch(c) {
       }
       if (identity) return fail('account.exit_first');
       if (token) { try { await endSessionByToken(env, token); } catch (e) {} } /* 失效的旧令牌：行一起清 */
-      if (!USER_NAME_RE.test(target)) { await audit('login-fail su', false, null); return credError('auth'); }
-      const v = await verifyCreds(env, ip, body, { name: target }, V6_PURPOSE.su);
-      if (!v.ok) { await audit('login-fail su ' + arg(target), false, null); return credError(v.reason); }
-      if (v.uid === ROOT_UID) return fail('account.permission_denied', { need: 'wheel' });
+      /* 公开登录（访客）。v6.5.4 第 6–8 条（§5.3）：通行密钥不要用户名、由钥匙认人（登录卡不再发 user）；
+         带了名字的调用方仍是「这把钥匙必须是这个人的」。密码一定要用户名。 */
+      const byKey = !!body.credential;
+      const keyless = byKey && target === '';
+      if (!keyless && !USER_NAME_RE.test(target)) { await audit('login-fail su', false, null); return credError('auth'); }
+      /* v6.5.4 第 14 条：访客填 root + 密码——通用 bad_credentials + login-fail（审计写法同其它用户名的密码失败），
+         不再回 permission_denied { need: wheel }；不比对 root 的密码（auth.js verifyUserPassword q.refuse） */
+      const who = keyless ? { anyKey: true } : { name: target, refuse: !byKey && target === 'root' };
+      const v = await verifyCreds(env, ip, body, who, V6_PURPOSE.su);
+      if (!v.ok) { await audit(keyless ? 'login-fail su' : 'login-fail su ' + arg(target), false, null); return credError(v.reason); }
+      /* v6.5.4 第 9 条（§5.3）：root 的钥匙在公开登录端点仍被拒——同一句 bad_credentials，审计只记 `login-fail su`
+         （不带用户名、不透露是 root 的钥匙）；验签在先，这把钥匙的 signCount / lastUsedAt 已回写，接受 */
+      if (v.uid === ROOT_UID) { await audit('login-fail su', false, null); return credError('auth'); }
       if (v.mustChange) {
         if (body.new_password === undefined) return fail('account.must_change_password');
         if (!passwordAcceptable(body.new_password, target) || body.new_password === body.password) return fail('account.weak_password');
@@ -335,7 +348,7 @@ async function dispatch(c) {
       if (!u) return credError('auth');
       const mark = deviceMarkFor(c.request); /* 2g：同一台设备沿用 sgx-device，没有就新发（定稿 v5.5 §十一） */
       const s = await issueSession(env, { uid: u.uid, epoch: u.epoch }, now, { device: mark });
-      await audit('su ' + arg(target), true, u.uid);
+      await audit('su ' + arg(u.name), true, u.uid); /* 免用户名时 target 为空：记钥匙主人的名字 */
       const h = new Headers();
       h.append('Set-Cookie', s.cookie);
       h.append('Set-Cookie', deviceCookie(mark));
