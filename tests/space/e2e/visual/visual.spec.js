@@ -158,6 +158,39 @@ test('baseline-admin-term-open', async ({ page: pg }) => {
   if (SHOTS) await expect(pg).toHaveScreenshot('baseline-admin-term-open.png', { animations: 'disabled', caret: 'hide' });
 });
 
+/* 手机触屏终端打开（终端触屏附加键设计稿 v1.2 §九「基线」，#585；图由 update-snapshots.yml 机器人拍）：412×915、isMobile + hasTouch、命令行状态，最底一行是键排 esc tab ↑ ↓ ^C ^L。
+   Playwright 的 hasTouch 不改 matchMedia('(pointer: …)')：按真机改成粗指针真、精确指针假（同 topbar/terminal.spec.js 的 fakeTouchKeyboard）。上面那张不是触屏，仍是文字提示 */
+test.describe('触屏', () => {
+  test.use({ viewport: VIEWPORTS.mobile, isMobile: true, hasTouch: true });
+  test('baseline-admin-term-open-touch', async ({ page: pg }) => {
+    await blockExternalRequests(pg);
+    await pg.emulateMedia({ reducedMotion: 'reduce' });
+    await pg.addInitScript(() => {
+      try { localStorage.setItem('sgx-lang', 'zh'); } catch (e) {}
+      const mm = window.matchMedia.bind(window);
+      const noop = () => {};
+      const fake = (q, m) => ({ matches: m, media: q, onchange: null, addEventListener: noop, removeEventListener: noop, addListener: noop, removeListener: noop });
+      window.matchMedia = (q) => (/pointer:\s*coarse/.test(q) ? fake(q, true) : /pointer:\s*fine/.test(q) ? fake(q, false) : mm(q));
+    });
+    await pg.addStyleTag({
+      content: 'html{font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans CJK SC","Noto Sans CJK",sans-serif !important}',
+    });
+    await freezeTime(pg);
+    await mockAccount(pg, { user: V6_USER('styrigx') });
+    await pg.goto('/zh/admin/', { waitUntil: 'domcontentloaded' });
+    await expect(pg.locator('.sgx-topbar')).toBeVisible({ timeout: 15000 });
+    await pg.evaluate(() => document.fonts.ready);
+    await pg.tap('#site-nav .sgx-tb-term');
+    await expect(pg.locator('#sgx-term')).toHaveAttribute('open', '');
+    await expect(pg.locator('#sgx-term')).toHaveAttribute('data-state', 'open');
+    await expect(pg.locator('#sgx-term [data-term-ps]')).toHaveText(/^styrigx@space/, { timeout: 10000 });
+    await expect(pg.locator('#sgx-term [data-term-form]')).toHaveAttribute('data-mode', 'cmd');
+    await expect(pg.locator('#sgx-term [data-term-kh] [data-kh-key]')).toHaveCount(6);
+    await pg.evaluate(() => { const a = /** @type {HTMLElement|null} */ (document.activeElement); if (a && a.blur) a.blur(); });
+    if (SHOTS) await expect(pg).toHaveScreenshot('baseline-admin-term-open-touch.png', { animations: 'disabled', caret: 'hide' });
+  });
+});
+
 /* 外观面板（2026-11 PR-1：MODE + PALETTE；分享 / 立即锁定搬进 NAVIGATE，四站同一套，主站也有分享） */
 test('baseline-quick-panel-open', async ({ page: pg }) => {
   await frameShotPage(pg);

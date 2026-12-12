@@ -5,6 +5,8 @@
  * - man 索引按身份列、未知命令 · 试试 man、↑ / ↓ 历史、tab 补全 + 补全影子、theme <调色板 id>（不带参数列出全部调色板 id）、clear；open 去别的站 = 跳转
  * - su root（站长，wheel）在终端里原地选方式；Esc 关、焦点还回去；键盘跟随（下沿停在键盘上方 12px）
  *   （终端访客登录 su <用户> 随锁屏终端退役，登录在管理页 GUI 登录卡：管理页 GUI 登录设计稿 v1.1 §七，tests/space/e2e/login/）
+ * - 触屏附加键（终端触屏附加键设计稿 v1.2 §九 1–9 + 4b）：键排 esc tab ↑ ↓ ^C ^L 随状态变、按键不夺焦点、真键收起只限这次打开、平板大窗 + 键排、桌面无键排；
+ *   命令行输入框关自动纠正与联想（§十一之二第 3 条，回归；真机为准）
  * 浏览页不挂终端（无 DOM、Ctrl K 无反应）见 frame-split.spec.js；主页首屏 neofetch about 卡（提示符跟三档身份）在这里验。
  */
 const { test } = require('@playwright/test');
@@ -392,7 +394,7 @@ test('Samsung Pass（S9）：空命令行 / [y/N] 时表单里没有用户名字
 });
 
 /* 键盘跟随（Gray 2026-11-12 16:37）：手机上键盘弹起时终端窗口缩到键盘上方、输入行贴着键盘，收起恢复；桌面不动。
-   假的 VirtualKeyboard API（vk.js 优先用它）驱动键盘高度；触屏用假的 matchMedia('(pointer: coarse)')，同 quick-panel.spec.js 的 AI 窗用例 */
+   假的 VirtualKeyboard API（vk.js 优先用它）驱动键盘高度；触屏用假的 matchMedia：(pointer: coarse) 真、(pointer: fine) 假（Playwright 的 hasTouch 不改这两条） */
 async function fakeTouchKeyboard(page, coarse) {
   await page.addInitScript((c) => {
     const vk = new EventTarget();
@@ -403,7 +405,9 @@ async function fakeTouchKeyboard(page, coarse) {
     if (!c) return;
     const mm = window.matchMedia.bind(window);
     const noop = () => {};
-    window.matchMedia = (q) => (/pointer:\s*coarse/.test(q) ? { matches: true, media: q, onchange: null, addEventListener: noop, removeEventListener: noop, addListener: noop, removeListener: noop } : mm(q));
+    const fake = (q, m) => ({ matches: m, media: q, onchange: null, addEventListener: noop, removeEventListener: noop, addListener: noop, removeListener: noop });
+    /* 粗指针成立、精确指针不成立（真机触屏两条都这样；键排看 (pointer: fine)，键盘几何看 (pointer: coarse)） */
+    window.matchMedia = (q) => (/pointer:\s*coarse/.test(q) ? fake(q, true) : /pointer:\s*fine/.test(q) ? fake(q, false) : mm(q));
   }, coarse);
 }
 const termGeo = (page) => page.evaluate(() => {
@@ -423,6 +427,16 @@ test('手机键盘跟随：输入行聚焦、键盘弹起 → 窗口下沿和输
   expect(g.card).toBeLessThanOrEqual(g.vh - 420 - 12 + 1); /* 下沿停在键盘上方 12px（§十一第 11 条 Gray 17:09） */
   expect(g.input).toBeLessThanOrEqual(g.vh - 420 + 1);
   expect(g.bar).toBeGreaterThanOrEqual(g.tb);
+  /* 触屏键排（附加键设计稿 v1.2 §九第 8 条）：可见、在输入行下方、在键盘上沿之上 */
+  const khr = await page.evaluate(() => {
+    const kh = document.querySelector('#sgx-term [data-term-kh]');
+    const r = kh.getBoundingClientRect();
+    return { hidden: kh.hidden, n: kh.querySelectorAll('[data-kh-key]').length, top: r.top, bottom: r.bottom, inp: document.getElementById('sgx-term-in').getBoundingClientRect().bottom };
+  });
+  expect(khr.hidden).toBe(false);
+  expect(khr.n).toBe(6);
+  expect(khr.top).toBeGreaterThanOrEqual(khr.inp);
+  expect(khr.bottom).toBeLessThanOrEqual(g.vh - 420 + 1);
   /* 键盘几何变了（变高）跟着走 */
   await page.evaluate(() => window.__kb(480));
   const g2 = await termGeo(page);
@@ -483,4 +497,209 @@ test('桌面（不是触屏）：键盘几何变化不动终端窗口', async ({
   await input(page).click();
   await page.evaluate(() => window.__kb(300));
   await expect(home(page)).not.toHaveAttribute('data-kb', '');
+});
+
+/* ---------- 触屏附加键（终端触屏附加键设计稿 v1.2 §九；keyhint.js 画键排、input-line.js C.press / 物理键盘收起） ----------
+   isMobile + hasTouch（同 login/admin-login-mobile.spec.js），matchMedia 用上面的 fakeTouchKeyboard：粗指针真、精确指针假 */
+const KEYS = ['esc', 'tab', 'up', 'down', 'cc', 'cl'];
+const kh = (page) => page.locator('#sgx-term [data-term-kh]');
+const khKeys = (page) => kh(page).locator('[data-kh-key]');
+const khKey = (page, k) => kh(page).locator(`[data-kh-key="${k}"]`);
+const keyNames = (page) => khKeys(page).evaluateAll((bs) => bs.map((b) => b.getAttribute('data-kh-key')));
+const mode = (page) => home(page).locator('[data-term-form]');
+/** 输入行下那行的触屏 ^C（data-term-cc） */
+const ccBelow = (page) => page.locator('#sgx-term [data-term-hint] [data-term-cc]');
+
+test.describe('触屏附加键 · 手机 412×915', () => {
+  test.use({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true });
+
+  test('§九 1：开终端 → [data-term-kh] 六个按钮、role=toolbar、有读屏名；没有「‹ 返回」', async ({ page }) => {
+    await fakeTouchKeyboard(page, true);
+    await go(page, ADMIN, { vp: { width: 412, height: 915 }, term: true });
+    await expect(kh(page)).toBeVisible();
+    await expect(kh(page)).toHaveAttribute('role', 'toolbar');
+    await expect(kh(page)).toHaveAttribute('aria-label', '终端快捷键');
+    expect(await keyNames(page)).toEqual(KEYS);
+    await expect(khKeys(page).locator('span[aria-hidden="true"]')).toHaveText(['esc', 'tab', '↑', '↓', '^C', '^L']);
+    await expect(khKey(page, 'up')).toHaveAttribute('aria-label', '上一条');
+    for (const b of await khKeys(page).all()) {
+      await expect(b).toHaveAttribute('type', 'button');
+      const r = await b.boundingBox();
+      expect(r.width).toBeGreaterThanOrEqual(44);
+      expect(r.height).toBeGreaterThanOrEqual(40);
+    }
+    await expect(page.locator('#sgx-term [data-kh-back]')).toHaveCount(0);
+    await expect(kh(page)).not.toContainText('返回');
+  });
+
+  test('§九 2：tab 补全、↑ / ↓ 翻历史、^L 清屏、^C 回显并清空、esc 关窗', async ({ page }) => {
+    await fakeTouchKeyboard(page, true);
+    await go(page, ADMIN, { vp: { width: 412, height: 915 }, term: true });
+    const i = input(page);
+    await i.fill('hi');
+    await khKey(page, 'tab').tap();
+    await expect(i).toHaveValue('history');
+    await i.fill('');
+    await run(page, 'pwd');
+    await run(page, 'ls');
+    await khKey(page, 'up').tap();
+    await expect(i).toHaveValue('ls');
+    await khKey(page, 'up').tap();
+    await expect(i).toHaveValue('pwd');
+    await khKey(page, 'down').tap();
+    await expect(i).toHaveValue('ls');
+    await i.fill('');
+    await khKey(page, 'cl').tap();
+    await expect(home(page).locator('[data-term-out] > *')).toHaveCount(0);
+    await i.fill('his');
+    await khKey(page, 'cc').tap();
+    await expect(lastLine(home(page))).toHaveText(/his\^C$/);
+    await expect(i).toHaveValue('');
+    await khKey(page, 'esc').tap();
+    await expect(page.locator('#sgx-term')).not.toHaveAttribute('open', '');
+  });
+
+  test('§九 3：输入框聚焦时点任一键，焦点仍在 #sgx-term-in（软键盘不收）', async ({ page }) => {
+    await fakeTouchKeyboard(page, true);
+    await go(page, ADMIN, { vp: { width: 412, height: 915 }, term: true });
+    await run(page, 'pwd');
+    for (const k of ['tab', 'up', 'down', 'cl', 'cc']) {
+      await input(page).focus();
+      await input(page).fill(k === 'tab' ? 'hi' : '');
+      await khKey(page, k).tap();
+      expect(await page.evaluate(() => document.activeElement && document.activeElement.id), k).toBe('sgx-term-in');
+    }
+  });
+
+  test('§九 4：su root 进方式选择（pick）→ 键排只剩 esc，输入行下没有重复的 ^C；esc 回命令行，键排恢复六键', async ({ page }) => {
+    await fakeTouchKeyboard(page, true);
+    await go(page, ADMIN, { vp: { width: 412, height: 915 }, term: true, setup: asStyrigx });
+    await expect(home(page).locator('[data-term-ps]')).toHaveText('styrigx@space:~$');
+    await run(page, 'su root');
+    await expect(mode(page)).toHaveAttribute('data-mode', 'pick');
+    await expect.poll(() => keyNames(page)).toEqual(['esc']);
+    await expect(ccBelow(page)).toHaveCount(0);
+    await khKey(page, 'esc').tap();
+    await expect(mode(page)).toHaveAttribute('data-mode', 'cmd');
+    await expect(page.locator('#sgx-term')).toHaveAttribute('open', '');
+    await expect.poll(() => keyNames(page)).toEqual(KEYS);
+  });
+
+  test('§九 4b：su root 选密码（秘密输入）→ 键排 esc ^C、输入行下不出 ^C；真按一次 Tab 收起键排后输入行下的 ^C 回来', async ({ page }) => {
+    await fakeTouchKeyboard(page, true);
+    await go(page, ADMIN, { vp: { width: 412, height: 915 }, term: true, setup: asStyrigx });
+    await run(page, 'su root');
+    await expect(mode(page)).toHaveAttribute('data-mode', 'pick');
+    await run(page, '1');
+    await expect(mode(page)).toHaveAttribute('data-mode', 'pw');
+    await expect(input(page)).toHaveAttribute('type', 'password');
+    await expect.poll(() => keyNames(page)).toEqual(['esc', 'cc']);
+    await expect(ccBelow(page)).toHaveCount(0);
+    await input(page).focus();
+    await page.keyboard.press('Tab');
+    await expect(kh(page)).toBeHidden();
+    await expect(ccBelow(page)).toBeVisible();
+    /* 输入行下的 ^C 仍是出口 */
+    await ccBelow(page).tap();
+    await expect(mode(page)).toHaveAttribute('data-mode', 'cmd');
+    /* 收起只限这次打开：回命令行后也不再出键排 */
+    await expect(kh(page)).toBeHidden();
+  });
+
+  test('§九 5：真键 Tab → 键排隐藏、输出区变高；关窗重开键排回来；点按钮（合成事件）不收起', async ({ page }) => {
+    await fakeTouchKeyboard(page, true);
+    await go(page, ADMIN, { vp: { width: 412, height: 915 }, term: true });
+    const out = home(page).locator('[data-term-body]');
+    /* 输出先超过一屏：窗口到了最高，键排收起让出来的高度才归输出区 */
+    for (let n = 0; n < 25; n++) await run(page, 'pwd');
+    /* 先点几下按钮：合成 keydown（isTrusted = false）不收起 */
+    await input(page).fill('hi');
+    await khKey(page, 'tab').tap();
+    await khKey(page, 'up').tap();
+    await khKey(page, 'cc').tap();
+    await expect(kh(page)).toBeVisible();
+    expect(await keyNames(page)).toEqual(KEYS);
+    const h0 = (await out.boundingBox()).height;
+    await input(page).fill('hi');
+    await input(page).press('Tab');
+    await expect(input(page)).toHaveValue('history');
+    await expect(kh(page)).toBeHidden();
+    await expect.poll(async () => (await out.boundingBox()).height).toBeGreaterThan(h0 + 20);
+    /* 关窗重开：新会话，键排回来（不持久化） */
+    await page.locator('#sgx-term [data-term-in]').press('Escape');
+    await expect(page.locator('#sgx-term')).not.toHaveAttribute('open', '');
+    await openTerm(page);
+    await expect(kh(page)).toBeVisible();
+    expect(await keyNames(page)).toEqual(KEYS);
+    expect(await page.evaluate(() => JSON.stringify(Object.keys(localStorage).concat(Object.keys(sessionStorage))))).not.toMatch(/kh|kb|keys/i);
+  });
+
+  test('§九 9：man 阅读页盖住键排，pager「‹ 返回」可点，退出后键排回来', async ({ page }) => {
+    await fakeTouchKeyboard(page, true);
+    await go(page, ADMIN, { vp: { width: 412, height: 915 }, term: true });
+    const man = home(page).locator('[data-term-man]');
+    const r0 = await kh(page).boundingBox();
+    await run(page, 'man');
+    await expect(man).toBeVisible();
+    /* 键排原来那块地方现在是阅读页（盖住，点不到键排） */
+    const hit = await page.evaluate(({ x, y }) => {
+      const el = document.elementFromPoint(x, y);
+      return { inMan: !!(el && el.closest('[data-term-man]')), inKh: !!(el && el.closest('[data-term-kh]')) };
+    }, { x: r0.x + r0.width / 2, y: r0.y + r0.height / 2 });
+    expect(hit.inKh).toBe(false);
+    expect(hit.inMan).toBe(true);
+    await home(page).locator('[data-term-man-back]').tap();
+    await expect(man).toBeHidden();
+    await expect(kh(page)).toBeVisible();
+    expect(await keyNames(page)).toEqual(KEYS);
+  });
+
+  test('E 回归：命令行输入框关自动纠正与联想（autocapitalize=none · writingsuggestions=false，不用 type=search）；密码态照密码框、回命令行复原', async ({ page }) => {
+    await fakeTouchKeyboard(page, true);
+    await go(page, ADMIN, { vp: { width: 412, height: 915 }, term: true, setup: asStyrigx });
+    const i = input(page);
+    const cmdAttrs = async () => {
+      await expect(i).toHaveAttribute('type', 'text');
+      await expect(i).toHaveAttribute('autocomplete', 'off');
+      await expect(i).toHaveAttribute('autocapitalize', 'none');
+      await expect(i).toHaveAttribute('autocorrect', 'off');
+      await expect(i).toHaveAttribute('spellcheck', 'false');
+      await expect(i).toHaveAttribute('writingsuggestions', 'false');
+    };
+    await cmdAttrs();
+    await run(page, 'su root');
+    await expect(mode(page)).toHaveAttribute('data-mode', 'pick');
+    await run(page, '1');
+    await expect(mode(page)).toHaveAttribute('data-mode', 'pw');
+    await expect(i).toHaveAttribute('type', 'password');
+    await expect(i).toHaveAttribute('autocomplete', 'current-password');
+    await khKey(page, 'cc').tap();
+    await expect(mode(page)).toHaveAttribute('data-mode', 'cmd');
+    await cmdAttrs();
+    await expect(page.locator('#sgx-term input[type="search"]')).toHaveCount(0);
+  });
+});
+
+test.describe('触屏附加键 · 平板 1024×1366', () => {
+  test.use({ viewport: { width: 1024, height: 1366 }, isMobile: true, hasTouch: true });
+  test('§九 6：平板（触屏、桌面布局）→ 桌面大窗 + 键排', async ({ page }) => {
+  await fakeTouchKeyboard(page, true);
+  await go(page, ADMIN, { vp: { width: 1024, height: 1366 }, term: true });
+  await expect(page.locator('html')).toHaveAttribute('data-sgx-layout', 'desktop');
+  const w = await page.locator('#sgx-term .sgx-term').evaluate((e) => e.getBoundingClientRect().width);
+  expect(w).toBeGreaterThan(820);
+  await expect(kh(page)).toBeVisible();
+  expect(await keyNames(page)).toEqual(KEYS);
+  /* 单键不超过 72px，多余宽度留在右边 */
+  for (const b of await khKeys(page).all()) expect((await b.boundingBox()).width).toBeLessThanOrEqual(72.5);
+  });
+});
+
+test('§九 7：桌面 1280×800（精确指针）→ 无键排按钮，文字提示照旧', async ({ page }) => {
+  await go(page, ADMIN, { term: true });
+  await expect(khKeys(page)).toHaveCount(0);
+  await expect(kh(page)).not.toHaveAttribute('role', 'toolbar');
+  await expect(kh(page)).toBeVisible();
+  await expect(kh(page).locator('.sgx-kh-k')).not.toHaveText('');
+  await expect(page.locator('#sgx-term .sgx-term-hint')).toHaveText('Ctrl K');
 });

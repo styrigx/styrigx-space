@@ -56,7 +56,15 @@ export const KH_EN = Object.freeze({
   busy: '^C cancel',
   /** AI 窗口 */
   ai: 'enter send · shift+enter newline · esc close',
-  /** 触屏的出口按钮 */
+  /** 触屏的出口按钮（man 阅读页、AI 窗口；终端触屏由键排 esc 承担） */
   back: '‹ back',
   backAria: 'Back',
+  /** 终端触屏键排（终端触屏附加键设计稿 v1.2 §八）：整行读屏名 + 每个键的读屏名；键面字 esc tab ↑ ↓ ^C ^L 不翻译 */
+  keysAria: 'Terminal keys',
+  escAria: 'Escape',
+  tabAria: 'Complete',
+  upAria: 'Previous command',
+  downAria: 'Next command',
+  ccAria: 'Interrupt',
+  clAria: 'Clear screen',
 });

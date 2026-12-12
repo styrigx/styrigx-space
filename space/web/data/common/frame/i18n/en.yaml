@@ -167,8 +167,8 @@ paletteGroup:
 # 命令名（help / cd / ls …）、目录名、提示符不翻译（按 v6 身份 <用户>@space，见 shell/term/core/who.js）。{x} {c} {help} {cd} 是占位。
 term:
   welcome: "space os 1.0 — type {help} to see all commands, {cd} to jump there"
-  hint: "tab complete · ↑ history · Ctrl K anywhere"
-  hintShort: "Ctrl K anywhere"
+  hint: "tab complete · ↑ history · Ctrl K"
+  hintShort: "Ctrl K"
   input: "Terminal command"
   output: "Terminal output"
   drawer: "Terminal"
@@ -328,7 +328,7 @@ manBody:
     auth: "root, or sudo usermod (sudoers)"
     notes:
       - "Removing the last member of wheel or sudoers asks first."
-# 终端窗口底部的按键提示行（Gray 2026-11-09 细节 1；shell/keyhint.js KH_EN 是英文底）：键名 = 终端状态；触屏只显示 back（「‹ 返回」按钮）
+# 终端窗口底部的按键提示行（Gray 2026-11-09 细节 1；term/core/strings.js KH_EN 是英文底）：键名 = 终端状态；触屏换成键排 esc tab ↑ ↓ ^C ^L（*Aria = 读屏名，终端触屏附加键设计稿 v1.2 §八）；back 留给 man 阅读页与 AI 窗口
 kh:
   cmd: "enter run · esc close"
   cmdLayer: "enter run · esc back"
@@ -340,6 +340,13 @@ kh:
   ai: "enter send · shift+enter newline · esc close"
   back: "‹ back"
   backAria: "Back"
+  keysAria: "Terminal keys"
+  escAria: "Escape"
+  tabAria: "Complete"
+  upAria: "Previous command"
+  downAria: "Next command"
+  ccAria: "Interrupt"
+  clAria: "Clear screen"
 account:
   keys:
     passkey:

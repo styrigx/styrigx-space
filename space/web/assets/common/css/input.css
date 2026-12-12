@@ -5650,7 +5650,7 @@ button.sgx-at-r { color: var(--sgx-text-tertiary); }
 html[data-sgx-account-session="out"] .sgx-envps-n, html[data-sgx-account-session="in"] .sgx-envps-n,
 html:not([data-sgx-account-session="out"]) .sgx-envps-g, html:not([data-sgx-account-session="in"]) .sgx-envps-r { display: none; }
 /* 按键提示行（Gray 2026-11-09 细节 1；term/view/keyhint.js，主页 / 抽屉终端和 AI 窗口内联同一套）：终端窗口最底一行淡灰等宽小字，随状态换；
-   触屏换成「‹ 返回」按钮（每个终端状态都有出口）。不加高度以外的东西：一行 10.5px，左对齐，超长省略 */
+   触屏：终端换成键排（下面 .sgx-kh--keys），AI 窗口换成「‹ 返回」按钮（每个终端状态都有出口）。不加高度以外的东西：一行 10.5px，左对齐，超长省略 */
 .sgx-kh { margin: 8px 0 0; font-family: var(--sgx-font-mono); font-size: 10.5px; line-height: 1.5; letter-spacing: 0; color: var(--sgx-text-tertiary); opacity: .85;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sgx-kh[hidden], .sgx-kh-b[hidden] { display: none; }
@@ -5661,6 +5661,15 @@ html:not([data-sgx-account-session="out"]) .sgx-envps-g, html:not([data-sgx-acco
 /* 主页 / 抽屉终端：在窗口最底（输出区下面，不随输出滚走），左右同终端正文 */
 .sgx-term-kh { margin: 0; padding: 0 18px 10px; }
 :root:not([data-sgx-layout="desktop"]) .sgx-term-kh { padding: 0 14px 8px; }
+/* 触屏键排（终端触屏附加键设计稿 v1.2 §二、§六、§七；term/view/keyhint.js 画、input-line.js 接）：占按键提示行的位置，一排真按钮 esc tab ↑ ↓ ^C ^L；
+   等宽小字、颜色跟调色板（不做黑底白字），每键至少 44×40，六键等分窗口内宽、单键不超过 72px（平板大窗多余宽度留在右边）；键排高度计入窗口，不另加外边距 */
+.sgx-kh--keys:not([hidden]) { display: flex; align-items: stretch; gap: 4px; overflow: visible; white-space: normal; opacity: 1; font-size: 13px; line-height: 1; }
+.sgx-kh--keys .sgx-kh-k { display: none; }
+.sgx-kh-key { flex: 1 1 0; min-width: 44px; max-width: 72px; min-height: 40px; margin: 0; padding: 0; border: 0; border-radius: 8px; background: transparent;
+  font-family: var(--sgx-font-mono); font-size: 13px; font-weight: 500; letter-spacing: 0; color: var(--sgx-text-secondary); cursor: pointer;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+.sgx-kh-key:active { background: var(--sgx-state-pressed-bg); color: var(--sgx-text-primary); }
+.sgx-kh-key:focus-visible { outline: 2px solid var(--sgx-focus-ring); outline-offset: -2px; }
 /* AI 窗口：输入框和底部小字之间，左右同底部小字 */
 .sgx-ai-kh { margin: 0; padding: 4px 14px 0; }
 /* 一行输出式的加载提示（Gray 2026-11-09 细节 3）：「› fetching daymark…」，同锁屏「› booting space…」的写法；› 是装饰 */
@@ -5681,10 +5690,20 @@ html:not([data-sgx-account-session="out"]) .sgx-envps-g, html:not([data-sgx-acco
   font-family: var(--sgx-font-mono); font-size: 13px; font-weight: 600; letter-spacing: 0; }
 .sgx-tb-lang:hover { color: var(--sgx-text-primary); }
 .sgx-login-card { box-sizing: border-box; width: 100%; max-width: 400px; padding: 28px 24px 22px; border: 1px solid var(--sgx-term-line); border-radius: 16px;
-  background: var(--sgx-surface); color: var(--sgx-text-primary); box-shadow: 0 30px 80px rgba(0,0,0,.14);
-  transform: translateY(calc(-1 * var(--sgx-login-lift, 0px))); transition: transform .18s ease; }
-.reduced-motion .sgx-login-card { transition: none; }
-@media (prefers-reduced-motion: reduce) { .sgx-login-card { transition: none; } }
+  background: var(--sgx-surface); color: var(--sgx-text-primary); box-shadow: 0 30px 80px rgba(0,0,0,.14); }
+/* 手机：卡片在顶栏与页脚之间垂直居中、略偏上（同 Komari；终端触屏附加键设计稿 v1.2 §十一之二第 2 条）——区块撑满正文那一截、竖直居中，
+   下边距（48px）比上边距大，视觉中心落在可视区中线上方。平板与桌面（data-sgx-layout="desktop"）定宽居中不变。
+   /admin/ 的卡片在 <main> 里：locked 时 <main> 换成竖排 flex，让区块能撑满（日刻管理页的区块本来就是 <body> 里 flex:1 的那一块） */
+:root[data-sgx-lock-session="locked"]:not([data-sgx-layout="desktop"]) main:has(> .sgx-login) { display: flex; flex-direction: column; }
+:root[data-sgx-lock-session="locked"]:not([data-sgx-layout="desktop"]) .sgx-login { flex: 1 0 auto; align-items: center; }
+/* 软键盘（同上第 1 条；account/login/card.js 经 term/view/kb-geometry.js 写 --sgx-kb / data-kb，只在触屏）：与终端窗口同一条几何——
+   卡片固定在视口里，下沿停在 min(键盘上沿, 可视区底) − 12px（--sgx-login-kb-bottom），最高到顶栏下方一个页边距（--sgx-login-kb-max），
+   不够就压缩卡片上方留白、卡片自己滚；不做过渡（键盘动画里卡片和页面不重影）。区块本身留在原处占位，页面不跳。
+   聚焦起锁住页面滚动（<html data-sgx-kb-lock>），浏览器不去「滚到焦点」。键盘收起全部恢复 */
+:root[data-sgx-kb-lock], :root[data-sgx-kb-lock] body { overflow: hidden; overscroll-behavior: none; }
+:root[data-sgx-lock-session="locked"] .sgx-login[data-kb] .sgx-login-card { position: fixed; z-index: 1; left: max(var(--sgx-page-m), env(safe-area-inset-left, 0px));
+  right: max(var(--sgx-page-m), env(safe-area-inset-right, 0px)); bottom: var(--sgx-login-kb-bottom, calc(var(--sgx-kb, 0px) + var(--sgx-win-kb-gap)));
+  width: auto; margin: 0 auto; max-height: var(--sgx-login-kb-max, none); overflow-y: auto; overscroll-behavior: contain; }
 .sgx-login-card [hidden] { display: none !important; }
 .sgx-login-h { margin: 0; font-size: 22px; font-weight: 700; line-height: 1.3; letter-spacing: -.01em; }
 .sgx-login-sub { margin: 6px 0 20px; font-size: 14px; line-height: 1.5; color: var(--sgx-text-secondary); }
