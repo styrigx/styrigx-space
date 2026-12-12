@@ -21,11 +21,12 @@ import { mountIdentityLayer } from '../account/identity/layer.js';
 import { whoami } from '../account/identity/whoami.js';
 import { KEY_SPACE_PASSWORD } from '../../core/key-names.js';
 import { mountLoginCard } from '../account/login/card.js';
+import { mountKbGeometry, KB_GAP } from '../term/view/kb-geometry.js';
 import { SUDO_EVENT } from '../../auth/sudo.js';
 import { SESSION_EVENT } from '../../auth/guard.js';
 
-/** 键盘打开时终端下沿离键盘上沿的距离（与 AI 窗口同一个值，§十一第 11 条 Gray 17:09） */
-export const KB_GAP = 12;
+/** 键盘打开时终端下沿离键盘上沿的距离（与 AI 窗口同一个值，§十一第 11 条 Gray 17:09；定义在 term/view/kb-geometry.js） */
+export { KB_GAP };
 
 /**
  * 2c：就地切页面标记 <html data-sgx-lock-session>（v6 su / exit / lock 之后，不整页刷新）。
@@ -321,78 +322,18 @@ export function mountAdmin(ctx) {
  * 终端键盘跟随（Gray 2026-11-12 16:37；§十一第 11 条 Gray 17:09 改 12px）：触屏输入框聚焦时把键盘高度写进 --sgx-kb，
  * 窗口下沿停在 min(键盘上沿, 可视区底) − KB_GAP，头部不动、中间压缩、输入行贴着键盘；收起 / 失焦 / 关窗恢复。桌面不动。
  * 浏览器平移 / 缩小可视区时（三星真机）也不让窗口越过可视区，否则浏览器为露出光标把整页往上推、顶栏出屏（Gray 2026-11-12 真机视频）。
+ * 几何本身在 term/view/kb-geometry.js（管理页登录卡同用一条规则，终端触屏附加键设计稿 v1.2 §十一之二第 1 条）。
  * @param {Document} doc @param {HTMLDialogElement} termDlg @param {Function|undefined} keyboard @param {() => boolean} coarse
  */
 function mountTermKeyboard(doc, termDlg, keyboard, coarse) {
-  /** @type {(() => void)|null} */ let kbStop = null;
-  let kbSeen = false;
   const body = /** @type {HTMLElement|null} */ (termDlg.querySelector('[data-term-body]'));
   const card = /** @type {HTMLElement|null} */ (termDlg.querySelector('.sgx-term'));
-  /** @type {number} */ let kbH = 0;
-  /** @type {(() => void)|null} */ let vvStop = null;
-  const fit = function () {
-    if (!(kbH > 0)) return;
-    const vv = window.visualViewport;
-    let bottom = window.innerHeight - kbH;
-    if (vv && vv.scale <= 1.01) bottom = Math.min(bottom, vv.offsetTop + vv.height);
-    const top = card ? card.getBoundingClientRect().top : 0;
-    termDlg.style.setProperty('--sgx-term-kb-max', Math.max(120, Math.floor(bottom - top - KB_GAP)) + 'px');
-    if (body) body.scrollTop = body.scrollHeight;
-  };
-  let fitRaf = 0;
-  const fitSoon = function () {
-    if (!fitRaf) fitRaf = requestAnimationFrame(function () { fitRaf = 0; fit(); });
-  };
-  const set = function (/** @type {number} */ h) {
-    kbH = h > 0 ? Math.round(h) : 0;
-    termDlg.style.setProperty('--sgx-kb', kbH + 'px');
-    termDlg.toggleAttribute('data-kb', kbH > 0);
-    /* 先挂 data-kb 再算、再滚到底：滚动要按收窄后的正文高度算 */
-    if (kbH > 0) fit(); else termDlg.style.setProperty('--sgx-term-kb-max', '');
-    /* 键盘弹着时：可视区 resize / scroll、打字、输出变长都重算（VirtualKeyboard API 只在键盘几何变时发 geometrychange） */
-    if (kbH > 0 && !vvStop) {
-      const vv = window.visualViewport;
-      /** @type {MutationObserver|null} */ let mo = null;
-      if (vv) { vv.addEventListener('resize', fitSoon); vv.addEventListener('scroll', fitSoon); }
-      termDlg.addEventListener('input', fitSoon);
-      try { if (body) { mo = new MutationObserver(fitSoon); mo.observe(body, { childList: true, subtree: true }); } } catch (e) { mo = null; }
-      vvStop = function () {
-        if (vv) { vv.removeEventListener('resize', fitSoon); vv.removeEventListener('scroll', fitSoon); }
-        termDlg.removeEventListener('input', fitSoon);
-        if (mo) mo.disconnect();
-        if (fitRaf) { cancelAnimationFrame(fitRaf); fitRaf = 0; }
-      };
-    } else if (!(kbH > 0) && vvStop) {
-      const st = vvStop;
-      vvStop = null;
-      st();
-    }
-  };
-  const end = function () {
-    const s = kbStop;
-    kbStop = null;
-    kbSeen = false;
-    if (s) { try { s(); } catch (e) {} }
-    set(0);
-  };
-  termDlg.addEventListener('focusin', function (e) {
-    const t = /** @type {any} */ (e.target);
-    if (kbStop || !keyboard || !coarse() || !t || t.tagName !== 'INPUT') return;
-    kbSeen = false;
-    try {
-      kbStop = keyboard(function (/** @type {number} */ h) {
-        if (h > 0) { kbSeen = true; set(h); return; }
-        /* 键盘升起过、现在收了而输入框还聚焦（系统返回 / 手势收键盘）→ 交出焦点，下次点输入行再弹 */
-        const a = /** @type {any} */ (doc.activeElement);
-        if (kbSeen && a && a.tagName === 'INPUT' && termDlg.contains(a)) { a.blur(); return; }
-        set(0);
-      }) || null;
-    } catch (err) { kbStop = null; }
-  });
-  termDlg.addEventListener('focusout', function (e) {
-    const n = /** @type {any} */ (e.relatedTarget);
-    if (n && n.tagName === 'INPUT' && termDlg.contains(n)) return;
-    end();
+  const end = mountKbGeometry(doc, termDlg, {
+    keyboard: keyboard,
+    coarse: coarse,
+    top: function () { return card ? card.getBoundingClientRect().top : 0; },
+    maxVar: '--sgx-term-kb-max',
+    body: body,
   });
   termDlg.addEventListener('close', end);
 }

@@ -13,11 +13,12 @@
  * 登录成功 = 终端身份 who.setV6(user)：宿主 topbar/admin.js 订阅 onV6 就地切页面标记 valid，apps/admin-gate.js（日刻页 daymark/js/admin.js）随之重载当前 URL
  * （深链保留，§十 第 3 条）；会话在页面上过期后的重新登录（首帧不是 locked，没有那两处的重载监听）由这里重载。
  *
- * 只 import auth/、core/、term/core/ 与本组（account/）。文案在外壳字符串表 login 节（frame/i18n），英文底 LOGIN_EN。
+ * 只 import auth/、core/、term/core/、term/view/kb-geometry.js（与终端同一条键盘几何）与本组（account/）。文案在外壳字符串表 login 节（frame/i18n），英文底 LOGIN_EN。
  */
 import { post, passkeyProof } from '../identity/api.js';
 import { whoami } from '../identity/whoami.js';
 import { frameSection } from '../../term/core/strings.js';
+import { mountKbGeometry, KB_GAP } from '../../term/view/kb-geometry.js';
 import { EXPIRED_EVENT } from '../../../auth/sudo.js';
 
 /** 英文底（源文本）；页面上以 #sgx-i18n-frame 的 login 节为准（同 term/terminal.js TERM_EN） */
@@ -59,8 +60,8 @@ export const LOGIN_EN = Object.freeze({
   busy: 'Signing in…',
 });
 
-/** 软键盘弹起时卡片下沿离键盘上沿的距离（同终端 topbar/admin.js KB_GAP） */
-export const KB_GAP = 12;
+/** 软键盘弹起时卡片下沿离键盘上沿的距离（同终端，定义在 term/view/kb-geometry.js） */
+export { KB_GAP };
 
 /** 登录卡的形态 */
 export const VIEWS = Object.freeze(['signin', 'newpw', 'rescue', 'rescued']);
@@ -386,37 +387,30 @@ export function mountLoginCard(o) {
     lock(true);
   });
 
-  /* ---------- 触屏软键盘（§三：卡片上移，下沿停在键盘上方 KB_GAP，同终端几何） ---------- */
+  /* ---------- 触屏软键盘（终端触屏附加键设计稿 v1.2 §十一之二第 1 条：与终端窗口同一条键盘几何，term/view/kb-geometry.js） ----------
+     聚焦起锁住页面滚动（浏览器不去「滚到焦点」）；键盘弹起后卡片固定在视口里、下沿停在 min(键盘上沿, 可视区底) − KB_GAP，
+     抬不够时压缩卡片上方留白（上沿最多到顶栏下方一个页边距），再不够卡片自己滚、把聚焦的输入框滚进来；键盘收起 / 失焦全部恢复。
+     原来的上移量封顶「卡片顶 − 8px」、抬不够靠浏览器滚页面，和浏览器的滚动打架（三星真机：重影、卡片被推到顶栏底下 / 顶出屏）。 */
   const card = /** @type {HTMLElement|null} */ (root.querySelector('.sgx-login-card'));
-  /** @type {(() => void)|null} */ let kbStop = null;
-  let lift = 0;
-  /** @param {number} h 键盘高度（0 = 收起） */
-  const fitKb = function (h) {
-    if (!card) return;
-    let next = 0;
-    if (h > 0) {
-      const r = card.getBoundingClientRect();
-      const bottom = r.bottom + lift;
-      const target = window.innerHeight - h - KB_GAP;
-      next = Math.max(0, Math.min(bottom - target, r.top + lift - 8));
-    }
-    lift = Math.round(next);
-    card.style.setProperty('--sgx-login-lift', lift + 'px');
-  };
   const coarse = function () { try { return window.matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } };
-  root.addEventListener('focusin', function (e) {
-    const t = /** @type {any} */ (e.target);
-    if (kbStop || !o.keyboard || !coarse() || !t || t.tagName !== 'INPUT') return;
-    try { kbStop = o.keyboard(fitKb) || null; } catch (x) { kbStop = null; }
-  });
-  root.addEventListener('focusout', function (e) {
-    const n = /** @type {any} */ (e.relatedTarget);
-    if (n && n.tagName === 'INPUT' && root.contains(n)) return;
-    const st = kbStop;
-    kbStop = null;
-    if (st) { try { st(); } catch (x) {} }
-    fitKb(0);
-  });
+  /** 卡片上沿最高到哪（布局视口坐标）：顶栏下沿 + 页边距 */
+  const kbTop = function () {
+    const tb = doc.querySelector('.sgx-topbar');
+    let m = 12;
+    try { m = parseFloat(getComputedStyle(de).getPropertyValue('--sgx-page-m')) || 12; } catch (e) {}
+    return (tb ? tb.getBoundingClientRect().bottom : 0) + m;
+  };
+  if (card) {
+    mountKbGeometry(doc, root, {
+      keyboard: o.keyboard,
+      coarse: coarse,
+      top: kbTop,
+      maxVar: '--sgx-login-kb-max',
+      bottomVar: '--sgx-login-kb-bottom',
+      reveal: card,
+      lockScroll: true,
+    });
+  }
 
   /* ---------- 首帧 ---------- */
   setEye(false);
