@@ -5681,8 +5681,10 @@ html:not([data-sgx-account-session="out"]) .sgx-envps-g, html:not([data-sgx-acco
 .sgx-login { display: none; }
 #site-nav .sgx-tb-lang { display: none; }
 :root[data-sgx-lock-session="locked"] .sgx-login { display: flex; justify-content: center; box-sizing: border-box; width: 100%; padding: 16px var(--sgx-page-m, 16px) 48px; }
-/* 日刻管理页的登录卡不在 <main> 里（<main> 才有正文顶部偏移）：自己让出顶栏 */
-:root[data-sgx-lock-session="locked"] body > .sgx-login { flex: 1 0 auto; padding-top: calc(var(--sgx-content-top, 88px) + 16px); }
+/* 日刻管理页的登录卡不在 <main> 里（<main> 才有正文顶部偏移）：自己让出顶栏。区块是 <body>（竖排 flex）里 flex:1 撑满的一块，
+   区块自己是横排 flex，默认 align-items: stretch 会把卡片拉成区块全高（桌面 / 平板 /admin/daymark/ 的长条卡片）：
+   卡片按内容高、在顶栏下方区域竖直居中（手机本来就居中，见下面「手机」段） */
+:root[data-sgx-lock-session="locked"] body > .sgx-login { flex: 1 0 auto; align-items: center; padding-top: calc(var(--sgx-content-top, 88px) + 16px); }
 :root[data-sgx-lock-session="locked"] [data-sgx-admin-body] { display: none !important; }
 :root[data-sgx-lock-session="locked"] #site-nav[data-sgx-admin] :is(.sgx-tb-grid, .sgx-tb-ask, .sgx-tb-av, .sgx-tb-sep) { display: none; }
 :root[data-sgx-lock-session="locked"]:not([data-sgx-login="rescued"]) #site-nav[data-sgx-admin] .sgx-tb-term { display: none; }

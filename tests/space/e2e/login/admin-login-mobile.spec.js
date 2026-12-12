@@ -4,6 +4,7 @@
  * - 触屏首帧不自动聚焦、不弹键盘；精确指针聚焦用户名
  * - 触屏输入框字号 ≥ 16px（聚焦不放大页面）；html touch-action = manipulation（不触发双击放大）
  * - 手机：卡片在顶栏下方区域垂直居中略偏上（终端触屏附加键设计稿 v1.2 §十一之二第 2 条）
+ * - 平板 / 桌面：日刻管理页登录卡按内容高、在顶栏下方区域竖直居中（不再撑满区块）
  * - 软键盘（假的 VirtualKeyboard，同稿第 1 条，与终端窗口同一条几何）：聚焦锁滚动，卡片下沿停在 min(键盘上沿, 可视区底) − 12px、上沿不进顶栏；
  *   键盘很高时压缩、卡片自己滚；可视区缩小跟可视区底；收起 / 失焦复位。e2e 只做回归，键盘体验以真机为准
  */
@@ -56,6 +57,34 @@ for (const f of FRAMES) {
         } else await expect(page.locator(SEL.user)).toBeFocused();
       }
     });
+
+    if (f.vp.width >= 600) {
+      test('平板 / 桌面：日刻管理页登录卡按内容高（不撑满区块）、在顶栏下方区域竖直居中', async ({ page }) => {
+        /* 日刻管理页的登录区块是 <body> 里 flex:1 撑满的一块，曾因 align-items: stretch 把卡片拉成全高长条（#585 后单独修）。
+           卡片高 = 内容高（同 /admin/ 那张）；中心落在顶栏下沿到视口底这一段的 35%–50%（同手机，略偏上） */
+        const card = (page) => page.evaluate(() => {
+          const c = document.querySelector('#sgx-login .sgx-login-card');
+          const r = c.getBoundingClientRect();
+          const cs = getComputedStyle(c);
+          let bottom = r.top + parseFloat(cs.borderTopWidth) + parseFloat(cs.paddingTop);
+          for (const k of c.children) {
+            if (getComputedStyle(k).display === 'none') continue;
+            bottom = Math.max(bottom, k.getBoundingClientRect().bottom + parseFloat(getComputedStyle(k).marginBottom));
+          }
+          const gap = r.bottom - bottom - parseFloat(cs.paddingBottom) - parseFloat(cs.borderBottomWidth);
+          return { h: r.height, cy: r.top + r.height / 2, gap, tb: document.querySelector('.sgx-topbar').getBoundingClientRect().bottom, vh: innerHeight };
+        });
+        await gotoLogin(page, '/zh/admin/');
+        const ref = await card(page);
+        await gotoLogin(page, '/zh/admin/daymark/');
+        const g = await card(page);
+        expect(Math.abs(g.gap)).toBeLessThan(2);
+        expect(Math.abs(g.h - ref.h)).toBeLessThan(2);
+        const frac = (g.cy - g.tb) / (g.vh - g.tb);
+        expect(frac).toBeGreaterThanOrEqual(0.35);
+        expect(frac).toBeLessThanOrEqual(0.5);
+      });
+    }
 
     if (!f.touch) return;
 
