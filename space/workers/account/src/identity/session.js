@@ -17,7 +17,7 @@
  */
 import { onDb } from '../lib/db.js';
 import { readCookie } from '../lib/cookies.js';
-import { GROUPS, ROOT_UID } from '../access/groups.js';
+import { GROUPS, ROOT_UID, withForcedGroups } from '../access/groups.js';
 
 /** 新会话的 cookie 名（HttpOnly、Secure、SameSite=Lax，不写 Domain（只发给本主机）；P2 签发时写） */
 export const SESSION_COOKIE = 'sgx-session';
@@ -92,10 +92,13 @@ function userLive(row, p, now) {
   return Number(row[p + '_disabled']) !== 1 && (exp === 0 || exp > now);
 }
 
-/** GROUP_CONCAT → 认识的组，去重排序 @param {any} s */
-function groupsOf(s) {
-  if (typeof s !== 'string' || !s) return [];
-  return Array.from(new Set(s.split(',').filter((g) => GROUPS.indexOf(g) !== -1))).sort();
+/**
+ * GROUP_CONCAT → 认识的组，去重排序；再补代码强制的组（v6.5.4 第 5a 条：styrigx 永远在 console 里，库里没有那一行也算）。
+ * @param {any} s @param {number} uid
+ */
+function groupsOf(s, uid) {
+  const known = typeof s === 'string' && s ? s.split(',').filter((g) => GROUPS.indexOf(g) !== -1) : [];
+  return withForcedGroups(uid, known);
 }
 
 /**
@@ -126,7 +129,7 @@ export async function admitSession(env, token, now) {
     return { ...base, identity: { uid: ROOT_UID, name: String(row.u_name), groups: [], rescue: true }, via: null, layerExpiresAt: expiresAt, renew: false };
   }
   const renew = shouldRenew({ rescue: false, expiresAt, renewedAt: Number(row.s_renewed) || 0, createdAt: Number(row.s_created) || 0 }, t);
-  const bottom = { uid: bottomUid, name: String(row.u_name), groups: groupsOf(row.u_groups), rescue: false };
+  const bottom = { uid: bottomUid, name: String(row.u_name), groups: groupsOf(row.u_groups, bottomUid), rescue: false };
   const rootLayer = row.k_uid !== null && row.k_uid !== undefined && Number(row.k_uid) === ROOT_UID
     && (Number(row.k_expires) || 0) > t && row.t_name !== null && row.t_name !== undefined
     && userLive(row, 't', t) && Number(row.k_epoch) === Number(row.t_epoch);

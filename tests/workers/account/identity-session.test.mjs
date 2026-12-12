@@ -58,7 +58,7 @@ test('styrigx 会话：一次查询、不写库；身份 = styrigx + 默认组',
   const a = await S.admitSession(env, t, NOW);
   assert.equal(a.ok, true);
   assert.equal(a.sessionId, id);
-  assert.deepEqual(a.identity, { uid: 1000, name: 'styrigx', groups: ['ai-use', 'book-manage', 'book-use', 'curio-manage', 'curio-use', 'daymark-manage', 'daymark-use', 'games-manage', 'games-use', 'music-manage', 'music-use', 'status-use', 'sudoers', 'wheel'], rescue: false });
+  assert.deepEqual(a.identity, { uid: 1000, name: 'styrigx', groups: ['ai-manage', 'ai-use', 'book-manage', 'book-use', 'console', 'curio-manage', 'curio-use', 'daymark-manage', 'daymark-use', 'games-manage', 'games-use', 'music-manage', 'music-use', 'site-manage', 'status-use', 'sudoers', 'wheel'], rescue: false });
   assert.equal(a.via, null);
   assert.equal(a.renew, false);
   assert.equal(env.D1_ACCOUNT.statements.length, 1, '一次 D1 查询');
@@ -169,4 +169,16 @@ test('admitRequest：从 Cookie 取 sgx-session；没有 → no-cookie（不查�
   const broken = { D1_ACCOUNT: { prepare() { throw new Error('boom'); } } };
   assert.deepEqual(await S.admitSession(broken, t, NOW), { ok: false, reason: 'error' });
   assert.deepEqual(await S.admitSession({}, t, NOW), { ok: false, reason: 'error' });
+});
+
+test('v6.5.4 第 5a 条：console 代码强制——styrigx 库里没有 console 那一行，admit 判出的身份仍带 console；别的用户不补', async () => {
+  const env = identityEnv();
+  seedBase(env);
+  env.D1_ACCOUNT.raw.prepare("DELETE FROM account_user_groups WHERE uid = 1000").run();
+  seedUser(env, { uid: 1001, name: 'alice', groups: ['music-use'] });
+  const { token: t } = await seedSession(env, { uid: 1000 });
+  const a = await S.admitSession(env, t, NOW);
+  assert.deepEqual(a.identity.groups, ['console'], '只有代码强制的 console');
+  const { token: t2 } = await seedSession(env, { uid: 1001 });
+  assert.deepEqual((await S.admitSession(env, t2, NOW)).identity.groups, ['music-use']);
 });

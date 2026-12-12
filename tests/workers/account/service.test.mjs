@@ -118,7 +118,7 @@ test('路由表（API 契约 A2）：网关转发表的前缀覆盖本 Worker �
   const { FORWARDING, matchForwarding } = await import(REPO + 'space/workers/janus/src/router.js');
   /* 路由表里的 `:名` 换成一段实际值再问转发表 */
   for (const k of API_ROUTES.keys()) assert.equal((matchForwarding(k.replace(/:[a-z]+/g, 'x')) || {}).binding, 'ACCOUNT', k);
-  assert.deepEqual(FORWARDING.filter((r) => r.path.startsWith('/api/')).map((r) => r.path).sort(), ['/api/avatar', '/api/devices', '/api/identity', '/api/prefs', '/api/profile']);
+  assert.deepEqual(FORWARDING.filter((r) => r.path.startsWith('/api/')).map((r) => r.path).sort(), ['/api/avatar', '/api/console', '/api/devices', '/api/identity', '/api/prefs', '/api/profile']);
   assert.deepEqual(FORWARDING.filter((r) => !r.path.startsWith('/api/')).map((r) => r.path).sort(), ['/avatar/', '/proxy/api/']);
   for (const p of ['/api/account', '/api/account/devices', '/api/account/proxy', '/proxy', '/proxy/x', '/api/devicesX']) assert.equal(matchForwarding(p), null, p);
 });

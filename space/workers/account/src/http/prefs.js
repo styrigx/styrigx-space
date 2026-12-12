@@ -14,7 +14,7 @@
  * - 没绑 D1_ACCOUNT → 500 common.internal（正式 / 预览的 wrangler.toml 都绑了；缺绑定只会是配置错误）
  *
  * v6 P4-3（定稿 v5.5 §七「全站只有一份配置（头像、偏好、名片等），归站长 styrigx；root 与站长共同持有；普通用户只能看」）：
- * 读写的永远是站长那一份（WHERE uid = 1000）。写（PUT）路由档 webmaster（站长 + root），普通用户只能读。
+ * 读写的永远是站长那一份（WHERE uid = 1000）。读写路由档都是 site-manage（v6.5.4 第 27 条：原读 user、写 webmaster；root 由 permits 放行）。
  *
  * GET /api/prefs → data { items, updatedAt }
  * PUT /api/prefs { changes: { key: { v, t } } } → 合并后 data { items, updatedAt }（只接受同源；API 契约 A2 起由 POST 改 PUT，同 profile、avatar）

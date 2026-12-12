@@ -33,7 +33,8 @@ beforeEach(() => _resetSecretCache());
 function makeEnv(over = {}) {
   const db = makeAccountD1();
   db.raw.prepare("INSERT INTO account_users (uid, name, avatar, expires_at, epoch, disabled, created_at) VALUES (1000, 'styrigx', '', 0, 0, 0, 1)").run();
-  for (const g of ['wheel', 'sudoers', 'music-use', 'curio-use', 'daymark-use', 'status-use', 'ai-use', 'music-manage', 'curio-manage', 'daymark-manage']) db.raw.prepare('INSERT INTO account_user_groups (uid, grp, added_at) VALUES (1000, ?, 1)').run(g);
+  /* 割接时的十个组 + v6.5.4 第四节「迁移」（migrations/0013）加的 console、site-manage、ai-manage */
+  for (const g of ['wheel', 'sudoers', 'music-use', 'curio-use', 'daymark-use', 'status-use', 'ai-use', 'music-manage', 'curio-manage', 'daymark-manage', 'console', 'site-manage', 'ai-manage']) db.raw.prepare('INSERT INTO account_user_groups (uid, grp, added_at) VALUES (1000, ?, 1)').run(g);
   return {
     SGX_ENV: 'production',
     D1_ACCOUNT: db,
@@ -74,7 +75,7 @@ test('index.js：默认导出就是 handler.js 的 default；AccountService / Ac
 });
 
 test('路由表（API 契约 A2）：设备会话与代理订阅管理按资源路径拆开 + 四个账号数据接口 + /api/identity；/api/account/* 不再有', () => {
-  assert.deepEqual([...index.API_ROUTES.keys()].sort(), ['/api/avatar', '/api/devices', '/api/devices/:id/revoke', '/api/devices/revoke',
+  assert.deepEqual([...index.API_ROUTES.keys()].sort(), ['/api/avatar', '/api/console', '/api/devices', '/api/devices/:id/revoke', '/api/devices/revoke',
     '/api/identity', '/api/prefs', '/api/profile',
     '/proxy/api/fp', '/proxy/api/key', '/proxy/api/maps', '/proxy/api/maps/:word', '/proxy/api/sources', '/proxy/api/sources/:name',
     '/proxy/api/sources/:name/nodes', '/proxy/api/sources/:name/refresh', '/proxy/api/sources/:name/upload', '/proxy/api/token', '/proxy/api/token/rotate']);

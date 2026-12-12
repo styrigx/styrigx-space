@@ -12,11 +12,12 @@
  * | exit                     | public  | 弹一层：root → 普通用户 → 访客；救援直接回访客 |
  * | idle                     | public  | 前台空闲 15 分钟（前端 Page Visibility 计时）：只弹 root 层，普通用户层不动 |
  * | lock                     | public  | 清空整个栈并删服务端会话行 |
- * | self-challenge           | user    | 自己改凭据前用通行密钥验证的 challenge（用途 v6-self，与 su / sudo 分开；R-34） |
- * | passwd                   | user    | 改自己的密码：先验证（proof：当前密码或任一把自己的通行密钥；救援会话免）；自己改 → 当前会话续命、其他会话作废 |
- * | passkey-*                | user    | 自己的通行密钥 ls / add / rm（改了 → epoch +1，当前会话续命）；add、rm 先验证（同 passwd，R-34） |
- * | groups                   | user    | 自己的组；root 可 groups <名> |
- * | who                      | user    | 会话与身份路径（root via styrigx）；普通用户只看自己，root 看全部 |
+ * | self-challenge           | 本人    | 自己改凭据前用通行密钥验证的 challenge（用途 v6-self，与 su / sudo 分开；R-34） |
+ * | passwd                   | 本人    | 改自己的密码：先验证（proof：当前密码或任一把自己的通行密钥；救援会话免）；自己改 → 当前会话续命、其他会话作废 |
+ * | passkey-*                | 本人    | 自己的通行密钥 ls / add / rm（改了 → epoch +1，当前会话续命）；add、rm 先验证（同 passwd，R-34） |
+ * | groups                   | 本人    | 自己的组；root 可 groups <名> |
+ * | who                      | 本人    | 会话与身份路径（root via styrigx）；普通用户只看自己，root 看全部 |
+ * 「本人」= v6.5.4 第 26 条：不是档，路由表 selfActions（档写 public），permits opts.self 只问有没有已登录身份（写法 Gray 2026-12-12 22:32 定）。
  * | sudo-challenge / sudo    | sudoers | 每次输自己的凭据，借 root 执行一条（useradd / userdel / usermod / passwd <名> / groups <名> / who）；不发票据、不压栈；
  * |                          |         | 不能动 root 的凭据（passwd / passkey 一律拒） |
  * | sudo-grant（D-3 a′）     | sudoers | command = { method, path }：别的 Worker（atlas）上标了 sudoTicket 的 root 接口；验自己的凭据后
@@ -35,7 +36,7 @@
  */
 import { isSameOrigin, originDenied, ok as okEnvelope, fail, clientIp } from '../lib/http.js';
 import { readCookie } from '../lib/cookies.js';
-import { levelOf, rescueOf } from '../access/route-access.js';
+import { levelOf, rescueOf, selfOf } from '../access/route-access.js';
 import { permits, ROOT_UID, STYRIGX_UID, USER_NAME_RE, ACCESS } from '../access/groups.js';
 import { admitRequest, SESSION_COOKIE, ROOT_IDLE_MS, SESSION_TTL_MS } from '../identity/session.js';
 import { getUser, getGroups, isUserActive, credentialsChanged } from '../users/users.js';
@@ -180,7 +181,9 @@ async function runAdmin(env, action, q, ctx) {
     return { res: ok({ uid: r.uid }), audit, ok: true };
   }
   if (action === 'usermod') {
-    const r = await usermod(env, { name: q.name, op: q.op, groups: q.groups, force: q.force === true }, now);
+    /* 执行者：sudo 时是借 root 的那个人（本人凭据，v6.5.4 第 5a 条「styrigx 不能自己退出」），否则是 root 本人 */
+    const actorUid = ctx.sudo && ctx.identity ? ctx.identity.uid : ROOT_UID;
+    const r = await usermod(env, { name: q.name, op: q.op, groups: q.groups, force: q.force === true, actorUid }, now);
     const audit = 'usermod ' + arg(q.op) + ' ' + arg(Array.isArray(q.groups) ? q.groups.join(',') : q.groups) + ' ' + arg(q.name);
     if (!r.ok) return { res: adminError(r), audit, ok: false };
     return { res: ok(Object.assign({ changed: r.changed }, r.warning ? { warning: r.warning } : {})), audit, ok: true };
@@ -217,6 +220,9 @@ function adminError(r) {
     case 'no-user': return fail('common.not_found', extra);
     case 'protected-root': return fail('account.protected_user', { target: 'root' });
     case 'protected-webmaster': return fail('account.protected_user', { target: 'webmaster' });
+    /* v6.5.4 第 5a 条：console 从 styrigx 身上移不掉；styrigx 不能自己退出特殊组 */
+    case 'protected-console': return fail('account.protected_user', { target: 'console', group: r.group || 'console' });
+    case 'self-leave': return fail('account.protected_user', { target: 'self', group: r.group || '' });
     case 'last-member': return fail('account.last_member', extra);
     case 'root-creds': return fail('account.root_credentials');
     case 'rescue-target': return fail('account.permission_denied', { need: 'rescue' });
@@ -242,7 +248,8 @@ export async function onRequestPost(context) {
     const adm = token ? await admitRequest(env, request) : { ok: false, reason: 'no-cookie' };
     if (!adm.ok && adm.reason === 'error') return fail('common.unavailable');
     const identity = adm.ok ? adm.identity : null;
-    if (!permits(identity, level, { rescue: rescueOf('POST', PATH, { action }) })) {
+    /* 本人（v6.5.4 第 26 条）：selfActions 里的 action 只问有没有已登录身份（permits opts.self） */
+    if (!permits(identity, level, { rescue: rescueOf('POST', PATH, { action }), self: selfOf('POST', PATH, { action }) })) {
       return identity ? fail('account.permission_denied', { need: level }) : fail('common.unauthorized');
     }
     const ip = clientIp(request);

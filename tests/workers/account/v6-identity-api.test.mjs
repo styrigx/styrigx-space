@@ -71,7 +71,8 @@ async function setup() {
     }
   };
   await addUser(0, 'root', PW.root);
-  await addUser(1000, 'styrigx', PW.styrigx, { groups: ['wheel', 'sudoers', 'music-use', 'curio-use', 'daymark-use', 'status-use', 'ai-use', 'music-manage', 'curio-manage', 'daymark-manage'] });
+  /* 割接时的十个组 + v6.5.4 第四节「迁移」（migrations/0013）加的 console、site-manage、ai-manage */
+  await addUser(1000, 'styrigx', PW.styrigx, { groups: ['wheel', 'sudoers', 'music-use', 'curio-use', 'daymark-use', 'status-use', 'ai-use', 'music-manage', 'curio-manage', 'daymark-manage', 'console', 'site-manage', 'ai-manage'] });
   await addUser(1001, 'alice', PW.alice, { groups: ['music-use'] });
   await addUser(1002, 'temp', PW.temp, { expiresAt: Date.now() + 30 * 86400000 });
   return env;
@@ -336,13 +337,13 @@ test('组权限 v1.1 §九：usermod -rG 允许删掉不在 GROUPS 里的旧组�
   assert.equal(add.status, 200, '割接第 4 步');
   const st2 = await login(env, 'styrigx');
   const who = await id(env, { action: 'whoami' }, st2);
-  assert.deepEqual(who.json.user.groups.slice().sort(), ['ai-use', 'curio-manage', 'curio-use', 'daymark-manage', 'daymark-use', 'music-manage', 'music-use', 'status-use', 'sudoers', 'wheel'], '会话只认 GROUPS 里的名字（旧名过滤掉）');
+  assert.deepEqual(who.json.user.groups.slice().sort(), ['ai-manage', 'ai-use', 'console', 'curio-manage', 'curio-use', 'daymark-manage', 'daymark-use', 'music-manage', 'music-use', 'site-manage', 'status-use', 'sudoers', 'wheel'], '会话只认 GROUPS 里的名字（旧名过滤掉）');
   await suRoot(env, st2);
   const rm = await id(env, { action: 'usermod', op: '-rG', groups: 'listen,ai,status,curio-write,daymark-write', name: 'styrigx' }, st2);
   assert.equal(rm.status, 200, '-rG 旧名');
   assert.equal(rm.json.changed, true);
   assert.deepEqual(rows(env, 'SELECT grp FROM account_user_groups WHERE uid = 1000 ORDER BY grp').map((r) => r.grp),
-    ['ai-use', 'curio-manage', 'curio-use', 'daymark-manage', 'daymark-use', 'music-manage', 'music-use', 'status-use', 'sudoers', 'wheel'], '旧名 5 行删干净，新 10 组都在');
+    ['ai-manage', 'ai-use', 'console', 'curio-manage', 'curio-use', 'daymark-manage', 'daymark-use', 'music-manage', 'music-use', 'site-manage', 'status-use', 'sudoers', 'wheel'], '旧名 5 行删干净，新组都在');
 });
 
 test('userdel：拒删 root、styrigx；删别人连同会话、身份栈、密码、通行密钥、组', async () => {
@@ -513,14 +514,14 @@ test('名片 PUT /api/profile：styrigx 能改、root 能改（写审计 profile
   assert.equal(g.json.profile.nickname, 'Sty', 'alice 没改动名片');
   assert.equal(g.json.profile.motto, 'root was here');
   assert.ok(rows(env, 'SELECT command, uid FROM account_user_audit').some((x) => x.command === 'profile set motto' && x.uid === 0), 'root 改名片留痕');
-  assert.equal(RA.levelOf('PUT', '/api/profile'), 'webmaster');
+  assert.equal(RA.levelOf('PUT', '/api/profile'), 'site-manage', 'v6.5.4 第 27 条');
 });
 
 /* ---------------- user 路由：传他人 uid 被拒 / 被忽略 ---------------- */
 
 const EVIL = { 'X-Styrigx-Uid': '1000', 'X-Uid': '1000' };
 
-test('P4-3 prefs：一份配置归站长（uid 1000）；alice 只能读、写被拒，请求里塞 uid 一概不认；root 写的也落到站长那份；别的 uid 的行不再读写（定稿 v5.5 §五 / §七）', async () => {
+test('P4-3 prefs：一份配置归站长（uid 1000）；v6.5.4 第 27 条读写都要 site-manage——alice 读写都被拒，请求里塞 uid 一概不认；root 写的也落到站长那份；别的 uid 的行不再读写（定稿 v5.5 §五 / §七）', async () => {
   const env = await setup();
   const raw = env.D1_ACCOUNT.raw;
   raw.prepare("INSERT INTO settings_sync (uid, k, v, t, updated_at) VALUES (1000, 'sgx-old', 'kept', 1, 1)").run();
@@ -530,7 +531,9 @@ test('P4-3 prefs：一份配置归站长（uid 1000）；alice 只能读、写�
   const p = await call(env, 'PUT', '/api/prefs?uid=1001', { cookie: at, headers: EVIL, body: { uid: 1001, changes: { 'sgx-old': { v: 'hacked', t: now } } } });
   assert.equal(p.status, 401, '纵深防御门拒（网关先 403）');
   const ga = await call(env, 'GET', '/api/prefs?uid=1001', { cookie: at, headers: EVIL });
-  assert.deepEqual(ga.json.items, { 'sgx-old': { v: 'kept', t: 1 } }, 'alice 读的是站长那份，P2 时自己那份不再读');
+  assert.equal(ga.status, 401, 'v6.5.4 第 27 条：不在 site-manage 读也拒（纵深防御门；网关先 403）');
+  const sr = await call(env, 'GET', '/api/prefs', { cookie: await login(env, 'styrigx') });
+  assert.deepEqual(sr.json.items, { 'sgx-old': { v: 'kept', t: 1 } }, 'site-manage 成员读站长那份，别的 uid 那份不读');
   const st = await login(env, 'styrigx');
   await suRoot(env, st);
   const w = await call(env, 'PUT', '/api/prefs', { cookie: st, body: { changes: { 'sgx-root': { v: 'x', t: now } } } });
@@ -621,11 +624,11 @@ test('P4-3 2g 设备标记：su 发 sgx-device（HttpOnly / Secure / SameSite=La
   void old;
 });
 
-test('P4-3 权限收紧：永久普通用户（alice）同样进不了 wheel / sudoers / manage 组；普通用户不能管通行密钥（passkey-* webmaster）；passwd 照旧', async () => {
+test('P4-3 权限收紧：永久普通用户（alice）同样进不了 wheel / sudoers / console / manage 组；v6.5.4 第 26 条：通行密钥按「本人」，alice 能管自己的；passwd 照旧', async () => {
   const env = await setup();
   const st = await login(env, 'styrigx');
   await suRoot(env, st);
-  for (const g of ['wheel', 'sudoers', 'music-manage', 'curio-manage', 'daymark-manage']) {
+  for (const g of ['wheel', 'sudoers', 'console', 'music-manage', 'curio-manage', 'daymark-manage', 'site-manage', 'ai-manage']) {
     const r = await id(env, { action: 'usermod', op: '-aG', groups: [g], name: 'alice' }, st);
     assert.equal(r.status, 400, g);
     assert.equal(r.json.error, 'common.bad_params', g + '：报找不到命令（同未知命令，Gray 11-11 22:36）');
@@ -634,10 +637,18 @@ test('P4-3 权限收紧：永久普通用户（alice）同样进不了 wheel / s
   const ua = await id(env, { action: 'useradd', name: 'bob', groups: ['curio-manage'] }, st);
   assert.equal(ua.json.error, 'common.bad_params', 'useradd -G manage 组同样拒（没有期限 → 找不到命令）');
   const at = await login(env, 'alice');
-  for (const a of ['passkey-list', 'passkey-add-challenge', 'passkey-delete']) {
-    const r = await id(env, { action: a, n: 1 }, at);
-    assert.equal(r.status, 403, a);
-    assert.equal(r.json.need, 'webmaster', a);
+  /* v6.5.4 第 26 条：自己的通行密钥不是档（原 webmaster 档）——alice 能列、能要注册 challenge；删要先验证（R-34） */
+  const pl = await id(env, { action: 'passkey-list', as: 1001 }, at);
+  assert.equal(pl.status, 200, 'passkey-list 本人');
+  assert.deepEqual(pl.json.passkeys, []);
+  const ch = await id(env, { action: 'passkey-add-challenge', as: 1001 }, at, freshIp());
+  assert.equal(ch.status, 200, 'passkey-add-challenge 本人（B5，Gray 22:32 定）');
+  const del = await id(env, { action: 'passkey-delete', n: 1, as: 1001, proof: { password: 'wrong' } }, at, freshIp());
+  assert.equal(del.json.error, 'account.bad_credentials', '删仍先验证（R-34）');
+  for (const a of ['passkey-list', 'passkey-add-challenge', 'passwd', 'who', 'groups', 'self-challenge']) {
+    const r = await id(env, { action: a, as: 1001 });
+    assert.equal(r.status, 401, '访客没有「自己」：' + a);
+    assert.equal(r.json.error, 'common.unauthorized', a);
   }
   const pw = await id(env, { action: 'passwd', current: PW.alice, password: 'alice-pass-02', as: 1001 }, at);
   assert.equal(pw.status, 200, '普通用户只能 passwd 改自己的密码');
@@ -1034,4 +1045,99 @@ test('R-34 自己改凭据先验证：passwd / passkey add / passkey rm 收 proo
   assert.equal(rows(env, 'SELECT * FROM account_user_passkey WHERE uid = 1000').length, 0);
   const audit = rows(env, 'SELECT command FROM account_user_audit').map((a) => a.command);
   for (const c of ['login-fail passwd', 'login-fail passkey add', 'login-fail passkey rm']) assert.ok(audit.includes(c), c);
+});
+
+test('v6.5.4 第 5a 条：console 硬护栏——root、带 force、sudo 都移不掉 styrigx 的 console；库里没那一行也照样在 console', async () => {
+  const env = await setup();
+  const st = await login(env, 'styrigx');
+  const viaSudo = await id(env, { action: 'sudo', password: PW.styrigx, command: { action: 'usermod', op: '-rG', groups: ['console'], name: 'styrigx' } }, st, freshIp());
+  assert.equal(viaSudo.status, 403, JSON.stringify(viaSudo.json));
+  assert.equal(viaSudo.json.error, 'account.protected_user');
+  assert.equal(viaSudo.json.target, 'console');
+  await suRoot(env, st);
+  for (const force of [false, true]) {
+    const r = await id(env, { action: 'usermod', op: '-rG', groups: ['console'], name: 'styrigx', force }, st);
+    assert.equal(r.status, 403, 'root force=' + force);
+    assert.equal(r.json.target, 'console');
+  }
+  const mixed = await id(env, { action: 'usermod', op: '-rG', groups: ['music-manage', 'console'], name: 'styrigx', force: true }, st);
+  assert.equal(mixed.status, 403, '一条命令里带了 console：整条不执行');
+  assert.equal(rows(env, "SELECT 1 FROM account_user_groups WHERE uid = 1000 AND grp = 'music-manage'").length, 1, 'music-manage 没被顺手删掉');
+  /* 代码强制：库里删掉那一行（模拟迁移没跑到），styrigx 仍在 console */
+  env.D1_ACCOUNT.raw.prepare("DELETE FROM account_user_groups WHERE uid = 1000 AND grp = 'console'").run();
+  const st2 = await login(env, 'styrigx');
+  const who = await id(env, { action: 'whoami' }, st2);
+  assert.ok(who.json.user.groups.includes('console'), 'whoami 带 console');
+  const g = await id(env, { action: 'groups' }, st2);
+  assert.ok(g.json.groups.includes('console'), 'groups 带 console');
+  const c = await call(env, 'GET', '/api/console', { cookie: st2 });
+  assert.equal(c.status, 204, 'GET /api/console 放行');
+});
+
+test('v6.5.4 第 5a 条：wheel / sudoers 两档——styrigx 用自己的凭据 sudo 退出拒；root 能移除，最后一个成员要 force', async () => {
+  const env = await setup();
+  const st = await login(env, 'styrigx');
+  for (const g of ['wheel', 'sudoers']) {
+    const r = await id(env, { action: 'sudo', password: PW.styrigx, command: { action: 'usermod', op: '-rG', groups: [g], name: 'styrigx', force: true } }, st, freshIp());
+    assert.equal(r.status, 403, 'sudo 自己退 ' + g + ' ' + JSON.stringify(r.json));
+    assert.equal(r.json.error, 'account.protected_user');
+    assert.equal(r.json.target, 'self');
+    assert.equal(r.json.group, g);
+  }
+  assert.equal(rows(env, "SELECT grp FROM account_user_groups WHERE uid = 1000 AND grp IN ('wheel', 'sudoers')").length, 2, '一个都没退掉');
+  await suRoot(env, st);
+  const first = await id(env, { action: 'usermod', op: '-rG', groups: ['sudoers'], name: 'styrigx' }, st);
+  assert.equal(first.status, 409, 'root 移除最后一个 sudoers 先警告');
+  assert.equal(first.json.error, 'account.last_member');
+  const forced = await id(env, { action: 'usermod', op: '-rG', groups: ['sudoers'], name: 'styrigx', force: true }, st);
+  assert.equal(forced.status, 200, JSON.stringify(forced.json));
+  assert.equal(forced.json.warning, 'last-member');
+  assert.equal(rows(env, "SELECT 1 FROM account_user_groups WHERE uid = 1000 AND grp = 'sudoers'").length, 0, 'root 摘掉了（熔断）');
+});
+
+test('v6.5.4 第 27 条：site-manage 管站点设置——不在 site-manage 的 styrigx 改不了头像 / 资料 / 设置、看不了设备列表，但仍是本人（passwd、passkey-list、groups）且进得了控制台', async () => {
+  const env = await setup();
+  env.D1_ACCOUNT.raw.prepare("DELETE FROM account_user_groups WHERE uid = 1000 AND grp = 'site-manage'").run();
+  const st = await login(env, 'styrigx');
+  assert.equal((await call(env, 'GET', '/api/prefs', { cookie: st })).status, 401, 'GET prefs');
+  assert.equal((await call(env, 'PUT', '/api/prefs', { cookie: st, body: { changes: {} } })).status, 401, 'PUT prefs');
+  assert.equal((await call(env, 'PUT', '/api/profile', { cookie: st, body: { nickname: 'x' } })).status, 401, 'PUT profile');
+  assert.equal((await call(env, 'DELETE', '/api/avatar', { cookie: st })).status, 401, 'DELETE avatar');
+  assert.equal((await call(env, 'GET', '/api/devices', { cookie: st })).status, 401, 'GET devices');
+  assert.equal((await call(env, 'GET', '/api/console', { cookie: st })).status, 204, '进得去 ≠ 改得了（第 5 条）');
+  assert.equal((await id(env, { action: 'passkey-list', as: 1000 }, st)).status, 200, '本人');
+  assert.equal((await id(env, { action: 'groups' }, st)).status, 200, '本人');
+  const back = await call(env, 'GET', '/api/prefs', { cookie: await (async () => { env.D1_ACCOUNT.raw.prepare("INSERT INTO account_user_groups (uid, grp, added_at) VALUES (1000, 'site-manage', 1)").run(); return login(env, 'styrigx'); })() });
+  assert.equal(back.status, 200, 'root 加回 site-manage 就能管');
+});
+
+test('v6.5.4 第 5b 条：GET /api/console——console 成员与 root 回 204（无数据、no-store）；没登录 401；救援会话拒；不在 console 的身份拒', async () => {
+  const env = await setup();
+  const st = await login(env, 'styrigx');
+  const ok = await call(env, 'GET', '/api/console', { cookie: st });
+  assert.equal(ok.status, 204);
+  assert.equal(await ok.res.text(), '');
+  assert.match(ok.res.headers.get('Cache-Control') || '', /no-store/);
+  await suRoot(env, st);
+  assert.equal((await call(env, 'GET', '/api/console', { cookie: st })).status, 204, 'root 由 permits 第 2 步放行');
+  assert.equal((await call(env, 'GET', '/api/console')).status, 401, '访客');
+  assert.equal((await call(env, 'GET', '/api/console', { cookie: await login(env, 'alice') })).status, 401, 'alice 不在 console（纵深防御门回 401；网关先 403）');
+  assert.equal((await call(env, 'GET', '/api/console', { cookie: await rescueToken(env) })).status, 401, '救援会话不在白名单');
+});
+
+test('v6.5.4 第四节「迁移」：migrations/0013 把 styrigx 加进 console、site-manage、ai-manage；幂等；没有 uid 1000 不插', async () => {
+  const { readFileSync } = await import('node:fs');
+  const sql = readFileSync(new URL('../../../space/workers/account/migrations/0013_styrigx_console_groups.sql', import.meta.url), 'utf8');
+  const env = await setup();
+  const raw = env.D1_ACCOUNT.raw;
+  raw.prepare("DELETE FROM account_user_groups WHERE uid = 1000 AND grp IN ('console', 'site-manage', 'ai-manage')").run();
+  const before = rows(env, 'SELECT epoch FROM account_users WHERE uid = 1000')[0].epoch;
+  raw.exec(sql);
+  raw.exec(sql);
+  assert.deepEqual(rows(env, "SELECT grp FROM account_user_groups WHERE uid = 1000 AND grp IN ('console', 'site-manage', 'ai-manage') ORDER BY grp").map((r) => r.grp), ['ai-manage', 'console', 'site-manage']);
+  assert.equal(rows(env, 'SELECT epoch FROM account_users WHERE uid = 1000')[0].epoch, before, '只加能力，不动 epoch');
+  assert.equal(rows(env, "SELECT 1 FROM account_user_groups WHERE uid <> 1000 AND grp IN ('console', 'site-manage', 'ai-manage')").length, 0, '别人不动');
+  raw.exec('DELETE FROM account_user_groups; DELETE FROM account_users WHERE uid = 1000;');
+  raw.exec(sql);
+  assert.equal(rows(env, 'SELECT 1 FROM account_user_groups').length, 0, '没有 styrigx 不插');
 });

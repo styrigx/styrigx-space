@@ -14,7 +14,7 @@
  * 只 import lib/db.js 和 access/groups.js。
  */
 import { onDb } from '../lib/db.js';
-import { canJoinGroup, isGuardedGroup, ROOT_UID, STYRIGX_UID } from '../access/groups.js';
+import { canJoinGroup, isGuardedGroup, withForcedGroups, ROOT_UID, STYRIGX_UID } from '../access/groups.js';
 
 /** Asia/Shanghai 相对 UTC 的偏移（毫秒；中国不实行夏令时） */
 export const SHANGHAI_OFFSET_MS = 8 * 3600 * 1000;
@@ -59,11 +59,11 @@ export async function getUser(env, uid) {
   return onDb(env, async (d) => toUser(await d.prepare('SELECT uid, name, avatar, expires_at, epoch, disabled FROM account_users WHERE uid = ?').bind(uid).first()));
 }
 
-/** 用户的组（按名字排序）。出错抛错。 @param {any} env @param {number} uid @returns {Promise<string[]>} */
+/** 用户的组（按名字排序；含代码强制的组，v6.5.4 第 5a 条：styrigx 总有 console）。出错抛错。 @param {any} env @param {number} uid @returns {Promise<string[]>} */
 export async function getGroups(env, uid) {
   return onDb(env, async (d) => {
     const r = await d.prepare('SELECT grp FROM account_user_groups WHERE uid = ? ORDER BY grp').bind(uid).all();
-    return (r.results || []).map((x) => String(x.grp));
+    return withForcedGroups(uid, (r.results || []).map((x) => String(x.grp)));
   });
 }
 

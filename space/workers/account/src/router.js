@@ -7,8 +7,9 @@
  * - 代理订阅管理（http/proxy.js）：/proxy/api/{sources,maps,token,key,fp}（经服务绑定 PROXY 转给 styrigx-proxy 的
  *   ProxyAdmin；原 POST /api/account/proxy { action }）。
  * - 头像：GET /avatar/<尺寸>.webp（公开）、PUT / DELETE /api/avatar（v6 会话，档见 access/route-access.js）→ KV_PROFILE
- * - 个人资料（2026-11-07）：GET /api/profile（公开）、PUT /api/profile（v6 会话，webmaster 档）→ KV_PROFILE 的 profile 键
+ * - 个人资料（2026-11-07）：GET /api/profile（公开）、PUT /api/profile（v6 会话，site-manage 档，v6.5.4 第 27 条）→ KV_PROFILE 的 profile 键
  * - 设置云同步：GET / PUT /api/prefs（v6 会话）→ D1_ACCOUNT 的 settings_sync
+ * - 控制台入口资格（v6.5.4 第 5b 条）：GET /api/console（console 档）→ 204，不带数据。
  * - v6 身份命令（P2）：POST /api/identity（whoami / su / sudo / exit / lock / passwd / passkey / groups / who / useradd / userdel / usermod；
  *   公开入口，每个 action 的档在 access/route-access.js，判断只经 access/groups.js permits）→ D1_ACCOUNT 的 account_users / account_sessions …
  * - 数字健康（/api/wellbeing）v6 P4 随数字健康整套删除（定稿 v5.5 §四）。
@@ -27,6 +28,7 @@ import * as profile from './http/profile.js';
 import * as identity from './http/identity.js';
 import * as devices from './http/devices.js';
 import * as proxy from './http/proxy.js';
+import * as consoleEntry from './http/console.js';
 import { paramsOf } from './access/route-access.js';
 
 /**
@@ -54,6 +56,8 @@ export const API_ROUTES = new Map([
   ['/api/prefs', prefs],
   ['/api/profile', profile],
   ['/api/identity', identity],
+  /* v6.5.4 第 5b 条：控制台入口资格（console 档，204） */
+  ['/api/console', consoleEntry],
 ]);
 
 /**
