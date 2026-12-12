@@ -40,9 +40,9 @@ function setup(o = {}) {
   return { env, rec };
 }
 
-test('AI_PRIVATE：就是账号路由表里 POST /api/answers 的 action private（= webmaster），不是救援可用', () => {
+test('AI_PRIVATE：就是账号路由表里 POST /api/answers 的 action private（= ai-manage，v6.5.4 第 27 条），不是救援可用', () => {
   assert.deepEqual({ ...IA.AI_PRIVATE }, { method: 'POST', path: '/api/answers', action: 'private' });
-  assert.equal(RA.levelOf('POST', '/api/answers', { action: 'private' }), 'webmaster');
+  assert.equal(RA.levelOf('POST', '/api/answers', { action: 'private' }), 'ai-manage');
   assert.equal(RA.levelOf('POST', '/api/answers'), 'ai-use', '进接口本身是 ai-use 组（组权限 v1.1 §六，原 ai）');
   assert.equal(RA.rescueOf('POST', '/api/answers', { action: 'private' }), false);
 });
@@ -56,7 +56,8 @@ test('aiConclusionHeaders：v6 styrigx / root → 只写 Session: 1；bob（ai �
     assert.equal(h.get('X-Styrigx-Account-Device'), null, who + '：v6 不写旧设备头');
     assert.deepEqual(rec.admits, [['POST', '/api/answers', 'private']], who);
   }
-  for (const who of ['bob', 'alice', 'temp', 'rescue', 'expired']) {
+  /* v6.5.4 第 27 条：私密召回看 ai-manage，不看是不是 styrigx——plain / keeper（styrigx 但不在 ai-manage）也不写 */
+  for (const who of ['bob', 'alice', 'temp', 'rescue', 'expired', 'plain', 'keeper']) {
     const { env, rec } = setup();
     const req = new Request('https://styrigx.com/api/answers', { method: 'POST', headers: { Cookie: 'sgx-session=' + who } });
     const h = await AI.aiConclusionHeaders(req, env, new Headers());

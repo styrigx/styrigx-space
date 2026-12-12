@@ -60,8 +60,8 @@ test('writeClientContext：先剥再写；只写客户端上下文头（v6 P4 �
   assert.deepEqual(w(null), {});
 });
 
-test('转发表：七条（2026-11-07 加个人资料 /api/profile；v6 P2 加身份命令 /api/identity；v6 P4 删数字健康 /api/wellbeing；API 契约 A2 /api/account 换成 /api/devices 与 /proxy/api/）都转给 ACCOUNT；/api/* 只认路径本身或子路径（/api/prefsX 不转）；页面不转', () => {
-  assert.deepEqual(FORWARDING.map((r) => r.path), ['/api/devices', '/proxy/api/', '/api/prefs', '/api/avatar', '/api/profile', '/api/identity', '/avatar/']);
+test('转发表：八条（2026-11-07 加个人资料 /api/profile；v6 P2 加身份命令 /api/identity；v6.5.4 第 5b 条加控制台入口 /api/console；v6 P4 删数字健康 /api/wellbeing；API 契约 A2 /api/account 换成 /api/devices 与 /proxy/api/）都转给 ACCOUNT；/api/* 只认路径本身或子路径（/api/prefsX 不转）；页面不转', () => {
+  assert.deepEqual(FORWARDING.map((r) => r.path), ['/api/devices', '/proxy/api/', '/api/prefs', '/api/avatar', '/api/profile', '/api/identity', '/api/console', '/avatar/']);
   for (const r of FORWARDING) assert.deepEqual(Object.keys(r).sort(), ['binding', 'path'], '转发表只管转给谁；要不要进站只看 gate.js 访问表');
   assert.equal(matchForwarding('/account/profile/'), null, '个人资料页面不转发');
   for (const r of FORWARDING) assert.equal(r.binding, 'ACCOUNT');

@@ -1,6 +1,6 @@
 /**
  * @fileoverview 网关的访问关口（L1）：谁能进来、页面拿到什么会话标记（主站关口、子站关口、HTML 会话标记、访问表）。
- * 页面一律公开（例外：/admin、/zh/admin 由 adminPage 前缀守卫按 webmaster 档拦，前后台分离 v1.2 §六），接口按一张访问表 ROUTE_ACCESS 决定要不要 v6 会话；主站和子站同一个放行函数 admit。
+ * 页面一律公开（例外：/admin、/zh/admin 由 adminPage 前缀守卫按 console 组拦，v6.5.4 第 5 条；原 v1.2 §六按 webmaster 档），接口按一张访问表 ROUTE_ACCESS 决定要不要 v6 会话；主站和子站同一个放行函数 admit。
  *
  * 调用点（handler.js）：
  * - 子站 styrigx.com/blog/ /curio/ /daymark/ /music/ /games/ /book/：handleSubsite(request, env, origin)（按路径前缀）
@@ -163,9 +163,9 @@ export function isAdminPath(pathname) {
 }
 
 /**
- * /admin 的前缀守卫（v1.2 §六，Gray 2026-12-10 16:46）：页面不进账号路由表，守卫只在这里。
- * - webmaster（ADMIN_PROBE 放行）→ 回源，注入 valid
- * - 已登录但不是 webmaster → 404 页（同「不存在」，不暴露 /admin 在不在）
+ * /admin 的前缀守卫（v1.2 §六，Gray 2026-12-10 16:46；v6.5.4 第 5 条起按 console 组）：页面不进账号路由表，守卫只在这里。
+ * - 在 console 组或 root（ADMIN_PROBE = GET /api/console 放行，v6.5.4 第 5b 条）→ 回源，注入 valid
+ * - 已登录但不在 console → 404 页（同「不存在」，不暴露 /admin 在不在）
  * - 没登录（含过期、救援会话）→ 回源拿骨架（静态页不带数据），注入 locked，由页面唤起锁屏 overlay
  * @param {Request} request @param {(req?: Request) => Promise<Response>} next @param {Record<string, any>} env
  */
@@ -177,7 +177,7 @@ async function adminPage(request, next, env) {
 }
 
 /**
- * 网关判 404 的页面回答（旧 /en/…、非 webmaster 访问 /admin；主站与各子站共用）：回源取「站前缀 + NOT_FOUND_PROBE_PATH」拿该站自己的 404 页，状态码一律 404、private no-store，绝不带 Location。
+ * 网关判 404 的页面回答（旧 /en/…、不在 console 组的身份访问 /admin；主站与各子站共用）：回源取「站前缀 + NOT_FOUND_PROBE_PATH」拿该站自己的 404 页，状态码一律 404、private no-store，绝不带 Location。
  * 回源拿到的不是 HTML（或是跳转、或回源失败）→ 纯文本 404。
  * @param {Request} request
  * @param {(input?: Request) => Promise<Response>} next 回源函数

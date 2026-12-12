@@ -134,35 +134,38 @@ export async function v6AiPrivate(env, request) {
 /* ---------------- 2b：页面状态（data-sgx-lock-session）也认 v6 新会话 ---------------- */
 
 /**
- * 页面状态判 v6 时问的路由：user 档的代表（ROUTE_ACCESS 里 GET /api/prefs = user：任一已登录身份；不在救援白名单 → 救援会话不算）。
- * 用一条真实路由而不是另立一档：判断仍只在账号 Worker 的 ROUTE_ACCESS + permits()（precedence 不动），网关只传方法和路径。
- * 单测核对它在账号路由表里是 user 档、不是救援可用。
+ * 页面状态判 v6 时问的路由：「本人」的代表（v6.5.4 第 5c 条，Gray 2026-12-12 21:56：PAGE_PROBE 只查本人，从不查组）。
+ * POST /api/identity 的 action who 在账号路由表里是 selfActions（第 26 条：有已登录身份就放），不在救援白名单 → 救援会话不算登录，同改前。
+ * 改前是 GET /api/prefs（user 档的代表）；它改挂 site-manage（第 27 条）以后，不在 site-manage 的 styrigx 会被当成没登录，所以换掉。
+ * 用一条真实路由 + action 而不是另立一档：判断仍只在账号 Worker 的 ROUTE_ACCESS + permits()，网关只传方法、路径和 action。
+ * 单测核对它在账号路由表里是本人、不是救援可用、不挂任何组。
  */
-export const PAGE_PROBE = Object.freeze({ method: 'GET', path: '/api/prefs' });
+export const PAGE_PROBE = Object.freeze({ method: 'POST', path: '/api/identity', action: 'who' });
 
 /**
  * 这个请求有没有一个有效的 v6 身份（页面该画 valid）：带 sgx-session、账号 Worker 判 PAGE_PROBE 放行（有 uid）。
- * 过期 / epoch 不等 / 用户禁用 / 坏令牌 → 账号 Worker 回没有 uid → false；救援会话 → user 档拒 → false。没 cookie 不问；出错 → false。
+ * 过期 / epoch 不等 / 用户禁用 / 坏令牌 → 账号 Worker 回没有 uid → false；救援会话 → 不在白名单拒 → false。没 cookie 不问；出错 → false。
  * @param {Record<string, any>} env @param {Request} request
  * @returns {Promise<boolean>}
  */
 export async function newSessionSignedIn(env, request) {
   if (!request || !readCookie(request, NEW_SESSION_COOKIE)) return false;
-  const r = await askAdmit(env, request.headers.get('Cookie') || '', PAGE_PROBE.method, PAGE_PROBE.path);
-  return normalizeAdmit(r).allowed;
+  const r = await askAdmit(env, request.headers.get('Cookie') || '', PAGE_PROBE.method, PAGE_PROBE.path, PAGE_PROBE.action);
+  return normalizeAdmit(r, PAGE_PROBE.action).allowed;
 }
 
-/* ---------------- /admin：webmaster 档的页面守卫（前后台分离 v1.2 §六） ---------------- */
+/* ---------------- /admin：console 组的页面守卫（v6.5.4 第 5、5b 条） ---------------- */
 
 /**
- * /admin 守卫问的路由：webmaster 档的代表（ROUTE_ACCESS 里 PUT /api/prefs = webmaster：站长 styrigx + root；不在救援白名单）。
- * admit 只收方法和路径、不收档位，所以同 PAGE_PROBE 拿一条真实路由当代表；只问权限，不执行这条路由。
- * 单测核对它在账号路由表里是 webmaster 档、不是救援可用。
+ * /admin 守卫问的路由（v6.5.4 第 5b 条，Gray 2026-12-12 21:56）：GET /api/console——账号路由表里唯一一条 console 档的路由，不标救援。
+ * 进控制台只看 console 组（第 5 条：不按 manage 组、不按 webmaster 档）；root 由 permits 第 2 步放行，救援会话第 1 步拒。
+ * admit 只收方法和路径、不收档位，所以拿这条专门的路由当代表；只问权限，不执行这条路由。
+ * 单测核对它在账号路由表里是 console 档、不是救援可用，且 console 档只有这一条。
  */
-export const ADMIN_PROBE = Object.freeze({ method: 'PUT', path: '/api/prefs' });
+export const ADMIN_PROBE = Object.freeze({ method: 'GET', path: '/api/console' });
 
 /**
- * 这个请求的 v6 身份能不能进 /admin（ADMIN_PROBE 放行）。没 sgx-session 不问；出错 / 看不懂 → false。
+ * 这个请求的 v6 身份能不能进 /admin（ADMIN_PROBE 放行 = 在 console 组，或 root）。没 sgx-session 不问；出错 / 看不懂 → false。
  * @param {Record<string, any>} env @param {Request} request
  * @returns {Promise<boolean>}
  */
