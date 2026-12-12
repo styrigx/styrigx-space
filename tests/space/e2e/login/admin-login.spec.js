@@ -6,7 +6,7 @@
  *  3 错密码一句不分原因（清空密码、焦点回密码框）；限速文案；网络失败文案不同
  *  4 首登改密：must_change_password → 设新密码 → 成功进入
  *  5 autocomplete；程序化填充（触发 input）后登录按钮点亮
- *  6 Passkey：先填用户名；不支持 WebAuthn 时小字提示（真实断言见 passkey 套件）
+ *  6 Passkey：不要用户名（v6.5.4 第 6–8 条，§5.3），填了也不发；失败同一句、无专门提示（第 9 条）；不支持 WebAuthn 时小字提示（真实断言见 passkey 套件）
  *  7 救援：钥匙 → 救援形态、倒计时、终端自动打开、passwd styrigx 可走、非白名单被拒；刷新仍是救援形态（whoami 探测）；结束救援回登录卡
  *  8 会话过期：valid 页面接口 401 → 登录卡 + 「会话已过期」
  *  9 exit / lock 到无身份 → 终端关、登录卡出现
@@ -200,25 +200,51 @@ test.describe('管理页 GUI 登录（§九 1–9）', () => {
     expect(order).toEqual(['sgx-login-pw', 'data-login-eye', 'data-login-submit', 'data-login-passkey', 'data-login-to-rescue']);
   });
 
-  test('6 Passkey：用户名空 → 提示先填用户名、聚焦用户名；不支持 WebAuthn → 小字「通行密钥不可用」；取消 → 「已取消」', async ({ page }) => {
+  test('6 Passkey：不要用户名（v6.5.4 第 6–8 条）——用户名空直接发 su-challenge，su 不带 user；填了用户名也不发；失败同一句、没有专门提示（第 9 条）；不支持 WebAuthn →「通行密钥不可用」；取消 →「已取消」', async ({ page }) => {
     await zh(page);
     const st = await gateway(page, ADMIN);
-    const calls = await identity(page, st, { 'su-challenge': [200, { ok: true, cid: 'c1', challenge: 'dGVzdA', rpId: 'localhost', allowCredentials: [] }] });
+    const calls = await identity(page, st, {
+      'su-challenge': [200, { ok: true, cid: 'c1', challenge: 'dGVzdA', rpId: 'localhost', allowCredentials: [] }],
+      /* 替身：钥匙认不出 / 是 root 的钥匙，服务端都回同一句 bad_credentials */
+      su: [401, { ok: false, error: 'account.bad_credentials' }],
+    });
     await gotoLogin(page, '/zh/admin/');
+    /* 假断言：有 userHandle 的可发现凭据（字段按 assertionToJSON 读的那几个） */
+    await page.evaluate(() => {
+      const buf = (s) => new TextEncoder().encode(s).buffer;
+      /** @type {any} */ (navigator.credentials).get = () => Promise.resolve({ id: 'k1', rawId: buf('k1'), type: 'public-key', response: { authenticatorData: buf('a'), clientDataJSON: buf('c'), signature: buf('s'), userHandle: buf('h') } });
+    });
+    await expect(page.locator(SEL.user)).toHaveValue('');
     await page.locator(SEL.pk).click();
-    await expect(page.locator(SEL.pkNote)).toHaveText('先填用户名');
-    await expect(page.locator(SEL.user)).toBeFocused();
-    await page.locator(SEL.user).fill('styrigx');
-    await expect(page.locator(SEL.pkNote)).toHaveText('');
+    await expect(page.locator(SEL.err)).toHaveText('用户名或密码不对');
+    await expect(page.locator(SEL.pkNote)).toHaveText('', { timeout: 1000 });
+    let sus = calls.filter((b) => b.action === 'su');
+    expect(calls.filter((b) => b.action === 'su-challenge').length).toBe(1);
+    expect(sus.length).toBe(1);
+    expect(Object.keys(sus[0]).sort()).toEqual(['action', 'cid', 'credential']);
+    expect(sus[0].credential.response.userHandle).toBeTruthy();
+    await expect(page.locator(SEL.user)).not.toBeFocused();
+    /* 填了用户名再点 Passkey：忽略，以钥匙为准（第 8 条）；密码框不因 Passkey 失败被清空 */
+    await page.locator(SEL.user).fill('alice');
+    await page.locator(SEL.pw).fill('typed-pass');
+    await page.locator(SEL.pk).click();
+    await expect.poll(() => calls.filter((b) => b.action === 'su').length).toBe(2);
+    sus = calls.filter((b) => b.action === 'su');
+    expect(sus[1].user).toBeUndefined();
+    expect(sus[1].password).toBeUndefined();
+    await expect(page.locator(SEL.err)).toHaveText('用户名或密码不对');
+    await expect(page.locator(SEL.pw)).toHaveValue('typed-pass');
+    /* 取消 */
     await page.evaluate(() => { navigator.credentials.get = () => Promise.reject(Object.assign(new Error('x'), { name: 'NotAllowedError' })); });
     await page.locator(SEL.pk).click();
     await expect(page.locator(SEL.pkNote)).toHaveText('已取消');
-    expect(calls.filter((b) => b.action === 'su-challenge').length).toBe(1);
-    expect(calls.filter((b) => b.action === 'su').length).toBe(0);
+    expect(calls.filter((b) => b.action === 'su-challenge').length).toBe(3);
+    expect(calls.filter((b) => b.action === 'su').length).toBe(2);
+    /* 不支持 WebAuthn：不发请求 */
     await page.evaluate(() => { try { delete window.PublicKeyCredential; } catch (e) {} /** @type {any} */ (window).PublicKeyCredential = undefined; });
     await page.locator(SEL.pk).click();
     await expect(page.locator(SEL.pkNote)).toHaveText('通行密钥不可用');
-    expect(calls.filter((b) => b.action === 'su-challenge').length).toBe(1);
+    expect(calls.filter((b) => b.action === 'su-challenge').length).toBe(3);
   });
 
   test('7 救援：钥匙 → 救援形态（倒计时、终端自动打开 root@space:~#）；passwd styrigx 可走、非白名单被服务端拒；刷新仍是救援形态；结束救援回登录卡', async ({ page, context }) => {
