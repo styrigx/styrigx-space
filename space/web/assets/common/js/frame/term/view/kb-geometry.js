@@ -5,13 +5,18 @@
  * - 下沿停在 min(键盘上沿, 可视区底) − KB_GAP：浏览器平移 / 缩小可视区时（三星真机）也不越过可视区；
  *   上限写进 maxVar（下沿到 top() 之间还剩多少），下沿位置写进 bottomVar（离布局视口底多少，给下沿锚定的卡片用）；
  * - 键盘弹着时可视区 resize / scroll、打字、正文变长都重算；键盘升起过、现在收了而输入框还聚焦（系统返回 / 手势收键盘）→ 交出焦点；
- * - lockScroll：从聚焦起锁住页面滚动（<html data-sgx-kb-lock> + 滚动钉住），不让浏览器的「滚到焦点」和卡片自己的定位打架；
+ * - lockScroll：从聚焦起锁住页面滚动（<html data-sgx-kb-lock>，overflow: hidden），收尾时把页面滚回聚焦前的位置（只一次）。
+ *   不再每次 scroll 都 scrollTo 钉回去：卡片键盘弹着时是 fixed，页面滚动挪不动它；逐帧钉回会和三星的「滚到焦点」轮流写滚动位置，
+ *   疑似录屏里的来回跳与双重影（#585 重开，Gray 2026-12-12 20:04；推断，真机验收为准）；
+ * - 键盘高度短暂报 0 又回来（三星：Samsung Pass 建议条出现 / 键盘重排，推断）不算收起：0 要持续 KB_ZERO_MS 才收、才交出焦点；
  * - 失焦（焦点没落到宿主里另一个输入框）/ 宿主自己收尾（end）全部恢复。桌面（精确指针）什么都不做。
  * 只许 import term/**（终端统一 T1）：本文件不 import 任何东西。
  */
 
 /** 键盘打开时窗口 / 卡片下沿离键盘上沿的距离（与 AI 窗口同一个值，前后台分离设计稿 v1.4 §十一第 11 条 Gray 17:09） */
 export const KB_GAP = 12;
+/** 键盘高度报 0 要持续这么久才当成收起（毫秒）：短暂的 0 → 正数不切 data-kb、不失焦 */
+export const KB_ZERO_MS = 160;
 
 /**
  * 键盘弹着时下沿能到的位置（布局视口坐标）：min(键盘上沿, 可视区底)。双指放大（scale > 1）时只看键盘
@@ -48,6 +53,8 @@ export function mountKbGeometry(doc, host, o) {
   /** @type {number} */ let kbH = 0;
   /** @type {(() => void)|null} */ let vvStop = null;
   /** @type {(() => void)|null} */ let unpin = null;
+  /** @type {any} */ let zeroT = 0;
+  const zeroClear = function () { if (zeroT) { clearTimeout(zeroT); zeroT = 0; } };
 
   /** 把聚焦的输入框滚进卡片自己的可视范围（卡片被压缩、自己滚的时候） */
   const reveal = function () {
@@ -100,23 +107,22 @@ export function mountKbGeometry(doc, host, o) {
       st();
     }
   };
-  /** 锁住页面滚动：浏览器为露出焦点去滚页面（或别的原因滚了）就滚回原处；卡片的位置只由键盘几何定 */
+  /** 锁住页面滚动（overflow: hidden）；收尾时滚回聚焦前的位置，只一次。键盘弹着时不和浏览器抢滚动位置：卡片是 fixed，页面滚了也不动它 */
   const pin = function () {
     if (unpin || !o.lockScroll) return;
     const x = win.scrollX || 0;
     const y = win.scrollY || 0;
     de.setAttribute('data-sgx-kb-lock', '');
-    const back = function () { if ((win.scrollX || 0) !== x || (win.scrollY || 0) !== y) win.scrollTo(x, y); };
-    win.addEventListener('scroll', back, { passive: true });
     unpin = function () {
-      win.removeEventListener('scroll', back);
       de.removeAttribute('data-sgx-kb-lock');
+      if ((win.scrollX || 0) !== x || (win.scrollY || 0) !== y) win.scrollTo(x, y);
     };
   };
   const end = function () {
     const s = kbStop;
     kbStop = null;
     kbSeen = false;
+    zeroClear();
     if (s) { try { s(); } catch (e) {} }
     set(0);
     if (unpin) { const u = unpin; unpin = null; u(); }
@@ -128,11 +134,18 @@ export function mountKbGeometry(doc, host, o) {
     pin();
     try {
       kbStop = o.keyboard(function (/** @type {number} */ h) {
-        if (h > 0) { kbSeen = true; set(h); return; }
-        /* 键盘升起过、现在收了而输入框还聚焦（系统返回 / 手势收键盘）→ 交出焦点，下次点输入框再弹 */
-        const a = /** @type {any} */ (doc.activeElement);
-        if (kbSeen && a && a.tagName === 'INPUT' && host.contains(a)) { a.blur(); return; }
-        set(0);
+        if (h > 0) { zeroClear(); kbSeen = true; set(h); return; }
+        if (!kbSeen) { set(0); return; }
+        /* 键盘升起过、现在报 0：持续 KB_ZERO_MS 才算收了（短暂的 0 不切 fixed / 流内，卡片不来回跳）；
+           收了而输入框还聚焦（系统返回 / 手势收键盘）→ 交出焦点，下次点输入框再弹 */
+        if (zeroT) return;
+        zeroT = setTimeout(function () {
+          zeroT = 0;
+          if (!kbStop) return;
+          const a = /** @type {any} */ (doc.activeElement);
+          if (a && a.tagName === 'INPUT' && host.contains(a)) { a.blur(); return; }
+          set(0);
+        }, KB_ZERO_MS);
       }) || null;
     } catch (err) { kbStop = null; }
   });

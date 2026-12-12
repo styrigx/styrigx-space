@@ -1,7 +1,7 @@
 /**
  * @fileoverview 2.4.0 D：VirtualKeyboard 统一封装（合并 capsule.js / page-browser.js 重复实现）。
  * - 有 VirtualKeyboard API（Chrome）：overlaysContent=true，键盘悬浮不顶页面；
- *   geometrychange → 回调键盘高度 h（px）。
+ *   geometrychange → 回调键盘高度 h（CSS px，已按 visualViewport.scale 换算，同下面的无 API 分支）。
  * - 无 API：visualViewport resize/scroll → rAF 节流 → 回调估算高度。
  * 返回 disposer 数组的清理函数。
  */
@@ -39,13 +39,21 @@ export function onKeyboardHeight(cb, syncEl) {
         /** @type {any} */ (navigator).virtualKeyboard.overlaysContent = !!vkPrev;
       } catch (e) {}
     });
+    /* boundingRect 是 DIP（只除了浏览器缩放，不除双指 / 桌面版网页的页面缩放 visualViewport.scale）；
+       回调统一给 CSS px（布局视口单位，同无 API 分支）：除以 scale。三星「桌面版网页」scale≈0.37 时不除，
+       键盘只算到实际的 37%，下沿锚定的登录卡整张落到键盘后面（#585 重开，Gray 2026-12-12 20:04 录屏 4.1s） */
+    const toCss = function (/** @type {number} */ h) {
+      let s = 1;
+      try { s = (window.visualViewport && window.visualViewport.scale) || 1; } catch (e) {}
+      return s > 0 ? h / s : h;
+    };
     /** @param {any} e */
     const onGeo = function (e) {
       let h = 0;
       try {
         h = (e.target && e.target.boundingRect && e.target.boundingRect.height) || 0;
       } catch (_) {}
-      cb(Math.max(0, h));
+      cb(Math.max(0, toCss(h)));
     };
     try {
       /** @type {any} */ (navigator).virtualKeyboard.addEventListener('geometrychange', onGeo);
@@ -60,7 +68,7 @@ export function onKeyboardHeight(cb, syncEl) {
     try {
       h0 = /** @type {any} */ (navigator).virtualKeyboard.boundingRect.height || 0;
     } catch (e) {}
-    cb(Math.max(0, h0));
+    cb(Math.max(0, toCss(h0)));
   } else {
     const vv = window.visualViewport;
     if (!vv) return function () {};
