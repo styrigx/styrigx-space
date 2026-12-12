@@ -180,10 +180,11 @@
 </dialog>
 {{- /* 终端（只在管理页，§十一第 11 条；桌面居中大窗、手机整块卡片，外框与 AI 窗口同一套几何）：顶栏 >_、Ctrl / ⌘ K、NAVIGATE 页脚的「$ terminal ›」打开，Esc 关；
    引擎 term/terminal.js，接线在 topbar/admin.js。提示符首帧写站长（管理页登录后才开得了终端；没登录是登录卡，GUI 登录设计稿 v1.1 §五、§七：终端里不再出现访客），JS 按身份（服务端说的）重画。给密码管理器的隐藏用户名只在输解锁 / 账号密码时由 JS 插进表单（S9：常驻的 name="username" 字段让三星 Samsung Pass 在空命令行、[y/N] 也弹「账号和密码」）；
-   man 的全屏阅读页（S9）由 JS 插在正文后面。每次打开都是干净的新会话（S9）。 */}}
+   man 的全屏阅读页（S9）由 JS 插在正文后面。每次打开都是干净的新会话（S9）。触屏时最底一行 [data-term-kh] 由 JS 换成键排 esc tab ↑ ↓ ^C ^L（终端触屏附加键设计稿 v1.2）。
+   标题栏的 Ctrl K 是键名（translate=no，同稿 §八去掉「全站」后中英同值）。 */}}
 <dialog id="sgx-term" class="sgx-term-dlg" aria-label="{{ $t.term.drawer }}">
   <div class="sgx-term sgx-term--drawer" data-sgx-term="drawer">
-    <div class="sgx-term-bar"><span class="sgx-term-dots" aria-hidden="true"><i></i><i></i><i></i></span><b class="sgx-term-title" data-term-title translate="no">styrigx@space: ~</b><em class="sgx-term-hint" aria-hidden="true">{{ $t.term.hintShort }}</em></div>
+    <div class="sgx-term-bar"><span class="sgx-term-dots" aria-hidden="true"><i></i><i></i><i></i></span><b class="sgx-term-title" data-term-title translate="no">styrigx@space: ~</b><em class="sgx-term-hint" aria-hidden="true" translate="no">{{ $t.term.hintShort }}</em></div>
     <div class="sgx-term-body" data-term-body>
       <div class="sgx-term-out" data-term-out role="log" aria-live="polite" aria-label="{{ $t.term.output }}"><div class="sgx-term-ln sgx-term-o">{{ replace (replace (htmlEscape $t.term.welcome) "{help}" `<span class="sgx-term-k" translate="no">man</span>`) "{cd}" `<span class="sgx-term-k" translate="no">open blog</span>` | safeHTML }}</div></div>
       <form class="sgx-term-line" data-term-form data-mode="cmd" autocomplete="off" novalidate>

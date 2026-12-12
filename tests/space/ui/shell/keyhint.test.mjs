@@ -8,8 +8,8 @@ import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import yaml from 'js-yaml';
-import { KH_EN, khKeyFor } from '../../../../space/web/assets/common/js/frame/term/view/keyhint.js';
-import { createShell } from '../../../../space/web/assets/common/js/frame/term/terminal.js';
+import { KH_EN, khKeyFor, khKeysFor, KH_KEYS, KH_FACE } from '../../../../space/web/assets/common/js/frame/term/view/keyhint.js';
+import { createShell, TERM_EN } from '../../../../space/web/assets/common/js/frame/term/terminal.js';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
 const read = (p) => readFileSync(path.join(REPO, p), 'utf8');
@@ -24,6 +24,56 @@ test('状态 → 提示键：命令行由宿主给；选择 / 秘密 / 起名 / 
   assert.equal(khKeyFor('busy', 'cmd', true), 'busy');
   assert.equal(khKeyFor('busy', 'cmd', false), '');
   assert.equal(khKeyFor('done', 'cmd'), '');
+});
+
+test('触屏键排（终端触屏附加键设计稿 v1.2 §四）：状态 → 键位一一对应；身份与路径不影响键位', () => {
+  assert.deepEqual(KH_KEYS, ['esc', 'tab', 'up', 'down', 'cc', 'cl']);
+  assert.deepEqual(KH_FACE, { esc: 'esc', tab: 'tab', up: '↑', down: '↓', cc: '^C', cl: '^L' });
+  assert.deepEqual(khKeysFor('cmd'), ['esc', 'tab', 'up', 'down', 'cc', 'cl']);
+  /* 选择只给 esc（§十一第 2 条：与 ^C 效果相同，留两个是噪音） */
+  assert.deepEqual(khKeysFor('pick'), ['esc']);
+  assert.deepEqual(khKeysFor('pkname'), ['esc', 'cc']);
+  for (const m of ['pw', 'rkey', 'newpw', 'newpw2', 'suburl']) assert.deepEqual(khKeysFor(m), ['esc', 'cc'], m);
+  assert.deepEqual(khKeysFor('busy', true), ['cc']);
+  assert.deepEqual(khKeysFor('busy', false), []);
+  assert.deepEqual(khKeysFor('done'), []);
+  /* 返回的是新数组：调用方过滤不会改到表 */
+  const a = khKeysFor('cmd');
+  a.pop();
+  assert.equal(khKeysFor('cmd').length, 6);
+});
+
+test('键排文案（§八）：en / zh 都有整行与每个键的读屏名，和 KH_EN 对齐；标题栏 hintShort 不再含「全站 / anywhere」', () => {
+  const en = yaml.load(read('space/web/data/common/frame/i18n/en.yaml'));
+  const zh = yaml.load(read('space/web/data/common/frame/i18n/zh.yaml'));
+  const want = { keysAria: ['Terminal keys', '终端快捷键'], escAria: ['Escape', '退出'], tabAria: ['Complete', '补全'], upAria: ['Previous command', '上一条'],
+    downAria: ['Next command', '下一条'], ccAria: ['Interrupt', '中断'], clAria: ['Clear screen', '清屏'] };
+  for (const [k, [e, z]] of Object.entries(want)) {
+    assert.equal(KH_EN[k], e, 'KH_EN.' + k);
+    assert.equal(en.kh[k], e, 'en.kh.' + k);
+    assert.equal(zh.kh[k], z, 'zh.kh.' + k);
+  }
+  for (const k of KH_KEYS) assert.ok(KH_EN[k + 'Aria'], k + ' 有读屏名');
+  /* back / backAria 保留：man 阅读页和 AI 窗口还在用 */
+  assert.equal(KH_EN.back, '‹ back');
+  for (const s of [TERM_EN.hintShort, TERM_EN.hint, en.term.hintShort, en.term.hint, zh.term.hintShort, zh.term.hint]) assert.doesNotMatch(s, /全站|anywhere/);
+  assert.equal(zh.term.hintShort, 'Ctrl K');
+  assert.equal(en.term.hintShort, 'Ctrl K');
+});
+
+test('键排接线（§二、§三、§五、§六）：keyhint 触屏分支画一排真按钮（pointerdown 不夺焦点、click 触发）；input-line 有 C.press、物理键盘只认 isTrusted、键排与输入行下 ^C 同一个判断；新会话复位', () => {
+  const kh = read('space/web/assets/common/js/frame/term/view/keyhint.js');
+  assert.match(kh, /el\.addEventListener\('pointerdown', keep\);/);
+  assert.match(kh, /el\.setAttribute\('role', 'toolbar'\);/);
+  assert.match(kh, /b\.type = 'button';/);
+  assert.doesNotMatch(kh, /data-kh-back/, '终端触屏分支的「‹ 返回」退役，由 esc 承担');
+  const il = read('space/web/assets/common/js/frame/term/view/input-line.js');
+  assert.match(il, /C\.press = function \(name\)/);
+  assert.match(il, /if \(!e\.isTrusted \|\| C\.kbSeen/);
+  assert.match(il, /const keysShown = function \(\) \{ return !!kh && isTouch\(\) && !C\.kbSeen; \};/);
+  assert.match(il, /const cc = want && !keysShown\(\);/);
+  assert.doesNotMatch(il, /localStorage|sessionStorage\.setItem|document\.cookie/, '收起状态不持久化');
+  assert.match(read('space/web/assets/common/js/frame/term/terminal.js'), /C\.resetKeys\(\);/);
 });
 
 test('文案：外壳字符串表 en / zh 都有 kh 节，键和英文底一一对应；英文表 = 英文底；触屏出口是「‹ 返回」', () => {

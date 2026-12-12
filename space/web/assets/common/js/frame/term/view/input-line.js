@@ -2,7 +2,7 @@
  * @fileoverview 终端输入行 + 输出区（终端统一 T2，设计稿 v1.5 §4）：锁屏 / 盾牌（shell/space/term.js 转出，宿主 entry.js、shield.js）
  * 和账号下拉（account/term.js）以前各写一份、约 200 行几乎一样，这里合成一份。
  * 一行真输入框 + 输出区：输出行、命令回显、选项（可点）、不回显的秘密输入、^C / esc、↑↓ 历史、手机输入法回车补提交（#333 的 IME 修正）、
- * 触屏 ^C 键、一轮结束后把焦点还给输入行。
+ * 触屏 ^C 键、触屏附加键排（终端触屏附加键设计稿 v1.2：C.press、物理键盘露头就收起）、一轮结束后把焦点还给输入行。
  *
  * 不认识任何命令：宿主传 onCmd(raw)（命令模式下回车）和 ps()（命令行提示符）。类名都带宿主给的前缀 p
  * （锁屏 sgx-entry、盾牌和账号下拉 sgx-at），行样式 `<p>-l` + `<p>-l--<d|er|warn|ok|echo|opts>`；
@@ -10,7 +10,7 @@
  * 两边原有的细小差别（账号下拉没有历史、^C 回显、选择里敲命令等）用参数保留，产出的 DOM 和行为与 T2 之前逐字一致；T4 再统一。
  */
 import { esc } from '../core/out.js';
-import { mountKeyHint, khKeyFor } from './keyhint.js';
+import { mountKeyHint, khKeyFor, khKeysFor, isTouch } from './keyhint.js';
 import { paintPick, pickInputMode } from './pick.js';
 import { createHistory } from '../core/history.js';
 
@@ -42,7 +42,7 @@ export const SECRET_MODES = Object.freeze(['pw', 'rkey', 'newpw', 'newpw2']);
  * @property {(m: string) => void} [onMode]
  * @property {(el: HTMLElement) => void} [onReveal]
  * @property {() => boolean} [onCmdInterrupt]
- * @property {{ cmdKey: () => string, canBackCmd: () => boolean, onBack: () => void }} [kh]
+ * @property {{ cmdKey: () => string, canBackCmd: () => boolean, onBack: () => void }} [kh] 按键提示行：命令行那句、命令行能不能 esc 出去（关窗）、esc 的出口
  * @property {any} [ctx] 挂到这个对象上（账号下拉的共享上下文）；缺省新建
  * @property {'term'|'at'} [attr] 选项 / ^C 的属性名：data-<attr>-pick、data-<attr>-cc（缺省 term）
  * @property {readonly string[]} [secretModes] 缺省 SECRET_MODES
@@ -120,14 +120,52 @@ export function createInputLine(o) {
     pmu.value = v;
   }
 
-  /* ---------- 按键提示行（Gray 2026-11-09 细节 1） ---------- */
+  /* ---------- 按键提示行（Gray 2026-11-09 细节 1）+ 触屏附加键排（终端触屏附加键设计稿 v1.2） ---------- */
   const khOpt = o.kh;
-  const kh = d.kh && khOpt ? mountKeyHint(d.kh, { onBack: khOpt.onBack }) : null;
+  const kh = d.kh && khOpt ? mountKeyHint(d.kh, { onKey: function (n) { C.press(n); } }) : null;
+  /** 这次打开里收到过物理键盘的键排补的键（§五）：键排收起；只在新会话（C.resetKeys）复位，不持久化 */
+  if (C.kbSeen == null) C.kbSeen = false;
+  /** 键排可见（触屏且这次打开没见过物理键盘）：键排与输入行下的触屏 ^C 同一个判断（§六之二） */
+  const keysShown = function () { return !!kh && isTouch() && !C.kbSeen; };
   /** 按当前模式重画提示行（宿主换层后也调一次） */
   C.paintKh = function () {
     if (!kh || !khOpt) return;
     const key = khKeyFor(C.mode, khOpt.cmdKey(), !!C.busyCancel);
-    kh.set(key, C.mode === 'cmd' ? khOpt.canBackCmd() : !!key);
+    let keys = C.kbSeen ? [] : khKeysFor(C.mode, !!C.busyCancel);
+    if (C.mode === 'cmd' && !khOpt.canBackCmd()) keys = keys.filter(function (k) { return k !== 'esc'; });
+    kh.set(key, keys);
+  };
+  /**
+   * 键排按了一个键（§三）：复用现有键盘处理，不复制逻辑。esc 走 kh.onBack（先退出当前命令，命令行才关窗）；
+   * tab / ↑ / ↓ / ^C / ^L 在输入框上派发合成 keydown（isTrusted = false，不会把键排收起）；busy 时输入框藏着，^C 直接中断。
+   * 不改焦点：原来有焦点就留着（软键盘不收），没焦点也不去抢。
+   * @param {string} name esc · tab · up · down · cc · cl
+   */
+  C.press = function (name) {
+    if (name === 'esc') {
+      if (C.interrupt()) return;
+      if (khOpt) khOpt.onBack();
+      return;
+    }
+    if (name === 'cc' && (C.mode === 'busy' || input.disabled || form.hidden)) { C.interrupt(); return; }
+    const ev = /** @type {Record<string, KeyboardEventInit>} */ ({
+      tab: { key: 'Tab', code: 'Tab' },
+      up: { key: 'ArrowUp', code: 'ArrowUp' },
+      down: { key: 'ArrowDown', code: 'ArrowDown' },
+      cc: { key: 'c', code: 'KeyC', ctrlKey: true },
+      cl: { key: 'l', code: 'KeyL', ctrlKey: true },
+    })[name];
+    if (!ev || input.disabled) return;
+    input.dispatchEvent(new KeyboardEvent('keydown', Object.assign({ bubbles: true, cancelable: true }, ev)));
+    /* 一次完整的按键：keyup 让宿主重画补全影子（terminal.js 在 keyup 上 paintGhost） */
+    input.dispatchEvent(new KeyboardEvent('keyup', Object.assign({ bubbles: true, cancelable: true }, ev)));
+  };
+  /** 新会话（关窗重开，terminal.js fresh）：键排回来 */
+  C.resetKeys = function () {
+    if (!C.kbSeen) return;
+    C.kbSeen = false;
+    paintHint();
+    C.paintKh();
   };
 
   /* ---------- 输出 ---------- */
@@ -165,6 +203,8 @@ export function createInputLine(o) {
   C.clearLog = function () { d.log.textContent = ''; };
 
   /* ---------- 输入行 ---------- */
+  /** 上一次 setMode 的 x（键排收起后重画输入行下那行要用） @type {any} */
+  let hintX;
   const isSecret = function (/** @type {string} */ m) { return secretModes.indexOf(m) !== -1; };
   const aria = o.aria || function (/** @type {string} */ m, /** @type {boolean} */ secret) {
     return secret ? t('common.secretAria') : m === 'pkname' ? t('keys.nameAria') : o.ariaCmd || t('common.termAria');
@@ -190,18 +230,29 @@ export function createInputLine(o) {
     const hidden = m === 'busy' || m === 'done';
     form.hidden = hidden;
     input.disabled = hidden;
-    const cc = secret || m === 'pick' || m === 'pkname' || (m === 'cmd' && !!o.ccCmd && o.ccCmd()) || !!(x && x.cc);
+    hintX = x;
+    paintHint();
+    if (o.onMode) o.onMode(m);
+    C.paintKh();
+    /* busyCancel 常在 setMode('busy') 之后才挂上：下一拍再画一次 */
+    if (m === 'busy') Promise.resolve().then(C.paintKh);
+  };
+  /**
+   * 输入行下面那行：x.hint 注释 + 触屏 ^C（data-<attr>-cc）。键排可见时 ^C 已在键排里，这里藏掉（有注释时只藏 ^C 那一段）；
+   * 键排不可见（桌面、物理键盘收起键排之后）照旧显示（设计稿 §六之二，Gray 2026-12-11 20:01）
+   */
+  function paintHint() {
+    const m = C.mode;
+    const x = hintX;
+    const want = isSecret(m) || m === 'pick' || m === 'pkname' || (m === 'cmd' && !!o.ccCmd && o.ccCmd()) || !!(x && x.cc);
+    const cc = want && !keysShown();
     if ((x && x.hint) || cc) {
       d.hint.innerHTML = (x && x.hint ? '# ' + esc(x.hint) : '') +
         (cc ? '<span class="' + p + '-cc">' + (x && x.hint ? ' · ' : '# ') + '<button type="button" ' + CC + ' translate="no" aria-label="' + esc(t('common.interruptAria')) + '">^C</button></span>' : '');
       d.hint.classList.toggle(p + '-hint--cc', cc && !(x && x.hint));
       d.hint.hidden = false;
     } else d.hint.hidden = true;
-    if (o.onMode) o.onMode(m);
-    C.paintKh();
-    /* busyCancel 常在 setMode('busy') 之后才挂上：下一拍再画一次 */
-    if (m === 'busy') Promise.resolve().then(C.paintKh);
-  };
+  }
   /** 回命令行（一轮结束 / ^C / 出错）；原来输入行有焦点就还回去（触屏键盘收起后命令行像死了，#333） */
   C.toCmd = function () {
     picks = {};
@@ -380,6 +431,18 @@ export function createInputLine(o) {
     }
     if (tg.closest(focusZone) && !tg.closest('button, a, input')) C.focusIn(o.focusForce !== false);
   });
+
+  /* 物理键盘露头就收起（§五）：输入行 root 的捕获阶段，只认真键（isTrusted；键排的合成事件不算），只认键排补的那几个键；
+     字母、数字、Enter、Backspace 软键盘也有，不算。只限这次打开（新会话 C.resetKeys 复位），不写任何存储 */
+  d.root.addEventListener('keydown', function (e) {
+    if (!e.isTrusted || C.kbSeen || !kh || !isShown()) return;
+    const k = e.key;
+    const hit = k === 'Tab' || k === 'ArrowUp' || k === 'ArrowDown' || k === 'Escape' || (e.ctrlKey && (k === 'c' || k === 'C' || k === 'l' || k === 'L'));
+    if (!hit) return;
+    C.kbSeen = true;
+    paintHint();
+    C.paintKh();
+  }, true);
 
   C.paintKh();
   return C;

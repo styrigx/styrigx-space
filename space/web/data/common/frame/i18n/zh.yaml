@@ -160,8 +160,8 @@ paletteGroup:
   neutral: "中性"
 term:
   welcome: "space os 1.0 — 输入 {help} 看全部命令，{cd} 直接跳过去"
-  hint: "tab 补全 · ↑ 历史 · Ctrl K 全站呼出"
-  hintShort: "Ctrl K 全站呼出"
+  hint: "tab 补全 · ↑ 历史 · Ctrl K"
+  hintShort: "Ctrl K"
   input: "终端命令"
   output: "终端输出"
   drawer: "终端"
@@ -336,6 +336,13 @@ kh:
   ai: "enter 发送 · shift+enter 换行 · esc 关闭"
   back: "‹ 返回"
   backAria: "返回"
+  keysAria: "终端快捷键"
+  escAria: "退出"
+  tabAria: "补全"
+  upAria: "上一条"
+  downAria: "下一条"
+  ccAria: "中断"
+  clAria: "清屏"
 account:
   keys:
     passkey:

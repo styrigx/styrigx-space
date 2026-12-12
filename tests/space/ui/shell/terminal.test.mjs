@@ -408,7 +408,9 @@ test('文案：外壳字符串表 en / zh 都有 term 节，键和引擎英文�
   assert.deepEqual(Object.keys(en).sort(), Object.keys(TERM_EN).sort());
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(TERM_EN).sort());
   for (const k of Object.keys(TERM_EN)) assert.equal(en[k], TERM_EN[k], 'en.' + k + ' 同引擎英文底');
-  assert.equal(zh.hint, 'tab 补全 · ↑ 历史 · Ctrl K 全站呼出');
+  /* Ctrl K 只在管理页了：标题栏不再写「全站」（终端触屏附加键设计稿 v1.2 §八） */
+  assert.equal(zh.hint, 'tab 补全 · ↑ 历史 · Ctrl K');
+  assert.equal(zh.hintShort, 'Ctrl K');
   const sh = createShell({ act: fakeAct().act, str: zh, storage: mem() });
   assert.equal(text(sh.exec('cd x').out[0]), 'cd: 没有这个目录：x');
 });

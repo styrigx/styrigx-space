@@ -42,8 +42,8 @@ const HIST_KEY = 'sgx-term-hist';
 /** 英文底（源文本）；页面上以 #sgx-i18n-frame 的 term 节为准 */
 export const TERM_EN = {
   welcome: 'space os 1.0 — type {help} to see all commands, {cd} to jump there',
-  hint: 'tab complete · ↑ history · Ctrl K anywhere',
-  hintShort: 'Ctrl K anywhere',
+  hint: 'tab complete · ↑ history · Ctrl K',
+  hintShort: 'Ctrl K',
   input: 'Terminal command',
   output: 'Terminal output',
   drawer: 'Terminal',
@@ -249,7 +249,7 @@ const SECRET = ['pw', 'newpw', 'newpw2', 'suburl'];
  * @param {Element} root
  * @param {ReturnType<typeof createShell>} sh
  * @param {{ kh?: string, onBack?: () => void, isShown?: () => boolean, pmUser?: string,
- *   layers?: (line: any) => { acct?: any, ident?: any } }} [opts] kh = 命令行时按键提示行那一句（#sgx-i18n-frame kh 节）；onBack = 触屏「‹ 返回」/ 最外层 esc
+ *   layers?: (line: any) => { acct?: any, ident?: any } }} [opts] kh = 命令行时按键提示行那一句（#sgx-i18n-frame kh 节）；onBack = 触屏键排 esc / 最外层 esc
  */
 export function mountTerminal(root, sh, opts) {
   const o = opts || {};
@@ -376,7 +376,8 @@ export function mountTerminal(root, sh, opts) {
     seg: segEl,
     str: { quit: String(sh.str.manPager || TERM_EN.manPager), back: String(khS.back || KH_EN.back), backAria: String(khS.backAria || KH_EN.backAria), label: 'man' },
     /* 退出后焦点还给输入行（触屏不强制，免得弹键盘） */
-    onClose: function () { scrollEnd(); paint(); C.focusIn(); },
+    /* 阅读页开着时可能收起过键排（真键 esc / q 之外的那几个键）：按现在的状态重画 */
+    onClose: function () { scrollEnd(); paint(); C.paintKh(); C.focusIn(); },
   });
   /** @param {Result} r */
   function finish(r) {
@@ -498,6 +499,8 @@ export function mountTerminal(root, sh, opts) {
       welcome.forEach(function (/** @type {Node} */ n) { outEl.appendChild(n.cloneNode(true)); });
       sh.reset();
       inp.value = '';
+      /* 触屏键排：上一次打开里因物理键盘收起的，这次回来（设计稿 v1.2 §五，只限一次打开） */
+      C.resetKeys();
       paintGhost();
       paint();
       scrollEnd();

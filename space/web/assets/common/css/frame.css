@@ -1086,7 +1086,7 @@ button.sgx-at-r { color: var(--sgx-text-tertiary); }
 html[data-sgx-account-session="out"] .sgx-envps-n, html[data-sgx-account-session="in"] .sgx-envps-n,
 html:not([data-sgx-account-session="out"]) .sgx-envps-g, html:not([data-sgx-account-session="in"]) .sgx-envps-r { display: none; }
 /* 按键提示行（Gray 2026-11-09 细节 1；term/view/keyhint.js，主页 / 抽屉终端和 AI 窗口内联同一套）：终端窗口最底一行淡灰等宽小字，随状态换；
-   触屏换成「‹ 返回」按钮（每个终端状态都有出口）。不加高度以外的东西：一行 10.5px，左对齐，超长省略 */
+   触屏：终端换成键排（下面 .sgx-kh--keys），AI 窗口换成「‹ 返回」按钮（每个终端状态都有出口）。不加高度以外的东西：一行 10.5px，左对齐，超长省略 */
 .sgx-kh { margin: 8px 0 0; font-family: var(--sgx-font-mono); font-size: 10.5px; line-height: 1.5; letter-spacing: 0; color: var(--sgx-text-tertiary); opacity: .85;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sgx-kh[hidden], .sgx-kh-b[hidden] { display: none; }
@@ -1097,6 +1097,15 @@ html:not([data-sgx-account-session="out"]) .sgx-envps-g, html:not([data-sgx-acco
 /* 主页 / 抽屉终端：在窗口最底（输出区下面，不随输出滚走），左右同终端正文 */
 .sgx-term-kh { margin: 0; padding: 0 18px 10px; }
 :root:not([data-sgx-layout="desktop"]) .sgx-term-kh { padding: 0 14px 8px; }
+/* 触屏键排（终端触屏附加键设计稿 v1.2 §二、§六、§七；term/view/keyhint.js 画、input-line.js 接）：占按键提示行的位置，一排真按钮 esc tab ↑ ↓ ^C ^L；
+   等宽小字、颜色跟调色板（不做黑底白字），每键至少 44×40，六键等分窗口内宽、单键不超过 72px（平板大窗多余宽度留在右边）；键排高度计入窗口，不另加外边距 */
+.sgx-kh--keys:not([hidden]) { display: flex; align-items: stretch; gap: 4px; overflow: visible; white-space: normal; opacity: 1; font-size: 13px; line-height: 1; }
+.sgx-kh--keys .sgx-kh-k { display: none; }
+.sgx-kh-key { flex: 1 1 0; min-width: 44px; max-width: 72px; min-height: 40px; margin: 0; padding: 0; border: 0; border-radius: 8px; background: transparent;
+  font-family: var(--sgx-font-mono); font-size: 13px; font-weight: 500; letter-spacing: 0; color: var(--sgx-text-secondary); cursor: pointer;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+.sgx-kh-key:active { background: var(--sgx-state-pressed-bg); color: var(--sgx-text-primary); }
+.sgx-kh-key:focus-visible { outline: 2px solid var(--sgx-focus-ring); outline-offset: -2px; }
 /* AI 窗口：输入框和底部小字之间，左右同底部小字 */
 .sgx-ai-kh { margin: 0; padding: 4px 14px 0; }
 /* 一行输出式的加载提示（Gray 2026-11-09 细节 3）：「› fetching daymark…」，同锁屏「› booting space…」的写法；› 是装饰 */
