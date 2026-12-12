@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { kbBottom, KB_GAP } from '../../../../space/web/assets/common/js/frame/term/view/kb-geometry.js';
+import { kbBottom, KB_GAP, KB_ZERO_MS } from '../../../../space/web/assets/common/js/frame/term/view/kb-geometry.js';
 import { KB_GAP as LOGIN_GAP } from '../../../../space/web/assets/common/js/frame/account/login/card.js';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
@@ -37,6 +37,14 @@ test('终端与登录卡共用一份几何：admin.js、card.js 都调 mountKbGe
   assert.match(css, /\.sgx-login\[data-kb\] \.sgx-login-card \{ position: fixed;/);
   assert.match(css, /:root\[data-sgx-kb-lock\], :root\[data-sgx-kb-lock\] body \{ overflow: hidden;/);
   assert.doesNotMatch(css, /--sgx-login-lift/);
+});
+
+test('#585 重开：键盘弹着时不逐个 scroll 事件 scrollTo 钉回（只收尾滚回一次）；键盘高度报 0 要持续 KB_ZERO_MS 才收', () => {
+  const src = read('space/web/assets/common/js/frame/term/view/kb-geometry.js');
+  assert.doesNotMatch(src, /win\.addEventListener\('scroll'/);
+  assert.equal(KB_ZERO_MS, 160);
+  assert.match(src, /setTimeout\(function \(\) \{\n\s+zeroT = 0;/);
+  assert.match(read('space/web/assets/common/js/ui/vk.js'), /return s > 0 \? h \/ s : h;/);
 });
 
 test('终端输入框关自动纠正与联想（§十一之二第 3 条）：标记全套 + writingsuggestions=false；命令类模式 setMode 同样写；秘密模式的 autocomplete 不动；不用 type=search', () => {
