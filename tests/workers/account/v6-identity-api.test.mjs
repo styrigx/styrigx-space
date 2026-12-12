@@ -1193,6 +1193,24 @@ test('v6.5.4 第 5b 条：GET /api/console——console 成员与 root 回 204�
   assert.equal((await call(env, 'GET', '/api/console', { cookie: await rescueToken(env) })).status, 401, '救援会话不在白名单');
 });
 
+test('v6.5.4 权限 = 组：migrations/0014 把 styrigx 加进 book-manage（书库上传等 manage 路由）；幂等；不动 epoch；没有 uid 1000 不插', async () => {
+  const { readFileSync } = await import('node:fs');
+  const sql = readFileSync(new URL('../../../space/workers/account/migrations/0014_styrigx_book_manage.sql', import.meta.url), 'utf8');
+  const env = await setup();
+  const raw = env.D1_ACCOUNT.raw;
+  raw.prepare("DELETE FROM account_user_groups WHERE uid = 1000 AND grp = 'book-manage'").run();
+  const others = rows(env, 'SELECT uid, grp FROM account_user_groups ORDER BY uid, grp');
+  const before = rows(env, 'SELECT epoch FROM account_users WHERE uid = 1000')[0].epoch;
+  raw.exec(sql);
+  raw.exec(sql);
+  assert.equal(rows(env, "SELECT 1 FROM account_user_groups WHERE uid = 1000 AND grp = 'book-manage'").length, 1);
+  assert.deepEqual(rows(env, "SELECT uid, grp FROM account_user_groups WHERE NOT (uid = 1000 AND grp = 'book-manage') ORDER BY uid, grp"), others, '只加这一行，不删、不动别的行');
+  assert.equal(rows(env, 'SELECT epoch FROM account_users WHERE uid = 1000')[0].epoch, before, '只加能力，不动 epoch');
+  raw.exec('DELETE FROM account_user_groups; DELETE FROM account_users WHERE uid = 1000;');
+  raw.exec(sql);
+  assert.equal(rows(env, 'SELECT 1 FROM account_user_groups').length, 0, '没有 styrigx 不插');
+});
+
 test('v6.5.4 第四节「迁移」：migrations/0013 把 styrigx 加进 console、site-manage、ai-manage；幂等；没有 uid 1000 不插', async () => {
   const { readFileSync } = await import('node:fs');
   const sql = readFileSync(new URL('../../../space/workers/account/migrations/0013_styrigx_console_groups.sql', import.meta.url), 'utf8');
