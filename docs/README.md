@@ -40,7 +40,7 @@
 | SGX-DES-002 | [`architecture/ui-system.md`](architecture/ui-system.md) | 规范 | 终端风格 UI 系统：顶栏、AI 窗、Auto 控件、提示符规则 |
 | SGX-API-001 | [`architecture/api-contract.md`](architecture/api-contract.md) | 规范 | API 契约：词表与文法、路径、信封、错误码、分页、时间与 ID、GUI / CLI / API 三形态、落地进度 |
 | SGX-API-002 | [`architecture/api-vocabulary.md`](architecture/api-vocabulary.md) | 规格 | API 词表：域、动作、资源、CLI 保留命令族（检查脚本读这张表） |
-| SGX-SPEC-004 | [`architecture/v6-route-inventory.md`](architecture/v6-route-inventory.md) | 规格 | v6 路由全量盘点：每条路由的档（public / user / 组 / root）；单测逐行比对路由表 |
+| SGX-SPEC-004 | [`architecture/v6-route-inventory.md`](architecture/v6-route-inventory.md) | 规格 | v6 路由全量盘点：每条路由的档（public / user / 组 / root；「本人」与 console 档见 v6.5.4）；单测逐行比对路由表 |
 | ADR-0001 | [`decisions/ADR-0001-one-repo-one-site.md`](decisions/ADR-0001-one-repo-one-site.md) | 决策 | 子站与主站同一个仓库、一个 Hugo 站 |
 | ADR-0002 | [`decisions/ADR-0002-lock-screen.md`](decisions/ADR-0002-lock-screen.md) | 决策 | 锁屏方案演进：Turnstile → 临时钥匙 → 命令行进站 |
 | ADR-0003 | [`decisions/ADR-0003-account-v3.md`](decisions/ADR-0003-account-v3.md) | 决策 | 账号与进站 V3：门归网站、账号管授权 |
@@ -50,7 +50,7 @@
 | ADR-0007 | [`decisions/ADR-0007-groups-use-manage.md`](decisions/ADR-0007-groups-use-manage.md) | 决策 | v6 组权限重设计 v1.1：三类权限、产品组 `<产品>-use` / `<产品>-manage`、路由表写 product 推组名、私密行给 use、`canManage` |
 | ADR-0008 | [`decisions/ADR-0008-layers-and-terms.md`](decisions/ADR-0008-layers-and-terms.md) | 决策 | 分层与术语：Platform 指整站，UI 分 Framework / Product UI，Core 是一个统一层，骨架留纪律、放形状 |
 | ADR-0009 | [`decisions/ADR-0009-api-contract.md`](decisions/ADR-0009-api-contract.md) | 决策 | API 契约：一张词表、统一信封、带命名空间的错误码，三种调用形态定名 GUI / CLI / API，身份命令保留 Linux 名字 |
-| ADR-0010 | [`decisions/ADR-0010-browse-admin-split.md`](decisions/ADR-0010-browse-admin-split.md) | 决策 | 前后台分离：浏览页只看、/admin 只改，内容可见性改为 use 开关（分组 OR），去掉临时用户；取代 ADR-0007 §2.1、§2.4 自 U7 起生效 |
+| ADR-0010 | [`decisions/ADR-0010-browse-admin-split.md`](decisions/ADR-0010-browse-admin-split.md) | 决策 | 前后台分离：浏览页只看、/admin 只改，内容可见性改为 use 开关（分组 OR），去掉临时用户；取代 ADR-0007 §2.1、§2.4 自 U7 起生效；本记录即 v6.5（v6.5.4），§2.5 /admin 按 console 组拦 |
 | SGX-DOC-001 | [`guides/glossary.md`](guides/glossary.md) | 参考 | 术语表 |
 | SGX-CON-001 | [`guides/contributing/pr-and-commits.md`](guides/contributing/pr-and-commits.md) | 规范 | 分支、提交、PR、合并 |
 | SGX-CON-002 | [`guides/contributing/blog-writing.md`](guides/contributing/blog-writing.md) | 规范 | 写博客 |

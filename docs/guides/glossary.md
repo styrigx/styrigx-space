@@ -3,8 +3,8 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-DOC-001 |
-| 版本 | 1.6 |
-| 日期 | 2026-12-11 |
+| 版本 | 1.7 |
+| 日期 | 2026-12-12 |
 | 状态 | 现行 |
 
 本表按主题分组。「代码名」一列是代码里的标识符、cookie 名或接口路径，便于 grep。
@@ -33,7 +33,8 @@
 | 术语 | 英文 / 代码名 | 定义 |
 |---|---|---|
 | 用户 | user，表 `account_users` | 身份主体。`root`（uid 0，唯一超级用户，代码级禁止公开登录）、站长 `styrigx`（uid 1000）、普通用户（uid 1001 起，可设到期） |
-| 站长 | webmaster | 用户 `styrigx`；访问档 `webmaster` = 站长 + root |
+| 站长 | webmaster | 用户 `styrigx`；只指身份，不是访问档、不带权限（v6.5.4 第 28 条） |
+| 控制台 | console | 组 `console`（Admin Panel）：进 /admin 的资格，不带管理能力；styrigx 由代码强制在里面 |
 | 访客 | nobody | 没有会话的访问者；提示符 `nobody@space:~$` |
 | 会话 | session，cookie `sgx-session` | `su <用户>` 登录后由账号 Worker 签发的不透明随机令牌（HttpOnly、Secure、SameSite=Lax）；库里存令牌的 SHA-256（`account_sessions`）；普通用户层 30 天滑动续期 |
 | 登录标记 | `sgx-id` | 随会话写的非 HttpOnly 标记（值恒为 `1`），只用于首帧提示符和前端判断要不要问 whoami；服务端从不读它 |
@@ -41,7 +42,7 @@
 | 身份栈 | identity stack，表 `account_session_stack` | 一个会话里的身份层：栈底是登录的用户，`su root` 压一层 root（1 小时上限、前台空闲 15 分钟由 `idle` 弹回） |
 | su / sudo / exit / lock | — | 终端身份命令（`POST /api/identity`）：`su` 登录或切换身份；`sudo` 由 sudoers 输自己的凭据借 root 执行一条，不压栈；`exit` 弹一层（栈底再 exit 回访客）；`lock` 清空整个身份栈并删会话 |
 | 组 | group，表 `account_user_groups` | 权限单位：特殊组 `wheel`（可 su root）、`sudoers`（可 sudo）；产品组 `<产品>-use`（用、看私密行）与 `<产品>-manage`（管内容，包含 use）（ADR-0007） |
-| 访问档 | level | 每条路由要的档：`public` / `user` / 组名 / `webmaster` / `root`；登记在 `space/workers/account/src/access/route-access.js`，见 SGX-SPEC-004 |
+| 访问档 | level | 每条路由要的档：`public` / `user` / 组名 / `root`（「本人」不是档，路由表写 `selfActions`）；登记在 `space/workers/account/src/access/route-access.js`，见 SGX-SPEC-004 |
 | permits | `permits()` | 全站唯一的权限判断（`space/workers/account/src/access/groups.js`）：救援会话只放救援白名单、root 一律放行、其余按档 |
 | admit | `AccountVerifier.admit()` | 站点核心与接口 Worker 问「这个会话能不能走这条路由（或 action）」的 RPC；只认 `allowed === true` |
 | 一次性 sudo 票 | sudo ticket，表 `account_sudo_tickets` | 页面预填的 `sudo` 行验过凭据后领到的票，60 秒内交给 atlas 换一次 root 结论（`JanusVerifier.admitSudoTickets()`） |

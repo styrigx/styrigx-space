@@ -3,8 +3,8 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-ARCH-001 |
-| 版本 | 3.2 |
-| 日期 | 2026-12-03 |
+| 版本 | 3.3 |
+| 日期 | 2026-12-12 |
 | 状态 | 现行 |
 
 ## 1. 范围
@@ -17,7 +17,7 @@
 
 2.2 **一个签发者**。身份只由账号 Worker `styrigx-account` 签发与管理：用户（`root` uid 0；站长 `styrigx` uid 1000；普通用户 uid 1001 起）、组、密码、通行密钥、会话与身份栈（su / sudo / exit / idle / lock）、救援会话（`space/workers/account/README.md`「职责」）。站点核心 `styrigx-janus` 不签发身份、不读账号库，只经服务绑定 `ACCOUNT_VERIFIER` 调 `admit()` 问「这个会话能不能走这条路由」。
 
-2.3 **权限 = 组**。每条路由一档：`public` / `user`（任一已登录身份）/ 组名 / `webmaster`（站长 + root）/ `root`；未列入一律拒（fail closed）。档登记在 `space/workers/account/src/access/route-access.js` `ROUTE_ACCESS`，判断全站只有一处：`space/workers/account/src/access/groups.js` `permits()`。组：特殊组 `wheel`、`sudoers`；产品组 `<产品>-use`（用这个产品、看它的私密行）与 `<产品>-manage`（管它的内容，包含 use），产品为 music、curio、daymark、status、ai、games、book（status、ai 只有 use 组）。
+2.3 **权限 = 组**。每条路由一档：`public` / `user`（任一已登录身份；表里已不用，随各站搬迁删）/ 组名 / `root`；对自己会话、凭据的操作按「本人」（`selfActions`，档仍 `public`，不是档）；webmaster 只指站长这个身份，不是档（v6.5 权限设计稿 v6.5.4 第 26、28 条）；未列入一律拒（fail closed）。档登记在 `space/workers/account/src/access/route-access.js` `ROUTE_ACCESS`，判断全站只有一处：`space/workers/account/src/access/groups.js` `permits()`。组：特殊组 `wheel`、`sudoers`、`console`（控制台 / Admin Panel：只是进 /admin 的资格，/admin 按它拦）；产品组 `<产品>-use`（用这个产品、看它的私密行）与 `<产品>-manage`（管它的内容，包含 use），产品为 music、curio、daymark、status、ai、games、book，另有 `site-manage`（站点设置）；status 只有 use 组。
 
 2.4 **唯一状态源**。是否已登录，只由账号 Worker 签发的会话 cookie `sgx-session`（不透明随机令牌，HttpOnly、Secure、SameSite=Lax、Path=/；库里存令牌的 SHA-256，`space/workers/account/src/identity/stack.js`）决定。前端看到的只有两样显示用的东西：站点核心注入的 `<html data-sgx-lock-session="valid|locked">`，和随会话写的非 HttpOnly 标记 `sgx-id=1`；服务端从不读 `sgx-id`。任何页面 MUST NOT 用 sessionStorage、localStorage、前端内存或标签页状态另做判断（`space/scripts/check/check-layers.mjs` 规则 7–9）。
 
@@ -147,7 +147,7 @@ proxy.styrigx.com → styrigx-proxy（自定义域名，不经站点核心）
 | 头 | 值 | 写给 |
 |---|---|---|
 | `X-Styrigx-Client-Address` / `-Country` / `-City` | CF-Connecting-IP、`request.cf` 的国家城市 | `styrigx-account`（`FORWARDING` 转发，`forward.js`） |
-| `X-Styrigx-Account-Session` | `1` | `styrigx-ai`：只在 v6 身份够 `POST /api/answers` 的 action `private`（webmaster）时写，决定私密召回与能不能切模型（`admit/conclusion.js`） |
+| `X-Styrigx-Account-Session` | `1` | `styrigx-ai`：只在 v6 身份够 `POST /api/answers` 的 action `private`（`ai-manage`）时写，决定私密召回与能不能切模型（`admit/conclusion.js`） |
 
 账号 Worker 收到转发后自己从 `sgx-session` 判身份；`styrigx-status` 收到的请求不带身份头。
 

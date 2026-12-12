@@ -2,7 +2,7 @@
 
 > 范围：本 Worker 现在的职责、入口、路由、绑定、钥匙、数据与部署；v6 身份的设计见 `docs/decisions/ADR-0006-identity-v6.md`，路由档盘点见 `docs/architecture/v6-route-inventory.md`，骨架见 `../README.md`。
 > 依据：`wrangler.toml`；`src/index.js`、`src/rpc/*.js`、`src/gate.js`、`src/router.js`、`src/secrets.js`、`src/access/route-access.js`、`src/access/groups.js`、`src/lib/http.js`、`src/errors.js`；deploy.yml 的 deploy-account-worker。
-> 对账：2026-12-04（API 契约 A2）
+> 对账：2026-12-12（v6.5 权限设计稿 v6.5.4，`feat/perm-console-groups`）
 
 ## 职责
 
@@ -35,6 +35,7 @@
 | `PUT`、`DELETE /api/avatar` | `http/avatar.js`：上传 / 删除头像 |
 | `GET`、`PUT /api/profile` | `http/profile.js`：站点名片（GET 公开） |
 | `GET`、`PUT /api/prefs` | `http/prefs.js`：设置云同步 |
+| `GET /api/console` | `http/console.js`：控制台入口资格（`console` 档，回 204、不带数据；网关 /admin 守卫的 ADMIN_PROBE） |
 | `/avatar/<尺寸>.webp` | `http/avatar-file.js`：头像文件（公开） |
 
 响应外形（SGX-API-001 §4，API 契约 A2）：JSON 一律套信封——成功 `{ ok: true, data }`，失败 `{ ok: false, error: { code, detail? } }`，经 `src/lib/http.js` 的 `ok` / `fail` 写；错误码登记在 `src/errors.js`（`common.*` 与 janus 一致，业务码 `account.*`，代理订阅管理的 `proxy.*`），`fail` 按它查状态码，429 / 503 带 `Retry-After`。ProxyAdmin 回的 `error` 就是登记码（`proxy.*` / `common.*`，与 styrigx-proxy 的 `src/errors.js` 同一组），其余字段原样进 `detail`。头像文件不套信封。
@@ -61,7 +62,7 @@ Secrets Store（`src/secrets.js` 换成字符串，60 秒缓存）：
 
 ## 数据与迁移
 
-D1 `styrigx-account`，一个绑定 `D1_ACCOUNT`（`src/lib/db.js`）；表只由迁移建，代码不建表。迁移账本在 `migrations/`（见 `migrations/README.md`），`0001`–`0012`。预览环境的 D1 与站点核心共用同一个测试库。
+D1 `styrigx-account`，一个绑定 `D1_ACCOUNT`（`src/lib/db.js`）；表只由迁移建，代码不建表。迁移账本在 `migrations/`（见 `migrations/README.md`），`0001`–`0013`。预览环境的 D1 与站点核心共用同一个测试库。
 
 ### 现状表
 
