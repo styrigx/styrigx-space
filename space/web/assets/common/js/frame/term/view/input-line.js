@@ -222,6 +222,14 @@ export function createInputLine(o) {
     input.readOnly = false;
     input.type = secret ? 'password' : 'text';
     input.setAttribute('autocomplete', m === 'pw' || m === 'rkey' ? 'current-password' : m === 'newpw' || m === 'newpw2' ? 'new-password' : 'off');
+    /* 关自动纠正与键盘联想（设计稿 v1.2 §十一之二第 3 条，Gray 22:05 只许这两个写法）：全套 autocapitalize=none · autocorrect=off · spellcheck=false
+       + writingsuggestions=false（Chrome 119+，三星浏览器 Chromium 内核）。秘密模式的 autocomplete 照上一行（密码管理器要认） */
+    if (!secret) {
+      input.setAttribute('autocapitalize', 'none');
+      input.setAttribute('autocorrect', 'off');
+      input.setAttribute('spellcheck', 'false');
+      input.setAttribute('writingsuggestions', 'false');
+    }
     paintPmu(secret, (x && x.pm) || o.pmDefault || '');
     /* 选择的键盘按选项定：全是数字才弹数字键盘，[y/N] 等字母选项用文字键盘（同上：数字键盘打不出 y，只能回车 = 默认 N） */
     if (o.inputmode !== false) input.setAttribute('inputmode', (x && x.inputmode) || (m === 'pick' ? pickInputMode(Object.keys(picks)) : 'text'));
