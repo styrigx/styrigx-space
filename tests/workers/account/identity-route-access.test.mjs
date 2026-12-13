@@ -101,7 +101,8 @@ test('默认拒绝与精确匹配', () => {
   assert.equal(RA.levelOf('GET', '/api/status/x'), null, '多一段');
   assert.equal(RA.levelOf('GET', '/api/%73tatus'), null, '编码');
   assert.equal(RA.levelOf('GET', '/API/status'), null, '大小写');
-  assert.equal(RA.levelOf('GET', '/api/status/'), 'status-use', '结尾一个 / 算同一条');
+  assert.equal(RA.levelOf('GET', '/api/status/'), 'public', '结尾一个 / 算同一条');
+  assert.equal(RA.switchOf('GET', '/api/status/'), 'status.summary', 'v6.5.5：状态挂变量 status.summary');
   assert.equal(RA.levelOf('GET', '/avatar/96.webp'), 'public');
   assert.equal(RA.levelOf('GET', '/avatar/a/b'), null);
 });
@@ -158,10 +159,11 @@ test('档合法；删除两级；sudo 继任；root 不能从访客直接登录'
 test('摘要快照：各档路由数（改表必须改这里）', () => {
   const count = {};
   for (const r of RA.ROUTE_ACCESS) count[r.level] = (count[r.level] || 0) + 1;
-  assert.deepEqual(count, { public: 30, 'ai-use': 2, 'status-use': 1, root: 24, 'site-manage': 6, console: 1, 'curio-manage': 9, 'music-manage': 8, 'music-use': 3, 'daymark-manage': 7, 'book-use': 2, 'book-manage': 9 },
-    'P4-3（定稿 v5.5 §五）：avatar PUT / DELETE、prefs POST、devices 由 user 改 webmaster；组权限 v1.1 §六：音乐的 POST music / music-upload 从 curio-write 拆到 music-manage；music 搬家第 2 步加 /music/api/* 7 行、第 4 步删旧 /curio/api/music* 7 行（音乐：public 2、music-manage 2、music-use 3）；奇趣重组 PR 1 加 /games/api/* 5 行（public 2、games-manage 3）；PR 3 删 /curio/api/items、movies、photo 7 行（public 3、curio-manage 4）；书库加 /book/api/* 23 行（public 8、book-use 6、book-manage 9）；API 契约 A2 拆设备会话（webmaster 1 + root 2）与代理订阅管理（root 15），代替原来的两条（webmaster 1、root 1）；API 契约 A4 book 把书库 23 行收成 16 行（public 8 → 5、book-use 6 → 2、book-manage 9 → 9）；A4 daymark 日刻 13 行换成新路径的 13 行（public 6 → 5、daymark-manage 6 → 7、root 1 → 1）；A4 music 音乐 7 行换成资源路径 19 行（public 2 → 5、music-manage 2 → 8、music-use 3 → 3、root 0 → 3）；v6.5.4 第 27、28 条：webmaster 5 + user 1 → site-manage 6，第 5b 条加 console 1（GET /api/console）；删游戏（2026-12-13）去掉 /games/api/* 9 行（public 3、games-manage 6）');
+  assert.deepEqual(count, { public: 36, root: 24, 'site-manage': 6, console: 1, 'curio-manage': 9, 'music-manage': 8, 'daymark-manage': 7, 'book-manage': 11 },
+    'P4-3（定稿 v5.5 §五）：avatar PUT / DELETE、prefs POST、devices 由 user 改 webmaster；组权限 v1.1 §六：音乐的 POST music / music-upload 从 curio-write 拆到 music-manage；music 搬家第 2 步加 /music/api/* 7 行、第 4 步删旧 /curio/api/music* 7 行（音乐：public 2、music-manage 2、music-use 3）；奇趣重组 PR 1 加 /games/api/* 5 行（public 2、games-manage 3）；PR 3 删 /curio/api/items、movies、photo 7 行（public 3、curio-manage 4）；书库加 /book/api/* 23 行（public 8、book-use 6、book-manage 9）；API 契约 A2 拆设备会话（webmaster 1 + root 2）与代理订阅管理（root 15），代替原来的两条（webmaster 1、root 1）；API 契约 A4 book 把书库 23 行收成 16 行（public 8 → 5、book-use 6 → 2、book-manage 9 → 9）；A4 daymark 日刻 13 行换成新路径的 13 行（public 6 → 5、daymark-manage 6 → 7、root 1 → 1）；A4 music 音乐 7 行换成资源路径 19 行（public 2 → 5、music-manage 2 → 8、music-use 3 → 3、root 0 → 3）；v6.5.4 第 27、28 条：webmaster 5 + user 1 → site-manage 6，第 5b 条加 console 1（GET /api/console）；删游戏（2026-12-13）去掉 /games/api/* 9 行（public 3、games-manage 6）；v6.5.5 第 29–33 条：use 档全删——ai-use 2、status-use 1、music-use 3 改成 public + 权限变量（public 30 → 36），book-use 2（阅读进度）改 book-manage（D4，9 → 11）');
+  assert.equal(RA.ROUTE_ACCESS.filter((r) => r.switch).length, 20, 'v6.5.5 第 32 条：15 个变量管 20 条路由');
   assert.equal(RA.ROUTE_ACCESS.length, 102, 'v6 P4 删旧入口 20 条（78 → 58），应用授权 /api/account/grants 删除（58 → 57），数字健康 POST / GET /api/wellbeing 删除（57 → 55），music 搬家第 2 步加 /music/api/* 7 行（55 → 62），第 4 步删旧 /curio/api/music* 7 行（62 → 55），奇趣重组 PR 1 加 /games/api/* 5 行（55 → 60），PR 3 删 /curio/api/items、movies、photo 7 行（60 → 53），书库加 /book/api/* 23 行（53 → 76），API 契约 A2 拆 /api/account/devices（1 → 3）与 /api/account/proxy（1 → 15）（76 → 92），A4 book 书库 23 → 16 行（92 → 85），A4 curio 奇趣 6 → 15 行（85 → 94），A4 daymark 日刻 13 行换成新路径的 13 行（94 不变），A4 music 音乐 7 → 19 行（94 → 106），A4 games 游戏 5 → 9 行（106 → 110），v6.5.4 第 5b 条加 GET /api/console（110 → 111），删游戏去掉 /games/api/* 9 行（111 → 102）');
-  assert.equal(RA.ROUTE_ACCESS.filter((r) => r.decided).length, 29, 'Gray 2026-11-11 定稿的 17 条，P4 删 lock-all-devices 后 16 条，数字健康两条删除后 14 条，奇趣重组 PR 3 删 GET /curio/api/items、movies 后 12 条；A2 拆设备会话（1 → 3）与代理订阅管理（1 → 15）后 28 条；v6.5.4 第 5b 条 GET /api/console 后 29 条');
+  assert.equal(RA.ROUTE_ACCESS.filter((r) => r.decided).length, 31, 'Gray 2026-11-11 定稿的 17 条，P4 删 lock-all-devices 后 16 条，数字健康两条删除后 14 条，奇趣重组 PR 3 删 GET /curio/api/items、movies 后 12 条；A2 拆设备会话（1 → 3）与代理订阅管理（1 → 15）后 28 条；v6.5.4 第 5b 条 GET /api/console 后 29 条；v6.5.5 D4 阅读进度两条后 31 条');
   assert.equal(RA.ROUTE_ACCESS.filter((r) => 'doubt' in r).length, 0, '不再有存疑');
   assert.equal(RA.levelOf('GET', '/curio/api/links/export'), 'root', '导出含私密 → root（Gray 2026-11-11）');
   assert.equal(RA.levelOf('PUT', '/api/profile'), 'site-manage', 'v6.5.4 第 27 条：名片只有一份，改它要 site-manage（root 由 permits 放行）');
@@ -184,20 +186,22 @@ test('/api/identity（P2）：每个 action 一档；救援白名单 = RESCUE_CO
     assert.equal(lv(a), 'public', a);
     assert.equal(RA.selfOf('POST', '/api/identity', { action: a }), true, a + ' 是本人');
   }
-  for (const a of ['whoami', 'su-challenge', 'su', 'exit', 'idle', 'lock', 'rescue', 'sudo', 'sudo-challenge', 'sudo-grant', 'useradd', 'userdel', 'usermod', 'passwd-user']) {
+  for (const a of ['whoami', 'su-challenge', 'su', 'exit', 'idle', 'lock', 'rescue', 'sudo', 'sudo-challenge', 'sudo-grant', 'usermod', 'passwd-user', 'switch']) {
     assert.equal(RA.selfOf('POST', '/api/identity', { action: a }), false, a + ' 不是本人（whoami 仍 public：访客要拿到 user:null）');
   }
   assert.equal(RA.selfOf('POST', '/api/identity'), false, '没给 action 不算');
   assert.equal(RA.selfOf('GET', '/api/console'), false);
   assert.deepEqual([...RA.ROUTE_ACCESS.find((r) => r.path === '/api/identity').selfActions], SELF);
   for (const a of ['sudo', 'sudo-challenge']) assert.equal(lv(a), 'sudoers', a);
-  for (const a of ['useradd', 'userdel', 'usermod', 'passwd-user']) assert.equal(lv(a), 'root', a);
+  for (const a of ['usermod', 'passwd-user']) assert.equal(lv(a), 'root', a);
+  for (const a of ['useradd', 'userdel']) assert.equal(lv(a), null, a + '：随普通用户删除（v6.5.5 第 38 条）');
+  assert.equal(lv('switch'), 'public', 'v6.5.5 D6：switch 档 public，处理器按 permits(身份, 变量的组) 判');
   assert.equal(lv('recovery-key'), null, '不认识的 action 拒绝');
   const rescue = RA.ROUTE_ACCESS.find((r) => r.path === '/api/identity').rescueActions;
   const cmdOf = (a) => a.split('-')[0];
   assert.deepEqual([...new Set(rescue.map(cmdOf))].sort(), [...G.RESCUE_COMMANDS].sort(), '救援白名单 = passwd、passkey、whoami、groups、exit、lock');
   for (const a of rescue) assert.equal(RA.rescueOf('POST', '/api/identity', { action: a }), true, a);
-  for (const a of ['su', 'sudo', 'useradd', 'userdel', 'usermod', 'who', 'idle', 'self-challenge']) assert.equal(RA.rescueOf('POST', '/api/identity', { action: a }), false, a);
+  for (const a of ['su', 'sudo', 'usermod', 'who', 'idle', 'self-challenge', 'switch']) assert.equal(RA.rescueOf('POST', '/api/identity', { action: a }), false, a + (a === 'switch' ? '：救援会话不能拨变量' : ''));
   assert.equal(RA.rescueOf('POST', '/api/identity', { action: 'passwd-user' }), true, 'R-34：救援放 passwd styrigx（目标服务端限定）');
   assert.equal(RA.rescueOf('POST', '/api/identity'), false, '没给 action 不放');
   assert.equal(RA.rescueOf('POST', '/api/account/keys'), false, '/api/account/keys v6 P4 删除');
@@ -214,7 +218,7 @@ test('盘点文档 docs/architecture/v6-route-inventory.md 与表一致（每一
   }
 });
 
-test('组权限 v1.1 §八：带 product 的行组名由 product / kind 推出，推出来的组都在 GROUPS 里；kind 与档一致；覆盖处有 overrideWhy', () => {
+test('组权限 v1.1 §八（v6.5.5 第 29、30 条）：带 product 的行组名由 product / kind 推出，推出来的组都在 GROUPS 里；kind 只有 read / manage；私密行 = manage 组；没有覆盖', () => {
   const products = RA.ROUTE_ACCESS.filter((r) => r.product !== undefined);
   assert.ok(products.length >= 30, '产品行');
   for (const r of products) {
@@ -227,42 +231,49 @@ test('组权限 v1.1 §八：带 product 的行组名由 product / kind 推出�
     }
     if (r.kind === 'read') {
       assert.equal(r.level, 'public', where);
-      assert.equal(r.actions.private, r.product + '-use', where + ' private = <产品>-use（v1.1 §七 A）');
+      assert.equal(r.actions.private, r.product + '-manage', where + ' private = <产品>-manage（v6.5.5 第 30 条）');
       assert.equal(r.actions.manage, r.product + '-manage', where + ' manage = <产品>-manage');
     }
-    if (r.kind === 'use') assert.equal(r.level, r.product + '-use', where);
+    assert.ok(r.kind === undefined || r.kind === 'read' || r.kind === 'manage', where + ' kind ' + r.kind);
     if (r.kind === 'manage') {
       assert.equal(r.level, r.product + '-manage', where);
       for (const [a, l] of Object.entries(r.actions || {})) assert.ok(l === 'root' || l === r.product + '-manage', where + ' ' + a + ' = ' + l + '（manage 行的 action 只能是本产品 manage 或 root）');
     }
     /* 带 product 的行，档里的组名只能是本产品的组 */
     for (const l of [r.level].concat(r.actions ? Object.values(r.actions) : [])) {
-      if (['public', 'user', 'root'].includes(l)) continue;
-      assert.ok(l === r.product + '-use' || l === r.product + '-manage', where + ' ' + l);
+      if (['public', 'root'].includes(l)) continue;
+      assert.ok(l === r.product + '-manage', where + ' ' + l);
     }
   }
   /* 表里出现的组名档（不论有没有 product）全在 GROUPS 里（旧名 listen / curio-write … 一条都不剩） */
   for (const r of RA.ROUTE_ACCESS) {
     for (const l of [r.level].concat(r.actions ? Object.values(r.actions) : [])) {
-      if (['public', 'user', 'root'].includes(l)) continue;
+      if (['public', 'root'].includes(l)) continue;
       assert.ok(G.GROUPS.includes(l), r.method + ' ' + r.path + ' ' + l);
+      assert.doesNotMatch(l, /-use$/, '没有 use 档');
     }
   }
-  /* 唯一的覆盖：POST /api/answers 的 private = ai-manage（v6.5.4 第 27 条；原 webmaster，v1.1 §六） */
-  const over = RA.ROUTE_ACCESS.filter((r) => r.overrideWhy);
-  assert.deepEqual(over.map((r) => r.method + ' ' + r.path), ['POST /api/answers']);
+  /* v6.5.5：POST /api/answers 的 private = ai-manage 由 kind read 推出，不再是覆盖；表里没有覆盖 */
+  assert.deepEqual(RA.ROUTE_ACCESS.filter((r) => r.overrideWhy).map((r) => r.method + ' ' + r.path), []);
   assert.equal(RA.levelOf('POST', '/api/answers', { action: 'private' }), 'ai-manage');
-  assert.equal(RA.levelOf('GET', '/api/models'), 'ai-use');
-  assert.equal(RA.levelOf('GET', '/api/status'), 'status-use');
+  assert.equal(RA.levelOf('POST', '/api/answers'), 'public');
+  assert.equal(RA.switchOf('POST', '/api/answers'), 'ai.ask');
+  assert.equal(RA.switchOf('POST', '/api/answers', { action: 'private' }), null, '问 action 不看变量');
+  assert.equal(RA.levelOf('GET', '/api/models'), 'public');
+  assert.equal(RA.switchOf('GET', '/api/models'), 'ai.models');
+  assert.equal(RA.levelOf('GET', '/api/status'), 'public');
   /* 音乐（搬家第 1 步换档；第 4 步起只在 /music/api/*；A4 music 起按资源路径） */
   for (const p of ['/music/api/albums', '/music/api/me']) {
     assert.equal(RA.levelOf('GET', p), 'public', p);
-    assert.equal(RA.levelOf('GET', p, { action: 'private' }), 'music-use', p);
+    assert.equal(RA.levelOf('GET', p, { action: 'private' }), 'music-manage', p);
     assert.equal(RA.levelOf('GET', p, { action: 'manage' }), 'music-manage', p);
   }
   for (const m of ['POST /music/api/albums', 'PATCH /music/api/albums/1', 'PUT /music/api/albums/1/cover', 'POST /music/api/albums/1/tracks', 'PATCH /music/api/tracks/1',
     'DELETE /music/api/tracks/1', 'PATCH /music/api/artists/1', 'PUT /music/api/artists/1/avatar']) assert.equal(RA.levelOf(...m.split(' ')), 'music-manage', m);
-  for (const m of ['POST /music/api/albums/1/play', 'GET /music/api/tracks/1/audio', 'HEAD /music/api/tracks/1/audio']) assert.equal(RA.levelOf(...m.split(' ')), 'music-use', m);
+  for (const m of ['POST /music/api/albums/1/play', 'GET /music/api/tracks/1/audio', 'HEAD /music/api/tracks/1/audio']) {
+    assert.equal(RA.levelOf(...m.split(' ')), 'public', m);
+    assert.equal(RA.switchOf(...m.split(' ')), 'music.listen', m);
+  }
   for (const m of ['GET /music/api/albums/1/cover', 'GET /music/api/artists/1/avatar', 'GET /music/api/artists']) assert.equal(RA.levelOf(...m.split(' ')), 'public', m);
   for (const m of ['DELETE /music/api/albums/1', 'POST /music/api/artists/1/merge', 'DELETE /music/api/artists/1']) {
     assert.equal(RA.levelOf(...m.split(' ')), 'root', m + ' 仍是 root');
@@ -282,8 +293,8 @@ test('music：旧 /curio/api/music* 已删（搬家第 4 步）；A4 music 起�
   assert.deepEqual(news.map((r) => r.method + ' ' + r.path + ' ' + r.level), [
     'GET /music/api/me public', 'GET /music/api/albums public', 'POST /music/api/albums music-manage', 'PATCH /music/api/albums/:id music-manage',
     'DELETE /music/api/albums/:id root', 'GET /music/api/albums/:id/cover public', 'PUT /music/api/albums/:id/cover music-manage',
-    'POST /music/api/albums/:id/tracks music-manage', 'POST /music/api/albums/:id/play music-use', 'PATCH /music/api/tracks/:id music-manage',
-    'DELETE /music/api/tracks/:id music-manage', 'GET /music/api/tracks/:id/audio music-use', 'HEAD /music/api/tracks/:id/audio music-use',
+    'POST /music/api/albums/:id/tracks music-manage', 'POST /music/api/albums/:id/play public', 'PATCH /music/api/tracks/:id music-manage',
+    'DELETE /music/api/tracks/:id music-manage', 'GET /music/api/tracks/:id/audio public', 'HEAD /music/api/tracks/:id/audio public',
     'GET /music/api/artists public', 'PATCH /music/api/artists/:id music-manage', 'DELETE /music/api/artists/:id root',
     'GET /music/api/artists/:id/avatar public', 'PUT /music/api/artists/:id/avatar music-manage', 'POST /music/api/artists/:id/merge root',
   ]);
@@ -292,7 +303,7 @@ test('music：旧 /curio/api/music* 已删（搬家第 4 步）；A4 music 起�
   /* /music/api/ 下只有音乐：别的产品没有这个前缀的路径 */
   assert.deepEqual(RA.ROUTE_ACCESS.filter((r) => r.path.startsWith('/music/')).map((r) => r.product).filter((x, i, a) => a.indexOf(x) === i), ['music']);
   assert.equal(RA.levelOf('GET', '/music/api/items'), null, '奇趣接口不能从 /music 前缀走');
-  assert.equal(RA.levelOf('GET', '/music/api/albums', { action: 'private' }), 'music-use');
+  assert.equal(RA.levelOf('GET', '/music/api/albums', { action: 'private' }), 'music-manage');
   assert.equal(RA.levelOf('GET', '/music/api/albums', { action: 'manage' }), 'music-manage');
   assert.equal(RA.levelOf('DELETE', '/daymark/api/quotes/abc'), 'daymark-manage');
 });
@@ -309,10 +320,9 @@ test('游戏产品已删（2026-12-13）：/games/api/* 一行都没有（不在
     ['GET', '/curio/api/photo'], ['POST', '/curio/api/photo'], ['DELETE', '/curio/api/photo']]) assert.equal(RA.ruleOf(m, p), null, m + ' ' + p);
 });
 
-test('书库：/book/api/* 16 行（API 契约 A4 book），product book 推出 book-use / book-manage；权限不进路径；公开读的私密书给 book-use，进度 = book-use，管理 = book-manage；/book/api/ 下只有书库', () => {
+test('书库：/book/api/* 16 行（API 契约 A4 book），product book 推出 book-manage；权限不进路径；公开读的私密书给 book-manage，进度 = book-manage（D4），管理 = book-manage；/book/api/ 下只有书库', () => {
   const rows = RA.ROUTE_ACCESS.filter((r) => r.path.startsWith('/book/'));
   assert.equal(rows.length, 16);
-  const USE = ['GET /book/api/books/:id/progress', 'PUT /book/api/books/:id/progress'];
   const PUBLIC = ['GET /book/api/status', 'GET /book/api/me', 'GET /book/api/books', 'GET /book/api/books/:id/file', 'GET /book/api/books/:id/cover'];
   for (const r of rows) {
     const k = r.method + ' ' + r.path;
@@ -320,15 +330,16 @@ test('书库：/book/api/* 16 行（API 契约 A4 book），product book 推出 
     assert.equal(r.worker, 'atlas', r.path);
     assert.equal(r.sudoTicket, undefined, '没有 root 档，不发票');
     assert.doesNotMatch(r.path, /\/(admin|private|shelf)(\/|$)/, '权限段、书单都不在路径里：' + k);
-    assert.equal(r.level, PUBLIC.includes(k) ? 'public' : USE.includes(k) ? 'book-use' : 'book-manage', k);
+    assert.equal(r.level, PUBLIC.includes(k) ? 'public' : 'book-manage', k);
+    assert.equal(r.self, undefined, 'D4：进度不标 self');
   }
   for (const p of ['/book/api/me', '/book/api/books', '/book/api/books/x/file', '/book/api/books/x/cover']) {
-    assert.equal(RA.levelOf('GET', p, { action: 'private' }), 'book-use', p);
+    assert.equal(RA.levelOf('GET', p, { action: 'private' }), 'book-manage', p);
     assert.equal(RA.levelOf('GET', p, { action: 'manage' }), 'book-manage', p);
   }
   assert.equal(RA.ruleOf('GET', '/book/api/status').actions, undefined, '状态完全公开，不问私密');
   assert.equal(RA.levelOf('GET', '/book/api/books/count'), 'book-manage', '字面路径优先：count 不当成 :id');
-  assert.equal(RA.levelOf('PUT', '/book/api/books/x/progress'), 'book-use', '记阅读进度 = 读书本身，归 use');
+  assert.equal(RA.levelOf('PUT', '/book/api/books/x/progress'), 'book-manage', 'D4（Gray 2026-12-13 00:59）：进度档 book-manage，处理器只读写自己的 uid');
   assert.equal(RA.ruleOf('DELETE', '/book/api/books/x').del, 'item', '删一本 = 单条删除，归 manage 组');
   assert.equal(RA.levelOf('PUT', '/book/api/uploads/u1/parts/3'), 'book-manage');
   for (const p of ['/book/api/links', '/book/api/music', '/book/api/admin/books', '/book/api/private/books', '/book/api/shelf', '/book/api/shelf/cover', '/book/api/file', '/book/api/cover',
@@ -339,9 +350,10 @@ test('书库：/book/api/* 16 行（API 契约 A4 book），product book 推出 
 test('product / kind 推导：写错就抛（表写错 Worker 起不来）', () => {
   assert.throws(() => RA.derivedOf({ product: 'nope', kind: 'read', method: 'GET', path: '/x' }), /bad product/);
   assert.throws(() => RA.derivedOf({ product: 'curio', kind: 'write', method: 'GET', path: '/x' }), /bad kind/);
-  /* v6.5.4 第 27 条：ai 有了 ai-manage；status 仍没有 manage 组 */
-  assert.throws(() => RA.derivedOf({ product: 'status', kind: 'manage', method: 'POST', path: '/x' }), /no manage group/);
-  assert.deepEqual(RA.derivedOf({ product: 'status', kind: 'read' }), { level: 'public', actions: { private: 'status-use' } }, '没有 manage 组的产品不推 manage');
+  assert.throws(() => RA.derivedOf({ product: 'curio', kind: 'use', method: 'GET', path: '/x' }), /bad kind/, 'v6.5.5 第 29 条：kind use 删除');
+  assert.throws(() => RA.derivedOf({ product: 'games', kind: 'read', method: 'GET', path: '/x' }), /bad product/, 'games 不进表');
+  assert.deepEqual([...RA.ROUTE_KINDS], ['read', 'manage']);
+  assert.deepEqual(RA.derivedOf({ product: 'status', kind: 'read' }), { level: 'public', actions: { private: 'status-manage', manage: 'status-manage' } }, 'v6.5.5：status 有 manage 组了');
   assert.deepEqual(RA.derivedOf({ product: 'ai', kind: 'manage' }), { level: 'ai-manage' });
   assert.deepEqual(RA.derivedOf({ product: 'curio' }), {}, '只写 product 不写 kind：不推导');
   assert.deepEqual(RA.derivedOf({}), {});

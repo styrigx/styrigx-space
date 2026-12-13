@@ -3,7 +3,7 @@
  *
  * - uid：root = 0（唯一超级用户，只管用户 / 凭据 / 授权 / 删除）；styrigx = 1000（站长）。v6.5.5 第 38 条起没有普通用户、临时用户：
  *   能登录的只有 root 与 styrigx，useradd / userdel 与到期删除一起删了。
- * - 组（GROUPS，v6.5.5 第四节 4.1，Gray 2026-12-13）：11 个，两类——
+ * - 组（GROUPS，v6.5.5 第四节 4.1，Gray 2026-12-13）：两类、共 10 个（设计稿标题写 11，表里列出的是这 10 个，按表实现）——
  *   特殊组 SPECIAL_GROUPS：wheel（可 su root）、sudoers（可 sudo）、console（控制台 / Admin Panel：只是进 /admin 的资格，不带管理能力；
  *   v6.5.4 第四节、第 5a 条）；
  *   manage 组 MANAGE_GROUPS：music-manage、curio-manage、daymark-manage、status-manage、ai-manage、book-manage（产品），site-manage（站点设置）。
@@ -44,7 +44,7 @@ export const CONSOLE_GROUP = 'console';
 export const PRODUCT_MANAGE_GROUPS = Object.freeze(['music-manage', 'curio-manage', 'daymark-manage', 'status-manage', 'ai-manage', 'book-manage']);
 /** manage 组：产品 6 个 + 站点设置 site-manage（v6.5.4 第 27 条；不设变量） */
 export const MANAGE_GROUPS = Object.freeze([...PRODUCT_MANAGE_GROUPS, 'site-manage']);
-/** 全部组（顺序 = 展示顺序；v6.5.5 第四节 4.1：11 个） */
+/** 全部组（顺序 = 展示顺序；v6.5.5 第四节 4.1 的组表：特殊 3 + 产品 manage 6 + site-manage = 10 个） */
 export const GROUPS = Object.freeze([...SPECIAL_GROUPS, ...MANAGE_GROUPS]);
 /** styrigx 的默认组（v6.5.5 第四节「数据」：仍是全部组，此后含 status-manage） */
 export const STYRIGX_DEFAULT_GROUPS = GROUPS;
