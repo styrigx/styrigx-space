@@ -15,9 +15,9 @@
 
 2.1 主站（`/`）相当于操作系统的桌面与系统设置；子站 `/blog/`、`/curio/`、`/daymark/`、`/music/`、`/book/` 相当于其中的应用（`space/workers/janus/src/gate.js` `SUBSITES`）。页面与静态文件对所有人公开、内容相同；要身份的只有部件与接口，按组授权。
 
-2.2 **一个签发者**。身份只由账号 Worker `styrigx-account` 签发与管理：用户（`root` uid 0；站长 `styrigx` uid 1000；普通用户 uid 1001 起）、组、密码、通行密钥、会话与身份栈（su / sudo / exit / idle / lock）、救援会话（`space/workers/account/README.md`「职责」）。站点核心 `styrigx-janus` 不签发身份、不读账号库，只经服务绑定 `ACCOUNT_VERIFIER` 调 `admit()` 问「这个会话能不能走这条路由」。
+2.2 **一个签发者**。身份只由账号 Worker `styrigx-account` 签发与管理：用户（`root` uid 0；站长 `styrigx` uid 1000；v6.5.5 起没有普通用户与临时用户）、组、密码、通行密钥、会话与身份栈（su / sudo / exit / idle / lock）、救援会话（`space/workers/account/README.md`「职责」）。站点核心 `styrigx-janus` 不签发身份、不读账号库，只经服务绑定 `ACCOUNT_VERIFIER` 调 `admit()` 问「这个会话能不能走这条路由」。
 
-2.3 **权限 = 组**。每条路由一档：`public` / `user`（任一已登录身份；表里已不用，随各站搬迁删）/ 组名 / `root`；对自己会话、凭据的操作按「本人」（`selfActions`，档仍 `public`，不是档）；webmaster 只指站长这个身份，不是档（v6.5 权限设计稿 v6.5.4 第 26、28 条）；未列入一律拒（fail closed）。档登记在 `space/workers/account/src/access/route-access.js` `ROUTE_ACCESS`，判断全站只有一处：`space/workers/account/src/access/groups.js` `permits()`。组：特殊组 `wheel`、`sudoers`、`console`（控制台 / Admin Panel：只是进 /admin 的资格，/admin 按它拦）；产品组 `<产品>-use`（用这个产品、看它的私密行）与 `<产品>-manage`（管它的内容，包含 use），产品为 music、curio、daymark、status、ai、book，另有 `site-manage`（站点设置）；status 只有 use 组。
+2.3 **权限 = 组**。每条路由一档：`public` / 组名 / `root`（v6.5.5 起 `user` 档删除）；对自己会话、凭据的操作按「本人」（`selfActions`，档仍 `public`，不是档）；webmaster 只指站长这个身份，不是档（v6.5 权限设计稿 v6.5.4 第 26、28 条）；路由行另可声明 `switch: '<产品>.<变量>'`（权限变量，也不是档）；未列入一律拒（fail closed）。档登记在 `space/workers/account/src/access/route-access.js` `ROUTE_ACCESS`，判断全站只有一处：`space/workers/account/src/access/groups.js` `permits()`。组：特殊组 `wheel`、`sudoers`、`console`（控制台 / Admin Panel：只是进 /admin 的资格，/admin 按它拦）；产品组每个产品只有 `<产品>-manage`（管它的内容、看它的私密行），产品为 music、curio、daymark、status、ai、book，另有 `site-manage`（站点设置），共 10 个组；use 组在 v6.5.5 删除，旧组名一律不认。对访客开放到什么程度由 15 个权限变量定（`space/workers/account/src/access/switch-defs.js`，值在账号库 `account_group_switches`）：变量开 = 访客能用（私密行照样过滤），关 = 只有该 manage 组成员能用、访客 404；子变量的实际值 = 子 && 父；终端 `switch` 拨动，每次记审计 `switch-set`（v6.5 权限设计稿 第 29–40 条）。
 
 2.4 **唯一状态源**。是否已登录，只由账号 Worker 签发的会话 cookie `sgx-session`（不透明随机令牌，HttpOnly、Secure、SameSite=Lax、Path=/；库里存令牌的 SHA-256，`space/workers/account/src/identity/stack.js`）决定。前端看到的只有两样显示用的东西：站点核心注入的 `<html data-sgx-lock-session="valid|locked">`，和随会话写的非 HttpOnly 标记 `sgx-id=1`；服务端从不读 `sgx-id`。任何页面 MUST NOT 用 sessionStorage、localStorage、前端内存或标签页状态另做判断（`space/scripts/check/check-layers.mjs` 规则 7–9）。
 
@@ -155,13 +155,13 @@ proxy.styrigx.com → styrigx-proxy（自定义域名，不经站点核心）
 
 ## 9. 一致性规则
 
-9.1 主站与子站的任意页面 MUST 对所有人返回同一份内容；没有够档的身份时，要身份的部件（AI 窗口的模型档 `ai-use`、听歌 `music-use`、状态页监控卡 `status-use`、各产品的私密行与管理入口）与接口不可用，它们 MUST 由服务端拒绝（401 / 403），前端的锁卡与提示只是外观。
+9.1 主站与子站的任意页面 MUST 对所有人返回同一份内容；没有够档的身份时，要身份的部件（各产品的私密行与管理入口）与接口不可用，它们 MUST 由服务端拒绝（401 / 403）；挂权限变量的部件（AI `ai.ask`、听歌 `music.listen`、状态页监控卡 `status.summary` 等）变量关时服务端对访客回 404（同不存在，不出锁卡），前端按账号身份端点 / 各产品 `/me` 报的变量藏入口，只是外观。
 
 9.2 会话有效时，各站的部件与接口按身份的组直接可用；新标签页、刷新不要求重新登录。
 
 9.3 同一浏览器同一时刻各站看到的是同一个身份（同一个 `sgx-session` cookie，同一个账号 Worker 判定）。
 
-9.4 会话时长由账号 Worker 决定（`space/workers/account/src/identity/session.js` `SESSION_TTL_MS`：普通用户层 30 天滑动续期、root 层上限 1 小时并 15 分钟空闲弹回、救援 15 分钟）；站点核心与子站只问、不延长。
+9.4 会话时长由账号 Worker 决定（`space/workers/account/src/identity/session.js` `SESSION_TTL_MS`：站长层 30 天滑动续期、root 层上限 1 小时并 15 分钟空闲弹回、救援 15 分钟）；站点核心与子站只问、不延长。
 
 ## 10. 安全响应头
 

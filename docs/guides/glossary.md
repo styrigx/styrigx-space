@@ -31,16 +31,17 @@
 
 | 术语 | 英文 / 代码名 | 定义 |
 |---|---|---|
-| 用户 | user，表 `account_users` | 身份主体。`root`（uid 0，唯一超级用户，代码级禁止公开登录）、站长 `styrigx`（uid 1000）、普通用户（uid 1001 起，可设到期） |
+| 用户 | user，表 `account_users` | 身份主体。`root`（uid 0，唯一超级用户，代码级禁止公开登录）、站长 `styrigx`（uid 1000）；v6.5.5 起没有普通用户与临时用户 |
 | 站长 | webmaster | 用户 `styrigx`；只指身份，不是访问档、不带权限（v6.5.4 第 28 条） |
 | 控制台 | console | 组 `console`（Admin Panel）：进 /admin 的资格，不带管理能力；styrigx 由代码强制在里面 |
 | 访客 | nobody | 没有会话的访问者；提示符 `nobody@space:~$` |
-| 会话 | session，cookie `sgx-session` | `su <用户>` 登录后由账号 Worker 签发的不透明随机令牌（HttpOnly、Secure、SameSite=Lax）；库里存令牌的 SHA-256（`account_sessions`）；普通用户层 30 天滑动续期 |
+| 会话 | session，cookie `sgx-session` | `su <用户>` 登录后由账号 Worker 签发的不透明随机令牌（HttpOnly、Secure、SameSite=Lax）；库里存令牌的 SHA-256（`account_sessions`）；站长层 30 天滑动续期 |
 | 登录标记 | `sgx-id` | 随会话写的非 HttpOnly 标记（值恒为 `1`），只用于首帧提示符和前端判断要不要问 whoami；服务端从不读它 |
 | 设备标记 | `sgx-device` | 400 天的 HttpOnly cookie，设备列表按它合并同一台设备的会话；不是凭据 |
 | 身份栈 | identity stack，表 `account_session_stack` | 一个会话里的身份层：栈底是登录的用户，`su root` 压一层 root（1 小时上限、前台空闲 15 分钟由 `idle` 弹回） |
 | su / sudo / exit / lock | — | 终端身份命令（`POST /api/identity`）：`su` 登录或切换身份；`sudo` 由 sudoers 输自己的凭据借 root 执行一条，不压栈；`exit` 弹一层（栈底再 exit 回访客）；`lock` 清空整个身份栈并删会话 |
-| 组 | group，表 `account_user_groups` | 权限单位：特殊组 `wheel`（可 su root）、`sudoers`（可 sudo）；产品组 `<产品>-use`（用、看私密行）与 `<产品>-manage`（管内容，包含 use）（ADR-0007） |
+| 组 | group，表 `account_user_groups` | 权限单位：特殊组 `wheel`（可 su root）、`sudoers`（可 sudo）、`console`（进 /admin 的资格）；产品组每个产品一个 `<产品>-manage`（管内容、看私密行），另有 `site-manage`；use 组 v6.5.5 删除（ADR-0007 附录） |
+| 权限变量 | switch，表 `account_group_switches` | 组内的开关（v6.5.5，15 个，名字 `<产品>.<变量>`）：开 = 访客能用这项读能力，关 = 只有该 manage 组成员能用、访客 404；子 && 父；终端 `switch` 拨动 |
 | 访问档 | level | 每条路由要的档：`public` / `user` / 组名 / `root`（「本人」不是档，路由表写 `selfActions`）；登记在 `space/workers/account/src/access/route-access.js`，见 SGX-SPEC-004 |
 | permits | `permits()` | 全站唯一的权限判断（`space/workers/account/src/access/groups.js`）：救援会话只放救援白名单、root 一律放行、其余按档 |
 | admit | `AccountVerifier.admit()` | 站点核心与接口 Worker 问「这个会话能不能走这条路由（或 action）」的 RPC；只认 `allowed === true` |
@@ -63,13 +64,13 @@
 | 术语 | 英文 / 代码名 | 定义 |
 |---|---|---|
 | 终端 | terminal，`#sgx-term` | 全站唯一终端，是窗口（UI 组件）的名字，在里面敲命令的调用形态叫 CLI（见第 6 节）；提示符按身份：`nobody@space:~$` / `<名>@space:~$` / `root@space:~#`（SGX-DES-002 §7） |
-| 盾牌 | shield | 顶栏最左的身份徽章，不开窗口：点击打开终端，按身份预填访客 `su `、普通用户 `exit`、站长 `su root`、root `exit` |
+| 盾牌 | shield | 顶栏最左的身份徽章，不开窗口：点击打开终端，按身份预填访客 `su `、站长 `su root`、root `exit` |
 | 提示符 | prompt | 终端风格界面前缀，如 `styrigx@space:~$`；规则见 SGX-DES-002 |
 | 环境提示符 | env prompt，`sgx-envps-*` | 终端以外的装饰性提示符（hero、子页窗口、AI 提问行），按身份三选一 |
 | Auto 控件 | Auto | 导航面板里「EN \| Auto \| 中文」「Mobile \| Auto \| DeX」两行三段选择 |
 | 布局模式 | layout，`data-sgx-layout` | `phone` / `desktop`（界面叫 Mobile / DeX）；Auto 时按设备判定 |
 | 调色板 | palette | 25 套预设，每套 1 个背景色 + 6 个前景色；见 SGX-DES-001 |
-| AI 窗 | Gray AI，`.sgx-ai-*` | 顶栏 AI 按钮打开的对话窗，与终端共用外框几何；有 `ai-use` 是模型档，否则是索引档（只做关键词搜索） |
+| AI 窗 | Gray AI，`.sgx-ai-*` | 顶栏 AI 按钮打开的对话窗，与终端共用外框几何；入口跟权限变量 `ai.ask`；`ai.models` 关时不显示模型胶囊 |
 
 ## 5. 流程
 

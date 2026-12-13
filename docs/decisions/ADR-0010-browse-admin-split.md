@@ -65,3 +65,15 @@ B.1 游戏（games）作为整个产品删除（Gray 2026-12-13，`chore/delete-
 - §1.2「cats、links、games 用 `private` 0/1」中的 games：`games` 表已删（atlas 迁移 `0006_drop_games.sql`）。
 - §2.3「书库、游戏没有分组」中的游戏。
 - §3.1 分站顺序里的「游戏」：U 序列去掉游戏，现为日刻试点 → 奇趣 → 音乐 → 书库 → blog → 收尾；SGX-API-001 第 11 节 U5（游戏）标为取消。
+
+## 附录（2026-12-13）：v6.5.5
+
+> docs/decisions 只追加不改写，上文原文不动，本附录记录 v6.5.5 带来的变化。条款号指 space-tasks「账号与身份/2026-12-12 v6.5.0-权限设计稿」现行 v6.5.5（Gray 2026-12-13）。
+
+C.1 **取代附录 A.4 的后半句**：「`curio-use`、`daymark-use`、`book-use` 与 user 档仍按 §2.6 随各站搬迁删，`ai-use`、`status-use`、`music-use` 保留」作废。全部 use 组、user 档、普通用户与临时用户都在 v6.5.5 代码 PR 里删，不再等分站搬迁（第 29、38 条）；之后访问档只剩 `public`、组名、`root`。
+
+C.2 **浏览页按变量显示入口（第 35 条、D3、D5）**：账号身份端点 `POST /api/identity` 的 `whoami` 另回 `switches`（全部 15 个变量，值 = 当前调用者能不能用：成员恒为 true，访客 = 变量的实际值）；各产品 `/me` 改为 `{manage, <本产品变量>: bool}`，旧形状 `{use, manage}` 不留（第 37 条）。顶栏按变量藏入口（音乐 `music.playlist`、AI `ai.ask`、状态卡 / 监测页 `status.summary`、书库 `book.catalog`、奇趣 `curio.links`、日刻 `daymark.list`），前端不去调已关的路由（第 34 条 (c)）；顶栏终端与余响的今日一句按 `daymark.today` 隐藏。`music.listen` 关时访客看不到播放按钮，歌单照常，没有登录提示（D5）。浏览页仍不挂终端（§2.2 不变）。
+
+C.3 **管理页终端**：加 `switch <产品>.<变量> on|off`，不带参数列出调用者能拨的变量；manage 成员拨自己组的，root 拨全部，救援会话不能拨；每次拨动记审计 `switch-set <产品>.<变量> <旧>→<新>`（第 36 条、D6）。`useradd` / `userdel` 随普通用户删除。/admin 上的开关界面不在本次做，随前后台分离另做（第 36 条）。
+
+C.4 **首页**：首页内容块 [01]–[06] 已在 games 删除那批清空（Gray「首页 123456 那些内容整块清」，D3）；首页读 `daymark.today` 的那块随之不在，首页以后另行重设计。残留清单另报 Gray 确认。

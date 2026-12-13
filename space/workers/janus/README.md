@@ -46,12 +46,14 @@
 
 | 方法 | 路径 | 资源 | 档位 |
 |---|---|---|---|
-| POST | `/api/answers` | `answers` | `ai-use` |
-| GET | `/api/models` | `models` | `ai-use` |
+| POST | `/api/answers` | `answers` | `public` |
+| GET | `/api/models` | `models` | `public` |
 | GET | `/api/find` | `find` | `public` |
 | GET | `/api/geo` | `geo` | `public` |
-| GET | `/api/status` | `status` | `status-use` |
+| GET | `/api/status` | `status` | `public` |
 | GET | `/api/audits` | `audits` | `root` |
+
+`/api/answers`、`/api/models`、`/api/status` 档是 `public`，另挂权限变量（v6.5.5 第 32、36 条；`ROUTE_ACCESS` 行的 `switch`）：`ai.ask`、`ai.models`（父 `ai.ask`）、`status.summary`。网关访问表把它们记作 `switch`：带不带会话都问账号 Worker，变量关且调用者不是该 manage 组成员 → 404（不出锁卡、不回 401 / 403）；账号 Worker 出错 → 404（fail closed）。AI 私密召回与切模型仍只给 `ai-manage`（`actions.private`）。
 
 ## 绑定
 

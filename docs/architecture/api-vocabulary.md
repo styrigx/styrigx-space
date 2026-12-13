@@ -73,18 +73,20 @@ atlas 本身不是域，它是四个产品域的宿主。
 |---|---|---|---|---|
 | `devices` | account | `GET /api/devices`、`POST /api/devices/<n>/revoke`、`POST /api/devices/revoke`（A2 起；原 `POST /api/account/devices` 的 action） | 最早登录的在前（会话 `created_at` 升序；同一台设备按最早那个会话排） | 已定 |
 | `tokens` | account | 无（API 形态的凭证，只定规范） | — | 已定 |
-| `users` | account | `POST /api/identity`（useradd、userdel、usermod） | — | 已定 |
+| `users` | account | `POST /api/identity`（usermod；useradd、userdel 随普通用户删除，v6.5.5 第 38 条） | — | 已定 |
 | `groups` | account | `POST /api/identity`（groups、usermod） | — | 已定 |
 | `passkeys` | account | `POST /api/identity`（passkey-*） | — | 已定 |
 | `identity` | account | `POST /api/identity` | — | 已定（保留族入口，单数，见第 5 节） |
 | `profile`、`avatar`、`prefs` | account | `GET`、`PUT /api/profile`；`PUT`、`DELETE /api/avatar`，`GET /avatar/:file`；`GET`、`PUT /api/prefs`（A2 起写由 POST 改 PUT） | — | 已定（单例资源，单数；全站一份，归站长。Gray 2026-12-04 定） |
 | `console` | account | `GET /api/console`（控制台入口资格：`console` 档，回 204、不带数据；网关 /admin 守卫的 ADMIN_PROBE） | — | 已定（单例资源，单数；Gray 2026-12-12 21:56 定，v6.5 权限设计稿 v6.5.4 第 5b 条） |
 | `audits`、`sudo-tickets` | account | RPC `AccountVerifier.listAudits`、`createAudits`、`admitSudoTickets`（A2 起；原 `auditList`、`auditRoot`、`sudoAdmit`）；票由 `POST /api/identity` 的 `sudo-grant` 发 | `audits`：新的在前（`ts` 降序） | 已定（Gray 2026-12-04 定） |
-| `expired-users` | account | RPC `AccountJanitor.deleteExpiredUsers`（A6 起；原 `purgeExpiredUsers`）：到期满 30 天宽限期的用户删掉，styrigx-status 每日一轮经服务绑定 `JOB_ACCOUNT` 调 | — | 已定（Gray 2026-12-10 定） |
+| `expired-users` | account | （v6.5.5 第 38 条起删除：临时用户没有了，RPC `AccountJanitor.deleteExpiredUsers` 与 styrigx-status 的每日任务 `JOB_ACCOUNT` 一起删；`AccountJanitor` 只剩 `ping`） | — | 已删 |
+| `switches` | account | 单例（权限变量，全站一份）：`POST /api/identity` 的 `switch`（终端 `switch`：不带 name 列出调用者能拨的变量，`{name, value}` 拨一个，审计 `switch-set`）、`whoami` 回答里的 `switches`；RPC `AccountVerifier.switches`（当前调用者能用的权限变量 `{ok, signedIn, switches}`） | 定义顺序（`access/switch-defs.js` SWITCHES） | 已定（单例集合，复数；v6.5 权限设计稿 v6.5.5 第 36、37 条、D3、D6） |
 | `summary` | account | RPC `AccountAlert.notifySummary`（A6 起；原 `summary`）：昨天被单日上限压掉的提醒，今天还没发过信就单独补发一封计数，styrigx-status 每日一轮经服务绑定 `ALERT` 调 | — | 已定（Gray 2026-12-10 定） |
 | `models` | ai | `GET /api/models`（A3 起；原 `GET /api/ai`） | 登记顺序（KV `ai:models`） | 已定 |
 | `answers` | ai | `POST /api/answers`（问一句 = `answers create`，SSE 流式回答；A3 起，原 `POST /api/ai`）；终端命令仍叫 `ask` | — | 已定（Gray 2026-12-05 定；`/api/ai` 退役，不留例外） |
 | `audits` | janus | `GET /api/audits`（root 审计卡，转 `AccountVerifier.listAudits`）；RPC `JanusVerifier.createAudits`（原样转 account） | 新的在前（`ts` 降序） | 已定 |
+| `switches` | janus | 单例：RPC `JanusVerifier.switches`（原样转 `AccountVerifier.switches`；atlas 各产品 `/me` 用） | — | 已定（v6.5.5 第 37 条） |
 | `sudo-tickets` | janus | RPC `JanusVerifier.admitSudoTickets`（A2 起；原 `sudoAdmit`，原样转 `AccountVerifier.admitSudoTickets`） | — | 已定 |
 | `find`、`geo` | janus | `GET /api/find`、`GET /api/geo` | — | 已定（保留现名：`find` 与 CLI 命令 `find` 同词；Gray 2026-12-03 定） |
 | `status` | status | `GET /api/status`（网关转 `STATUS` 的 `/summary`） | — | 已定（保留现名；Gray 2026-12-03 定。访问表里这一行的 product 是 `status`，所以挂在 status 域） |
@@ -96,28 +98,28 @@ atlas 本身不是域，它是四个产品域的宿主。
 | `fp` | proxy | `GET`、`PUT /proxy/api/fp`（单例：TLS 指纹；A5 起，原 `GET`、`POST /proxy/api/fingerprints`）；RPC `ProxyAdmin.getFp`、`updateFp`（原 `fp()`）；终端 `sub fp`、`sub fp <值>` | — | 已定（单例，单数；资源词取终端 `sub fp`，Gray 2026-12-09 定） |
 | `proxy` | proxy | `/s/:token/:source`（成功是 age 密文；出错套信封：404 `common.not_found` 不区分原因、429 `common.rate_limited`、405 `common.method_not_allowed`、500 `common.internal`）、`/:rules`（规则集是文件命名空间，出错是上游原样透传的纯文本，不套信封）、`/healthz`（proxy.styrigx.com） | — | 已定（A5，Gray 2026-12-09 定） |
 | `summary` | status | `GET /summary`（单例：站点状态、用量、额度；只经网关服务绑定 `STATUS` 读，网关 `GET /api/status` 原样转；A6 起套信封） | — | 已定（单例，单数；Gray 2026-12-10 定） |
-| `books` | book | `GET /book/api/books`（list：`?limit`、`?cursor`；私密书与阅读进度 `percent`、`progress_updated_at` 只给 book-use）、`GET /book/api/books/count`（`{count, bytes}`）、`PATCH`、`DELETE /book/api/books/<id>`（A4 book 起；原 `books`、`private/books`、`admin/books`、`admin/book?id=`） | 新的在前（`created_at` 降序，同一毫秒按 `id` 降序） | 已定 |
+| `books` | book | `GET /book/api/books`（list：`?limit`、`?cursor`；私密书与阅读进度 `percent`、`progress_updated_at` 只给 book-manage（v6.5.5 起 use 组删除）；访客能不能读由权限变量 `book.catalog` 定）、`GET /book/api/books/count`（`{count, bytes}`）、`PATCH`、`DELETE /book/api/books/<id>`（A4 book 起；原 `books`、`private/books`、`admin/books`、`admin/book?id=`） | 新的在前（`created_at` 降序，同一毫秒按 `id` 降序） | 已定 |
 | `file`、`cover` | book | `GET /book/api/books/<id>/file`、`GET /book/api/books/<id>/cover`（`books/<id>` 的单数子资源，一本一个；不套信封，支持 Range；A4 book 起，原 `file?id=`、`private/file?id=`、`cover?key=`、`private/cover?key=`、`shelf/cover?id=`） | — | 已定（Gray 2026-12-08 定） |
 | `covers` | book | `POST /book/api/covers`（传一张封面，键 `book/covers/<uuid>.webp` 由服务端生成，回 `{key}`）、`POST /book/api/covers/backfill`（A4 book 起；原 `admin/cover?key=`、`admin/books/backfill-covers`） | — | 已定 |
 | `uploads`、`parts` | book | `POST /book/api/uploads`（开分片上传，回 `{id, key}`，`id` = uploadId）、`PUT /book/api/uploads/<id>/parts/<n>`、`POST /book/api/uploads/<id>/complete`、`POST /book/api/uploads/<id>/abort`（A4 book 起；原 `admin/upload/{init,part,complete,abort}`；键按 `<id>` 从上传会话查，客户端不传） | — | 已定 |
 | `progress` | book | `GET`、`PUT /book/api/books/<id>/progress`（`books/<id>` 的子资源；A4 book 起，原 `private/progress`） | — | 已定 |
-| `me`、`status` | book | `GET /book/api/me`（单例：这位访客在书库能做什么 `{use, manage}`；A4 book 起，代替 `private/me` 与 `admin/books` 探测）、`GET /book/api/status`（单例：`{storage_enabled}`） | — | 已定（Gray 2026-12-08 定） |
-| `categories` | curio | `GET`、`POST /curio/api/categories`（list：`?limit`、`?cursor`；私密分类只给 curio-use，访客也看不到没有可见收藏的分类）、`PATCH`、`DELETE /curio/api/categories/<id>`（只删空分类）、`POST /curio/api/categories/reorder`（`{ids}`，全部分类的新顺序）（A4 curio 起；原 `POST /curio/api/links` 的 `cat.*`） | `pos`、`id` 升序 | 已定（Gray 2026-12-08 定） |
-| `links` | curio | `GET`、`POST /curio/api/links`（list：`?limit`、`?cursor`；私密收藏只给 curio-use）、`PATCH`、`DELETE /curio/api/links/<id>`、`POST /curio/api/links/reorder`（`{category_id, ids}`，一个分类里的新顺序）、`GET /curio/api/links/export`（书签文件，不套信封）、`POST /curio/api/links/import`（书签原文，只回计数）（A4 curio 起；原 `link.*`、`export`、`import`；写接口只回这一条） | 分类 `id`、`pos`、`id` 升序 | 已定 |
+| `me`、`status` | book | `GET /book/api/me`（单例：这位访客在书库能做什么 `{manage, book.catalog, book.cover, book.read}`，v6.5.5 第 37 条起，原 `{use, manage}`；A4 book 起，代替 `private/me` 与 `admin/books` 探测）、`GET /book/api/status`（单例：`{storage_enabled}`） | — | 已定（Gray 2026-12-08 定） |
+| `categories` | curio | `GET`、`POST /curio/api/categories`（list：`?limit`、`?cursor`；私密分类只给 curio-manage（v6.5.5 起），访客也看不到没有可见收藏的分类；访客能不能读由权限变量 `curio.links` 定）、`PATCH`、`DELETE /curio/api/categories/<id>`（只删空分类）、`POST /curio/api/categories/reorder`（`{ids}`，全部分类的新顺序）（A4 curio 起；原 `POST /curio/api/links` 的 `cat.*`） | `pos`、`id` 升序 | 已定（Gray 2026-12-08 定） |
+| `links` | curio | `GET`、`POST /curio/api/links`（list：`?limit`、`?cursor`；私密收藏只给 curio-manage（v6.5.5 起））、`PATCH`、`DELETE /curio/api/links/<id>`、`POST /curio/api/links/reorder`（`{category_id, ids}`，一个分类里的新顺序）、`GET /curio/api/links/export`（书签文件，不套信封）、`POST /curio/api/links/import`（书签原文，只回计数）（A4 curio 起；原 `link.*`、`export`、`import`；写接口只回这一条） | 分类 `id`、`pos`、`id` 升序 | 已定 |
 | `icon` | curio | `GET /curio/api/links/<id>/icon`（`links/<id>` 的单数子资源，一条一个；不套信封；A4 curio 起，原 `icon?id=`） | — | 已定（Gray 2026-12-08 定） |
 | `previews` | curio | `POST /curio/api/previews`（`{url}` → `{url, title, desc, icon}`；抓不到 502 `curio.preview_failed`，`detail.reason`；A4 curio 起，原 `GET preview?url=`） | — | 已定（Gray 2026-12-08 定） |
-| `me` | curio | `GET /curio/api/me`（单例：这位访客在奇趣能做什么 `{use, manage}`；A4 curio 起，代替 links 回答里的 `canManage`、`showPrivate`） | — | 已定（Gray 2026-12-08 定） |
+| `me` | curio | `GET /curio/api/me`（单例：这位访客在奇趣能做什么 `{manage, curio.links, curio.icon}`，v6.5.5 第 37 条起，原 `{use, manage}`；A4 curio 起，代替 links 回答里的 `canManage`、`showPrivate`） | — | 已定（Gray 2026-12-08 定） |
 | `quotes` | daymark | `GET`、`POST /daymark/api/quotes`（list：`?limit`、`?cursor`；未登录与不在 `daymark-manage` 的身份只回对外可见的句子——`use` 开且不在任何专题或至少在一个 `use` 开的专题里，不带 `note`、`use`、`collections`；`daymark-manage` 成员回全部，带这三项，响应 `Cache-Control: private, no-store`，两种都带 `Vary: Cookie`）、`PATCH`（body 带 `use` 布尔值，开关对外可见，新建默认关）、`DELETE /daymark/api/quotes/<id>`（U1 起用 `use` 代替 `visibility`；A4 daymark 起；原 `PUT`、`DELETE ?id=`；写接口只回这一条，删除回 `{id}`） | 新的在前（`created_at` 降序，同一毫秒按 `id` 降序） | 已定（Gray 2026-12-08 定） |
 | `collections` | daymark | `GET`、`POST /daymark/api/collections`（list：`?limit`、`?cursor`；未登录与不在 `daymark-manage` 的身份只回 `use` 开且含对外可见句子的专题，`quote_ids` 只含对外可见的句子，不带 `use`；`daymark-manage` 成员回全部，带 `use`；U1 起）、`PATCH /daymark/api/collections/<id>`（name、intro、`use`；`quote_ids` 重设专题里的句子和顺序）、`DELETE /daymark/api/collections/<id>`（root，非 root 带一次性 sudo 票）、`POST /daymark/api/collections/reorder`（`{ids}`，全部专题的新顺序）（A4 daymark 起；原 `PUT`、`DELETE ?id=`，专题顺序原是 `PUT` 的 `sort`） | `sort`、`created_at`、`id` 升序 | 已定（Gray 2026-12-08 定） |
 | `days` | daymark | `GET /daymark/api/days?from=&to=`（list：`?limit`、`?cursor`；最多 31 天，一般一页；每项 `{picked_on, quote}`）。「一天」按北京时间（Asia/Shanghai，UTC+8，没有夏令时）切，`today`、`days` 同一个时区 | 新的在前（`picked_on` 降序） | 已定（Gray 2026-12-08 定） |
 | `today` | daymark | `GET`、`PUT /daymark/api/today`（单例：今天这一句 `{picked_on, quote}`；PUT body `{quote_id}` 设为今日，对外不可见的句子 409 `daymark.quote_hidden`（U1 由 `quote_private` 改名）；A4 daymark 起删 `?d=` 与 CORS、`OPTIONS`、`HEAD`，原 PUT body `{id}`）、RPC `DaymarkReader.today`（不改名） | — | 已定（Gray 2026-12-08 定） |
-| `me` | daymark | `GET /daymark/api/me`（单例：这位访客在日刻能不能管理 `{manage}`；U1 起去掉 `use`；A4 daymark 起，代替 quotes、collections 回答里的 `canManage`、`showPrivate`） | — | 已定（Gray 2026-12-08 定） |
+| `me` | daymark | `GET /daymark/api/me`（单例：这位访客在日刻能做什么 `{manage, daymark.list, daymark.collections, daymark.days, daymark.today}`，v6.5.5 第 37 条起；U1 起去掉 `use`；A4 daymark 起，代替 quotes、collections 回答里的 `canManage`、`showPrivate`） | — | 已定（Gray 2026-12-08 定） |
 | `albums` | music | `GET`、`POST /music/api/albums`（list：`?limit`、`?cursor`；专辑与单曲各带 `kind`，每条嵌自己的曲目；曲目的 `size`、`type`、`has_lyrics` 只给 music-manage）、`PATCH /music/api/albums/<id>`、`DELETE /music/api/albums/<id>`（连曲目一起删，root，非 root 带一次性 sudo 票）、`POST /music/api/albums/<id>/play`（动作 `play`：签播放令牌 → `{expires_at, ttl_ms, tracks}`，每首带 `src`；原 `music-play`）（A4 music 起；原 `GET /music/api/music` 与 `POST` 的 `album.*`；写接口只回这一条，删除回 `{id}`） | `pos`、`id` 升序 | 已定（Gray 2026-12-08 定） |
 | `tracks` | music | `POST /music/api/albums/<id>/tracks?no=&title=&duration=`（body 是音频，回新曲目）、`PATCH`、`DELETE /music/api/tracks/<id>`（PATCH 收 `title`、`no`、`lrc`、`artist`、`album_id`、`year`；`album_id` 为 `null` = 移出变单曲，回这一首和它新的 `album_id`）（A4 music 起；原 `track.*` 与 `music-upload?kind=track`） | 曲序 `no`、`id` 升序（嵌在专辑里） | 已定（Gray 2026-12-08 定） |
 | `artists` | music | `GET /music/api/artists`（list：`?limit`、`?cursor`）、`PATCH /music/api/artists/<id>`、`DELETE /music/api/artists/<id>`（root）、`POST /music/api/artists/<id>/merge`（`{into}`，root，回目标歌手）（A4 music 起；原歌单回答里的 `artists` 与 `artist.*`） | `name`、`id` 升序 | 已定（Gray 2026-12-08 定） |
 | `cover`、`avatar` | music | `GET`、`PUT /music/api/albums/<id>/cover`、`GET`、`PUT /music/api/artists/<id>/avatar`（`albums/<id>`、`artists/<id>` 的单数子资源，一个一张；GET 不套信封；PUT 的 body 是图片，回这一条专辑 / 歌手）（A4 music 起；原 `music-cover?album=`、`?artist=` 与 `music-upload?kind=cover`、`kind=avatar`） | — | 已定（Gray 2026-12-08 定） |
 | `audio` | music | `GET`、`HEAD /music/api/tracks/<id>/audio?t=<令牌>`（`tracks/<id>` 的单数子资源；不套信封，支持 Range，越界 416 空 body；A4 music 起，原 `music-stream?t=&id=`） | — | 已定（Gray 2026-12-08 定） |
-| `me` | music | `GET /music/api/me`（单例：这位访客在音乐能做什么 `{use, manage}`；A4 music 起，代替歌单回答里的 `canManage`） | — | 已定（Gray 2026-12-08 定） |
+| `me` | music | `GET /music/api/me`（单例：这位访客在音乐能做什么 `{manage, music.playlist, music.artists, music.listen}`，v6.5.5 第 37 条起，原 `{use, manage}`；A4 music 起，代替歌单回答里的 `canManage`） | — | 已定（Gray 2026-12-08 定） |
 
 书库的书单接口（`/book/api/shelf`、`/book/api/shelf/cover`，含 CORS 预检）A4 book 起删除，`shelf` 不登记（Gray 2026-12-08 定）；书目里的 `in_shelf` 字段照旧。
 
@@ -134,13 +136,12 @@ atlas 本身不是域，它是四个产品域的宿主。
 | `lock` | `lock` | 清空整个栈并删除服务端会话行 |
 | `passwd` | `self-challenge`、`passwd`、`passwd-user` | 改自己的密码；`passwd <名>` 给指定用户发一次性密码 |
 | `passkey` | `passkey-list`、`passkey-add-challenge`、`passkey-add`、`passkey-delete` | 站长管理自己的通行密钥 |
-| `useradd` | `useradd` | 建用户，一次性密码只显示一次 |
-| `userdel` | `userdel` | 删用户，留墓碑，uid 不复用 |
 | `usermod` | `usermod` | 加组、减组 |
 | `who` | `who` | 显示身份栈 |
 | `groups` | `groups` | 显示组 |
 | `whoami` | `whoami` | 显示当前身份 |
 | `rescue` | `rescue` | 救援会话 |
+| `switch` | `switch` | 列出 / 拨动权限变量（`switch <产品>.<变量> on\|off`；v6.5.5 第 36 条、D6）；`useradd`、`userdel` 随普通用户删除（第 38 条） |
 
 以后新增的身份命令照 Linux 惯例命名并登记进本表；其余新命令照「资源 + 动作」文法（SGX-API-001 §8）。
 
