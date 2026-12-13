@@ -1135,12 +1135,12 @@ jobs:
               # 诊断（2026-12-13，查 /games/zh/ 新 Pages 下仍 200 的根因，只打印、不改判定）：
               # 响应头里的缓存痕迹 + 页面上的构建戳，再用带去缓存参数的同一路径对照一次
               dh=$(curl -sS -o "$RUNNER_TEMP/diag.html" -D - "https://styrigx.com$p" | tr -d '\r' || true)
-              printf '%s\n' "$dh" | grep -iE '^(HTTP/|age|etag|last-modified|cf-cache-status|cache-control|x-sgx-runtime|cf-ray|server):' | sed 's/^/  diag /'
-              echo "  diag body build: $(grep -Eo 'data-sgx-build="?[0-9a-z]+' "$RUNNER_TEMP/diag.html" | head -1)"
+              printf '%s\n' "$dh" | grep -iE '^(HTTP/|age|etag|last-modified|cf-cache-status|cache-control|x-sgx-runtime|cf-ray|server):' | sed 's/^/  diag /' || true
+              echo "  diag body build: $(grep -Eo 'data-sgx-build="?[0-9a-z]+' "$RUNNER_TEMP/diag.html" | head -1 || true)"
               bust="https://styrigx.com$p?_sgxdiag=${GITHUB_SHA:0:7}-$i"
               bh=$(curl -sS -o "$RUNNER_TEMP/diag-bust.html" -D - "$bust" | tr -d '\r' || true)
-              printf '%s\n' "$bh" | grep -iE '^(HTTP/|age|etag|cf-cache-status|cache-control|x-sgx-runtime):' | sed 's/^/  diag bust /'
-              echo "  diag bust body build: $(grep -Eo 'data-sgx-build="?[0-9a-z]+' "$RUNNER_TEMP/diag-bust.html" | head -1)"
+              printf '%s\n' "$bh" | grep -iE '^(HTTP/|age|etag|cf-cache-status|cache-control|x-sgx-runtime):' | sed 's/^/  diag bust /' || true
+              echo "  diag bust body build: $(grep -Eo 'data-sgx-build="?[0-9a-z]+' "$RUNNER_TEMP/diag-bust.html" | head -1 || true)"
               sleep 5
             done
             [ $pass = 0 ] || { echo "::error::$p should be 404 (games deleted 2026-12-13)"; exit 1; }
