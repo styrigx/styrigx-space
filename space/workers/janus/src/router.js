@@ -131,12 +131,15 @@ async function dispatch(request, env, ctx, data) {
  * 回源取静态文件。有 env.ASSETS（预览里作为 Pages 的 _worker.js 运行）就直接读；
  * 否则（生产）发子请求到同一地址，由 Pages 回静态文件。
  * redirect: manual —— Pages 的 301/308（补尾斜杠、_redirects）原样交回浏览器。
+ * cache: 'no-store' —— 回源子请求不读不写边缘缓存（2026-12-14 加）。删掉的页面（/games/、/games/zh/）
+ *   新版已是 404，但子请求层留着旧版 HTML 的副本，Age 累加到 8 万秒以上，zone 的 Custom Purge 清不掉，
+ *   部署冒烟因此回滚两次。静态文件本来就由 Pages 自己的资产层提供，跳过这一层缓存不影响带哈希资源的长期缓存（浏览器侧）。
  * @param {Request} req
  * @param {Record<string, any>} [env]
  */
 export function fromOrigin(req, env) {
   if (env && env.ASSETS && typeof env.ASSETS.fetch === 'function') return env.ASSETS.fetch(req);
-  return fetch(new Request(req, { redirect: 'manual' }));
+  return fetch(new Request(req, { redirect: 'manual', cache: 'no-store' }));
 }
 
 /**
