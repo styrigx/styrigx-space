@@ -189,7 +189,7 @@ test('音乐子站：部件都在；脚本 music-ui.js → music-core.js → mus
   assert.doesNotMatch(music, /id="mu-up-audio"[^>]*multiple/);
   assert.match(music, /95 MB/);
   assert.ok(!hasId(music, 'mu-denied'), 'v5 S3：没有「仅本人可见」卡');
-  assert.equal((music.match(/class="mu-ic-lock"/g) || []).length, 1, '「播放整张」带锁标（只看模式）；播放条随页内播放删了');
+  assert.equal((music.match(/class="mu-ic-lock"/g) || []).length, 0, 'v6.5.5 D5：不能听时「播放整张」整个藏起来，不换锁标（变量关从不出锁卡，第 31 条）');
   assert.match(music, /id="mu-app" class="hidden"/);
   // 2026-11 第 7 步：共用核进 Framework（assets/common/js/music/，对外 /js/music/）
   assert.match(music, /resources\.Get "common\/js\/music\/music-core\.js" \| resources\.Copy "js\/music\/music-core\.js"/);
@@ -228,7 +228,7 @@ test('弹出播放器页（音乐第二步 2b；2026-11 第 7 步进 Framework�
   /* 队列、⋯ 是非模态悬浮卡片（同上传窗 .sgx-qp），不是底部抽屉 */
   assert.match(player, /<dialog id="mp-queue" class="sgx-qp mp-dlg mp-queue"/);
   assert.match(player, /<dialog id="mp-more" class="sgx-qp mp-dlg mp-more"/);
-  assert.equal((player.match(/class="mu-ic-lock"/g) || []).length, 2, '两颗播放键（播放页 + 歌词页小播放条）都带锁标（没进站 / 登录过期）');
+  assert.equal((player.match(/class="mu-ic-lock"/g) || []).length, 0, 'v6.5.5 D5：不能听时播放键藏起来，不换锁标');
   for (const id of ['mu-upload', 'mu-up-wrap', 'mu-album-del']) assert.ok(!hasId(player, id), '播放器不管理：' + id);
   assert.doesNotMatch(player, /curio\/js\/|partial "curio\//, 'Framework 页不引 Product UI 的脚本 / partial（规则 23）');
   const b = player.indexOf('js/music/music-core.js'), c = player.indexOf('js/music/music-player.js');

@@ -19,6 +19,9 @@
  * - 页底「进站凭证使用记录」折叠区（<details id="st-audit">）：默认收起，第一次展开才请求 GET /api/audits（KV list + 最多 50 次 get，
  *   所以不随页面加载、也不随 60 秒刷新）；成功后本页不再重复取，失败可点「重试」，401「登录后可用」（并降回访客），403（身份不是 root）「只有 root 能看这份记录」。
  *   页面不做角色判断（进门二值，没有角色）；接口照样由服务端判断。
+ * - v6.5.5（权限设计稿 第 31、32、34 条 (c)、35 条）：/api/status 挂权限变量 status.summary。先读账号身份端点（account/identity/whoami.js switches）：
+ *   当前调用者不能用（变量关且不是 status-manage 成员）→ 不请求、状态 off：数据区整块不显示，没有锁卡、没有登录提示（变量关 = 不存在）；
+ *   接口回 404（拨关以后）同样切 off、清缓存、不再自动重试。问不到变量（网络错 / 页面没经过网关）照旧请求。
  * 渲染全在 status/view.js（纯函数，单测覆盖）；这里只管 DOM 和请求。
  */
 import { on } from '../../core/events.js';
@@ -26,6 +29,7 @@ import { loadI18n, pageLang } from '../../i18n/i18n.js';
 import { visibleInterval } from '../../ui/scheduler.js';
 import { bannerInfo, bjDay, buildSlots, esc, fmtBjTime, isEmptySummary, renderAudit, renderIncidents, renderQuota, renderSite, renderUnits, renderUsage, slotText, unitList } from '../status/view.js';
 import { uptimeDays, uptimeText } from '../status/uptime.js';
+import { switches } from '../account/identity/whoami.js';
 
 export const STATUS_API = '/api/status';
 export const AUDIT_API = '/api/audits';
@@ -90,13 +94,13 @@ function init() {
   /** @type {number|null} */
   let rtt = null;
   let busy = false;
-  /** @type {'loading'|'ready'|'empty'|'error'|'locked'} */
+  /** @type {'loading'|'ready'|'empty'|'error'|'locked'|'off'} */
   let state = 'loading';
 
-  /** @param {'loading'|'ready'|'empty'|'error'|'locked'} s */
+  /** @param {'loading'|'ready'|'empty'|'error'|'locked'|'off'} s off = status.summary 关（v6.5.5）：什么都不显示，没有锁卡 */
   function setState(s) {
     state = s;
-    const none = s === 'error' || s === 'empty' || s === 'locked';
+    const none = s === 'error' || s === 'empty' || s === 'locked' || s === 'off';
     root.setAttribute('data-state', s);
     root.setAttribute('aria-busy', s === 'loading' ? 'true' : 'false');
     errEl.hidden = s !== 'error';
@@ -173,7 +177,12 @@ function init() {
         render();
       }
     } catch (e) {
-      if (status === 401 || status === 403) {
+      if (status === 404) {
+        /* v6.5.5 第 31 条：变量 status.summary 关、调用者不是 status-manage 成员 → 404（同不存在）：清缓存、整块不显示，不出锁卡 */
+        dropCache();
+        data = null;
+        setState('off');
+      } else if (status === 401 || status === 403) {
         /* 没进站（401），或 v6 身份不在 status 组（2b：网关 403 forbidden）：清缓存、只剩锁卡（服务端说了算；缓存里的旧数据也不再显示） */
         dropCache();
         data = null;
@@ -270,6 +279,8 @@ function init() {
 
   /* 首帧：有上次的数据就先画（不等网络），下面的第一次请求回来再换新 */
   const cached = readCache(Date.now());
+  /* 页面经过网关（有登录标记）才问变量；没标记（本地 / 测试构建）照旧 */
+  const gated = /^(valid|locked)$/.test(document.documentElement.getAttribute('data-sgx-lock-session') || '');
   if (cached) {
     data = cached.data;
     gotAt = cached.at;
@@ -304,17 +315,28 @@ function init() {
     if (!d || !d.live) return;
     auditState = 'idle';
     if (auditEl && auditEl.open) loadAudit();
-    if (d.ok) { load(); return; }
-    dropCache();
-    data = null;
-    setState('locked');
-    root.removeAttribute('data-lock-perm');
+    /* v6.5.5：身份变了，能不能看 status.summary 也跟着变：重问变量再定 */
+    switches(true).then((sw) => {
+      if (sw && sw['status.summary'] !== true) { dropCache(); data = null; setState('off'); return; }
+      if (d.ok || sw) { load(); return; }
+      dropCache();
+      data = null;
+      setState('locked');
+      root.removeAttribute('data-lock-perm');
+    });
   });
 
   /* 可见时每 60 秒刷新（切到后台停，回到前台立即刷一次）；第一次失败后的错误卡也照样每分钟自动再试，锁了不试 */
-  visibleInterval(() => {
-    if (state !== 'locked') load();
+  const run = () => visibleInterval(() => {
+    if (state !== 'locked' && state !== 'off') load();
   }, REFRESH_MS);
+  /* v6.5.5：先问变量（status.summary 关 = 不请求，第 34 条 (c)），再开始每分钟刷新 */
+  if (gated) {
+    switches().then((sw) => {
+      if (sw && sw['status.summary'] !== true) { dropCache(); data = null; setState('off'); }
+      run();
+    });
+  } else run();
 }
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });

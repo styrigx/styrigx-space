@@ -5,7 +5,7 @@
  * - pepper 方案 a（ADR-0006 §2.12 (b)）：记录的 pepper_id 决定用哪把 pepper——只剩 'account' = SGX_ACCOUNT_PASSWORD_PEPPER。
  *   v6 P4（定稿 v5.2 §十三）起 'space'（SGX_SPACE_PASSWORD_PEPPER，从进站密码迁来的旧哈希）删除：部署前须核对生产库没有 pepper_id = 'space' 的行
  *   （docs/archive/ops/v6-p4-predeploy-check@2026-11-11--2026-11-13.sql（历史），只读）。不认识的 id / 缺 pepper → 验不过（fail closed）。
- * - 一次性密码（useradd / passwd <名>）：16 位以上随机，只显示一次，库里只存哈希；must_change = 1，expires_at = 签发 + 24 小时；
+ * - 一次性密码（passwd <名>）：16 位以上随机，只显示一次，库里只存哈希；must_change = 1，expires_at = 签发 + 24 小时；
  *   过期的一次性密码一律验不过。
  * - 限流两维（定稿 v4 §十）：按 IP 硬上限（每分钟 6 次失败，满了冷却到窗口结束）；按 uid 渐进退避（每个账号一个桶，1s → 5s → 30s → 5min），不硬锁；不存在的用户名按名字记。
  *   只有失败才写计数；通行密钥不计入、也不受用户名冷却影响。计数按用户名分桶（不存在的用户名同样计数），所以存在与否看不出来。

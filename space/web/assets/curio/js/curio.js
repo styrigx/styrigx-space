@@ -176,7 +176,8 @@ T.count = function(n){ return tr('count', { n: n }); };
 var $ = function(s){ return doc.querySelector(s); };
 var cats = [];
 var canManage = false;    /* GET /api/me 的 manage：curio-manage */
-var showPrivate = false; /* GET /api/me 的 use：curio-use（看得到私密的；manage 包含 use） */
+var showPrivate = false; /* 看得到私密的 = manage（v6.5.5 第 30 条：私密行只认 curio-manage 成员；use 组删除） */
+var canIcon = false;     /* GET /api/me 的 curio.icon（v6.5.5 第 32、37 条：当前调用者能不能取站点图标；关 → 不请求，只画首字母方块） */
 var loaded = false;
 var cat = '';
 var query = '';
@@ -321,7 +322,7 @@ function cardHTML(l, c, i){
   return '<a class="sgx-cc cu-cc" href="' + esc(l.url) + '" target="_blank" rel="noopener noreferrer" data-id="' + l.id + '" title="' + esc((desc ? desc + ' · ' : '') + l.url) + '"'
     + ' data-q="' + esc(q) + '" data-ord="' + i + '" data-s-recent="' + l.id + '" data-s-order="' + i + '" data-s-name="' + esc(name) + '">'
     + '<span class="sgx-cc-im"><span class="cu-ic"><span class="cu-ic-letter" aria-hidden="true">' + esc(initial(name, l.url)) + '</span>'
-    + '<img src="/curio/api/links/' + esc(l.id) + '/icon" alt="" width="48" height="48" loading="lazy" decoding="async" onerror="this.remove()"></span></span>'
+    + (canIcon ? '<img src="/curio/api/links/' + esc(l.id) + '/icon" alt="" width="48" height="48" loading="lazy" decoding="async" onerror="this.remove()">' : '') + '</span></span>'
     + '<span class="sgx-cc-ci"><span class="sgx-cc-m" translate="no">finds · ' + esc(hostOf(l.url)) + '</span>'
     + '<span class="sgx-cc-t"><span class="cu-name">' + esc(name) + '</span>'
     + (locked ? '<span class="cu-lock" role="img" aria-label="' + esc(T.priv) + '" title="' + esc(T.priv) + '">' + LOCK + '</span>' : '') + '</span>'
@@ -525,12 +526,18 @@ function applyManage(){
   ['#cu-fab', '#menu-cats'].forEach(function(id){ $(id).classList.toggle('hidden', !canManage); });
   if (loaded) render();
 }
+/* v6.5.5 第 34 条 (c)、第 37 条：先读 /me（{manage, curio.links, curio.icon}），变量关的路由不去调（不靠撞 404 发现）；
+   curio.links 关（访客）→ 不取分类与收藏，页面按空的画（入口本来就藏起来了，第 35 条）。 */
 function boot(){
   cat = parseHash(G.location.hash);
-  Promise.all([getJSON(API + '/me'), getAll('/categories'), getAll('/links')]).then(function(r){
-    var me = r[0].data || {};
+  getJSON(API + '/me').then(function(m){
+    var me = (m && m.data) || {};
     canManage = !!me.manage;
-    showPrivate = !!me.use;
+    showPrivate = canManage;
+    canIcon = me['curio.icon'] === true;
+    if (me['curio.links'] !== true) return [me, [], []];
+    return Promise.all([me, getAll('/categories'), getAll('/links')]);
+  }).then(function(r){
     cats = buildTree(r[1], r[2]);
     loaded = true;
     $('#cu-loading').classList.add('hidden');

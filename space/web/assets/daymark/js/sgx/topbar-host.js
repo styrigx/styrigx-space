@@ -10,7 +10,7 @@
 import { mountTopbar } from '../../../common/js/frame/topbar/panel.js';
 import { modalSheet } from '../../../common/js/ui/modal-sheet.js';
 import { mountAiChat } from '../../../common/js/frame/ai/panel.js';
-import { whoami } from '../../../common/js/frame/account/identity/whoami.js';
+import { whoami, switches } from '../../../common/js/frame/account/identity/whoami.js';
 import { onKeyboardHeight } from '../../../common/js/ui/vk.js';
 import * as prefs from '../../../common/js/prefs/prefs-write.js';
 
@@ -33,6 +33,8 @@ function boot() {
     ai: mountAiChat,
     /* 三档身份（盾牌、提示符、AI 标签）的轻量 whoami；浏览页不挂终端（前后台分离设计稿 v1.4 §十一第 11 条） */
     whoami: whoami,
+    /* 权限变量（v6.5.5 第 35 条）：入口按账号身份端点报的变量显示 / 隐藏 */
+    switches: switches,
     keyboard: onKeyboardHeight,
   });
 }

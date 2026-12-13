@@ -27,12 +27,13 @@ const CATS = [
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 
 /* 假后端（API 契约 A4 curio：信封；GET /api/me、/api/categories、/api/links，写按资源路径）。
-   signedIn = true：me 回 {use, manage} 都是 true（有 curio-manage）；false：都是 false（访客 / 没组）；'use'：只有 curio-use（use true、manage false）。
+   signedIn = true：me 回 manage true（有 curio-manage）；false：manage false（访客）。me 是 v6.5.5 第 37 条形状 {manage, curio.links, curio.icon}，
+   两个权限变量默认开（迁移 0015 的默认值），vars 逐项覆盖（关 = 当前调用者不能用）。use 组已删（第 29 条），没有「只看私密不能写」这一档。
    base：分类树（测试里好写），接口按服务端规则摊成两张列表：看不到私密的，私密分类、私密收藏都不给，没有可见收藏的分类也不给。
    calls：写请求 {method, path, url, body, type}（path 去掉 /curio/api）。 */
-async function mock(page, signedIn, base = CATS) {
-  const show = signedIn === true || signedIn === 'use';
+async function mock(page, signedIn, base = CATS, vars = {}) {
   const manage = signedIn === true;
+  const show = manage;
   let cats = JSON.parse(JSON.stringify(base));
   const calls = [];
   const view = () => {
@@ -52,7 +53,7 @@ async function mock(page, signedIn, base = CATS) {
     const p = u.pathname.replace(/^\/curio\/api/, '');
     const m = req.method();
     const ok = (data, list) => r.fulfill({ json: list ? { ok: true, data, page: { next_cursor: null } } : { ok: true, data } });
-    if (m === 'GET' && p === '/me') return ok({ use: show, manage });
+    if (m === 'GET' && p === '/me') return ok({ manage, 'curio.links': true, 'curio.icon': true, ...vars });
     if (m === 'GET' && p === '/categories') return ok(view().categories, true);
     if (m === 'GET' && p === '/links') return ok(view().links, true);
     const icon = /^\/links\/(\d+)\/icon$/.exec(p);
@@ -74,16 +75,23 @@ async function mock(page, signedIn, base = CATS) {
   return calls;
 }
 
-test('组权限 v1.1：只有 curio-use（use true、manage false）——看得到私密收藏，但不画收藏 / 管理分类，长按 / E 不开编辑', async ({ page }) => {
-  await mock(page, 'use');
+test('权限变量（v6.5.5 第 34 条 (c)）：curio.links 关 → 不取分类与收藏、页面空；curio.icon 关 → 不请求站点图标；都不出登录提示', async ({ page }) => {
+  const gets = [];
+  page.on('request', (r) => { const u = new URL(r.url()); if (u.pathname.startsWith('/curio/api/')) gets.push(r.method() + ' ' + u.pathname.replace(/^\/curio\/api/, '')); });
+  await mock(page, false, CATS, { 'curio.links': false });
   await page.goto('/curio/zh/');
-  await expect(page.locator('.cu-cc')).toHaveCount(3);
-  await expect(page.locator('.cu-lock').first()).toBeVisible();
+  await expect(page.locator('#cu-loading')).toBeHidden();
+  await expect(page.locator('.cu-cc')).toHaveCount(0);
+  expect(gets.filter((g) => / \/(categories|links)/.test(g))).toEqual([]);
   for (const id of ['#cu-fab', '#menu-cats']) await expect(page.locator(id)).toBeHidden();
-  await expect(page.locator('html')).not.toHaveClass(/cu-can-write/);
-  await page.locator('.cu-cc').first().focus();
-  await page.keyboard.press('e');
-  await expect(page.locator('#edit-title')).toHaveText('');
+
+  gets.length = 0;
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  await mock(page, false, CATS, { 'curio.icon': false });
+  await page.goto('/curio/zh/');
+  await expect(page.locator('.cu-cc').first()).toBeVisible();
+  await page.waitForTimeout(300);
+  expect(gets.filter((g) => /\/icon$/.test(g))).toEqual([]);
 });
 
 test('账号未登录：首页就是发现（奇趣重组 PR 2：没有分区 tab 行）；没有收藏 / 管理分类 / 导入 / 导出命令、只看公开、图标取不到显示首字母；快捷面板导航页同主站', async ({ page }) => {

@@ -1,6 +1,6 @@
 import { resolvePath } from './tree.js';
 
-/** cat daymark/today：异步取今日一句（返回 Promise，带 pending = daymark，视图先打「› fetching daymark…」） */
+/** cat daymark/today：异步取今日一句（返回 Promise，带 pending = daymark，视图先打「› fetching daymark…」）；daymark.today 关时 act.today() 回 { hidden: true } → 当没有这个文件 */
 export default {
   name: 'cat',
   args: ['daymark/today'],
@@ -12,6 +12,8 @@ export default {
     const href = x.act.daymarkHref();
     /** @type {any} */
     const pr = x.act.today().then(function (/** @type {any} */ q) {
+      /* v6.5.5：daymark.today 关（当前调用者不能用）= 没有这个文件，同路径不对（不提示登录） */
+      if (q && q.hidden === true) return { out: [x.k.tpl('noFile', p.args[0], 'err')] };
       if (q && q.text) {
         /** @type {any[]} */
         const out = [{ t: 'line', seg: [['q', '“' + q.text + '”']], cls: '' }];

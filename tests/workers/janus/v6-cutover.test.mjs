@@ -59,9 +59,12 @@ test('GET /api/audits（root）：v6 root 200；styrigx 403 forbidden（2b）；
 test('JanusVerifier.admit / createAudits：原样转给账号 Worker（带 action）；没 sgx-session 不问；出错 → allowed:false；回答只留白名单字段', async () => {
   const { env, rec } = setup();
   const v = new JanusVerifier({}, env);
-  let r = await v.admit('a=1; sgx-session=styrigx', 'post', '/api/identity', { action: 'useradd' });
-  assert.deepEqual(r, { allowed: false, reason: 'need-root', uid: 1000, root: false, rescue: false, action: 'useradd' });
-  assert.deepEqual(rec.calls.at(-1), ['a=1; sgx-session=styrigx', 'POST', '/api/identity', { action: 'useradd' }]);
+  let r = await v.admit('a=1; sgx-session=styrigx', 'post', '/api/identity', { action: 'usermod' });
+  assert.deepEqual(r, { allowed: false, reason: 'need-root', uid: 1000, root: false, rescue: false, action: 'usermod' });
+  assert.deepEqual(rec.calls.at(-1), ['a=1; sgx-session=styrigx', 'POST', '/api/identity', { action: 'usermod' }]);
+  /* v6.5.5 第 38 条：useradd 随普通用户删除，路由表里没有这个 action → 拒（不退回路由档） */
+  r = await v.admit('sgx-session=root', 'POST', '/api/identity', { action: 'useradd' });
+  assert.equal(r.allowed, false); assert.equal(r.reason, 'action');
   r = await v.admit('sgx-session=root', 'GET', '/curio/api/links/export');
   assert.equal(r.allowed, true); assert.equal(r.root, true); assert.equal(r.action, '');
   assert.equal(rec.calls.at(-1).length, 3, '不带 action 时不传第 4 个参数（旧版本账号 Worker 兼容）');

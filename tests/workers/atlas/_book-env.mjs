@@ -3,13 +3,13 @@
  *
  * v6 替身用真的账号路由表 + permits（同 ../_v6admit.mjs admitFor 的判断），身份按「谁」：
  * - null      没有 v6 身份（访客）
- * - 'reader'  只有 book-use（看得到私密书、能记进度，管不了）
- * - 'keeper'  只有 book-manage（manage 包含 use）
+ * - 'reader'  只有旧组名 book-use（v6.5.5 第 29 条起不再被认：等于有身份、没有组）
+ * - 'keeper'  只有 book-manage（私密书、进度、管理都只认它，v6.5.5 第 30 条、D4）
  * - 'alice'   只有 music-use（别的产品的组，对书库等于没组）
  * - 'temp'    有身份、没有组
- * - 'styrigx' 站长（默认组，含 book-use / book-manage）
+ * - 'styrigx' 站长（默认组，含 book-manage）
  * - 'root'    root
- * 请求里都带 sgx-session cookie（没有这个 cookie 不问网关）。
+ * 请求里都带 sgx-session cookie。权限变量（v6.5.5）按 SWITCH_DEFAULTS，可由 call 的 switches 覆盖（同 ../_v6admit.mjs）。
  */
 import '../account/_cf-workers.mjs'; /* cloudflare:workers 替身：src/app.js 经日刻 index.js 再导出 HourlyJob（WorkerEntrypoint） */
 import { readFileSync } from 'node:fs';
@@ -21,7 +21,7 @@ export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 export const SRC = REPO + '/space/workers/atlas/src';
 const ACC = REPO + '/space/workers/account/src/access/';
 const RA = await import(ACC + 'route-access.js');
-const AD = await import(ACC + 'admit.js');
+const V6 = await import('../_v6admit.mjs');
 const G = await import(ACC + 'groups.js');
 
 export const worker = (await import(SRC + '/app.js')).default;
@@ -35,20 +35,18 @@ const WHO = Object.freeze({
   root: { uid: 0, name: 'root', groups: [], rescue: false },
 });
 
-/** 网关 JanusVerifier 的替身（admit 只认真路由表 + permits）；calls 记每次 admit @param {string|null} who @param {any[]} [calls] */
-export function bookSpace(who, calls) {
+/** 网关 JanusVerifier 的替身（admit 只认真路由表 + permits，同 ../_v6admit.mjs admitForId）；calls 记每次 admit
+ * @param {string|null} who @param {any[]} [calls] @param {Record<string, boolean>} [switches] 覆盖变量的库值 */
+export function bookSpace(who, calls, switches) {
   const id = who && WHO[who] ? WHO[who] : null;
+  const values = Object.assign({}, V6.SWITCH_DEFAULTS, switches || {});
   return {
     async admit(cookie, method, p, opts) {
       if (calls) calls.push({ method, path: p, opts });
-      const asked = !!(opts && opts.action !== undefined);
-      const action = asked ? String(opts.action) : '';
-      const rule = RA.ruleOf(method, p);
-      if (asked && !(rule && rule.actions && Object.prototype.hasOwnProperty.call(rule.actions, action))) return { allowed: false, uid: id ? id.uid : null, action };
-      const level = RA.levelOf(method, p, asked ? { action } : undefined);
-      if (!rule || !level) return { allowed: false, uid: null, action };
-      const allowed = AD.admitDecision(id, level, { rescue: false });
-      return { allowed, uid: id ? id.uid : null, root: !!id && id.uid === 0, rescue: false, action };
+      return V6.admitForId(id, method, p, opts, values);
+    },
+    async switches() {
+      return V6.switchesForId(id, values);
     },
   };
 }
@@ -153,7 +151,7 @@ export function bookEnv(fail) {
  * 发一个请求到 atlas（经 src/app.js 分流到书库）。
  * @param {string} p 公开地址路径（/book/api/...） @param {{who?: string|null, db: any, r2?: any, method?: string, body?: any, origin?: string|null, headers?: Record<string,string>, calls?: any[]}} o
  */
-export function call(p, { who = null, db, r2, method = 'GET', body, origin = ORIGIN, headers = {}, calls } = /** @type {any} */ ({})) {
+export function call(p, { who = null, db, r2, method = 'GET', body, origin = ORIGIN, headers = {}, calls, switches } = /** @type {any} */ ({})) {
   const h = { Cookie: 'sgx-session=x', ...headers };
   if (origin) h.Origin = origin;
   let b;
@@ -161,7 +159,7 @@ export function call(p, { who = null, db, r2, method = 'GET', body, origin = ORI
     if (body instanceof Uint8Array || body instanceof ArrayBuffer || typeof body === 'string') b = body;
     else { b = JSON.stringify(body); h['Content-Type'] = 'application/json'; }
   }
-  const env = { JANUS: bookSpace(who, calls), D1_BOOKS: db };
+  const env = { JANUS: bookSpace(who, calls, switches), D1_BOOKS: db };
   if (r2) env.R2_BOOKS = r2;
   return worker.fetch(new Request(ORIGIN + p, { method, headers: h, body: b }), env, CTX);
 }

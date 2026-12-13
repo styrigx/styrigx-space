@@ -18,7 +18,7 @@ import * as T from '../term/terminal.js';
 import { mountAccountWindow } from '../account/window.js';
 import { mountAccountLayer } from '../account/cmd/layer.js';
 import { mountIdentityLayer } from '../account/identity/layer.js';
-import { whoami } from '../account/identity/whoami.js';
+import { whoami, switches } from '../account/identity/whoami.js';
 import { KEY_SPACE_PASSWORD } from '../../core/key-names.js';
 import { mountLoginCard } from '../account/login/card.js';
 import { mountKbGeometry, KB_GAP } from '../term/view/kb-geometry.js';
@@ -43,6 +43,22 @@ export function switchPageSession(doc, state) {
   const w = doc.defaultView || (typeof window !== 'undefined' ? window : null);
   try { if (w) w.dispatchEvent(new CustomEvent(SESSION_EVENT, { detail: { ok: state === 'valid', live: true } })); } catch (e) {}
   return true;
+}
+
+/**
+ * 取今日一句（GET /daymark/api/today）→ { text, by } / null（今天没有）；失败抛错。
+ * @param {typeof fetch} f @returns {Promise<{text: string, by: string}|null>}
+ */
+function askToday(f) {
+  return f('/daymark/api/today', { credentials: 'same-origin' }).then(function (r) {
+    if (!r || !r.ok) throw new Error('http');
+    return r.json();
+  }).then(function (/** @type {any} */ j) {
+    const q = j && j.ok && j.data && j.data.quote; /* 信封 {ok, data: {picked_on, quote}}（API 契约 A4 daymark） */
+    if (!q || !q.text) return null;
+    const by = [q.author, q.source].filter(Boolean).join(' · ');
+    return { text: String(q.text), by: by ? '— ' + by : '' };
+  });
 }
 
 /**
@@ -157,12 +173,13 @@ export function mountAdmin(ctx) {
   /** 命令的动作 @type {any} */
   const act = {
     cd: function (/** @type {string} */ dir) {
-      const sec = dir === '~' ? doc.getElementById('home-hero') : doc.querySelector('[data-term-dir="' + dir + '"]');
+      /* 主页上 cd ~ 滚回首屏；主页内容区块（data-term-dir 落点）已删，其余目录一律跳站 */
+      const sec = dir === '~' ? doc.getElementById('home-hero') : null;
       if (sec) {
         const scroll = function () { try { sec.scrollIntoView({ behavior: reducedM() ? 'auto' : 'smooth', block: 'start' }); } catch (e) {} };
         if (termSheet && termSheet.isOpen()) termSheet.close(scroll);
         else scroll();
-        return { kind: 'scroll', label: dir === '~' ? '' : sec.getAttribute('data-term-label') || dir };
+        return { kind: 'scroll', label: '' };
       }
       const href = hrefOf(dir === '~' ? 'home' : dir, '/');
       return { kind: 'nav', href: href, go: function () { closeAll(function () { navigate(href); }); } };
@@ -198,17 +215,13 @@ export function mountAdmin(ctx) {
         }, 0);
       });
     },
+    /* cat daymark/today：v6.5.5 第 34 条 (d)、D3——先看账号身份端点报的 daymark.today，关（当前调用者不能用）→ 回 { hidden: true }（终端当没有这个文件），不去调接口 */
     today: function () {
       const f = fetchFn();
       if (!f) return Promise.reject(new Error('no fetch'));
-      return f('/daymark/api/today', { credentials: 'same-origin' }).then(function (r) {
-        if (!r || !r.ok) throw new Error('http');
-        return r.json();
-      }).then(function (/** @type {any} */ j) {
-        const q = j && j.ok && j.data && j.data.quote; /* 信封 {ok, data: {picked_on, quote}}（API 契约 A4 daymark） */
-        if (!q || !q.text) return null;
-        const by = [q.author, q.source].filter(Boolean).join(' · ');
-        return { text: String(q.text), by: by ? '— ' + by : '' };
+      return switches().then(function (/** @type {any} */ sw) {
+        if (sw && sw['daymark.today'] !== true) return { hidden: true };
+        return askToday(f);
       });
     },
     /** find <词>（v5 S4）：GET /api/find（公开，不走模型），信封 { ok, data: { q, results, degraded? } }，这里交出 data。429 → { limited }；别的失败 → { degraded } */

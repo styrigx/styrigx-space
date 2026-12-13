@@ -9,7 +9,7 @@
  * 只 import admit/、lib/，不 import router / handler / http。
  */
 import { withNoStore, fail } from './lib/http.js';
-import { newSessionConclusion, newSessionSignedIn, newSessionAdmin } from './admit/identity-admit.js';
+import { newSessionConclusion, newSessionSignedIn, newSessionAdmin, switchConclusion } from './admit/identity-admit.js';
 
 /* ================= HTML 会话标记（原 _kernel/html.js） ================= */
 
@@ -60,7 +60,7 @@ export async function injectSessionState(res, state) {
 /**
  * 访问档：public = 不要会话；entry = 要 v6 会话，够不够这条路由的档由账号 Worker 按它的路由表判（admit/identity-admit.js）。
  */
-export const ACCESS = Object.freeze({ PUBLIC: 'public', ENTRY: 'entry' });
+export const ACCESS = Object.freeze({ PUBLIC: 'public', ENTRY: 'entry', SWITCH: 'switch' });
 
 /**
  * 网关的访问表（v5 S3）。规则只有三条：
@@ -81,6 +81,10 @@ export const ROUTE_ACCESS = Object.freeze([
   { method: 'GET', path: '/api/geo', access: 'public', why: '只回调用者自己的城市 / 时区' },
   { method: 'GET', path: '/api/profile', access: 'public', why: '站点名片（姓名 / 昵称 / 签名 / 对外邮箱 + 头像版本号），公开只读（v6 P2c，定稿 v5 §五）' },
   { method: 'GET', path: '/api/find', access: 'public', why: '关键词搜索（v5 S4）：只回公开页面元数据，接口内按 IP 限流（FIND_LIMITER）' },
+  /* v6.5.5 第 31、36 条：挂权限变量的接口——带不带会话都问账号 Worker；变量关且不是该组成员 → 404（从不出锁卡、不回 401 / 403） */
+  { method: 'GET', path: '/api/status', access: 'switch', why: '状态卡 / 监测页（变量 status.summary）' },
+  { method: 'POST', path: '/api/answers', access: 'switch', why: 'AI 问答（变量 ai.ask）' },
+  { method: 'GET', path: '/api/models', access: 'switch', why: 'AI 模型列表（变量 ai.models，父 ai.ask）' },
 ].map((r) => Object.freeze(r)));
 
 /** 表的查找键：方法 + 路径 */
@@ -220,7 +224,15 @@ async function notFoundPage(request, next, prefix, state) {
 async function admit(request, next, env, data) {
   const pathname = new URL(request.url).pathname;
   if (isApiPath(pathname)) {
-    if (accessOf(request.method, pathname) !== ACCESS.PUBLIC) {
+    const access = accessOf(request.method, pathname);
+    if (access === ACCESS.SWITCH) {
+      /* v6.5.5 第 31、36 条：权限变量路由——访客也问；不能用 → 404（同不存在），能用的结论交给接口（switchGate 不再问一次） */
+      const sw = await switchConclusion(env, request);
+      if (data) data.sw = sw;
+      if (!sw.allowed) return fail('common.not_found');
+      return next();
+    }
+    if (access !== ACCESS.PUBLIC) {
       const v6 = await newSessionConclusion(env, request);
       /* 结论交给接口（admit/identity-admit.js v6ConclusionOf：/api/status、/api/answers、/api/models 不再问一次） */
       if (data) data.v6 = v6;

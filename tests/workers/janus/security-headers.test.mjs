@@ -240,7 +240,7 @@ test('网关·未登录内页 → 200 页面（v5 S3 不 302），带全套安�
     assert.equal(res.headers.get('Location'), null);
     assertMainHeaders(res, 'locked page');
     assert.equal(calls.length, 1);
-    const api = await worker.fetch(new Request('https://styrigx.com/api/status'), baseEnv(), CTX);
+    const api = await worker.fetch(new Request('https://styrigx.com/api/audits'), baseEnv(), CTX);
     assert.equal(api.status, 401);
     assertMainHeaders(api, 'entry 401');
   });
@@ -291,7 +291,7 @@ test('网关·Pages 自己的跳转（补尾斜杠 308）经网关交回时也�
 
 test('网关·/api/*：401、有身份但档不够的 403 forbidden、404 都带安全头，Cache-Control 不被安全头改掉', async () => {
   const tk = 'sgx-session=alice';
-  const r1 = await worker.fetch(new Request('https://styrigx.com/api/status'), baseEnv(), CTX);
+  const r1 = await worker.fetch(new Request('https://styrigx.com/api/audits'), baseEnv(), CTX);
   assert.equal(r1.status, 401);
   assertMainHeaders(r1, '401');
   const r2 = await worker.fetch(new Request('https://styrigx.com/api/audits', { headers: { Cookie: tk } }), baseEnv(), CTX);

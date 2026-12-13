@@ -3,12 +3,14 @@
  * 接口改走 /music/api/*；本页不再出声——播放条、<audio>、同步歌词、倍速都删了，发声只归弹出播放器 /music/player/（Gray 2026-11-21 02:02–02:09）。
  *
  * 三层（v5 S3；接口档在账号 Worker access/route-access.js 与 space/workers/atlas/src/curio/routes.js ROUTE_ACCESS）：
- *   - 看：GET /music/api/albums、/music/api/artists 谁都能调（只有元数据，没有音频地址；分页，本页跟着 cursor 拉完）；GET /music/api/me 回 manage（music-manage）才显示上传 / 删除。
+ *   - 看：GET /music/api/albums、/music/api/artists（只有元数据，没有音频地址；分页，本页跟着 cursor 拉完）；GET /music/api/me 回 manage（music-manage）才显示上传 / 删除。
+ *   - v6.5.5 权限变量（第 32、34 条 (c)、35 条、D5，Gray 2026-12-13）：先读 GET /music/api/me → {manage, music.playlist, music.artists, music.listen}（每个 = 当前调用者能不能用），
+ *     变量关的路由不去调：music.playlist 关 → 不取歌单（按空的画）；music.artists 关 → 不取歌手表（歌手名不成链接、没有歌手页）。
  *   - 接口按 API 契约 A4 music：回信封（data / error.code）；ID 是字符串，本页内部（data-* 属性、地址 ?album= / ?artist=、比较）用数字——读进来 albumsIn / artistsIn 转一次，发出去写进路径或 String()。
  *     写接口只回那一条，写完本页自己重拉歌单（loadList）。
- *   - 听：要进站。没进站（网关标记 <html data-sgx-lock-session="locked">，或接口回 401）= 只看模式（html.mu-view-only）：
- *     「播放整张」是锁；点播放、点曲目只提示「登录后可用」，不开播放器（前后台分离设计稿 v1.4 §十一第 11 条：浏览页不挂终端，不发 sgx:sudo）。
- *   - 接口 401 = 会话已没：切只看模式，并降回访客（页面标记 locked + window 'sgx:session' { ok: false, live: true }，顶栏三档身份跟着降）；
+ *   - 听：跟 /me 的 music.listen（v6.5.5 D5）。关 = 不能听（html.mu-no-listen）：没有「播放整张」键；点曲目什么都不做——不开播放器、没有锁标、没有「登录后可用」
+ *     （变量关对访客是「不存在」，登录提示对访客不成立，第 31 条）。开 = 谁都能听（访客也是）。
+ *   - 写接口 401 = 会话已没：收起写入口，并降回访客（页面标记 locked + window 'sgx:session' { ok: false, live: true }，顶栏三档身份跟着降），重读 /me 按访客的变量画；
  *     403 common.forbidden =「当前身份无权限」，不降身份。
  * 播放 = 交给弹出播放器（3.3）：
  *   - 封面横滑切专辑（scroll-snap，停下来的那张是当前专辑；点封面也能切），下面是这张的曲目（按曲序）。
@@ -462,8 +464,10 @@ function setData(list, want){
 
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function toast(m){ if (UI) UI.toast(m); }
-/** 只看模式：没进站（网关标记；签令牌 401 时改成 true） */
-var viewOnly = doc.documentElement.getAttribute('data-sgx-lock-session') === 'locked';
+/** 不能听（v6.5.5 D5：GET /music/api/me 的 music.listen 不是 true）；读到 /me 之前当不能听 */
+var noListen = true;
+/** 能取歌手表（/me 的 music.artists）：关时不调 /music/api/artists */
+var canArtists = false;
 /** 写的权限（GET /music/api/me 回的 manage：music-manage） */
 var canManage = false;
 /** 没登录时点了要登录的东西：提示「登录后可用」 */
@@ -490,7 +494,7 @@ function req(method, url, body, type){
 /** 回答的统一处理（req 和上传音频的 XHR 共用）：401 = 没进站；不 ok 带 code、detail 抛出；回整个信封 */
 function answer(status, j){
   j = j || {};
-  if (status === 401) { canManage = false; $('#mu-upload').classList.add('hidden'); setViewOnly(true); dropGuest(); needLogin(); throw Object.assign(new Error('locked'), { sgxLocked: true }); }
+  if (status === 401) { canManage = false; $('#mu-upload').classList.add('hidden'); dropGuest(); needLogin(); readMe().then(applyMe); throw Object.assign(new Error('locked'), { sgxLocked: true }); }
   var e = j.error && typeof j.error === 'object' ? j.error : {};
   if (!(status >= 200 && status < 300) || !j.ok) throw Object.assign(new Error(e.code || ('HTTP ' + status)), { code: e.code || '', detail: e.detail || null, status: status });
   return j;
@@ -510,7 +514,20 @@ function getAll(path){
 }
 /** 重拉歌单和歌手表（写接口只回那一条，写完本页自己拉；歌手表跟着换）→ 本页形状的歌单 */
 function loadList(){
-  return Promise.all([getAll('/albums'), getAll('/artists')]).then(function(r){ arts = artistsIn(r[1]); fillArtistList(); return albumsIn(r[0]); });
+  return Promise.all([getAll('/albums'), canArtists ? getAll('/artists') : []]).then(function(r){ arts = artistsIn(r[1]); fillArtistList(); return albumsIn(r[0]); });
+}
+/** GET /music/api/me（v6.5.5 第 37 条：{manage, music.playlist, music.artists, music.listen}）；取不到 → 全 false（fail closed） */
+function readMe(){
+  return fetch('/music/api/me', { credentials: 'same-origin', cache: 'no-store' }).then(function(r){ return r.json(); }).then(function(j){ return (j && j.ok && j.data) || {}; }, function(){ return {}; });
+}
+/** /me → 本页的几个开关（canManage、能不能听、能不能取歌手表） */
+function applyMe(me){
+  me = me || {};
+  canManage = me.manage === true;
+  canArtists = me['music.artists'] === true;
+  $('#mu-upload').classList.toggle('hidden', !canManage);
+  setNoListen(me['music.listen'] !== true);
+  return me;
 }
 /** 写一次再重拉 → 新歌单 */
 function write(method, path, body, type){ return send(method, path, body, type).then(function(){ return loadList(); }); }
@@ -682,7 +699,7 @@ $('#mu-singles').addEventListener('click', function(e){
   var b = e.target.closest('[data-s]');
   if (!b) return;
   if (sel.on) { var s1 = singles[Number(b.dataset.s)]; return s1 && selToggle(s1.id); }
-  if (viewOnly) return needLogin();
+  if (noListen) return;
   playSingles(Number(b.dataset.s));
 });
 /* 封面横滑：停下来以后离中线最近的那张是当前专辑。
@@ -701,14 +718,12 @@ $('#mu-singles').addEventListener('click', function(e){
   box.addEventListener('click', function(e){ var b = e.target.closest('.mu-cover'); if (b) select(Number(b.dataset.i), true); });
 })();
 
-/* ---------- 只看模式（没进站） ---------- */
-/** 切到 / 离开只看模式（离开只在本页不会发生：进站后页面重新取）：「播放整张」换锁标；点播放只提示「登录后可用」、不开播放器 @param {boolean} v */
-function setViewOnly(v){
-  viewOnly = v;
-  doc.documentElement.classList.toggle('mu-view-only', v);
-  var b = $('#mu-play-all');
-  if (v) { b.setAttribute('aria-disabled', 'true'); b.setAttribute('aria-label', T.locked); }
-  else b.removeAttribute('aria-disabled');
+/* ---------- 不能听（v6.5.5 D5：music.listen 关） ---------- */
+/** 切到 / 离开不能听：没有「播放整张」键（藏起来，不换锁标）；点曲目什么都不做、不提示登录 @param {boolean} v */
+function setNoListen(v){
+  noListen = v;
+  doc.documentElement.classList.toggle('mu-no-listen', v);
+  $('#mu-play-all').hidden = v;
   renderAlbum();
 }
 
@@ -739,14 +754,14 @@ function playQueueOf(list, pick){
 }
 /** 单曲区当播放列表：从第 i 首开始 */
 function playSingles(i){ return playQueueOf(singles, singles[i]); }
-$('#mu-play-all').addEventListener('click', function(){ if (viewOnly) return needLogin(); var a = album(); if (a && a.tracks.length) playFrom(a, 0); });
+$('#mu-play-all').addEventListener('click', function(){ if (noListen) return; var a = album(); if (a && a.tracks.length) playFrom(a, 0); });
 $('#mu-tracks').addEventListener('click', function(e){
   var a = album(); if (!a) return;
   var m = e.target.closest('[data-ed]');
   if (m) { var t = a.tracks[Number(m.dataset.ed)]; return t && openTrackEdit(a, t); }
   var b = e.target.closest('[data-t]'); if (!b) return;
   if (sel.on) { var t1 = a.tracks[Number(b.dataset.t)]; return t1 && selToggle(t1.id); }
-  if (viewOnly) return needLogin();
+  if (noListen) return;
   playFrom(a, Number(b.dataset.t));
 });
 
@@ -1676,7 +1691,7 @@ $('#mu-ar-albums').addEventListener('click', function(e){
 $('#mu-ar-singles').addEventListener('click', function(e){
   var b = e.target.closest('[data-as]');
   if (!b) return;
-  if (viewOnly) return needLogin();
+  if (noListen) return;
   playQueueOf(arWorks.singles, arWorks.singles[Number(b.dataset.as)]);
 });
 
@@ -1782,16 +1797,18 @@ function deepAlbum(){
   if (i >= 0) { cur = i; sec = 'album'; }
   return i >= 0;
 }
-/* 歌单 + 歌手表（跟着 cursor 拉完）+ GET /me（manage = music-manage，才显示上传 / 编辑 / 删除；没进站也回 200） */
-Promise.all([loadList(), send('GET', '/me').catch(function(){ return null; })]).then(function(r){
-  setData(r[0]);
+/* 先 GET /me（v6.5.5：manage = music-manage 才显示上传 / 编辑 / 删除；变量关的路由不去调，第 34 条 (c)；访客也回 200），
+   再取歌单 + 歌手表（跟着 cursor 拉完；music.playlist 关 → 不取，按空的画） */
+readMe().then(function(me){
+  applyMe(me);
+  return me['music.playlist'] === true ? loadList() : [];
+}).then(function(list){
+  setData(list);
   var deep = deepAlbum();
-  canManage = !!(r[1] && r[1].manage);
   done();
   $('#mu-app').classList.remove('hidden');
-  $('#mu-upload').classList.toggle('hidden', !canManage);
   renderCovers();
-  if (viewOnly) setViewOnly(true); else renderAlbum();
+  renderAlbum();
   if (deep) { var c = doc.querySelector('.mu-cover[data-i="' + cur + '"]'); if (c) c.scrollIntoView({ inline: 'center', block: 'nearest' }); }
 }).catch(function(){
   done();

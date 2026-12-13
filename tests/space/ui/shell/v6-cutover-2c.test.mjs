@@ -92,7 +92,8 @@ test('源码约定：管理页顶栏订阅 who.onV6 → switchPageSession（登�
   /* 2026-11-24 AI 窗口分档：登录了重取 GET /api/ai 定档（模型档 / 索引档 · 无权限），回访客切索引档 · 访客 */
   assert.match(ai, /if \(d\.ok\) loadModels\(\); else setTier\('guest'\);/);
   const st = rd('space/web/assets/common/js/frame/apps/space-status.js');
-  assert.match(st, /window\.addEventListener\('sgx:session'[\s\S]{0,260}if \(d\.ok\) \{ load\(\); return; \}\s*dropCache\(\);\s*data = null;\s*setState\('locked'\);/);
+  /* v6.5.5：身份变了先重问权限变量 status.summary（关 → off，不出锁卡）；能看就重取 */
+  assert.match(st, /window\.addEventListener\('sgx:session'[\s\S]{0,400}switches\(true\)\.then\(\(sw\) => \{\s*if \(sw && sw\['status\.summary'\] !== true\) \{ dropCache\(\); data = null; setState\('off'\); return; \}\s*if \(d\.ok \|\| sw\) \{ load\(\); return; \}\s*dropCache\(\);\s*data = null;\s*setState\('locked'\);/);
   const core = rd('space/web/assets/common/js/frame/apps/core.js');
   assert.match(core, /bindSessionSync\(\);/);
 });

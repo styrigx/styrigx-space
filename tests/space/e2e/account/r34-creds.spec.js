@@ -23,11 +23,10 @@ async function shot(page, name) {
 }
 
 test.describe('R-34 凭据管理与救援重置站长', () => {
-  test('root passwd styrigx → 「站长凭据只能本人修改或走救援」；userdel styrigx 照旧', async ({ page }) => {
+  test('root passwd styrigx → 「站长凭据只能本人修改或走救援」；userdel 已删（v6.5.5 第 38 条）：command not found、不发请求', async ({ page }) => {
     const calls = await mockAccount(page, {
       handlers: {
         'identity/passwd-user': [403, { ok: false, error: 'protected', target: 'webmaster' }],
-        'identity/userdel': [403, { ok: false, error: 'protected', target: 'webmaster' }],
       },
     });
     await T.goPage(page);
@@ -37,9 +36,10 @@ test.describe('R-34 凭据管理与救援重置站长', () => {
     await expect(log(page)).toContainText('站长凭据只能本人修改或走救援');
     await mode(page, 'cmd');
     await typeLine(page, 'userdel styrigx');
-    await expect(log(page)).toContainText('root 和 styrigx 不能删');
+    await expect(log(page)).toContainText('command not found: userdel');
     await mode(page, 'cmd');
     expect(calls.find((c) => c.action === 'identity/passwd-user')).toMatchObject({ name: 'styrigx' });
+    expect(calls.some((c) => c.action === 'identity/userdel')).toBe(false);
     await shot(page, '1-root-passwd-styrigx');
   });
 

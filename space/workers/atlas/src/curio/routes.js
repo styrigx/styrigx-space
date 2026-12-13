@@ -5,7 +5,7 @@
  * src/curio/api/ 新增或删除接口文件时这里要同步，tests/workers/atlas/curio.test.mjs 会检查两边一致。
  * 下划线开头的文件不是接口（_auth、_lib、_rest、_store、_netscape、_preview、_image）；
  * 其中 _auth、_image、_lib 的 isSameOrigin 音乐也用（src/music/api/）。
- * 同一文件里的 ROUTE_ACCESS 是奇趣接口在本 Worker 的访问表（谁能调哪个接口；组名在账号 Worker 路由表按 product 推：curio-use / curio-manage）。
+ * 同一文件里的 ROUTE_ACCESS 是奇趣接口在本 Worker 的访问表（谁能调哪个接口；组名在账号 Worker 路由表按 product 推：curio-manage；v6.5.5 第 29 条起没有 curio-use）。
  * 权限不进路径（SGX-API-001 §3.3）：同一个资源只有一条路径，档位只看这张表和账号 Worker 的路由表。
  */
 import { makeMatcher, trimSlash } from '../common/route-path.js';
@@ -38,27 +38,29 @@ export const API_ROUTES = new Map([
 
 /**
  * 访问档（一档一个守卫，见 app.js；/curio 前缀用回信封的守卫）：
- * - public：谁都能调（不拒绝、不问网关）。列表的私密行按公用 canSeePrivate 问 action private（= curio-use）；图标看不到 = 404，同不存在；
+ * - public：谁都能调（不拒绝、不问网关）。列表的私密行按公用 canSeePrivate 问 action private（= curio-manage，v6.5.5 第 30 条）；图标看不到 = 404，同不存在；
  *   GET /api/me 按 action private / manage 回 {use, manage}。
  * - entry：按账号 Worker 路由表的档问 v6（没有身份 401 common.unauthorized，档不够 403 common.forbidden）：增删改、排序、抓预览 = curio-manage；
  *   导出、导入 = root（非 root 带一次性 sudo 票）；写在 handler 里另要同源。
+ * - switch（v6.5.5 第 31、36 条）：挂了权限变量的读接口（行上 switch: '<产品>.<变量>'，同账号 Worker 路由表）。守卫 common/switch.js switchGuard
+ *   带不带会话都经网关问账号 Worker：不能用 → 404 common.not_found（同不存在，从不出锁卡）；变量关时放行的成员响应改成 private, no-store。
  * 匹配「方法 + 路由表路径」（参数段逐段比对，字面路径优先；结尾一个 / 当同一条）；表里没有的方法 / 路径一律 entry（fail closed）。
  * product 都是 'curio'（同账号 Worker 路由表 /curio/api/* 行上的 product）；公用 visibility 从命中的这一行取。
  * 改这张表 = 改谁能调接口：tests/workers/atlas/curio.test.mjs 对整张表做快照。
- * @type {ReadonlyArray<Readonly<{method: string, path: string, access: 'public'|'entry', product: 'curio'}>>}
+ * @type {ReadonlyArray<Readonly<{method: string, path: string, access: 'public'|'entry'|'switch', product: 'curio', switch?: string}>>}
  */
 export const ROUTE_ACCESS = Object.freeze([
   { method: 'GET', path: '/api/me', access: 'public', product: 'curio' },
-  { method: 'GET', path: '/api/categories', access: 'public', product: 'curio' },
+  { method: 'GET', path: '/api/categories', access: 'switch', product: 'curio', switch: 'curio.links' },
   { method: 'POST', path: '/api/categories', access: 'entry', product: 'curio' },
   { method: 'PATCH', path: '/api/categories/:id', access: 'entry', product: 'curio' },
   { method: 'DELETE', path: '/api/categories/:id', access: 'entry', product: 'curio' },
   { method: 'POST', path: '/api/categories/reorder', access: 'entry', product: 'curio' },
-  { method: 'GET', path: '/api/links', access: 'public', product: 'curio' },
+  { method: 'GET', path: '/api/links', access: 'switch', product: 'curio', switch: 'curio.links' },
   { method: 'POST', path: '/api/links', access: 'entry', product: 'curio' },
   { method: 'PATCH', path: '/api/links/:id', access: 'entry', product: 'curio' },
   { method: 'DELETE', path: '/api/links/:id', access: 'entry', product: 'curio' },
-  { method: 'GET', path: '/api/links/:id/icon', access: 'public', product: 'curio' },
+  { method: 'GET', path: '/api/links/:id/icon', access: 'switch', product: 'curio', switch: 'curio.icon' },
   { method: 'POST', path: '/api/links/reorder', access: 'entry', product: 'curio' },
   { method: 'GET', path: '/api/links/export', access: 'entry', product: 'curio' },
   { method: 'POST', path: '/api/links/import', access: 'entry', product: 'curio' },

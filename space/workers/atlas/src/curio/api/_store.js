@@ -9,7 +9,7 @@
 //   imports 导入记录：每次导入的原始文件存在 R2（imports/<时间>-<哈希>.html），这里记 key 和结果
 //
 // 中英文：名字 / 简介各两份；一种留空时前端显示另一种，所以只填一种也行。
-// 私密：分类或收藏任一私密，没有 curio-use 就看不到这条（有 curio-use / curio-manage 全看得到）。从浏览器导入的默认私密。
+// 私密：分类或收藏任一私密，没有 curio-manage 就看不到这条（v6.5.5 第 30 条：私密行只认 manage 成员）。从浏览器导入的默认私密。
 
 import { isoOf } from '../../common/time.js';
 

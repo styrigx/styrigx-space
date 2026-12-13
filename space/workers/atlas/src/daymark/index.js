@@ -17,6 +17,7 @@
  */
 import { API_ROUTES, accessOf, routeOf, matchRoute } from './routes.js';
 import { fail } from '../common/http.js';
+import { withSwitchHeaders } from '../common/switch.js';
 import { GUARDS, v6Of } from './api/_auth.js';
 import { rebuildSearchIndex, isMutation } from './search-index.js';
 import { purgeTodayCache } from './api/today.js';
@@ -100,7 +101,8 @@ export async function handle(request, env, ctx) {
   if (!hit) return fail('common.not_found');
   const handler = pickHandler(hit.mod, request.method);
   if (!handler) return fail('common.method_not_allowed');
-  const res = await handler(context);
+  /* v6.5.5 第 34 条 (a)：变量关时成员拿到的响应 private, no-store */
+  const res = withSwitchHeaders(context, await handler(context));
   /* 设为今日不改句子本身，不用重建搜索索引（它自己清今日缓存） */
   if (res && isMutation(request.method, res.status) && hit.functionPath !== '/api/today') {
     scheduleRebuild(env, ctx);

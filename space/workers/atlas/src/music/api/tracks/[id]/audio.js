@@ -1,5 +1,5 @@
 // space/workers/atlas/src/music/api/tracks/[id]/audio.js
-// GET / HEAD /api/tracks/<id>/audio?t=<令牌>   播放短链（<audio src>，tracks/<id> 的单数子资源）：music-use（app.js 守卫；会话失效后下一个请求就 401）
+// GET / HEAD /api/tracks/<id>/audio?t=<令牌>   播放短链（<audio src>，tracks/<id> 的单数子资源）：变量 music.listen（app.js switch 守卫；关时非成员 404，v6.5.5 第 31 条）
 //   + 令牌有效（_store.js trackForToken：存在、没过期、曲目属于令牌那张专辑）。成功回音频、不套信封。
 //   出错（开始写 body 之前）回失败信封：令牌格式不对 / 不存在 / 过期 / 曲目不对 → 403 music.token_invalid（不分原因）；音频不在 R2 404 common.not_found；
 //   没绑 D1 / R2 503 common.unavailable。

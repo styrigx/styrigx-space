@@ -486,8 +486,9 @@ export async function readSse(body, on) {
  * 挂到 AI 窗口（#sgx-ai）上。topbar.js 第一次打开窗口时调用。
  * @param {HTMLDialogElement} dlg
  * @param {{ lang?: 'zh'|'en', close?: (after?: () => void) => void, navigate?: (url: string) => void, fetch?: typeof fetch, api?: string, store?: Storage,
- *   keyboard?: (cb: (h: number) => void) => () => void, coarse?: () => boolean }} [opts]
+ *   keyboard?: (cb: (h: number) => void) => () => void, coarse?: () => boolean, switches?: (fresh?: boolean) => Promise<Record<string, boolean>|undefined> }} [opts]
  *   keyboard：订阅键盘高度（px），返回退订函数（共享外壳 vk.js 的 onKeyboardHeight）；不传 = 不跟键盘。coarse：是否触屏（默认 matchMedia('(pointer: coarse)')）
+ *   switches：权限变量（v6.5.5，账号身份端点 whoami 报的「当前调用者能不能用」；顶栏传进来）；不传 = 照旧问 GET /api/models。
  */
 export function mountAiChat(dlg, opts) {
   const o = opts || {};
@@ -1233,10 +1234,21 @@ export function mountAiChat(dlg, opts) {
     mBtn.hidden = false;
     if (models.can_choose) mBtn.removeAttribute('aria-disabled'); else mBtn.setAttribute('aria-disabled', 'true');
   }
+  /* v6.5.5（第 32、34 条 (c)）：先看账号身份端点报的 ai.models（opts.switches，顶栏传进来）；关（当前调用者不能用）→ 不问 GET /api/models：
+     ai.ask 开就是模型档、不显示模型胶囊（选不了模型）；ai.ask 也关时入口本来就藏起来了（第 35 条），档不动。没问到（undefined）照旧问。 */
   function loadModels() {
     if (!mBtn) return;
-    Promise.resolve().then(function () { return doFetch(MODELS_API, { method: 'GET', credentials: 'same-origin' }); })
+    const swOf = o.switches ? o.switches : function () { return Promise.resolve(undefined); };
+    Promise.resolve().then(function () { return swOf(); })
+      .then(function (/** @type {any} */ sw) {
+        if (sw && sw['ai.models'] !== true) {
+          if (sw['ai.ask'] === true) setTier('model');
+          return null;
+        }
+        return doFetch(MODELS_API, { method: 'GET', credentials: 'same-origin' });
+      })
       .then(function (r) {
+        if (!r) return null;
         /* 200 = 模型档；401 / 403 = 索引档（§三.1，403 以前落到空胶囊）；别的错误不切档 */
         const v = r ? tierOf(r.status) : '';
         if (v) setTier(v);

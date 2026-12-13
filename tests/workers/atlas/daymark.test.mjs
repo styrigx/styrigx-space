@@ -68,7 +68,7 @@ function call(p, { who = null, db = makeD1(), method = 'GET', body, origin = ORI
 }
 /* 新建默认 use 关（前后台分离 v1.1 §三）：测试里不写 use 的句子按开着建 */
 const add = async (db, q) => (await (await call('/daymark/api/quotes', { who: 'owner', db, method: 'POST', body: { use: true, ...q } })).json()).data;
-/** 列表（data 数组）、我能做什么（GET /api/me 的 {use, manage}） */
+/** 列表（data 数组）、我能做什么（GET /api/me 的 {manage, <日刻变量>}） */
 const list = async (p, o = {}) => (await (await call(p, o)).json()).data;
 const me = async (who, db) => (await (await call('/daymark/api/me', { who, db })).json()).data;
 
@@ -82,18 +82,18 @@ test('路由表与 src/api 接口文件一一对应', () => {
 test('访问表（v5 S3）快照：一档一个守卫，方法 + 路径精确匹配；改表必须改这里', () => {
   assert.deepEqual(ROUTE_ACCESS.map((r) => r.method + ' ' + r.path + ' → ' + r.access), [
     'GET /api/me → public',
-    'GET /api/quotes → public',
+    'GET /api/quotes → switch',
     'POST /api/quotes → entry',
     'PATCH /api/quotes/:id → entry',
     'DELETE /api/quotes/:id → entry',
-    'GET /api/collections → public',
+    'GET /api/collections → switch',
     'POST /api/collections → entry',
     'PATCH /api/collections/:id → entry',
     'DELETE /api/collections/:id → entry',
     'POST /api/collections/reorder → entry',
-    'GET /api/today → public',
+    'GET /api/today → switch',
     'PUT /api/today → entry',
-    'GET /api/days → public',
+    'GET /api/days → switch',
   ]);
   for (const r of ROUTE_ACCESS) assert.ok(API_ROUTES.has(r.path), r.path);
   for (const [p, mod] of API_ROUTES) {
@@ -102,13 +102,13 @@ test('访问表（v5 S3）快照：一档一个守卫，方法 + 路径精确匹
       if (m) assert.ok(ROUTE_ACCESS.some((r) => r.path === p && r.method === m[1].toUpperCase()), p + ' ' + m[1]);
     }
   }
-  assert.equal(accessOf('GET', '/api/today/'), 'public');
+  assert.equal(accessOf('GET', '/api/today/'), 'switch');
   assert.equal(accessOf('GET', '/api/quotes/x'), 'entry');
   assert.equal(accessOf('PATCH', '/api/quotes/abc'), 'entry');
   assert.equal(accessOf('PUT', '/api/quotes'), 'entry');
   assert.equal(accessOf('GET', '/api/collections/reorder'), 'entry');
   assert.equal(accessOf('GET', '/api/nope'), 'entry');
-  assert.deepEqual(Object.keys(GUARDS).sort(), ['entry', 'public']);
+  assert.deepEqual(Object.keys(GUARDS).sort(), ['entry', 'public', 'switch']);
 });
 
 test('访客：读公开、写 401，带运行标记；不存在的路径一律 401（路由表里没有，v6 不放行）；网关挂了当没有 v6', async () => {
@@ -121,15 +121,16 @@ test('访客：读公开、写 401，带运行标记；不存在的路径一律 
     assert.equal((await call(p, { method, body: method === 'GET' ? undefined : {} })).status, 401, method + ' ' + p);
   }
   assert.equal((await call('/daymark/api/nope', { who: 'owner' })).status, 401, '路由表里没有的路径：有身份也不放行');
-  assert.equal((await call('/daymark/api/quotes', { throws: true })).status, 200, '公开读：网关出错只给公开的');
+  assert.equal((await call('/daymark/api/quotes', { throws: true })).status, 404, '变量路由：网关出错 = 问不到变量 → 当不能用（fail closed，v6.5.5 第 36 条）');
   assert.equal((await call('/daymark/api/quotes', { throws: true, method: 'POST', body: {} })).status, 401, '网关出错：当没有 v6（fail closed）');
 });
 
 test('网关回答：只认 JanusVerifier.admit 的 v6 结论；看不懂的、只有旧方法（session / lockSession / conclusion）的绑定当没有 v6', async () => {
   assert.equal((await call('/daymark/api/quotes', { who: 'garbage', method: 'POST', body: {} })).status, 401);
-  assert.deepEqual(await me('garbage'), { manage: false });
+  assert.deepEqual(await me('garbage'), { manage: false, 'daymark.list': false, 'daymark.collections': false, 'daymark.days': false, 'daymark.today': false });
   assert.equal((await call('/daymark/api/quotes', { who: 'owner' })).status, 200);
   assert.equal((await call('/daymark/api/quotes', { who: 'lock' })).status, 200);
+  assert.equal((await call('/daymark/api/quotes', { who: 'garbage' })).status, 404, '变量路由：看不懂的回答当不能用');
   /* 锁屏复查是网关的 /api/lock-session-check（图志根路径），不归本 Worker：本站前缀外的路径一律 404 */
   assert.equal((await call('/api/lock-session-check', { who: 'lock' })).status, 404);
   assert.equal((await call('/api/quotes', { who: 'owner' })).status, 404);
@@ -139,7 +140,7 @@ test('网关回答：只认 JanusVerifier.admit 的 v6 结论；看不懂的、�
     for (const legacy of [{ async session() { return { ok: true, who: 'owner' }; } }, { async lockSession() { return { ok: true, who: 'owner' }; } }, { async conclusion() { return { space: { ok: true }, account: { ok: true, scopes: ['daymark.write'] } }; } }]) {
       const r = await worker.fetch(new Request(ORIGIN + '/daymark/api/me', { headers: { Cookie: 'sgx-session=x' } }), { JANUS: legacy, D1_QUOTES: makeD1(), KV_SEARCH_INDEX: { async put() {} } }, CTX);
       assert.equal(r.status, 200);
-      assert.deepEqual((await r.json()).data, { manage: false });
+      assert.deepEqual((await r.json()).data, { manage: false, 'daymark.list': false, 'daymark.collections': false, 'daymark.days': false, 'daymark.today': false });
       const w = new Request(ORIGIN + '/daymark/api/quotes', { method: 'POST', headers: { Cookie: 'sgx-session=x', Origin: ORIGIN, 'Content-Type': 'application/json' }, body: '{"text":"x"}' });
       assert.equal((await worker.fetch(w, { JANUS: legacy, D1_QUOTES: makeD1(), KV_SEARCH_INDEX: { async put() {} } }, CTX)).status, 401);
     }
@@ -156,7 +157,7 @@ test('/daymark/api/today 公开：不验会话，同源（不带 CORS），空�
   for (const method of ['OPTIONS', 'HEAD']) assert.equal((await call('/daymark/api/today', { method })).status, 401, method);
 });
 
-test('每个接口请求每个 action 最多问网关一次（守卫问到的 v6 结论经 context.data.v6 传给 handler；公开读按 canManage 只问 manage 一档，前后台分离 v1.1 §四）；公开的 GET /api/today 不问；cookie 原样转给 admit', async () => {
+test('每个接口请求每个 action 最多问网关一次（守卫问到的 v6 结论经 context.data.v6 传给 handler；变量路由先问一次路由档，公开读再按 canManage 问 manage，前后台分离 v1.1 §四）；GET /api/today 只问变量；cookie 原样转给 admit', async () => {
   const calls = [];
   const db = makeD1();
   const env = (who) => ({ JANUS: whoAuth(who, { calls }), D1_QUOTES: db, KV_SEARCH_INDEX: { async put() {} } });
@@ -178,10 +179,10 @@ test('每个接口请求每个 action 最多问网关一次（守卫问到的 v6
   assert.equal(calls[0].path, '/daymark/api/quotes');
   const id = (await r.res.json()).data.id;
   for (const [who, p, method, body, n] of [
-    ['owner', '/daymark/api/quotes', 'GET'],
-    ['lock', '/daymark/api/quotes', 'GET'],
-    ['owner', '/daymark/api/collections', 'GET'],
-    ['lock', '/daymark/api/collections', 'GET'],
+    ['owner', '/daymark/api/quotes', 'GET', undefined, 2],
+    ['lock', '/daymark/api/quotes', 'GET', undefined, 2],
+    ['owner', '/daymark/api/collections', 'GET', undefined, 2],
+    ['lock', '/daymark/api/collections', 'GET', undefined, 2],
     ['owner', '/daymark/api/quotes/' + id, 'PATCH', { trans: 'A line' }],
     ['lock', '/daymark/api/quotes/' + id, 'PATCH', { trans: 'x' }],
     ['owner', '/daymark/api/collections', 'POST', { name: '晨读' }],
@@ -192,7 +193,7 @@ test('每个接口请求每个 action 最多问网关一次（守卫问到的 v6
     r = await go(who, p, method, body);
     assert.ok(r.res.status < 500, p + ' ' + r.res.status);
     assert.equal(r.n, n || 1, who + ' ' + (method || 'GET') + ' ' + p);
-    for (const c of calls) assert.ok(c.opts === undefined || c.opts.action === 'manage', JSON.stringify(c.opts));
+    for (const c of calls) assert.ok(c.opts === undefined || c.opts.action === 'manage' || c.opts.switch === true, JSON.stringify(c.opts));
   }
   r = await go('lock', '/daymark/api/quotes/' + id, 'DELETE');
   assert.equal(r.res.status, 403);
@@ -203,7 +204,8 @@ test('每个接口请求每个 action 最多问网关一次（守卫问到的 v6
   assert.equal(r.n, 1);
   r = await go(null, '/daymark/api/today');
   assert.equal(r.res.status, 200);
-  assert.equal(r.n, 0);
+  assert.equal(r.n, 1, '今日一句：只问一次变量 daymark.today（v6.5.5 第 34 条 (d)：判在内部缓存之前）');
+  assert.deepEqual(calls[0].opts, { switch: true });
   /* 同一个 context 同一个 action 只问一次；旧结论的接口随应用授权删除（定稿 v5.3 §十二） */
   const A = await import(W + '/api/_auth.js');
   calls.length = 0;
@@ -293,23 +295,23 @@ test('新增：校验与规整；坏 JSON 400；空句子 400', async () => {
   assert.equal((await call('/daymark/api/quotes', { who: 'owner', db, method: 'POST', body: { text: 'x', use: 'secret' } })).status, 400);
 });
 
-test('读：没有 use / manage 组只拿公开，有 use 组（v6 action private；manage 包含 use）拿全部；能做什么只看 GET /api/me 的 {use, manage}', async () => {
+test('读：不是 daymark-manage 成员只拿公开，成员拿全部；能做什么只看 GET /api/me 的 {manage, <日刻变量>}（v6.5.5 第 37 条）', async () => {
   const db = makeD1();
   await add(db, { text: '公开' });
   await add(db, { text: '私密', use: false });
   const v = await (await call('/daymark/api/quotes', { who: 'lock', db })).json();
   assert.deepEqual(Object.keys(v).sort(), ['data', 'ok', 'page'], '列表里没有 canManage / showPrivate');
   assert.deepEqual(v.data.map((q) => q.text), ['公开']);
-  assert.deepEqual(await me('lock', db), { manage: false });
+  assert.deepEqual(await me('lock', db), { manage: false, 'daymark.list': true, 'daymark.collections': true, 'daymark.days': true, 'daymark.today': true });
   const o = await list('/daymark/api/quotes', { who: 'owner', db });
   assert.equal(o.length, 2);
-  assert.deepEqual(await me('owner', db), { manage: true });
-  /* 有身份但没有 use / manage 组（alice 只有 music-use）：只拿公开、不能写 */
+  assert.deepEqual(await me('owner', db), { manage: true, 'daymark.list': true, 'daymark.collections': true, 'daymark.days': true, 'daymark.today': true });
+  /* 有身份但不在 daymark-manage（alice 只带旧组名 music-use）：只拿公开、不能写 */
   assert.equal((await list('/daymark/api/quotes', { who: 'noscope', db })).length, 1);
-  assert.deepEqual(await me('noscope', db), { manage: false });
+  assert.deepEqual(await me('noscope', db), { manage: false, 'daymark.list': true, 'daymark.collections': true, 'daymark.days': true, 'daymark.today': true });
   const st = await list('/daymark/api/quotes', { who: 'styrigx', db });
   assert.deepEqual([st.length, 'note' in st[0]], [2, true]);
-  assert.deepEqual(await me('styrigx', db), { manage: true });
+  assert.deepEqual(await me('styrigx', db), { manage: true, 'daymark.list': true, 'daymark.collections': true, 'daymark.days': true, 'daymark.today': true });
 });
 
 test('list 分页（SGX-API-001 §5）：limit 默认 50、上限 200；cursor 接着上一页；新的在前；坏 limit / cursor 400', async () => {
@@ -657,7 +659,7 @@ test('设为今日：v6 manage 组 + 同源；没有身份 401、档不够 403 f
   assert.equal((await call('/daymark/api/today', { db, method: 'PUT', body: { quote_id: target }, throws: true })).status, 401, '网关出错：当没有 v6');
   assert.equal((await getToday(db)).quote.id, before, '没设成就不变');
   assert.equal(pickRow(db).set_by, 'auto');
-  assert.equal(accessOf('GET', '/api/today'), 'public');
+  assert.equal(accessOf('GET', '/api/today'), 'switch');
   assert.equal(accessOf('OPTIONS', '/api/today/'), 'entry');
   assert.equal(accessOf('HEAD', '/api/today'), 'entry');
   assert.equal(accessOf('PUT', '/api/today'), 'entry');
@@ -845,7 +847,7 @@ test('/api/days：公开（v5 S3）；只读已记下的日子、只出公开句
   const today = Q.dayInShanghai();
   const d1 = DY.addDays(today, -1), d2 = DY.addDays(today, -2), d3 = DY.addDays(today, -3);
   for (const [d, id] of [[d1, a.id], [d2, b.id], [d3, c.id]]) db.raw.prepare("INSERT INTO daily_pick (day, quote_id, set_by, set_at) VALUES (?, ?, 'auto', 0)").run(d, id);
-  assert.equal(accessOf('GET', '/api/days'), 'public');
+  assert.equal(accessOf('GET', '/api/days'), 'switch');
   const before = db.raw.prepare('SELECT COUNT(*) AS n FROM daily_pick').get().n;
   for (const who of [null, 'lock', 'owner']) {
     const j = await (await call('/daymark/api/days', { db, who })).json();

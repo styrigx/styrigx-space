@@ -1,17 +1,13 @@
 /**
- * v6 身份统一（P2）：用户管理（root，或 sudoers 用户 sudo 借 root 执行）——useradd / userdel / usermod / passwd <名>，以及 groups、who 的读。
+ * v6 身份统一（P2）：用户管理（root，或 sudoers 用户 sudo 借 root 执行）——usermod / passwd <名>，以及 groups、who 的读。
+ * v6.5.5 第 38 条（Gray 2026-12-13）：普通用户、临时用户、useradd / userdel、期限与到期删除一起删了（能登录的只剩 root 与 styrigx）。
  *
  * 护栏（定稿 v4 §八 / §十）：
- * - useradd：名字合法且没人用、不叫 root；uid 从 1001 起递增；-e 日期按 Linux 语义（该日 00:00 Asia/Shanghai 起失效，存 UTC），
- *   必须是将来；-G 每个组先过 canJoinGroup（普通用户（uid 1001 起，含临时用户）进 wheel / sudoers / manage 组一律拒绝，整条命令不执行）；
- *   生成一次性密码（只回一次、库里只存哈希），首登强制改，24 小时过期。
- * - userdel：拒删 root、拒删 styrigx（站长，名片属主）；连同会话、身份栈、密码、通行密钥、组一起删（一个 batch，deleteUserRows）。
- * - 到期：到期即禁用、会话作废（admit 判 expires_at）；满宽限期自动删除（users/expiry.js，同 deleteUserRows）。useradd 前顺手清一次。
- * - usermod -aG / -rG：加组过 canJoinGroup；-rG 先过 removalGuard（v6.5.4 第 5a 条，Gray 2026-12-12 21:56）：console 从 styrigx 身上
+ * - usermod -aG / -rG：加组过 canJoinGroup（不认识的组——含旧的 `*-use`——与 root 拒绝）；-rG 先过 removalGuard（v6.5.4 第 5a 条，Gray 2026-12-12 21:56）：console 从 styrigx 身上
  *   一律移不掉（root、force 都不行）；styrigx 不能自己退出 wheel / sudoers / console（sudo usermod 作用于自己）；root 能移除 wheel / sudoers，
  *   减掉最后一个成员时先回 last-member 警告，调用方带 force 才执行。
  *   -rG 另允许删掉不在 GROUPS 里的旧组名（组权限 v1.1 §九：只放开删除，不放开添加）。
- * - passwd <名>：发一次性密码（同 useradd），该用户会话全部作废（epoch +1）。不能对 root 用：root 的凭据只能在
+ * - passwd <名>：发一次性密码（只回一次、库里只存哈希，首登强制改，24 小时过期），该用户会话全部作废（epoch +1）。不能对 root 用：root 的凭据只能在
  *   su root 或救援会话里用 passwd 自己改（sudo 夺不走 root，定稿 v4 §十）。
  *   R-34（稿 v3.11 第 8 节，Gray 2026-11-15 02:07 / 02:29）：正常 root（su root 或 sudo）对站长 styrigx 一律拒（protected-webmaster）；
  *   救援会话只收 styrigx（按 uid 判），其他目标一律拒。
@@ -20,10 +16,9 @@
  * 只 import lib/ 和 core/。
  */
 import { onDb } from '../lib/db.js';
-import { ROOT_UID, STYRIGX_UID, FIRST_USER_UID, USER_NAME_RE, GROUPS, SPECIAL_GROUPS, canJoinGroup, removalGuard } from '../access/groups.js';
-import { expiryFromDate, getUser, getGroups, addToGroup, removeFromGroup, credentialsChanged, deleteUserRows } from './users.js';
+import { ROOT_UID, STYRIGX_UID, USER_NAME_RE, GROUPS, SPECIAL_GROUPS, canJoinGroup, removalGuard } from '../access/groups.js';
+import { getUser, getGroups, addToGroup, removeFromGroup, credentialsChanged } from './users.js';
 import { oneTimePassword, savePasswordFor, ONE_TIME_TTL_MS } from '../identity/auth.js';
-import { deleteExpiredUsers } from './expiry.js';
 
 /** -rG 能删的旧组名的写法（不在 GROUPS 里的历史组名，如 listen、curio-write） */
 const STALE_GROUP_RE = /^[a-z][a-z0-9-]{0,31}$/;
@@ -33,57 +28,6 @@ export async function userByName(env, name) {
   if (typeof name !== 'string' || !USER_NAME_RE.test(name)) return null; /* 墓碑（#deleted-<uid>）与任何不合法的名字都查不到 */
   const row = await onDb(env, (d) => d.prepare('SELECT uid FROM account_users WHERE name = ?').bind(String(name)).first());
   return row ? getUser(env, Number(row.uid)) : null;
-}
-
-/**
- * useradd。成功 { ok:true, uid, name, password, expiresAt, groups, passwordExpiresAt }（password 只在这里出现一次）。
- * @param {any} env @param {{name:any, expire?:any, groups?:any}} q @param {number} [now]
- * @returns {Promise<{ok:true, uid:number, name:string, password:string, expiresAt:number, groups:string[], passwordExpiresAt:number}|{ok: false, reason:string, group?:string}>}
- */
-export async function useradd(env, q, now) {
-  const t = typeof now === 'number' ? now : Date.now();
-  const name = typeof q.name === 'string' ? q.name : '';
-  if (!USER_NAME_RE.test(name) || name === 'root') return { ok: false, reason: 'name' };
-  let expiresAt = 0;
-  if (q.expire !== undefined && q.expire !== null && q.expire !== '') {
-    const e = expiryFromDate(String(q.expire));
-    if (e === null || e <= t) return { ok: false, reason: 'expiry' };
-    expiresAt = e;
-  }
-  const list = Array.isArray(q.groups) ? q.groups : (typeof q.groups === 'string' && q.groups ? q.groups.split(',') : []);
-  const groups = Array.from(new Set(list.map((g) => String(g).trim()).filter(Boolean)));
-  for (const g of groups) {
-    const c = canJoinGroup({ uid: FIRST_USER_UID, expiresAt }, g);
-    if (!c.ok) return { ok: false, reason: c.reason === 'temporary' || c.reason === 'action' ? c.reason : 'group', group: g };
-  }
-  /* 到期满宽限期的用户顺手删掉（users/expiry.js；每日一轮之外的懒清理），同名的过期用户不挡 useradd */
-  try { await deleteExpiredUsers(env, t); } catch (e) {}
-  if (await userByName(env, name)) return { ok: false, reason: 'exists' };
-  const password = oneTimePassword();
-  const uid = await onDb(env, async (d) => {
-    const row = await d.prepare('SELECT MAX(uid) AS m FROM account_users').first();
-    const next = Math.max(FIRST_USER_UID, (Number(row && row.m) || 0) + 1);
-    await d.batch([d.prepare('INSERT INTO account_users (uid, name, avatar, expires_at, epoch, disabled, created_at) VALUES (?, ?, \'\', ?, 0, 0, ?)').bind(next, name, expiresAt, t)]
-      .concat(groups.map((g) => d.prepare('INSERT INTO account_user_groups (uid, grp, added_at) VALUES (?, ?, ?)').bind(next, g, t))));
-    return next;
-  });
-  await savePasswordFor(env, uid, password, { mustChange: true, now: t });
-  return { ok: true, uid, name, password, expiresAt, groups: groups.slice().sort(), passwordExpiresAt: t + ONE_TIME_TTL_MS };
-}
-
-/**
- * userdel。拒删 root / styrigx。
- * @param {any} env @param {any} name
- * @returns {Promise<{ok:true, uid:number}|{ok: false, reason:string}>}
- */
-export async function userdel(env, name) {
-  if (typeof name !== 'string' || !name) return { ok: false, reason: 'name' };
-  const u = await userByName(env, name);
-  if (!u) return { ok: false, reason: 'no-user' };
-  if (u.uid === ROOT_UID) return { ok: false, reason: 'protected-root' };
-  if (u.uid === STYRIGX_UID) return { ok: false, reason: 'protected-webmaster' };
-  await deleteUserRows(env, u.uid);
-  return { ok: true, uid: u.uid };
 }
 
 /**
@@ -114,11 +58,11 @@ export async function usermod(env, q, now) {
   if (op === 'add') {
     for (const g of groups) {
       const c = canJoinGroup(u, g);
-      if (!c.ok) return { ok: false, reason: c.reason === 'temporary' || c.reason === 'action' ? c.reason : 'group', group: g };
+      if (!c.ok) return { ok: false, reason: 'group', group: g };
     }
     for (const g of groups) {
       const r = await addToGroup(env, u.uid, g, now);
-      if (!r.ok) return { ok: false, reason: r.reason === 'temporary' || r.reason === 'action' ? r.reason : 'group', group: g };
+      if (!r.ok) return { ok: false, reason: 'group', group: g };
       changed = changed || r.changed;
     }
     return { ok: true, changed };

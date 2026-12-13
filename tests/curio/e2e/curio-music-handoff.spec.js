@@ -3,7 +3,7 @@
 // - 开着（打磨 6.3 先握手）：顶栏 reach() 发 player-hello {req, from}，播放器答 player-state {id, req, mine}，再发 remote-cmd {cmd:'play', album, i, to: 那个播放器}
 //   （单曲 {queue, i}），播放器换到那张从第 i 首放；不开第二个窗口。手动开的播放器（没有 opener）也接得到
 // - 没人答（等满 300ms）：才开窗；音乐页自己不再发 remote-cmd
-// - 只看模式（没进站）：点播放只提示「登录后可用」（浏览页不挂终端、不发 sgx:sudo，前后台分离设计稿 v1.4 §十一第 11 条），不开播放器、不签令牌
+// - 不能听（没进站，/me 的 music.listen 关，v6.5.5 D5）：没有播放键、没有锁标、没有「登录后可用」；点曲目什么都不做（不挂终端、不发 sgx:sudo），不开播放器、不签令牌
 // - 新开的窗口没有用户手势、浏览器拦了自动播放：停在那首、播放键亮着，点一下就放（不另想绕法）
 // - 打磨 6.4（Gray 2026-11-22，改掉 2026-11-21 14:17「不标正在播」）：专辑曲目标出正在播的那首，底部有迷你播放条（见 curio-music-player.spec.js）
 const { test, expect } = require('@playwright/test');
@@ -30,13 +30,13 @@ const ALBUMS = [
   { id: 32, kind: 'single', title: '晴天', artist: '周杰伦', year: 2003, cover: false, tracks: [t(42, 1, '晴天')] },
 ];
 
-/** who：'entered'（进站了，能听）| 'visitor'（没进站：页面带 locked 标记，签令牌 401） */
+/** who：'entered'（进站了，能听）| 'visitor'（没进站：页面带 locked 标记，/me 的 music.listen 关，签令牌 401） */
 async function mockMusic(context, who = 'entered') {
   const calls = [];
   await context.route('**/avatar/**', (r) => r.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>' }));
   await context.route('**/api/lock-session-check', (r) => r.fulfill({ json: { ok: true } }));
   await routeMusic(context, {
-    db: () => ({ albums: ALBUMS, artists: [] }), manage: false,
+    db: () => ({ albums: ALBUMS, artists: [] }), manage: false, use: who !== 'visitor',
     play: (id) => {
       if (who === 'visitor') { calls.push({ play401: true }); return { status: 401, code: 'common.unauthorized' }; }
       calls.push({ play: id });
@@ -140,22 +140,22 @@ test('播放器开着：点别的专辑 / 曲目握手后发 remote-cmd play（t
   expect(context.pages().length).toBe(2);
 });
 
-test('只看模式（没进站）：点播放 / 点曲目只提示「登录后可用」，不发 sgx:sudo、不开终端 / 播放器、不签令牌、不发 remote-cmd', async ({ page, context }) => {
+test('不能听（没进站，music.listen 关，v6.5.5 D5）：没有播放键 / 锁标 / 「登录后可用」；点曲目什么都不做——不发 sgx:sudo、不开终端 / 播放器、不签令牌、不发 remote-cmd', async ({ page, context }) => {
   const calls = await mockMusic(context, 'visitor');
   await page.goto('/music/zh/');
-  await expect(page.locator('html')).toHaveClass(/mu-view-only/);
+  await expect(page.locator('html')).toHaveClass(/mu-no-listen/);
+  await expect(page.locator('#mu-play-all')).toBeHidden();
+  await expect(page.locator('.mu-ic-lock')).toHaveCount(0);
   await spyCmds(page);
   await page.evaluate(() => { /** @type {any} */ (window).__sudo = 0; document.addEventListener('sgx:sudo', () => { /** @type {any} */ (window).__sudo++; }); window.addEventListener('sgx:sudo', () => { /** @type {any} */ (window).__sudo++; }); });
   let popups = 0;
   context.on('page', () => { popups++; });
   await page.locator('#mu-tracks [data-t="1"]').click();
-  await expect(page.locator('#bk-toast')).toHaveText('登录后可用');
-  /* 「播放整张」带 aria-disabled（锁标）：直接派发点击 */
   await page.locator('#mu-play-all').dispatchEvent('click');
-  await expect(page.locator('#bk-toast')).toHaveText('登录后可用');
+  await page.waitForTimeout(300);
+  await expect(page.getByText('登录后可用')).toHaveCount(0);
   await expect(page.locator('#sgx-term')).toHaveCount(0);
   expect(await page.evaluate(() => /** @type {any} */ (window).__sudo)).toBe(0);
-  /* 只看模式点播放是同步的（不握手、不开窗）：窗口数按 CDP 当场数（不等 page 事件） */
   expect(await openPages(page)).toBe(1);
   expect(popups).toBe(0);
   expect(new URL(page.url()).pathname).toBe('/music/zh/');

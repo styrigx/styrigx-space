@@ -85,3 +85,19 @@ A.1 游戏（games）作为整个产品删除（Gray 2026-12-13，`chore/delete-
 A.2 `games-use`、`games-manage` 两个组从组表（`space/workers/account/src/access/groups.js`）去掉；文首注里「运行中的 use 组」读作 `curio-use`、`daymark-use`、`book-use`，不再有 `games-use`。
 
 A.3 两组的成员行（生产上只有 uid 1000 的 `games-manage` 一行）不在删产品的 PR 里删，由 v6.5.5 账号迁移 `0015` 删除。
+
+## 附录（2026-12-13）：v6.5.5
+
+> docs/decisions 只追加不改写，上文原文不动，本附录记录 v6.5.5 带来的变化。条款号指 space-tasks「账号与身份/2026-12-12 v6.5.0-权限设计稿」现行 v6.5.5（Gray 2026-12-13）。
+
+B.1 **取代**：§2「每个产品一对 `<产品>-use` / `<产品>-manage`、manage ⊇ use、私密行问 use」整体作废（第 29 条）。use 概念删除：没有 use 组，路由行没有 `kind: 'use'`，`USE_GROUPS`、`useGroupOf` 与 manage ⊇ use 的兼容检查删除；旧组名（全部 `*-use`）此后一律当不认识的组，fail closed。内容表上的 `use` 列（日刻 `quotes.use`、`collections.use`）原样保留，文中称「私密行」（D2）。
+
+B.2 **现行组表（第四节 4.1）**：10 个组——特殊组 `wheel`、`sudoers`、`console`；产品 manage 组 `music-manage`、`curio-manage`、`daymark-manage`、`status-manage`（新增）、`ai-manage`、`book-manage`；站点 `site-manage`。稿正文写「11 个」，表里列的是 10 个，实现按表。访问档只剩 `public`、组名、`root`（`user` 档删除，第 38 条）；「本人」仍是标记。
+
+B.3 **规则：组管人，变量管对访客开放的程度，成员管内容（第 30 条）**。写操作与私密行只认该产品 manage 成员；`kind: 'read'` 行推出的 `actions.private` 改成该产品的 manage 组。对访客开放到什么程度由 15 个权限变量定（第 32 条；定义在 `space/workers/account/src/access/switch-defs.js`，值在账号库 `account_group_switches`）：开 = 访客能用（私密行照样过滤）；关 = 只有该 manage 组成员能用，访客 404、从不出锁卡（第 31 条）；子变量的实际值 = 子 && 父（第 34 条 (b)）；读不到值按关（第 36 条）。路由行声明 `switch: '<产品>.<变量>'`，判断仍只在 `permits()`（opts.switch）。
+
+B.4 **普通用户删除（第 38 条）**：普通用户、临时用户、`useradd` / `userdel`、期限与到期删除一起删；能登录的只剩 root 与 styrigx。书库阅读进度路由档 = `book-manage`、不标 `self`，处理器只读写调用者自己的 uid（D4）。
+
+B.5 **数据（第 39 条）**：迁移 `0015_v655_switches.sql` 删所有 use 组的成员行与 `games-manage` 行（A.3），给 uid 1000 补 `status-manage`，建 `account_group_switches` 并写入 15 个默认值（默认值 = 现有行为），按明确的 uid 删 1001 / 1002 / 1003 三个普通用户（Gray 预先批准）。
+
+B.6 **§5「以后加一样东西」改为**：新产品只在组表加一个 `<产品>-manage`；访客能用的读接口在 `switch-defs.js` 加变量并在路由行写 `switch`；测试模板改看 `tests/workers/atlas/v655-clause40.test.mjs`（第 40 条 ①–⑤）。

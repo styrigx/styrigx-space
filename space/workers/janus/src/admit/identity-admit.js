@@ -2,7 +2,8 @@
  * v6 会话的门：请求带会话 cookie（sgx-session）时，经服务绑定 ACCOUNT_VERIFIER.admit() 问账号 Worker
  * 「这个会话能不能走这条路由」，只认 allowed === true。
  *
- * - 没有 sgx-session cookie → 不问，按访客处理。
+ * - 没有 sgx-session cookie → 不问，按访客处理。例外：挂了权限变量（switch）的路由（v6.5.5 第 36 条）访客也问——
+ *   变量的值在账号库，访客能不能用由账号 Worker 的 permits 回答（switchConclusion / JanusVerifier.admit）。
  * - 判断不在网关：路由要哪一档、身份够不够，都在账号 Worker（access/route-access.js + access/groups.js permits）；网关只传方法和路径。
  * - 绑定没配 / RPC 抛错 / 回了看不懂的东西 → 不放行（fail closed）。
  *
@@ -59,14 +60,16 @@ export function normalizeAdmit(r, action) {
 /**
  * 问账号 Worker：这个新会话能不能走这条路由（给了 action 就按那个 action 的档）。原样回账号 Worker 的结论；没绑定 / 出错 → null。
  * 子站接口 Worker 经 JanusVerifier.admit 转来，网关自己的接口（/api/audits）经 newSessionConclusion。
+ * opts.anon（v6.5.5 第 36 条）：没有 sgx-session 也问（只给 switch 路由：访客能不能用由账号 Worker 判；cookie 头原样不带会话）。
  * @param {Record<string, any>} env @param {string} cookieHeader @param {string} method @param {string} pathname @param {string} [action]
+ * @param {{anon?: boolean}} [opts]
  */
-export async function askAdmit(env, cookieHeader, method, pathname, action) {
+export async function askAdmit(env, cookieHeader, method, pathname, action, opts) {
   const v = env && env.ACCOUNT_VERIFIER;
   if (!v || typeof v.admit !== 'function') return null;
   if (action !== undefined && (typeof action !== 'string' || !ACTION_RE.test(action))) return null;
   const cookie = typeof cookieHeader === 'string' ? cookieHeader.slice(0, MAX_COOKIE_HEADER) : '';
-  if (!/(?:^|;\s*)sgx-session=[^;]+/.test(cookie)) return null;
+  if (!/(?:^|;\s*)sgx-session=[^;]+/.test(cookie) && !(opts && opts.anon === true && action === undefined)) return null;
   try {
     const m = typeof method === 'string' ? method.toUpperCase().slice(0, 10) : '';
     const p = typeof pathname === 'string' ? pathname.slice(0, 2048) : '';
@@ -85,6 +88,49 @@ export async function newSessionConclusion(env, request, action) {
   if (!request || !readCookie(request, NEW_SESSION_COOKIE)) return V6_DENIED;
   const r = await askAdmit(env, request.headers.get('Cookie') || '', String(request.method || 'GET'), new URL(request.url).pathname, action);
   return normalizeAdmit(r, action);
+}
+
+/* ---------------- v6.5.5：权限变量（switch）路由的门 ---------------- */
+
+/** switch 路由没问到 / 看不懂时的结论（fail closed：当关、当访客） */
+export const SWITCH_DENIED = Object.freeze({ allowed: false, signedIn: false, uid: null, root: false, switchOn: false });
+
+/**
+ * 账号 Worker 对 switch 路由的回答 → { allowed, signedIn, uid, root, switchOn }（白名单）。
+ * allowed 只看 allowed === true（访客没有 uid 也能 allowed：变量开时谁都能用）；回答必须带回 switch（字符串）且没带 action，
+ * 否则当拒（账号 Worker 旧版本 / 路由不是 switch 路由，不能当变量的结论）。switchOn = 变量的实际值（成员在变量关时也 allowed，调用方据此标 no-store）。
+ * @param {any} r
+ */
+export function normalizeSwitch(r) {
+  if (!r || typeof r !== 'object' || typeof r.switch !== 'string' || !r.switch || (r.action !== undefined && r.action !== '')) return SWITCH_DENIED;
+  const uid = Number.isInteger(r.uid) ? r.uid : null;
+  return Object.freeze({ allowed: r.allowed === true, signedIn: uid !== null, uid, root: r.allowed === true && r.root === true && r.rescue !== true, switchOn: r.switchOn === true });
+}
+
+/**
+ * switch 路由的结论（v6.5.5 第 31、36 条）：带不带会话都问账号 Worker（访客的回答也在那边）。没绑定 / 出错 → SWITCH_DENIED。
+ * @param {Record<string, any>} env @param {Request} request
+ */
+export async function switchConclusion(env, request) {
+  if (!request) return SWITCH_DENIED;
+  const r = await askAdmit(env, request.headers.get('Cookie') || '', String(request.method || 'GET'), new URL(request.url).pathname, undefined, { anon: true });
+  return normalizeSwitch(r);
+}
+
+/**
+ * 网关自己的 switch 路由（/api/status、/api/answers、/api/models）的门：关口（gate.js admit）问过就用 context.data.sw，没有（非生产关口不验、
+ * 单测直接调接口）就自己问一次。'ok' 放行；'not_found' = 变量关且不是成员（访客 404，从不出锁卡、不回 401 / 403，第 31 条）。
+ * @param {{ request: Request, env: any, data?: any }} context
+ * @returns {Promise<'ok'|'not_found'>}
+ */
+export async function switchGate(context) {
+  const d = context && context.data;
+  let v = d && d.sw && typeof d.sw === 'object' && typeof d.sw.allowed === 'boolean' ? d.sw : null;
+  if (!v) {
+    v = await switchConclusion(context.env, context.request);
+    if (d) d.sw = v;
+  }
+  return v.allowed ? 'ok' : 'not_found';
 }
 
 /**

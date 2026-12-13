@@ -108,6 +108,14 @@ function legacyOf(method, path, body) {
   return null;
 }
 
+/** 15 个权限变量（v6.5 权限设计稿 第 32 条，同 whoami.js SWITCH_NAMES） */
+const SWITCH_NAMES = ['music.playlist', 'music.artists', 'music.listen', 'ai.ask', 'ai.models', 'status.summary',
+  'book.catalog', 'book.cover', 'book.read', 'curio.links', 'curio.icon', 'daymark.list', 'daymark.collections', 'daymark.days', 'daymark.today'];
+/** 有身份（manage 成员）：全开 */
+const SWITCHES_ALL_ON = Object.freeze(Object.fromEntries(SWITCH_NAMES.map((n) => [n, true])));
+/** 访客：迁移 0015 的默认值（music.listen、ai.ask、ai.models、status.summary 关，其余开） */
+const SWITCHES_VISITOR = Object.freeze(Object.fromEntries(SWITCH_NAMES.map((n) => [n, !['music.listen', 'ai.ask', 'ai.models', 'status.summary'].includes(n)])));
+
 /**
  * v6 替身：POST /api/identity { action } → whoami 回 o.user（默认 root；null = 访客，不写登录标记），其他 action 按 handlers['identity/<action>']；
  * 设备会话 /api/devices… 与代理订阅管理 /proxy/api/…（API 契约 A2 的资源路径）按 legacyOf 换成 handlers['<入口>/<action>'] 回
@@ -116,12 +124,15 @@ function legacyOf(method, path, body) {
  * 没写的：devices/list、identity/passkey-list 回空列表，其余 400。
  * @param {import('@playwright/test').Page} page
  * 有身份（user 不是 null）时默认给每个页面打上网关的 valid 标记（mark: false 不打）：前后台分离设计稿 v1.4 §十一第 11 条起只在 valid 时问 whoami。
- * @param {{user?: any, handlers?: Record<string, any>, mark?: boolean}} [o]
+ * whoami 同时回 switches（v6.5.5 第 37 条、D3：15 个权限变量「当前调用者能不能用」，顶栏、状态页、AI 窗按它藏入口 / 不去调）：
+ * 有身份默认全开（站长 / root 是各 manage 组成员，恒为 true）；访客按迁移 0015 的默认值（SWITCHES_VISITOR）；o.switches 逐项覆盖。
+ * @param {{user?: any, handlers?: Record<string, any>, mark?: boolean, switches?: Record<string, boolean>}} [o]
  * @returns {Promise<Array<any>>} 记录的请求体
  */
 async function mockAccount(page, o = {}) {
   const calls = [];
   const user = o.user === undefined ? V6_USER('root') : o.user;
+  const sw = () => { const u = typeof user === 'function' ? user() : user; return Object.assign({}, u ? SWITCHES_ALL_ON : SWITCHES_VISITOR, o.switches || {}); };
   if (user) await page.addInitScript(() => { try { document.cookie = 'sgx-id=1; Path=/'; } catch (e) {} });
   if (user && o.mark !== false) await markPage(page, null, 'valid');
   const defaults = {
@@ -137,7 +148,7 @@ async function mockAccount(page, o = {}) {
   await page.route(/\/api\/identity\/?(\?.*)?$/, async (route) => {
     let body = {};
     try { body = JSON.parse(route.request().postData() || '{}'); } catch (e) {}
-    if (body.action === 'whoami') { await route.fulfill(json({ ok: true, data: { user: typeof user === 'function' ? user() : user } })); return; }
+    if (body.action === 'whoami') { await route.fulfill(json({ ok: true, data: { user: typeof user === 'function' ? user() : user, switches: sw() } })); return; }
     await answer(route, 'identity/' + body.action, body);
   });
   await page.route(/\/(?:api\/devices|proxy\/api)(?:\/[^?]*)?(\?.*)?$/, async (route) => {
@@ -262,4 +273,4 @@ async function fakePasskey(page, o = {}) {
   }, { cancel: !!o.cancel, hang: !!o.hang });
 }
 
-module.exports = { json, V6_USER, mockAccount, markPage, zh, goPage, openTerm, openCard, log, termIn, ps, picks, hint, typeLine, mode, fakePasskey };
+module.exports = { json, V6_USER, mockAccount, markPage, zh, goPage, openTerm, openCard, log, termIn, ps, picks, hint, typeLine, mode, fakePasskey, SWITCHES_ALL_ON, SWITCHES_VISITOR };

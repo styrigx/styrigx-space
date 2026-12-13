@@ -39,12 +39,9 @@ export const ERRORS = Object.freeze({
   'account.weak_password': 400, /* 新密码不合格（≥ 8 位、不等于用户名 / 旧密码） */
   'account.root_credentials': 403, /* sudo / passwd <名> 不能动 root 的凭据，只能在 su root 或救援会话里 passwd */
   'account.bad_target': 400, /* passwd 的目标不是自己 */
-  /* 用户管理（useradd / userdel / usermod / passwd <名>） */
+  /* 用户管理（usermod / passwd <名>；useradd / userdel 随普通用户删除，v6.5.5 第 38 条） */
   'account.bad_name': 400,
-  'account.bad_expiry': 400,
-  'account.temporary_user': 400, /* 临时用户不能进 wheel / sudoers / 写组 */
   'account.bad_group': 400, /* detail.group */
-  'account.user_exists': 409,
   'account.protected_user': 403, /* 不能动 root、styrigx（detail.target） */
   'account.last_member': 409, /* 减掉最后一个 wheel / sudoers 成员：带 force 再来一次（detail.group） */
   /* 设备会话 */

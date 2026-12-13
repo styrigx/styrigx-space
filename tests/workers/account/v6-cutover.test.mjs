@@ -114,7 +114,7 @@ test('AccountVerifier.admit 带 action：按 action 的档、回答带回 action
   assert.equal(r.allowed, true); assert.equal(r.action, 'manage'); assert.equal(r.uid, 1000);
   r = await a(ali, 'GET', '/music/api/albums', 'manage');
   assert.equal(r.allowed, false); assert.equal(r.action, 'manage');
-  assert.equal((await a(ali, 'GET', '/music/api/albums', 'private')).allowed, true, 'music-use');
+  assert.equal((await a(ali, 'GET', '/music/api/albums', 'private')).allowed, false, 'v6.5.5 第 30 条：private = music-manage，alice 的旧 music-use 不认');
   /* 私密行：action private = 写组 */
   assert.equal((await a(sty, 'GET', '/curio/api/links', 'private')).allowed, true);
   assert.equal((await a(ali, 'GET', '/curio/api/links', 'private')).allowed, false);
@@ -136,7 +136,12 @@ test('AccountVerifier.admit 带 action：按 action 的档、回答带回 action
   assert.equal((await a(rt, 'POST', '/api/share')).reason, 'not-listed', '分享短链 v6 P4 删除：表里没有这条');
   assert.equal((await a(sty, 'GET', '/api/audits')).allowed, false);
   assert.equal((await a(rt, 'GET', '/api/audits')).allowed, true);
-  assert.equal((await a(ali, 'POST', '/music/api/albums/1/play')).allowed, true, 'music-use');
+  r = await a(ali, 'POST', '/music/api/albums/1/play');
+  assert.deepEqual([r.allowed, r.switch, r.switchOn], [false, 'music.listen', false], 'v6.5.5：听歌看变量 music.listen（默认关），旧 music-use 不认');
+  r = await a(sty, 'POST', '/music/api/albums/1/play');
+  assert.deepEqual([r.allowed, r.switch, r.switchOn], [true, 'music.listen', false], '成员变量关也能听');
+  r = await a('', 'GET', '/daymark/api/today');
+  assert.deepEqual([r.allowed, r.uid, r.switch, r.switchOn, r.action], [true, null, 'daymark.today', true, ''], '变量路由：访客不带 cookie 也回答（变量开 → allowed，没有 uid）');
   r = await a(sty, 'DELETE', '/music/api/albums/1');
   assert.equal(r.allowed, false); assert.equal(r.reason, 'need-root');
   assert.equal((await a(rt, 'DELETE', '/music/api/albums/1')).root, true);
@@ -145,7 +150,7 @@ test('AccountVerifier.admit 带 action：按 action 的档、回答带回 action
   assert.equal(r.sessionId, undefined, '会话行 id 不出账号 Worker');
 });
 
-test('路由表：action private 挂在奇趣 / 日刻 / 音乐公开 GET 上（= <产品>-use，另有 manage = <产品>-manage，组权限 v1.1 §七、§八）和 POST /api/answers 上（2c；v6.5.4 第 27 条起 = ai-manage）', () => {
+test('路由表：action private 挂在奇趣 / 日刻 / 音乐 / 书库公开 GET 与 POST /api/answers 上，v6.5.5 第 30 条起 private = manage = <产品>-manage（AI 召回 = ai-manage）', () => {
   const withPrivate = RA.ROUTE_ACCESS.filter((r) => r.actions && Object.prototype.hasOwnProperty.call(r.actions, 'private'));
   assert.deepEqual(withPrivate.map((r) => r.method + ' ' + r.path).sort(), [
     'GET /book/api/books', 'GET /book/api/books/:id/cover', 'GET /book/api/books/:id/file', 'GET /book/api/me',
@@ -153,24 +158,23 @@ test('路由表：action private 挂在奇趣 / 日刻 / 音乐公开 GET 上（
     'GET /daymark/api/collections', 'GET /daymark/api/me', 'GET /daymark/api/quotes', 'GET /music/api/albums', 'GET /music/api/me', 'POST /api/answers',
   ]);
   for (const r of withPrivate) {
+    assert.deepEqual(Object.keys(r.actions).sort(), ['manage', 'private'], r.path);
+    assert.equal(r.level, 'public', r.path);
     if (r.path === '/api/answers') {
-      assert.deepEqual(Object.keys(r.actions), ['private'], r.path);
-      /* AI 私密召回跨站（奇趣 / 日刻 / 博客）：v6.5.4 第 27 条挂 ai-manage（原 webmaster）；进接口本身是 ai-use */
-      assert.equal(r.level, 'ai-use');
+      /* AI 私密召回跨站（奇趣 / 日刻 / 博客）：ai-manage；进接口本身看变量 ai.ask */
+      assert.equal(r.switch, 'ai.ask');
       assert.equal(r.actions.private, 'ai-manage');
       assert.equal(RA.rescueOf('POST', '/api/answers', { action: 'private' }), false, '救援不可用');
       continue;
     }
-    assert.deepEqual(Object.keys(r.actions).sort(), ['manage', 'private'], r.path);
-    assert.equal(r.level, 'public', r.path);
     const product = r.path.startsWith('/book/') ? 'book' : r.path.startsWith('/music/') ? 'music' : r.path.startsWith('/curio/') ? 'curio' : 'daymark';
     assert.equal(r.product, product, r.path);
-    assert.equal(r.actions.private, product + '-use', r.path);
+    assert.equal(r.actions.private, product + '-manage', r.path);
     assert.equal(r.actions.manage, product + '-manage', r.path);
   }
 });
 
-test('2c：POST /api/answers 的 action private 经 admit + permits 判——ai-manage 成员（styrigx）、root 放行；alice、临时用户、救援、访客拒；不在 ai-manage 的 styrigx 也拒（v6.5.4 第 27 条）；回答带回 action', async () => {
+test('2c：POST /api/answers 的 action private 经 admit + permits 判——ai-manage 成员（styrigx）、root 放行；alice、救援、访客拒；不在 ai-manage 的 styrigx 也拒；回答带回 action', async () => {
   const env = await setup();
   const sty = 'sgx-session=' + (await login(env, 'styrigx'));
   const ali = 'sgx-session=' + (await login(env, 'alice'));
@@ -186,7 +190,10 @@ test('2c：POST /api/answers 的 action private 经 admit + permits 判——ai-
   env.D1_ACCOUNT.raw.prepare("DELETE FROM account_user_groups WHERE uid = 1000 AND grp = 'ai-manage'").run();
   r = await a(sty);
   assert.equal(r.allowed, false, '身份不带权限：不在 ai-manage 的 styrigx 没有私密召回'); assert.equal(r.reason, 'need-ai-manage');
-  assert.equal((await checkAdmit(env, sty, 'POST', '/api/answers')).allowed, true, 'ai-use 还在：能问，只是不召回私密');
+  assert.equal((await checkAdmit(env, sty, 'POST', '/api/answers')).allowed, false, 'ai.ask 默认关：不在 ai-manage 就问不了（v6.5.5 第 32 条）');
+  env.D1_ACCOUNT.raw.prepare("UPDATE account_group_switches SET value = 1 WHERE grp = 'ai-manage' AND name = 'ask'").run();
+  assert.equal((await checkAdmit(env, sty, 'POST', '/api/answers')).allowed, true, 'ai.ask 开：能问，只是不召回私密');
+  assert.equal((await checkAdmit(env, '', 'POST', '/api/answers')).allowed, true, 'ai.ask 开：访客也能问');
   /* GET /api/models 没列 action：不退回路由档 */
   assert.equal((await checkAdmit(env, sty, 'GET', '/api/models', { action: 'private' })).reason, 'action');
 });
@@ -197,7 +204,7 @@ test('AccountVerifier.createAudits：真 root 层才写；救援 / styrigx / 访
   const sty = 'sgx-session=' + (await login(env, 'styrigx'));
   assert.deepEqual([...REMOTE_AUDIT_COMMANDS], ['rm-bulk', 'import', 'export']);
   assert.equal(await checkCreateAudits(env, rt, 'rm-bulk daymark collection abc', '203.0.113.77'), true);
-  assert.equal(await checkCreateAudits(env, rt, 'useradd x', '203.0.113.77'), false, '身份命令只在本 Worker 记');
+  assert.equal(await checkCreateAudits(env, rt, 'usermod x', '203.0.113.77'), false, '身份命令只在本 Worker 记');
   assert.equal(await checkCreateAudits(env, sty, 'rm-bulk x', '1.2.3.4'), false);
   assert.equal(await checkCreateAudits(env, '', 'rm-bulk x', '1.2.3.4'), false);
   const s = await stack.issueRescueSession(env, { epoch: rows(env, 'SELECT epoch FROM account_users WHERE uid = 0')[0].epoch });

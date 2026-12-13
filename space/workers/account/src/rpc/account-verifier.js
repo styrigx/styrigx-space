@@ -6,6 +6,10 @@
  *   网关只在请求带 v6 会话 cookie（sgx-session）时问。
  *   割接（v6 cutover）：opts.action 给了就按那个 action 的档判（levelOf / rescueOf 同一张表），回答里回同一个 action（调用方核对，
  *   旧版本不认 action 时回的是路由档，不能当 action 的结论）；子站接口 Worker 经网关 JanusVerifier.admit 转来问。
+ *   v6.5.5 第 36 条：路由挂了权限变量（switch）时，没带会话的访客也照判（网关 / atlas 对 switch 路由不带 cookie 也问），
+ *   回答多带 switch（变量名）与 switchOn（实际值）。
+ * - switches(cookieHeader)：当前调用者能用的权限变量（v6.5.5 第 37 条、D3）：{ ok, signedIn, switches: { <变量>: bool } }——
+ *   成员恒为 true，访客 = 变量的实际值（access/switches.js usableSwitches，每个变量问一次 permits）；atlas 各产品 /me 经网关转来取本产品那几个。
  * - createAudits(cookieHeader, command, address)：root 在别的 Worker 做了特权内容操作（批量 / 结构删除、导入导出、分享管理），
  *   在账号侧身份审计（account_user_audit）留一行。会话由这里重新判定（只认真 root 层，救援不算），调用方给的身份一概不认。
  * - listAudits(cookieHeader, opts)：状态页审计卡（GET /api/audits，网关）读 v6 的 su / sudo 审计（定稿 v5.5 §四「恢复写入」、§十 审计条）。
@@ -24,6 +28,7 @@ import { resolveSecrets } from '../secrets.js';
 import { admitRoute } from '../access/admit.js';
 import { admitRequest } from '../identity/session.js';
 import { ruleOf } from '../access/route-access.js';
+import { readSwitches, usableSwitches } from '../access/switches.js';
 import { ROOT_UID, permits } from '../access/groups.js';
 import { ticketTarget, consumeSudoTicket } from '../identity/sudo-ticket.js';
 import { writeUserAudit, listSuAudit } from '../users/audit.js';
@@ -74,6 +79,23 @@ export async function checkAdmit(env, cookieHeader, method, pathname, opts) {
     return Object.assign(c, { action });
   } catch (e) {
     return deny('error', action);
+  }
+}
+
+/**
+ * AccountVerifier.switches 的实现（v6.5.5 第 37 条、D3）：当前调用者能不能用每个权限变量。会话判不出（访客、失效）→ 按访客算；
+ * 库读不到变量 → 全关（readSwitches 已记日志），成员照样 true。永不抛错（出错 → ok:false，全 false）。
+ * @param {Record<string, any>} env @param {string} cookieHeader
+ * @returns {Promise<{ok:boolean, signedIn:boolean, switches: Record<string, boolean>}>}
+ */
+export async function checkSwitches(env, cookieHeader) {
+  try {
+    const c = typeof cookieHeader === 'string' ? cookieHeader : '';
+    const adm = /(?:^|;\s*)sgx-session=[^;]+/.test(c) ? await admitRequest(env || {}, verifierRequest(c)) : { ok: false };
+    const identity = adm && adm.ok ? adm.identity : null;
+    return { ok: true, signedIn: !!identity, switches: usableSwitches(identity, await readSwitches(env || {})) };
+  } catch (e) {
+    return { ok: false, signedIn: false, switches: usableSwitches(null, {}) };
   }
 }
 
@@ -149,6 +171,14 @@ export class AccountVerifier extends WorkerEntrypoint {
    */
   async admit(cookieHeader, method, pathname, opts) {
     return checkAdmit(this.env, cookieHeader, method, pathname, opts);
+  }
+
+  /**
+   * 当前调用者能用的权限变量（v6.5.5 第 37 条）：{ ok, signedIn, switches }。
+   * @param {string} cookieHeader
+   */
+  async switches(cookieHeader) {
+    return checkSwitches(this.env, cookieHeader);
   }
 
   /**

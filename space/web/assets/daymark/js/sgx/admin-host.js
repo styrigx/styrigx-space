@@ -9,6 +9,7 @@ import { modalSheet } from '../../../common/js/ui/modal-sheet.js';
 import { mountAiChat } from '../../../common/js/frame/ai/panel.js';
 import { onKeyboardHeight } from '../../../common/js/ui/vk.js';
 import * as prefs from '../../../common/js/prefs/prefs-write.js';
+import { switches } from '../../../common/js/frame/account/identity/whoami.js';
 
 function boot() {
   mountTopbar({
@@ -28,6 +29,8 @@ function boot() {
     },
     ai: mountAiChat,
     admin: mountAdmin,
+    /* 权限变量（v6.5.5 第 35 条）：入口按账号身份端点报的变量显示 / 隐藏（管理页也一样） */
+    switches: switches,
     keyboard: onKeyboardHeight,
   });
 }

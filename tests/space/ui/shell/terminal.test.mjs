@@ -68,8 +68,8 @@ test('parse：空行 null；命令名小写；参数按空白切；rest 保留�
 
 test('命令表（v5 S5 + sub v3.1 + S9 profile）：一张表；help / tty / tempkey / sub-* 没有了；sub 一条带子命令', () => {
   assert.deepEqual(COMMANDS, ['man', 'open', 'cd', 'ls', 'cat', 'clear', 'history', 'exit', 'pwd', 'theme', 'find', 'ask', 'sudo', 'lock', 'passwd', 'passkey', 'device', 'profile', 'sub',
-    'whoami', 'su', 'groups', 'who', 'useradd', 'userdel', 'usermod'], 'v6 身份命令（P2b）排最后；v6 P4 删 share；应用授权删 app（定稿 v5.3 §十二）；救援入口 rescue 随锁屏终端退役（管理页 GUI 登录设计稿 v1.1 §七）');
-  for (const gone of ['help', 'tty', 'tempkey', 'sub-key', 'sub-link', 'sub-refresh', 'sub-mv', 'share', 'app', 'rescue']) assert.ok(!COMMANDS.includes(gone), gone);
+    'whoami', 'su', 'groups', 'who', 'usermod', 'switch'], 'v6 身份命令（P2b）排最后；v6 P4 删 share；应用授权删 app（定稿 v5.3 §十二）；救援入口 rescue 随锁屏终端退役（管理页 GUI 登录设计稿 v1.1 §七）；v6.5.5 删 useradd / userdel（第 38 条）、加 switch（第 36 条）');
+  for (const gone of ['help', 'tty', 'tempkey', 'sub-key', 'sub-link', 'sub-refresh', 'sub-mv', 'share', 'app', 'rescue', 'useradd', 'userdel']) assert.ok(!COMMANDS.includes(gone), gone);
   assert.deepEqual(ARGS.sub, ['show', 'add', 'upload', 'mv', 'rm', 'on', 'off', 'update', 'map', 'fp', 'key', 'token']);
   assert.equal(ARGS.app, undefined);
   assert.deepEqual(ARGS.profile, ['set', 'avatar']);
@@ -196,10 +196,10 @@ test('man 按身份列（P4-3，定稿 v5.5 §四：root → 站长 → 普通�
   const base = ['man', 'open', 'cd', 'ls', 'cat', 'clear', 'history', 'exit', 'pwd', 'theme'];
   assert.deepEqual(await names('nobody'), base.concat(['find']));
   /* 普通用户（没有 whoami 回答 = 不知道组：ask / sudo / device 不列）；v6.5.4 第 26 条：passkey 按「本人」，进普通用户层 */
-  assert.deepEqual(await names('u:alice'), ['lock', 'passwd', 'passkey', 'profile', 'whoami', 'su', 'groups', 'who', ''].concat(base, ['find']));
+  assert.deepEqual(await names('u:alice'), ['lock', 'passwd', 'passkey', 'profile', 'whoami', 'su', 'groups', 'who', 'switch', ''].concat(base, ['find']));
   /* 站长（按保留名 styrigx 认），没有 whoami 回答 = 不知道组：device 按 site-manage 组列（v6.5.4 第 27 条），这里不列 */
-  assert.deepEqual(await names('u:styrigx'), ['lock', 'passwd', 'passkey', 'profile', 'whoami', 'su', 'groups', 'who', ''].concat(base, ['find']));
-  assert.deepEqual(await names('u:root'), ['sub', 'useradd', 'userdel', 'usermod', '', 'sudo', 'device', '', 'ask', 'lock', 'passwd', 'passkey', 'profile', 'whoami', 'su', 'groups', 'who', ''].concat(base, ['find']));
+  assert.deepEqual(await names('u:styrigx'), ['lock', 'passwd', 'passkey', 'profile', 'whoami', 'su', 'groups', 'who', 'switch', ''].concat(base, ['find']));
+  assert.deepEqual(await names('u:root'), ['sub', 'usermod', '', 'sudo', 'device', '', 'ask', 'lock', 'passwd', 'passkey', 'profile', 'whoami', 'su', 'groups', 'who', 'switch', ''].concat(base, ['find']));
   /* Tab 补全也只补这个身份列出的命令 */
   assert.deepEqual(createShell({ act, storage: mem(), who: fixedWho('nobody') }).complete('a'), { line: 'a', options: [] });
   assert.deepEqual(createShell({ act, storage: mem(), who: fixedWho('u:root') }).complete('a'), { line: 'ask ', options: [] });

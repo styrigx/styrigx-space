@@ -129,16 +129,16 @@ test('路由表与接口文件一一对应（奇趣表 = src/curio/api/，音乐
 test('访问表快照（A4 curio）：一档一个守卫，方法 + 路径（参数段逐段比对，字面路径优先）；改表必须改这里', () => {
   assert.deepEqual(ROUTE_ACCESS.map((r) => r.method + ' ' + r.path + ' → ' + r.access), [
     'GET /api/me → public',
-    'GET /api/categories → public',
+    'GET /api/categories → switch',
     'POST /api/categories → entry',
     'PATCH /api/categories/:id → entry',
     'DELETE /api/categories/:id → entry',
     'POST /api/categories/reorder → entry',
-    'GET /api/links → public',
+    'GET /api/links → switch',
     'POST /api/links → entry',
     'PATCH /api/links/:id → entry',
     'DELETE /api/links/:id → entry',
-    'GET /api/links/:id/icon → public',
+    'GET /api/links/:id/icon → switch',
     'POST /api/links/reorder → entry',
     'GET /api/links/export → entry',
     'POST /api/links/import → entry',
@@ -148,22 +148,22 @@ test('访问表快照（A4 curio）：一档一个守卫，方法 + 路径（参
   /* 音乐的表（src/music/routes.js，公开地址 /music/api/*） */
   assert.deepEqual(MR.ROUTE_ACCESS.map((r) => r.method + ' ' + r.path + ' → ' + r.access), [
     'GET /api/me → public',
-    'GET /api/albums → public',
+    'GET /api/albums → switch',
     'POST /api/albums → entry',
     'PATCH /api/albums/:id → entry',
     'DELETE /api/albums/:id → entry',
-    'GET /api/albums/:id/cover → public',
+    'GET /api/albums/:id/cover → switch',
     'PUT /api/albums/:id/cover → entry',
     'POST /api/albums/:id/tracks → entry',
-    'POST /api/albums/:id/play → entry',
+    'POST /api/albums/:id/play → switch',
     'PATCH /api/tracks/:id → entry',
     'DELETE /api/tracks/:id → entry',
-    'GET /api/tracks/:id/audio → entry',
-    'HEAD /api/tracks/:id/audio → entry',
-    'GET /api/artists → public',
+    'GET /api/tracks/:id/audio → switch',
+    'HEAD /api/tracks/:id/audio → switch',
+    'GET /api/artists → switch',
     'PATCH /api/artists/:id → entry',
     'DELETE /api/artists/:id → entry',
-    'GET /api/artists/:id/avatar → public',
+    'GET /api/artists/:id/avatar → switch',
     'PUT /api/artists/:id/avatar → entry',
     'POST /api/artists/:id/merge → entry',
   ]);
@@ -178,8 +178,8 @@ test('访问表快照（A4 curio）：一档一个守卫，方法 + 路径（参
     }
   }
   /* 不在表里 = entry：换方法、多一段、编码绕法都不算 public；字面路径不当成 :id */
-  assert.equal(accessOf('GET', '/api/links/'), 'public');
-  assert.equal(accessOf('GET', '/api/links/7/icon'), 'public');
+  assert.equal(accessOf('GET', '/api/links/'), 'switch');
+  assert.equal(accessOf('GET', '/api/links/7/icon'), 'switch');
   assert.equal(accessOf('GET', '/api/links/7'), 'entry');
   assert.equal(accessOf('GET', '/api/links/7/icon/x'), 'entry');
   assert.equal(accessOf('PUT', '/api/links'), 'entry');
@@ -188,11 +188,13 @@ test('访问表快照（A4 curio）：一档一个守卫，方法 + 路径（参
   assert.equal(matchRoute('/api/links/reorder').pattern, '/api/links/reorder');
   assert.deepEqual(matchRoute('/api/links/12'), { pattern: '/api/links/:id', params: { id: '12' } });
   for (const p of ['/api/icon', '/api/preview', '/api/export', '/api/import', '/api/music', '/api/items', '/api/movies', '/api/photo', '/api/nope']) assert.equal(accessOf('GET', p), 'entry', p);
-  assert.equal(MR.accessOf('GET', '/api/albums'), 'public');
-  assert.equal(MR.accessOf('GET', '/api/albums/7/cover'), 'public');
+  assert.equal(MR.accessOf('GET', '/api/albums'), 'switch');
+  assert.equal(MR.accessOf('GET', '/api/albums/7/cover'), 'switch');
   assert.equal(MR.accessOf('GET', '/api/albums/7'), 'entry');
   for (const p of ['/api/music', '/api/music-cover', '/api/music-play', '/api/music-stream', '/api/music-upload']) assert.equal(MR.accessOf('GET', p), 'entry', p + '（A4 music 删掉，不在表里）');
-  assert.deepEqual(Object.keys(GUARDS).sort(), ['entry', 'public']);
+  assert.deepEqual(Object.keys(GUARDS).sort(), ['entry', 'public', 'switch']);
+  /* switch 行带变量名，和账号 Worker 路由表同一个（v6.5.5 第 36 条） */
+  for (const r of ROUTE_ACCESS.concat(MR.ROUTE_ACCESS)) assert.equal(r.access === 'switch', typeof r.switch === 'string', r.method + ' ' + r.path);
 });
 
 test('访客：public 的读 200、其余 401 common.unauthorized（信封），带运行标记；不存在的路径一律 401；网关挂了当没有 v6 → 401', async () => {
@@ -201,7 +203,9 @@ test('访客：public 的读 200、其余 401 common.unauthorized（信封），
     assert.equal(r.status, 200, p);
     assert.equal(r.headers.get('X-Curio-Runtime'), 'worker');
   }
-  for (const p of ['/curio/api/links/export', '/curio/api/links/1', '/music/api/tracks/1/audio?t=x', '/music/api/music', '/curio/api/nope', '/curio/api/icon?id=1', '/curio/api/preview?url=x', '/curio/api/items', '/curio/api/movies', '/curio/api/photo?kind=game&id=1']) {
+  /* 变量路由（v6.5.5 第 31 条）：music.listen 默认关，访客取音频 = 404（同不存在），不是 401 */
+  assert.equal((await call('/music/api/tracks/1/audio?t=x')).status, 404);
+  for (const p of ['/curio/api/links/export', '/curio/api/links/1', '/music/api/music', '/curio/api/nope', '/curio/api/icon?id=1', '/curio/api/preview?url=x', '/curio/api/items', '/curio/api/movies', '/curio/api/photo?kind=game&id=1']) {
     const r = await call(p);
     assert.equal(r.status, 401, p);
     assert.equal(r.headers.get('X-Curio-Runtime'), 'worker');
@@ -221,7 +225,7 @@ test('访客：public 的读 200、其余 401 common.unauthorized（信封），
   assert.equal((await call('/api/lock-session-check', { who: 'lock' })).status, 404);
   assert.equal((await call('/api/links', { who: 'owner' })).status, 404);
   assert.equal((await call('/curio/api/links/export', { who: 'garbage' })).status, 401);
-  assert.deepEqual(await meOf(makeD1(), 'garbage'), { use: false, manage: false });
+  assert.deepEqual(await meOf(makeD1(), 'garbage'), { manage: false, 'curio.links': false, 'curio.icon': false }, '网关回了看不懂的：变量全当不能用');
 });
 
 test('信封：404 / 405 / 500 也回信封；list 带 page；坏 limit、坏 cursor 400 common.bad_params', async () => {
@@ -242,7 +246,7 @@ test('信封：404 / 405 / 500 也回信封；list 带 page；坏 limit、坏 cu
   assert.equal((await api('/links', { db: null })).status, 503);
 });
 
-test('每个接口请求每个 action 最多问网关一次（公开读的列表只问 private，me 问 private、manage）；cookie 原样转给 admit', async () => {
+test('每个接口请求每个 action 最多问网关一次（变量路由先问一次路由档，列表再问 private；me 只问 manage，变量走 switches）；cookie 原样转给 admit', async () => {
   const calls = [];
   const db = makeD1();
   const env = (who) => ({ JANUS: whoAuth(who, { calls }), D1_FINDS: db, R2_PHOTOS: makeR2() });
@@ -252,15 +256,15 @@ test('每个接口请求每个 action 最多问网关一次（公开读的列表
     body: body ? (typeof body === 'string' ? body : JSON.stringify(body)) : undefined,
   });
   const cases = [
-    ['owner', '/curio/api/me', 'GET', undefined, 2],
-    ['owner', '/curio/api/links', 'GET', undefined, 1],
-    ['lock', '/curio/api/categories', 'GET', undefined, 1],
+    ['owner', '/curio/api/me', 'GET', undefined, 1],
+    ['owner', '/curio/api/links', 'GET', undefined, 2],
+    ['lock', '/curio/api/categories', 'GET', undefined, 2],
     ['owner', '/games/api/games', 'GET', undefined, 0],
     ['owner', '/curio/api/categories', 'POST', { name: '一' }, 1],
     ['lock', '/curio/api/categories', 'POST', { name: '二' }, 1],
     ['owner', '/curio/api/links/export', 'GET', undefined, 1],
     ['lock', '/curio/api/links/export', 'GET', undefined, 1],
-    ['owner', '/curio/api/links/999/icon', 'GET', undefined, 0],
+    ['owner', '/curio/api/links/999/icon', 'GET', undefined, 1],
     ['owner', '/curio/api/previews', 'POST', { url: 'javascript:1' }, 1],
     ['owner', '/curio/api/links/import', 'POST', 'x', 1, 'text/html'],
   ];
@@ -272,7 +276,7 @@ test('每个接口请求每个 action 最多问网关一次（公开读的列表
     for (const c of calls) {
       assert.equal(c.cookie, 'sgx-session=x');
       assert.equal(c.path, new URL(ORIGIN + p).pathname);
-      assert.ok(c.opts === undefined || (c.opts && (c.opts.action === 'private' || c.opts.action === 'manage')), JSON.stringify(c.opts));
+      assert.ok(c.opts === undefined || (c.opts && (c.opts.action === 'private' || c.opts.action === 'manage' || c.opts.switch === true)), JSON.stringify(c.opts));
     }
   }
   assert.equal((await worker.fetch(req('/curio/api/categories', 'POST', { name: '三' }), env('lock'), CTX)).status, 403);
@@ -440,7 +444,7 @@ test('增、改、换分类、排序、删：写接口只回这一条；id 是�
   assert.deepEqual((await tree(db, 'owner')).map((c) => c.id), [c2.id]);
 });
 
-test('读：没有 use 组只看公开（私密分类整个不给、私密收藏不给、空分类不给），有 use 组全看到；me 回 {use, manage}', async () => {
+test('读：不是 curio-manage 成员只看公开（私密分类整个不给、私密收藏不给、空分类不给），成员全看到；me 回 {manage, curio.links, curio.icon}', async () => {
   const db = makeD1();
   await addCat(db, { name: '公开' });
   await addCat(db, { name: '私密', private: true });
@@ -448,17 +452,17 @@ test('读：没有 use 组只看公开（私密分类整个不给、私密收藏
   await addLink(db, { category_id: '1', url: 'https://p.com', name: 'P' });
   await addLink(db, { category_id: '1', url: 'https://q.com', name: 'Q', private: true });
   await addLink(db, { category_id: '2', url: 'https://r.com', name: 'R' });
-  assert.deepEqual(await meOf(db, 'lock'), { use: false, manage: false });
+  assert.deepEqual(await meOf(db, 'lock'), { manage: false, 'curio.links': true, 'curio.icon': true });
   const v = await tree(db, 'lock');
   assert.deepEqual(v.map((c) => c.name.zh), ['公开']);
   assert.deepEqual(v[0].links.map((l) => l.url), ['https://p.com/']);
   assert.equal((await all(db, 'lock', '/links')).length, 1, '私密分类里的公开收藏也不给');
-  assert.deepEqual(await meOf(db, 'owner'), { use: true, manage: true });
+  assert.deepEqual(await meOf(db, 'owner'), { manage: true, 'curio.links': true, 'curio.icon': true });
   assert.deepEqual((await tree(db, 'owner')).map((c) => c.links.length), [2, 1, 0]);
-  /* 有身份但没有 use / manage 组（alice 只有 music-use）：私密不给、不能写 */
-  assert.deepEqual(await meOf(db, 'noscope'), { use: false, manage: false });
+  /* 有身份但不在 curio-manage（alice 只带旧组名 music-use）：私密不给、不能写 */
+  assert.deepEqual(await meOf(db, 'noscope'), { manage: false, 'curio.links': true, 'curio.icon': true });
   assert.deepEqual((await tree(db, 'noscope')).map((c) => c.name.zh), ['公开']);
-  assert.deepEqual(await meOf(db, 'styrigx'), { use: true, manage: true });
+  assert.deepEqual(await meOf(db, 'styrigx'), { manage: true, 'curio.links': true, 'curio.icon': true });
 });
 
 test('分页：limit 切页、cursor 接着拉，不重不漏；分类的过滤在 SQL 里做（页大小才准）', async () => {

@@ -41,7 +41,7 @@ This repository holds all of [styrigx.com](https://styrigx.com): one Hugo site (
 
 - **Terminal style** — Home, the account and the AI window all work as "prompt + command + output", and every dialog opens centred; `Ctrl K` opens the site's single terminal on any page.
 - **One site, one build** — the main site and `/blog/`, `/curio/`, `/daymark/`, `/music/`, `/book/` are one Hugo site in one Cloudflare Pages project, sharing one shell (top bar, navigation panel, quick panel, terminal, AI window).
-- **Public pages, account permissions** — every page is open to visitors; private items, listening, AI, status monitoring and writes are granted by account and group. Identities are issued only by the account Worker (root / regular users, permission = group); sign in from the terminal with `su <user>` using a password or a passkey ([ADR-0006](docs/decisions/ADR-0006-identity-v6.md), [ADR-0007](docs/decisions/ADR-0007-groups-use-manage.md)).
+- **Public pages, account permissions** — every page is open to visitors; writes and private items are for members of each product’s manage group; how far listening, AI and status monitoring open to visitors is set by permission switches (switch off = visitors get 404, v6.5.5). Identities are issued only by the account Worker (just root and the webmaster styrigx; permission = group); sign in on the admin page with a password or a passkey ([ADR-0006](docs/decisions/ADR-0006-identity-v6.md), [ADR-0007](docs/decisions/ADR-0007-groups-use-manage.md), [ADR-0010](docs/decisions/ADR-0010-browse-admin-split.md)).
 - **Bilingual** — English is the default language (`/`), Chinese lives at `/zh/`; 25 palettes to choose from.
 
 ## Screenshots
@@ -58,17 +58,17 @@ Dark theme with the default motto. Phone shots use a Samsung phone viewport (412
 | Site | Address | What's there |
 |---|---|---|
 | Home | [`/`](https://styrigx.com/) (Chinese `/zh/`) | Hero (`$ whoami`, name, typed tagline, personal motto) with a neofetch-style about card |
-| Status | `/status/` (Chinese `/zh/status/`) | Read-only terminal window: service status, uptime, quota and usage; monitoring data is for the `status-use` group |
+| Status | `/status/` (Chinese `/zh/status/`) | Read-only terminal window: service status, uptime, quota and usage; whether visitors see the monitoring data follows the `status.summary` switch (`status-manage` members always can) |
 | Blog | [`/blog/`](https://styrigx.com/blog/) (Chinese `/blog/zh/`) | Posts, a tree of series, tags, RSS |
 | Curio | `/curio/` (Chinese `/curio/zh/`) | Finds: collected sites and things |
 | Daymark | `/daymark/` (Chinese `/daymark/zh/`) | A collection of quotes and the quote of the day |
-| Music | `/music/` (Chinese `/music/zh/`) | Collected albums, played in a pop-out player; listening is for the `music-use` group |
+| Music | `/music/` (Chinese `/music/zh/`) | Collected albums, played in a pop-out player; whether visitors can listen follows the `music.listen` switch (`music-manage` members always can) |
 | Book | `/book/` (Chinese `/book/zh/`) | Books on the shelf, read right in the browser (EPUB / PDF) |
 
 Shared by every site:
 
-- **AI floating card (Gray AI)** — opened from the bottom-right button; a floating card on phones. For signed-in users in the `ai-use` group: it first recalls from the site index (keywords + semantic vectors + read-only Curio queries), then a model streams the answer, rendered as Markdown; conversations stay on the device. The default model is Gemma 4 on Workers AI; private recall and picking another model (GPT-OSS 20B, Gemini) are for the webmaster only ([ADR-0004](docs/decisions/ADR-0004-ai-models.md)). Visitors and accounts without `ai-use` never reach a model: they get site search results, the most relevant public pages straight from the index.
-- **Terminal and identity** — `>_` in the top bar or `Ctrl / ⌘ K` opens the site's single terminal; the prompt follows the identity (visitor `nobody`, a regular user, `root`). `su <user>` signs in, `whoami` and `groups` show the identity and its groups, `passwd` and `passkey` manage your own credentials; root manages users and groups with `useradd`, `usermod`, `userdel`.
+- **AI floating card (Gray AI)** — opened from the bottom-right button; a floating card on phones. Whether visitors can ask follows the `ai.ask` switch (`ai-manage` members always can): it first recalls from the site index (keywords + semantic vectors + read-only Curio queries), then a model streams the answer, rendered as Markdown; conversations stay on the device. The default model is Gemma 4 on Workers AI; private recall and picking another model (GPT-OSS 20B, Gemini) are for the webmaster only ([ADR-0004](docs/decisions/ADR-0004-ai-models.md)). While `ai.ask` is off, visitors don’t see the AI entry.
+- **Terminal and identity** — `>_` in the top bar or `Ctrl / ⌘ K` opens the site's single terminal; the prompt follows the identity (visitor `nobody`, webmaster `styrigx`, `root`). `whoami` and `groups` show the identity and its groups, `passwd` and `passkey` manage your own credentials, `switch` lists and sets permission switches; root manages groups with `usermod`.
 - **Account** — the avatar in the top bar opens the account window: avatar and profile, settings sync, signed-in devices.
 
 ## Tech stack

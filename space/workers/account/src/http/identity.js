@@ -6,7 +6,8 @@
  *
  * | action                   | 档      | 做什么 |
  * |--------------------------|---------|--------|
- * | whoami                   | public  | 当前身份（访客 user:null）；顺手做滑动续期 |
+ * | whoami                   | public  | 当前身份（访客 user:null）；顺手做滑动续期；另回 switches：全部 15 个权限变量「当前调用者能不能用」 |
+ * |                          |         | （v6.5.5 第 37 条、D3：成员恒为 true，访客 = 实际值；AI、状态入口与顶栏、余响读它） |
  * | su-challenge / su        | public  | 公开登录：访客 → 普通用户。密码要用户名；通行密钥不带用户名、由钥匙认人（v6.5.4 第 6–8 条，§5.3；
  * |                          |         | 带了名字仍须是这个人的钥匙）。root 一律拒——root 代码级禁止公开登录，回通用 bad_credentials + login-fail（第 9、14 条）；
  * |                          |         | su root：仅 wheel，输 root 的凭据，压 root 层（≤ 1 小时）。普通用户态不能 su 到另一个普通用户（exit-first） |
@@ -19,19 +20,22 @@
  * | groups                   | 本人    | 自己的组；root 可 groups <名> |
  * | who                      | 本人    | 会话与身份路径（root via styrigx）；普通用户只看自己，root 看全部 |
  * 「本人」= v6.5.4 第 26 条：不是档，路由表 selfActions（档写 public），permits opts.self 只问有没有已登录身份（写法 Gray 2026-12-12 22:32 定）。
- * | sudo-challenge / sudo    | sudoers | 每次输自己的凭据，借 root 执行一条（useradd / userdel / usermod / passwd <名> / groups <名> / who）；不发票据、不压栈；
+ * | sudo-challenge / sudo    | sudoers | 每次输自己的凭据，借 root 执行一条（usermod / passwd <名> / groups <名> / who）；不发票据、不压栈；
  * |                          |         | 不能动 root 的凭据（passwd / passkey 一律拒） |
  * | sudo-grant（D-3 a′）     | sudoers | command = { method, path }：别的 Worker（atlas）上标了 sudoTicket 的 root 接口；验自己的凭据后
  * |                          |         | 发一次性票（identity/sudo-ticket.js，60 秒、绑会话 + 方法 + 路径），前端带 X-Sgx-Sudo 头发真请求 |
  * | （sudo，P2c）            | sudoers | command = { method, path, body? }：借 root 执行账号 Worker 里任何一条接口（http/sudo-route.js）；
  * |                          |         | 同样每次验自己的凭据、不发票据、不压栈；root 的凭据接口（/api/account/keys、reset）与身份接口本身拒绝 |
- * | useradd / userdel / usermod / passwd-user | root | 用户管理（users/admin.js）；passwd-user 对站长 styrigx 拒（protected），
- * |                          |         | 救援会话只能 passwd styrigx（R-34，稿 v3.11 第 8 节） |
+ * | usermod / passwd-user    | root    | 用户管理（users/admin.js）；passwd-user 对站长 styrigx 拒（protected），
+ * |                          |         | 救援会话只能 passwd styrigx（R-34，稿 v3.11 第 8 节）。useradd / userdel 随普通用户删除（v6.5.5 第 38 条） |
+ * | switch                   | public  | 权限变量（v6.5.5 第 36 条、D6）：不带 name → 列出调用者能拨的变量及库值 / 实际值；name + value（on / off）→ 拨。
+ * |                          |         | 只认已登录身份（访客 401）；每个变量按 permits(身份, 变量的组) 判（manage 成员拨自己组的，root 拨全部）；
+ * |                          |         | 救援会话不在白名单（permits 第 1 步拒）。审计 `switch-set <组>.<变量> <旧>→<新>` |
  * | rescue（P3）             | public  | 救援入口（定稿 v5.2 §九，rescue/rescue.js）：访客输恢复钥匙 → 15 分钟一次性 root 会话（rescue 标志、不续期）；
  * |                          |         | 已登录 → exit-first；救援会话里再调 → permits 第 1 步拒（rescue 不在白名单） |
  *
  * uid 只取服务端会话（ADR-0006 §2.12 (a)）：请求体里的 uid / user 只当命令参数（目标用户名），从不当「我是谁」。
- * 审计（users/audit.js）：su / sudo / exit / idle / lock / passwd / passkey / useradd / userdel / usermod、登录失败（login-fail）。
+ * 审计（users/audit.js）：su / sudo / exit / idle / lock / passwd / passkey / usermod / switch-set、登录失败（login-fail）。
  * 密码、一次性密码一律不进审计、不进日志。
  * 邮件提醒（alert/alert.js alertForAudit）：每条审计写完后放 waitUntil 判一次要不要发（救援、passwd、passkey 增删、用户管理、登录失败聚集）。
  */
@@ -45,7 +49,9 @@ import { writeUserAudit } from '../users/audit.js';
 import { alertForAudit } from '../alert/alert.js';
 import { verifyUserPassword, savePasswordFor, passwordAcceptable } from '../identity/auth.js';
 import { issueSession, pushRootLayer, popRootLayer, hasRootLayer, endSession, endSessionByToken, clearSessionCookie as clearSid, renewSession, markerCookie, clearMarkerCookie } from '../identity/stack.js';
-import { useradd, userdel, usermod, passwdReset, groupsOf, whoList, userByName } from '../users/admin.js';
+import { usermod, passwdReset, groupsOf, whoList, userByName } from '../users/admin.js';
+import { readSwitches, readRawSwitches, usableSwitches, switchableBy, writeSwitch } from '../access/switches.js';
+import { SWITCH_BY_NAME, SWITCH_NAME_RE, effectiveSwitches } from '../access/switch-defs.js';
 import { V6_PURPOSE, challengeGate, v6AssertionChallenge, v6CheckAssertion, v6RegistrationChallenge, v6AddPasskey, v6PasskeyViews, v6DeletePasskey } from '../identity/passkey.js';
 import { rpConfig, rpConfigMissing } from '../config.js';
 import { sudoTarget, runSudoRoute } from './sudo-route.js';
@@ -59,7 +65,7 @@ const ACTION_DETAIL = Object.freeze({ field: 'action' });
 const PATH = '/api/identity';
 const BODY_MAX = 16 * 1024;
 /** sudo 能借 root 执行的命令（不含 passwd / passkey：sudo 夺不走 root 的凭据） */
-export const SUDO_COMMANDS = Object.freeze(['useradd', 'userdel', 'usermod', 'passwd-user', 'groups', 'who']);
+export const SUDO_COMMANDS = Object.freeze(['usermod', 'passwd-user', 'groups', 'who']);
 
 /** 审计里的参数：只留名字 / 组 / 日期这类非秘密字符（截长） @param {any} v */
 function arg(v) {
@@ -172,18 +178,6 @@ function verifySelf(env, ip, proof, identity) {
  */
 async function runAdmin(env, action, q, ctx) {
   const now = Date.now();
-  if (action === 'useradd') {
-    const r = await useradd(env, { name: q.name, expire: q.expire, groups: q.groups }, now);
-    const audit = 'useradd ' + arg(q.name) + (q.expire ? ' -e ' + arg(q.expire) : '') + (q.groups ? ' -G ' + arg(Array.isArray(q.groups) ? q.groups.join(',') : q.groups) : '');
-    if (!r.ok) return { res: adminError(r), audit, ok: false };
-    return { res: ok({ user: { uid: r.uid, name: r.name, groups: r.groups, expiresAt: r.expiresAt }, password: r.password, passwordExpiresAt: r.passwordExpiresAt, mustChange: true }), audit, ok: true };
-  }
-  if (action === 'userdel') {
-    const r = await userdel(env, q.name);
-    const audit = 'userdel ' + arg(q.name);
-    if (!r.ok) return { res: adminError(r), audit, ok: false };
-    return { res: ok({ uid: r.uid }), audit, ok: true };
-  }
   if (action === 'usermod') {
     /* 执行者：sudo 时是借 root 的那个人（本人凭据，v6.5.4 第 5a 条「styrigx 不能自己退出」），否则是 root 本人 */
     const actorUid = ctx.sudo && ctx.identity ? ctx.identity.uid : ROOT_UID;
@@ -215,12 +209,8 @@ function adminError(r) {
   const extra = r.group ? { group: r.group } : undefined;
   switch (r.reason) {
     case 'name': return fail('account.bad_name', extra);
-    case 'expiry': return fail('account.bad_expiry', extra);
-    case 'temporary': return fail('account.temporary_user', extra);
     case 'group': return fail('account.bad_group', extra);
-    case 'action': return fail('common.bad_params', ACTION_DETAIL);
     case 'params': return fail('common.bad_params', extra);
-    case 'exists': return fail('account.user_exists', extra);
     case 'no-user': return fail('common.not_found', extra);
     case 'protected-root': return fail('account.protected_user', { target: 'root' });
     case 'protected-webmaster': return fail('account.protected_user', { target: 'webmaster' });
@@ -293,8 +283,12 @@ async function dispatch(c) {
       } else if (!adm.ok && (token || /(?:^|;\s*)sgx-id=/.test(c.request.headers.get('Cookie') || ''))) {
         clearAll(h); /* 失效的令牌 / 残留的标记顺手清掉 */
       }
-      return ok({ user: view(adm) }, h);
+      /* v6.5.5 第 37 条、D3：全部 15 个变量「当前调用者能不能用」（读不到变量 = 全关，成员照样 true） */
+      return ok({ user: view(adm), switches: usableSwitches(identity, await readSwitches(env)) }, h);
     }
+
+    case 'switch':
+      return switchCommand(c);
 
     case 'su-challenge':
     case 'sudo-challenge':
@@ -519,8 +513,6 @@ async function dispatch(c) {
       return ok({ ticket: t.ticket, expiresAt: t.expiresAt });
     }
 
-    case 'useradd':
-    case 'userdel':
     case 'usermod':
     case 'passwd-user': {
       const r = await runAdmin(env, action, body, { identity, sessionId: adm.sessionId, sudo: false });
@@ -531,4 +523,40 @@ async function dispatch(c) {
     default:
       return fail('common.bad_params', ACTION_DETAIL);
   }
+}
+
+/**
+ * 终端 switch（v6.5.5 第 36 条、D6，Gray 2026-12-13 00:59）。路由档 public、不在救援白名单（救援会话已被 permits 第 1 步拒）。
+ * - 访客 → 401（拨变量要一个已登录身份；判断「能拨哪个」仍走 permits）
+ * - 不带 name：列出调用者能拨的变量 { switches: [{ name, group, value（库值）, effective（子 && 父）, parent }] }
+ * - name + value（'on' / 'off' 或布尔）：变量不认识 → bad_params（field name）；不在变量的组（root 除外）→ permission_denied { need: 组 }；
+ *   写库，审计 `switch-set <组>.<变量> <旧>→<新>`（旧值缺行记 unset）。回 { name, value, old, effective }。
+ * 拨动不清任何缓存（判断：daymark.today 变量关时 Worker 不读内部缓存，浏览器 / 边缘已存的那份按 s-maxage ≤ 60 秒过期，第 34 条 (d)）。
+ * @param {{env:any, body:any, identity:any, audit:(command:string, ok:boolean, uid?:number|null)=>Promise<boolean>}} c
+ */
+async function switchCommand(c) {
+  const { env, body, identity, audit } = c;
+  if (!identity) return fail('common.unauthorized');
+  const name = typeof body.name === 'string' ? body.name.trim() : '';
+  if (!name) {
+    let raw;
+    try { raw = await readRawSwitches(env); } catch (e) { return fail('common.unavailable'); }
+    const eff = effectiveSwitches(raw);
+    const list = switchableBy(identity).map((n) => {
+      const d = /** @type {import('../access/switch-defs.js').SwitchDef} */ (SWITCH_BY_NAME.get(n));
+      return { name: n, group: d.group, parent: d.parent, value: raw.has(n) ? raw.get(n) === true : null, effective: eff[n] === true };
+    });
+    return ok({ switches: list });
+  }
+  const def = SWITCH_NAME_RE.test(name) ? SWITCH_BY_NAME.get(name) : undefined;
+  if (!def) return fail('common.bad_params', { field: 'name' });
+  const v = body.value === true || body.value === 'on' ? true : body.value === false || body.value === 'off' ? false : null;
+  if (v === null) return fail('common.bad_params', { field: 'value' });
+  if (!permits(identity, def.group)) return fail('account.permission_denied', { need: def.group });
+  let r;
+  try { r = await writeSwitch(env, name, v); } catch (e) { return fail('common.unavailable'); }
+  const word = (/** @type {boolean|null} */ x) => (x === null ? 'unset' : x ? 'on' : 'off');
+  await audit('switch-set ' + name + ' ' + word(r.old) + '→' + word(v), true);
+  const eff = await readSwitches(env);
+  return ok({ name, value: v, old: r.old, effective: eff[name] === true });
 }

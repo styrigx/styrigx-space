@@ -10,7 +10,7 @@
  * - 个人资料（2026-11-07）：GET /api/profile（公开）、PUT /api/profile（v6 会话，site-manage 档，v6.5.4 第 27 条）→ KV_PROFILE 的 profile 键
  * - 设置云同步：GET / PUT /api/prefs（v6 会话）→ D1_ACCOUNT 的 settings_sync
  * - 控制台入口资格（v6.5.4 第 5b 条）：GET /api/console（console 档）→ 204，不带数据。
- * - v6 身份命令（P2）：POST /api/identity（whoami / su / sudo / exit / lock / passwd / passkey / groups / who / useradd / userdel / usermod；
+ * - v6 身份命令（P2）：POST /api/identity（whoami / su / sudo / exit / lock / passwd / passkey / groups / who / usermod / switch；
  *   公开入口，每个 action 的档在 access/route-access.js，判断只经 access/groups.js permits）→ D1_ACCOUNT 的 account_users / account_sessions …
  * - 数字健康（/api/wellbeing）v6 P4 随数字健康整套删除（定稿 v5.5 §四）。
  *

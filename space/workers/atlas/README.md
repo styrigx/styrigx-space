@@ -6,7 +6,7 @@
 
 ## 职责
 
-内容层的接口：奇趣（收藏）、音乐、日刻（句子）、书库四个产品的 `/<产品>/api/*`。门问站点核心（服务绑定 `JANUS` → `JanusVerifier`），权限按各产品 `routes.js` 的访问表（product 推组名 `<产品>-use` / `<产品>-manage`）；公开读的私密过滤只经 `src/common/visibility.js`。所有响应带 `X-Atlas-Runtime: worker`。
+内容层的接口：奇趣（收藏）、音乐、日刻（句子）、书库四个产品的 `/<产品>/api/*`。门问站点核心（服务绑定 `JANUS` → `JanusVerifier`），权限按各产品 `routes.js` 的访问表（product 推组名 `<产品>-manage`；v6.5.5 起没有 use 组，私密行只给 manage 成员）；公开读的私密过滤只经 `src/common/visibility.js`；挂权限变量的读接口（access `switch`）经 `src/common/switch.js` 问网关 `JanusVerifier.admit(opts.switch)`：变量关且不是成员 → 404，成员拿到的响应 `private, no-store`；各产品 `/me` 回 `{manage, <本产品变量>: bool}`。所有响应带 `X-Atlas-Runtime: worker`。
 
 接口契约（SGX-API-001）按产品分批落地，进度见它的第 11 节：四个产品都已是信封、产品域错误码、游标分页（音乐另用字符串 id）。
 
@@ -91,8 +91,8 @@
 | DELETE | `/book/api/books/:id` | `books` | `book-manage` |
 | GET | `/book/api/books/:id/file` | `books` | `public` |
 | GET | `/book/api/books/:id/cover` | `books` | `public` |
-| GET | `/book/api/books/:id/progress` | `books` | `book-use` |
-| PUT | `/book/api/books/:id/progress` | `books` | `book-use` |
+| GET | `/book/api/books/:id/progress` | `books` | `book-manage` |
+| PUT | `/book/api/books/:id/progress` | `books` | `book-manage` |
 | POST | `/book/api/covers` | `covers` | `book-manage` |
 | POST | `/book/api/covers/backfill` | `covers` | `book-manage` |
 | POST | `/book/api/uploads` | `uploads` | `book-manage` |

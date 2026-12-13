@@ -253,7 +253,7 @@ test.describe('管理页 GUI 登录（§九 1–9）', () => {
     const calls = await identity(page, st, {
       rescue: (b) => (b.key === 'right-key' ? [200, { ok: true, user: RESCUE() }] : [401, { ok: false, error: 'account.bad_credentials' }]),
       'passwd-user': [200, { ok: true, password: 'Otp-Example-0123456789', passwordExpiresAt: Date.now() + 86400000, mustChange: true }],
-      useradd: [403, { ok: false, error: 'account.permission_denied', need: 'root' }],
+      usermod: [403, { ok: false, error: 'account.permission_denied', need: 'root' }],
       exit: [200, { ok: true, user: null }],
     });
     await gotoLogin(page, '/zh/admin/');
@@ -281,9 +281,10 @@ test.describe('管理页 GUI 登录（§九 1–9）', () => {
     await expect(page.locator('.admin-wrap')).toBeHidden();
     await termCmd(page, 'passwd styrigx');
     await expect(page.locator(SEL.out)).toContainText('Otp-Example-0123456789', { timeout: 8000 });
-    await termCmd(page, 'useradd bob');
+    /* useradd 已删（v6.5.5 第 38 条）：拿 usermod 当救援白名单外的命令 */
+    await termCmd(page, 'usermod -aG music-manage styrigx');
     await expect(page.locator(SEL.out + ' .sgx-at-l--er').last()).toBeVisible();
-    expect(calls.some((b) => b.action === 'useradd')).toBe(true);
+    expect(calls.some((b) => b.action === 'usermod')).toBe(true);
     /* 关终端，再用 >_ 打开 */
     await page.keyboard.press('Escape');
     await expect(page.locator(SEL.dlg)).not.toHaveAttribute('open', '');

@@ -205,7 +205,7 @@ test('白名单只在 precedence() 一处：救援会话 whoami / groups / passk
   const env = await setup();
   const { tok } = await rescueOk(env);
   for (const action of ['whoami', 'groups', 'passkey-list']) assert.equal((await call(env, { action, as: 0 }, tok)).status, 200, action);
-  for (const body of [{ action: 'useradd', name: 'x1' }, { action: 'userdel', name: 'styrigx' }, { action: 'usermod', op: '-aG', groups: ['ai-use'], name: 'styrigx' },
+  for (const body of [{ action: 'switch' }, { action: 'switch', name: 'music.listen', value: 'on' }, { action: 'usermod', op: '-aG', groups: ['ai-manage'], name: 'styrigx' },
     { action: 'passwd-user', name: 'root' }, { action: 'passwd-user', name: 'alice' }, { action: 'who' }, { action: 'su', user: 'styrigx', password: PW.styrigx }, { action: 'idle' },
     { action: 'sudo', password: PW.root, command: { action: 'who' } }, { action: 'sudo', password: PW.root, command: { method: 'GET', path: '/proxy/api/sources' } }]) {
     const r = await call(env, body, tok);

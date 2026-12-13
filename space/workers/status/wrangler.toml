@@ -18,7 +18,7 @@ mode = "smart"
 [triggers]
 # 第一条：每分钟巡检（src/monitor.js runOnce）。
 # 第二条：每小时 41 分收用量（src/usage.js），同一轮叫 atlas、ai 的每小时任务（src/hourly.js），
-# 03:41 CST 那一轮另叫账号 Worker 的到期用户清理（src/daily.js）；index.js 按 event.cron 分流。
+# 03:41 CST 那一轮另跑每日任务（src/daily.js：提醒汇总补发；到期用户清理随临时用户删除，v6.5.5 第 38 条）；index.js 按 event.cron 分流。
 # 免费账号整个账号最多 5 个 Cron Trigger（https://developers.cloudflare.com/workers/platform/limits/）：这里占 2 个，styrigx-proxy 占 1 个，别的 Worker 不自带 Cron。
 crons = ["* * * * *", "41 * * * *"]
 
@@ -59,7 +59,7 @@ binding = "JOB_AI"
 service = "styrigx-ai"
 entrypoint = "HourlyJob"
 
-# 每日任务（src/daily.js）：账号 Worker 的命名入口 AccountJanitor，deleteExpiredUsers(at)（到期满 30 天的用户自动删除）；同时给巡检 ping。
+# 账号 Worker 的命名入口 AccountJanitor：巡检 ping（src/targets.js）。原每日任务 deleteExpiredUsers 随临时用户删除（v6.5.5 第 38 条）。
 [[services]]
 binding = "JOB_ACCOUNT"
 service = "styrigx-account"

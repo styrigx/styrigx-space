@@ -8,13 +8,14 @@
  *   1. 访问档：routes.js ROUTE_ACCESS 按「方法 + 路径」给出 public / entry（不在表里 = entry），在这里套上那一档的守卫（GUARDS；
  *      v6Of 用奇趣的 curio/api/_auth.js，同音乐）。entry 没有身份 → 401 common.unauthorized（不 302，fetch 不跟跳转），档不够 → 403 common.forbidden。
  *   2. 按路由表交给 src/book/api/<路径>.js（路径参数 `:名` 逐段比对，解码后放进 context.params）；public 档读私密书按公用
- *      canSeePrivate / privateNotFound（common/visibility.js，action private = book-use）；写要同源（handler 里查，非同源 403 common.origin_denied）。
+ *      canSeePrivate / privateNotFound（common/visibility.js，action private = book-manage）；写要同源（handler 里查，非同源 403 common.origin_denied）。
  * 不在路由表里的路径 → 404 common.not_found；方法不支持 → 405 common.method_not_allowed。书库不进全站搜索索引，没有每小时任务。
  * 响应一律信封（API 契约 A4 book；atlas 公用 common/http.js），书文件与封面除外（不套信封，出错前回信封）。
  */
 import { accessOf, routeOf, matchRoute, API_ROUTES } from './routes.js';
 import { v6Of } from '../curio/api/_auth.js';
 import { fail } from '../common/http.js';
+import { switchGuard, withSwitchHeaders } from '../common/switch.js';
 import { trimSlash } from '../common/route-path.js';
 
 const METHODS = ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'HEAD', 'OPTIONS'];
@@ -34,8 +35,8 @@ export async function requireEntry(context) {
   return fail(v.signedIn ? 'common.forbidden' : 'common.unauthorized');
 }
 
-/** 档名 → 守卫（public 不拒绝；entry 按账号 Worker 路由表的档问 v6） */
-export const GUARDS = Object.freeze({ public: publicRead, entry: requireEntry });
+/** 档名 → 守卫（public 不拒绝；entry 按账号 Worker 路由表的档问 v6；switch 按权限变量，不能用 → 404，v6.5.5 第 31 条） */
+export const GUARDS = Object.freeze({ public: publicRead, entry: requireEntry, switch: switchGuard });
 
 /** /api/books/ 与 /api/books 等价 */
 export const routeKey = trimSlash;
@@ -108,7 +109,8 @@ export async function handle(request, env, ctx) {
   if (!hit) return fail('common.not_found');
   const handler = pickHandler(hit.mod, request.method);
   if (!handler) return fail('common.method_not_allowed');
-  return handler(context);
+  /* v6.5.5 第 34 条 (a)：变量关时成员拿到的响应 private, no-store */
+  return withSwitchHeaders(context, await handler(context));
 }
 
 export default {

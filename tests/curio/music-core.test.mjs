@@ -139,7 +139,10 @@ test('音乐页不出声（搬家设计稿 v1.1 3.3）：不建播放器、不�
   assert.doesNotMatch(code, /\.play\(\)|playbackRate/, '本页不出声');
   assert.doesNotMatch(code, /postMessage|BroadcastChannel/, '本页不再自己发 remote-cmd（顶栏 reach() 握手后发，带 to）');
   assert.match(code, /new CustomEvent\('sgx-music-open', \{ detail: \{ url: url, cmd: playCmd\(o\) \}, cancelable: true \}\)/, '发可取消的 sgx-music-open {url, cmd}，顶栏 mountMusic reach() 接');
-  assert.match(code, /if \(viewOnly\) return needLogin\(\);/, '只看模式点播放提示「登录后可用」，不开播放器、不发 sgx:sudo（§十一第 11 条）');
+  /* v6.5.5 D5：music.listen 关 = 不能听：点播放什么都不做，没有登录提示、没有锁标 */
+  assert.match(code, /if \(noListen\) return;/, '不能听时点播放什么都不做（D5：没有登录提示）');
+  assert.doesNotMatch(code, /viewOnly|mu-view-only/, '只看模式（按登录分）删了');
+  assert.match(code, /me\['music\.listen'\] !== true/, '能不能听跟 /me 的 music.listen');
   assert.doesNotMatch(code, /askSudo|sgx:sudo|sudoTicket/);
   const tpl = readFileSync(new URL('../../space/web/layouts/music/section.html', import.meta.url), 'utf8').replace(/\{\{\/\*[\s\S]*?\*\/\}\}/g, '');
   for (const id of ['mu-player', 'mu-audio', 'mu-lyrics', 'mu-seek', 'mu-toggle', 'mu-speed', 'mu-shuffle', 'mu-prev', 'mu-next', '<audio']) assert.ok(!tpl.includes(id), '模板没有 ' + id);
@@ -198,17 +201,18 @@ test('播放器收 remote-cmd play（第 3 步）：消息接到纯函数 playCm
   const src = readFileSync(new URL('../../space/web/assets/common/js/music/music-player.js', import.meta.url), 'utf8');
   assert.match(src, /else if \(m\.cmd === 'play'\) playCmd\(m\);/);
   assert.match(src, /function playCmd\(m\)\{\n  return playCmdWith\(m, \{/);
-  assert.match(src, /if \(go\.i >= 0 && !viewOnly\) playFrom\(go\.i\);/, '?t= 开窗就从那首放（只看模式不放）');
+  assert.match(src, /if \(go\.i >= 0 && !noListen\) playFrom\(go\.i\);/, '?t= 开窗就从那首放（不能听时不放）');
+  assert.match(src, /setNoListen\(me\['music\.listen'\] !== true\)/, 'v6.5.5 D5：能不能听跟 /me 的 music.listen');
+  assert.doesNotMatch(src, /viewOnly|note\('locked'\); return;/, '不能听时不出「登录后可用」');
 });
 
 /** playCmdWith 的假环境：groups 随 reload 换成 next（next 不给 = 重取后还是旧的） */
-function cmdEnv(groups, next, viewOnly) {
-  const e = { viewOnly: !!viewOnly, g: groups, reloads: 0, did: [], pending: [] };
+function cmdEnv(groups, next, noListen) {
+  const e = { noListen: !!noListen, g: groups, reloads: 0, did: [], pending: [] };
   Object.assign(e, {
     groups: () => e.g,
     has: (id) => e.g.some((x) => (x.singles ? x.items.some((r) => r.id === id) : x.id === id)),
     reload: () => { e.reloads++; const p = Promise.resolve().then(() => { if (next) e.g = next; }); e.pending.push(p); return p; },
-    locked: () => e.did.push('locked'),
     select: (k) => e.did.push('select ' + k),
     playQueue: (q, i) => e.did.push('queue ' + q.join(',') + ' @' + i),
     playFrom: (id, i) => e.did.push('album ' + id + ' @' + i),
@@ -254,13 +258,13 @@ test('播放器 playCmdWith（打磨 6.3 保留）：歌单里没有这张 → �
   e = cmdEnv([A]);
   assert.equal(MP.playCmdWith({ cmd: 'play', album: '99', i: 0 }, e, true), 'none');
   assert.equal(e.reloads, 0);
-  /* i 越界不动不重取；只看模式只提示 */
+  /* i 越界不动不重取；不能听（v6.5.5 D5）什么都不做、不提示 */
   e = cmdEnv([A]);
   assert.equal(MP.playCmdWith({ cmd: 'play', album: '1', i: 5 }, e, false), 'skip');
   assert.equal(e.reloads, 0);
   e = cmdEnv([A], null, true);
-  assert.equal(MP.playCmdWith({ cmd: 'play', album: '1', i: 0 }, e, false), 'locked');
-  assert.deepEqual(e.did, ['locked']);
+  assert.equal(MP.playCmdWith({ cmd: 'play', album: '1', i: 0 }, e, false), 'off');
+  assert.deepEqual(e.did, []);
 });
 
 test('播放器 cmdForMe（打磨 6.3）：带 to 的只认自己；不带 to 的照旧认', () => {

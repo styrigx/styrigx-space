@@ -5,7 +5,7 @@
 //
 // 三层（v5 S3；档在 src/music/routes.js ROUTE_ACCESS，守卫在 curio/api/_auth.js，curio/app.js 套用）：
 //   歌单 / 歌手 / 封面 / 头像 public（GET /api/albums、/api/artists 只回元数据，没有任何音频地址、R2 key、令牌）；
-//   听 entry（music-use：POST /api/albums/<id>/play 签令牌、GET /api/tracks/<id>/audio 取音频）；
+//   听 switch（变量 music.listen：POST /api/albums/<id>/play 签令牌、GET /api/tracks/<id>/audio 取音频）；
 //   上传 / 管理 entry（music-manage；删专辑、合并 / 删歌手 = root，组权限 v1.1 §六）。写另要同源（403 common.origin_denied）。
 // 表（D1 styrigx-atlas，绑定 D1_MUSIC；表只由迁移建，现状表见 space/workers/atlas/README.md）：
 //   music_albums  专辑：名、艺术家、年份、封面（R2_MUSIC 的 key）、排序

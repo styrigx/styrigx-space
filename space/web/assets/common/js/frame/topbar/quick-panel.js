@@ -23,7 +23,7 @@ import { isLang } from '../../i18n/lang-path.js';
 import { modalSheet } from '../../ui/modal-sheet.js';
 import { mountTopbar } from './panel.js';
 import { mountAiChat } from '../ai/panel.js';
-import { whoami } from '../account/identity/whoami.js';
+import { whoami, switches } from '../account/identity/whoami.js';
 import { onKeyboardHeight } from '../../ui/vk.js';
 
 /** 管理页模块（topbar/admin.js mountAdmin）；只有管理页入口会设 @type {((ctx: any) => any)|null} */
@@ -59,6 +59,8 @@ export function initQuickPanel() {
     replace: sgxReplace,
     ai: mountAiChat,
     whoami: adminHook ? undefined : whoami,
+    /* 权限变量（v6.5.5 第 35 条）：入口按账号身份端点报的变量显示 / 隐藏（管理页也一样） */
+    switches: switches,
     admin: adminHook || undefined,
     keyboard: onKeyboardHeight,
     /* 设置页（或别的标签页）改了同一项：面板开着时即时重绘 */
