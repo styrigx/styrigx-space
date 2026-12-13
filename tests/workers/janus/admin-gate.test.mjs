@@ -101,3 +101,44 @@ test('非 /admin 页面不受影响：alice 访问 / 照常 200、valid', async 
   assert.equal(r.status, 200);
   assert.equal(r.state, 'valid');
 });
+
+/* ---- 前后台分离 U2（v1.4 §十二）：/admin/curio/ 走同一个前缀守卫，网关代码不改 ---- */
+const CURIO_ADMIN = ['/admin/curio/', '/zh/admin/curio/', '/admin/curio/categories/7/', '/admin/curio/categories/new/', '/zh/admin/curio/links/12/', '/admin/curio/links/new/'];
+
+test('U2 isAdminPath：/admin/curio/ 及编辑页算；/curio/admin/、/admin-curio/ 不算', () => {
+  for (const p of CURIO_ADMIN) assert.equal(G.isAdminPath(p), true, p);
+  for (const p of ['/curio/admin/', '/zh/curio/admin/', '/admin-curio/', '/curio/']) assert.equal(G.isAdminPath(p), false, p);
+});
+
+test('U2 /admin/curio/：console 成员 / root → 回源、valid、no-store；只问 ADMIN_PROBE 一次', async () => {
+  for (const who of ['styrigx', 'plain', 'root']) {
+    for (const p of CURIO_ADMIN) {
+      const { env, rec } = setup();
+      const r = await get(env, p, 'sgx-session=' + who);
+      assert.equal(r.status, 200, who + p);
+      assert.equal(r.state, 'valid', who + p);
+      assert.equal(r.cc, 'private, no-store');
+      assert.deepEqual(rec.calls, [['GET', '/api/console']]);
+    }
+  }
+});
+
+test('U2 /admin/curio/：已登录不在 console → 404、不回源 /admin；没登录 / 救援 → 骨架 locked；RPC 出错 → locked', async () => {
+  for (const who of ['alice', 'temp', 'bob']) {
+    for (const p of ['/admin/curio/', '/zh/admin/curio/links/12/']) {
+      const { env, rec } = setup();
+      const r = await get(env, p, 'sgx-session=' + who);
+      assert.equal(r.status, 404, who + p);
+      assert.equal(r.state, 'valid');
+      assert.equal(rec.assets.some((x) => x.startsWith('/admin') || x.startsWith('/zh/admin')), false, '不回源取 /admin');
+    }
+  }
+  for (const ck of [undefined, 'sgx-session=expired', 'sgx-session=rescue']) {
+    const { env } = setup();
+    const r = await get(env, '/admin/curio/categories/7/', ck);
+    assert.equal(r.status, 200, String(ck));
+    assert.equal(r.state, 'locked', String(ck));
+  }
+  const t = setup({ throws: true });
+  assert.equal((await get(t.env, '/zh/admin/curio/', 'sgx-session=styrigx')).state, 'locked');
+});
