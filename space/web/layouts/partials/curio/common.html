@@ -1,4 +1,4 @@
-{{- /* 奇趣页的确认框 + 提示条（curio.js 的 SgxCurioUI.ask / toast）。参数：tr（字符串表）、lang（页面语言代码） */ -}}
+{{- /* /admin 奇趣编辑页的确认框（删收藏 / 删分类）+ 提示条（admin.js ask、cu-lib web().toast；前后台分离 v1.4 §六、§十二：浏览页只看，没有确认框）。参数：tr（字符串表）、lang（页面语言代码） */ -}}
 {{- $tr := .tr }}{{ $lang := .lang }}
 {{/* ===== 确认（删收藏 / 删分类） ===== */}}
 <div id="confirm-wrap" class="bk-overlay fixed inset-0 z-[70]" role="alertdialog" aria-modal="true" aria-labelledby="confirm-msg">

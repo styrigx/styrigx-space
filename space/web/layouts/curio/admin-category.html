@@ -1,0 +1,42 @@
+{{ define "main" }}
+{{ $lang := .Lang }}{{ $tr := partialCached "common/tr.html" (dict "lang" $lang "ns" "curio") (printf "curio-%s" $lang) }}
+{{ $lp := partial "common/lang-path.html" (dict "path" "/admin/curio/" "lang" $lang) }}
+{{/* 分类编辑页 /admin/curio/categories/<id>/、新建 /admin/curio/categories/new/（前后台分离 v1.4 §六、§十二 U2 定案）：中英文名、use（新建默认关，第 2 条）；
+   这个分类里的收藏：标题同列表（linkTitle），上移 / 下移（第 7 条：收藏排序只在这里），点了立刻 POST /api/links/reorder {category_id, ids: 全量}，失败回弹并 toast；没有收藏（含新建）不出这一块。
+   一张静态页（本页 = new/），带 id 的地址由 static/_redirects 200 改写过来。保存后回列表（分类标签），toast 已保存。
+   删除（第 4 条）：curio-manage、只能删空分类（服务端非空回 409 curio.category_not_empty）；分类里还有收藏时删除键不可点，旁边写「分类清空后才能删除」。用确认框。 */}}
+{{ partial "common/frame/admin-login.html" (dict "tr" $tr.frame) }}
+<main id="cu-admin" data-sgx-admin-body class="cu-wrap cu-adm cu-adm-edit" data-cu-admin="category" data-cu-base="{{ $lp }}">
+  <header class="sgx-ph cu-adm-head"><h1 id="edit-title" class="sgx-ph-title"></h1></header>
+  <p id="adm-note" class="cu-note">{{ $tr.finds.loading }}</p>
+  <div id="adm-body" hidden>
+    <form id="edit-form" class="cu-adm-form flex flex-col gap-4" novalidate>
+      <label class="cu-field"><span>{{ $tr.admin.nameZh }}</span><input id="c-name-zh" type="text" maxlength="80" autocomplete="off"></label>
+      <label class="cu-field"><span>{{ $tr.admin.nameEn }}</span><input id="c-name-en" type="text" maxlength="80" autocomplete="off"></label>
+      <label class="flex items-center gap-3 cursor-pointer">
+        <span class="flex-1 text-[15px]">{{ $tr.admin.public }}</span>
+        <input id="f-use" type="checkbox" class="peer sr-only">
+        <span class="shrink-0 w-12 h-7 rounded-full bg-[var(--sgx-switch-track-off)] peer-checked:bg-[var(--sgx-switch-track-on)] relative transition-colors after:content-[''] after:absolute after:top-1 after:left-1 after:w-5 after:h-5 after:rounded-full after:bg-[var(--sgx-switch-thumb-off)] peer-checked:after:bg-[var(--sgx-switch-thumb-on)] after:shadow-sm after:transition-transform peer-checked:after:translate-x-5"></span>
+      </label>
+      <p id="edit-err" class="hidden text-sm text-m-error"></p>
+    </form>
+    <section id="c-links-sec" class="cu-adm-cl hidden" aria-labelledby="c-links-h">
+      <h2 id="c-links-h" class="cu-adm-cl-h">{{ $tr.admin.linksInCat }}</h2>
+      <ul id="c-links" class="cu-adm-list" role="list"></ul>
+    </section>
+    <div class="cu-adm-actions">
+      <button id="edit-save" type="button" class="cu-adm-btn cu-adm-btn-primary">{{ $tr.finds.save }}</button>
+    </div>
+    <div class="cu-adm-danger">
+      <button id="edit-del" type="button" class="hidden cu-adm-btn cu-adm-btn-danger">{{ $tr.finds.delete }}</button>
+      <span id="edit-del-hint" class="hidden cu-adm-hint">{{ $tr.admin.emptyOnly }}</span>
+    </div>
+  </div>
+</main>
+{{ partial "curio/common.html" (dict "tr" $tr "lang" $lang) }}
+{{ end }}
+
+{{ define "pagejs" }}
+{{/* cu-lib.js（和浏览页共用的小工具）拼在 admin.js 前面，一个文件；三张 /admin 奇趣页同一份 */}}
+<script src="{{ (slice (resources.Get "curio/js/cu-lib.js") (resources.Get "curio/js/admin.js") | resources.Concat "curio/js/admin.js" | minify | fingerprint).RelPermalink }}"></script>
+{{ end }}

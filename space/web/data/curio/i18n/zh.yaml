@@ -15,9 +15,6 @@ finds:
   categories: 分类
   more: 更多
   loading: 加载中…
-  keep: 收藏
-  manageCategories: 管理分类
-  close: 关闭
   url: 网址
   autoFill: 自动填写
   name: 名字
@@ -31,14 +28,8 @@ finds:
   add: 添加
   customIcon: ＋ 自定义图标
   iconUrlHttps: 图标网址（https）
-  onlyMe: 仅自己可见
-  position: 位置
-  moveUp: 上移
-  moveDown: 下移
   delete: 删除
   save: 保存
-  categories2: 管理分类
-  aCategoryCanBe: 分类清空后才能删除。私密分类连同里面的收藏只在登录后显示。
 curioCommon:
   cancel: 取消
 list:
@@ -53,25 +44,41 @@ sort:
   recent: 最近收藏
   order: 我的顺序
   name: 名称
-cmd:
-  addFind: 收藏
-  cats: 管理分类
+admin:
+  categories: 分类
+  links: 收藏
+  newCmd: 新建
+  importCmd: 导入
+  exportCmd: 导出
+  public: 公开
+  nameZh: 中文名
+  nameEn: 英文名
+  linksInCat: 这个分类里的收藏
+  emptyOnly: 分类清空后才能删除。
+  importFile: 书签文件（浏览器导出的 .html）
+  importPublic: 导入为公开
+  importGo: 开始导入
 js:
   curio:
+    hidden: 未公开
+    statusPublic: 公开
+    groupHiddenHint: 被分组隐藏，打开分组后生效
+    editCat: 编辑分类
+    newCat: 新建分类
+    needFile: 先选一个书签文件。
+    imported: 导入 {added} 条，跳过 {skipped} 条
+    exported: 已导出
     all: 全部
     add: 收藏
     edit: 编辑
     saved: 已保存
     deleted: 已删除
     failed: 出了点问题，请再试一次。
-    locked: 登录后可用
     loadFail: "error: 列表没能加载  # 刷新重试"
     needUrl: 填一个有效的网址。
     needName: 起个名字。
     needCat: 选一个分类。
     dup: 这个网址已经收藏过了。
-    priv: 仅自己可见
-    emptyAdmin: 还没有收藏。用上面的「收藏」。
     emptyVisitor: 这里还空着。
     noMatch: 没有找到。
     filling: 正在读取…
@@ -82,8 +89,6 @@ js:
     del: 删除
     limit: 超出上限了。
     count: '{n} 条'
-    makePrivate: 仅自己可见
-    makePublic: 公开
     up: 上移
     down: 下移
     noPermission: 当前身份无权限

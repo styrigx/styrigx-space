@@ -1,5 +1,8 @@
 {{- /* 合站守卫：中文页必须在 /curio/zh/ 下（Hugo 的语言前缀会给成 /zh/curio/…；中文内容文件要在 front matter 写 url，标签页见 content/tags/<标签>/_index.zh.md） */ -}}
-{{- if and (eq .Lang "zh") (not (hasPrefix .RelPermalink "/curio/zh/")) }}{{ errorf "合站：中文页 %s 的地址 %s 不在 /curio/zh/ 下，在它的 front matter 写 url: /curio/zh/…" .File.Path .RelPermalink }}{{ end -}}
+{{- /* 例外：/admin 奇趣页（layout admin*，前后台分离 v1.4 §六、§十二）是主站页面，中文在 /zh/admin/curio/（同 /admin 日刻页的 baseof） */ -}}
+{{- $isAdmin := hasPrefix .Layout "admin" -}}
+{{- if and (eq .Lang "zh") $isAdmin (not (hasPrefix .RelPermalink "/zh/admin/curio/")) }}{{ errorf "/admin 奇趣：中文页 %s 的地址 %s 不在 /zh/admin/curio/ 下" .File.Path .RelPermalink }}{{ end -}}
+{{- if and (eq .Lang "zh") (not $isAdmin) (not (hasPrefix .RelPermalink "/curio/zh/")) }}{{ errorf "合站：中文页 %s 的地址 %s 不在 /curio/zh/ 下，在它的 front matter 写 url: /curio/zh/…" .File.Path .RelPermalink }}{{ end -}}
 <!DOCTYPE html>
 {{/* 合站：本站首页是 content/curio/ 分区页（不是 Hugo 首页），404 是 layout notfound 的普通页（不是 Hugo 的 404 页） */}}
 {{ $isHome := and (eq .Kind "section") (eq .Section "curio") }}{{ $is404 := eq .Layout "notfound" }}
@@ -20,7 +23,9 @@
 <title>{{ if eq $docTitle $tr.site.name }}{{ $docTitle }}{{ else }}{{ $docTitle }} | {{ $tr.site.name }}{{ end }}</title>
 <meta name="description" content="{{ $tr.site.description }}">
 {{/* P4-3 PR-4c：canonical + hreflang（英文默认、不带前缀 = x-default；中文 /curio/zh/），地址来自 Hugo 的语言版本 */}}
-{{ if not $is404 }}<link rel="canonical" href="{{ .Permalink }}">
+{{/* /admin 奇趣页：门内页，noindex（同主站 status、/admin 日刻），不出 canonical / hreflang */}}
+{{ if $isAdmin }}<meta name="robots" content="noindex,nofollow">
+{{ else if not $is404 }}<link rel="canonical" href="{{ .Permalink }}">
 {{ range .AllTranslations }}<link rel="alternate" hreflang="{{ .Language.Lang }}" href="{{ .Permalink }}">
 {{ if eq .Language.Lang "en" }}<link rel="alternate" hreflang="x-default" href="{{ .Permalink }}">
 {{ end }}{{ end }}{{ end }}
@@ -115,6 +120,7 @@ __sgxLayoutWatch(__applyLayout);
   "status" (partial "common/lang-path.html" (dict "path" "https://styrigx.com/status/" "lang" .Lang))
   "music" (partial "common/lang-path.html" (dict "path" "https://styrigx.com/music/player/" "lang" .Lang))
   "pal" $pal
+  "admin" $isAdmin
 ) }}
 {{ partial "common/profile-default.html" . }}
 {{/* 页面脚本的界面文案（语言包化第二部分 2026-11-07）：字符串表 js.<表> 已是「英文表 ← 页面语言表」的合并，每张表一个 #sgx-i18n-<表>；
@@ -137,8 +143,8 @@ __sgxLayoutWatch(__applyLayout);
   "email" $frameNav.me.email
   "rss" (partial "common/lang-path.html" (dict "path" "https://styrigx.com/blog/rss.xml" "lang" .Lang))
 ) }}
-{{/* 顶栏：快捷面板 + AI 窗口（共享外壳 topbar.js 等，js/sgx/topbar-host.js 打包；2026-11-04 P5-1 取代 topbar.js（抽屉）、share-host.js（右圆分享）、search-host.js（抽屉底栏搜索）） */}}
-<script src="{{ (resources.Get "curio/js/sgx/topbar-host.js" | js.Build (dict "format" "iife" "minify" true "target" "es2018") | fingerprint).RelPermalink }}"></script>
+{{/* 顶栏：浏览页 js/sgx/topbar-host.js（导航 / 外观 / AI / 音乐，不挂终端）；/admin 奇趣页 js/sgx/admin-host.js（同一套再加终端、账号卡、Ctrl / ⌘ K 与 GUI 通行密钥单次票，前后台分离设计稿 v1.4 §十一第 11 条、§十二第 8 条） */}}
+<script src="{{ (resources.Get (cond $isAdmin "curio/js/sgx/admin-host.js" "curio/js/sgx/topbar-host.js") | js.Build (dict "format" "iife" "minify" true "target" "es2018") | fingerprint).RelPermalink }}"></script>
 
 {{ block "pagejs" . }}{{ end }}
 </body>

@@ -18,7 +18,6 @@
 /* 底部按钮：圆角 8 的细线 / 主题色块，等宽字（取代旧的胶囊实心按钮） */
 .bk-panel .rounded-full.h-12 { height: 40px; border-radius: 8px; font-family: var(--sgx-font-mono); font-size: 13px; font-weight: 500; }
 .bk-panel .bg-m-container { background: transparent; border: 1px dashed var(--sgx-term-line); }
-.layout-phone #edit-wrap .bk-panel, .layout-phone #cats-wrap .bk-panel { max-height: 92dvh; }
 
 /* ===== 分区列表（2026-11 对齐 PR-C2，设计稿 pg=curio）：页头 tab + 命令链（共享外壳 .sgx-ctab / .sgx-cmds）→ chips → 封面卡（.sgx-cc）→ 分页条 ===== */
 #cu-main { padding-bottom: 60px; }
@@ -29,7 +28,6 @@
 .cu-chips .sgx-chip[aria-selected="true"] { border-color: var(--sgx-primary); color: var(--sgx-primary); background: color-mix(in oklab, var(--sgx-primary) 8%, transparent); }
 .cu-chips .sgx-chip[aria-selected="true"] i { color: inherit; }
 .cu-chip-lock { display: inline-flex; opacity: .8; }
-.cu-lock-inline { display: inline-flex; flex: none; color: var(--sgx-text-secondary); opacity: .75; }
 .cu-note { margin: 0; padding: 48px 0; text-align: center; font-family: var(--sgx-font-mono); font-size: 13px; color: var(--sgx-text-tertiary); }
 .cu-pg { cursor: default; }
 .cu-pg .sgx-pg-l { cursor: pointer; }
@@ -42,15 +40,18 @@
 :root[data-sgx-layout="desktop"] .cu-ic { width: 56px; height: 56px; }
 /* stylelint-disable-next-line color-no-hex */
 .cu-ic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #fff; padding: 6px; }
-.cu-lock { display: inline-flex; flex: none; color: var(--sgx-text-secondary); opacity: .75; }
+/* 「未公开」标记（前后台分离 v1.4 §五；§十二第 5 条）：锁 +「未公开」跟在卡片标题后面同一行；字号小一档（smaller）、弱化灰色、不加底色。只有 curio-manage 成员看得到（同日刻 .dm-hidden-mark） */
+.cu-hidden-mark { display: inline-flex; flex: none; align-items: center; gap: .25em; margin-left: .35em; font-family: inherit; font-size: smaller; font-style: normal; font-weight: 400;
+  line-height: inherit; color: var(--sgx-text-tertiary); white-space: nowrap; vertical-align: baseline; }
+.cu-hidden-mark svg { flex: none; width: 1em; height: 1em; }
 /* 弹层里的部件 */
 .cu-row { display: flex; align-items: center; width: 100%; min-height: 52px; padding: 0 16px; border: 0; border-radius: 1rem; background: transparent; color: var(--sgx-text-primary); font-size: 16px; font-weight: 600; text-align: left; text-decoration: none; cursor: pointer; }
 .cu-row:active { background: var(--sgx-state-pressed-bg); }
 @media (hover: hover) and (pointer: fine) { .cu-row:hover { background: var(--sgx-state-hover-bg); } }
 .cu-field { display: flex; flex-direction: column; gap: 8px; font-size: 13px; color: var(--sgx-text-secondary); }
 .cu-field > label, .cu-field > span { font-size: 13px; font-weight: 600; }
-.cu-field input, .cu-inline input, .cu-catrow input, .cu-field textarea, .it-select { width: 100%; border-radius: 1rem; border: 1px solid var(--sgx-outline-variant); background: var(--sgx-surface-container-lowest); color: var(--sgx-text-primary); font: inherit; font-size: 16px; line-height: 1.5; padding: 10px 14px; outline: none; }
-.cu-field input:focus, .cu-inline input:focus, .cu-catrow input:focus, .cu-field textarea:focus, .it-select:focus { border-color: var(--sgx-focus-ring); }
+.cu-field input, .cu-inline input, .cu-field textarea, .it-select { width: 100%; border-radius: 1rem; border: 1px solid var(--sgx-outline-variant); background: var(--sgx-surface-container-lowest); color: var(--sgx-text-primary); font: inherit; font-size: 16px; line-height: 1.5; padding: 10px 14px; outline: none; }
+.cu-field input:focus, .cu-inline input:focus, .cu-field textarea:focus, .it-select:focus { border-color: var(--sgx-focus-ring); }
 .cu-inline { display: flex; gap: 8px; align-items: center; }
 .cu-inline input { flex: 1; min-width: 0; }
 .cu-chipset { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -59,16 +60,6 @@
 .cu-btn-text { flex-shrink: 0; height: 40px; padding: 0 14px; border-radius: 999px; border: 0; background: transparent; color: var(--sgx-primary); font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; }
 .cu-btn-text:active { background: var(--sgx-state-pressed-bg); }
 .cu-btn-text:disabled { opacity: .5; }
-.cu-move { display: flex; align-items: center; gap: 6px; font-size: 15px; }
-.cu-move > span { flex: 1; }
-.cu-rbtn { flex-shrink: 0; width: 40px; height: 40px; border-radius: 999px; border: 1px solid var(--sgx-outline-variant); background: var(--sgx-surface-container-lowest); color: var(--sgx-text-primary); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
-.cu-rbtn:active { background-image: linear-gradient(var(--sgx-state-pressed-bg), var(--sgx-state-pressed-bg)); }
-.cu-rbtn:disabled { opacity: .35; cursor: default; }
-.cu-rbtn[aria-pressed="true"] { background: var(--sgx-primary-fill); border-color: var(--sgx-primary-fill); color: var(--sgx-on-primary-fill); }
-.cu-rbtn-x { color: var(--sgx-danger); }
-.cu-catrow { display: flex; align-items: center; gap: 6px; }
-.cu-catrow input { flex: 1; min-width: 0; padding: 8px 12px; }
-.cu-catrow-n { flex-shrink: 0; min-width: 28px; text-align: center; font-size: 12px; font-weight: 600; color: var(--sgx-text-secondary); }
 .cu-file { display: flex; align-items: center; justify-content: center; min-height: 56px; padding: 0 16px; border-radius: 1rem; border: 1.5px dashed var(--sgx-outline); color: var(--sgx-primary); font-size: 15px; font-weight: 700; cursor: pointer; text-align: center; overflow-wrap: anywhere; }
 .cu-file:focus-within { border-color: var(--sgx-focus-ring); }
 

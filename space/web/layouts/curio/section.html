@@ -6,6 +6,7 @@
 {{ end }}
 
 {{ define "pagejs" }}
-<script src="{{ (resources.Get "curio/js/curio.js" | minify | fingerprint).RelPermalink }}"></script>
+{{/* cu-lib.js（和 /admin 奇趣共用的小工具）拼在 curio.js 前面，一个文件 */}}
+<script src="{{ (slice (resources.Get "curio/js/cu-lib.js") (resources.Get "curio/js/curio.js") | resources.Concat "curio/js/curio.js" | minify | fingerprint).RelPermalink }}"></script>
 <script src="{{ (resources.Get "curio/js/curio-list.js" | minify | fingerprint).RelPermalink }}"></script>
 {{ end }}

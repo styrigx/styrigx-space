@@ -181,3 +181,48 @@ html { scroll-padding-top: calc(var(--nav-h) + var(--sgx-content-gap)); }
 /* 音乐上传 / 编辑 / 歌手卡片（.sgx-up / .mu-up-* / .mu-ed-* …）：music 搬家第 3 步（2026-11-21）搬到 assets/music/css/input.css，音乐页另引那一份；
    原来排在它后面的奇趣规则拆到 curio-tail.css（音乐那份也 @import，层叠顺序和搬家前一样） */
 @import "./curio-tail.css";
+
+/* ===== /admin 奇趣（前后台分离 v1.4 §六、§十二 U2；layouts/curio/admin*.html、js/admin.js；同日刻 .dm-adm-*，不放进 curio-tail.css：音乐页不需要）=====
+   列表：每行 标题（单行省略）· 条数 / 状态（被分组隐藏时是整句）· use 开关（· 分类的上移 / 下移）；收藏按分类分组；虚线分隔。编辑页：表单整页、最宽 720 居中。 */
+.cu-adm .sgx-ph, :root[data-sgx-layout="desktop"] .cu-adm .sgx-ph { padding: 74px 0 0; }
+.cu-adm-bar { margin-top: 18px; }
+.cu-adm-bar button.sgx-cmd { border: 0; background: transparent; font: inherit; cursor: pointer; }
+.cu-adm-pane[hidden] { display: none !important; }
+.cu-adm-list { margin: 14px 0 0; padding: 0; list-style: none; border-top: 1px dashed var(--sgx-term-line); }
+.cu-adm-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 12px 0; border-bottom: 1px dashed var(--sgx-term-line); }
+.cu-adm-title { flex: 1 1 12rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sgx-text-primary); text-decoration: none; font-size: 15px; line-height: 1.6; }
+@media (hover: hover) and (pointer: fine) { a.cu-adm-title:hover { color: var(--sgx-primary); } }
+.cu-adm-title:focus-visible { outline: 2px solid var(--sgx-focus-ring); outline-offset: 2px; }
+.cu-adm-n { flex: none; font-family: var(--sgx-font-mono); font-size: 12px; color: var(--sgx-text-tertiary); }
+.cu-adm-st { flex: none; font-family: var(--sgx-font-mono); font-size: 12px; color: var(--sgx-text-secondary); }
+.cu-adm-st[data-st="hidden"], .cu-adm-st[data-st="groupHidden"] { color: var(--sgx-text-tertiary); }
+.cu-adm-st[data-st="groupHidden"] { flex: 0 1 auto; min-width: 0; }
+.cu-adm-sw { flex: none; display: inline-flex; align-items: center; margin-left: auto; cursor: pointer; }
+/* 手机：标题独占一行，条数 / 状态 · 开关（· 排序）在第二行 */
+:root:not([data-sgx-layout="desktop"]) .cu-adm-title { flex-basis: 100%; }
+.cu-adm-sw input:focus-visible + span { outline: 2px solid var(--sgx-focus-ring); outline-offset: 2px; }
+.cu-adm-order { flex: none; display: inline-flex; gap: 6px; }
+.cu-adm-rbtn { width: 40px; height: 32px; border-radius: 7px; border: 1px solid var(--sgx-term-line); background: transparent; color: var(--sgx-text-primary); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.cu-adm-rbtn:active { background-image: linear-gradient(var(--sgx-state-pressed-bg), var(--sgx-state-pressed-bg)); }
+.cu-adm-rbtn:disabled { opacity: .35; cursor: default; }
+/* 收藏标签：按分类分组，组标题 = 分类名 + 状态 */
+.cu-adm-group { margin-top: 22px; }
+.cu-adm-group-h { display: flex; align-items: baseline; gap: 10px; margin: 0; font-size: 13px; font-weight: 600; color: var(--sgx-text-secondary); }
+.cu-adm-group .cu-adm-list { margin-top: 8px; }
+.cu-adm-import { display: flex; flex-direction: column; gap: 14px; max-width: 720px; margin-top: 14px; padding: 14px 0; border-top: 1px dashed var(--sgx-term-line); border-bottom: 1px dashed var(--sgx-term-line); }
+.cu-adm-import[hidden] { display: none; }
+.cu-adm-import input[type="file"] { padding: 8px 10px; font-size: 14px; }
+.cu-adm-result { padding: 0; text-align: left; }
+/* 分类编辑页：这个分类里的收藏（标题 · 上移 / 下移） */
+.cu-adm-cl { margin-top: 28px; }
+.cu-adm-cl-h { margin: 0; font-size: 13px; font-weight: 600; color: var(--sgx-text-secondary); }
+.cu-adm-cl .cu-adm-order { margin-left: auto; }
+.cu-adm-edit #adm-body { max-width: 720px; margin: 22px auto 0; }
+.cu-adm-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 20px; }
+.cu-adm-danger { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; justify-content: flex-start; margin-top: 40px; padding-top: 16px; border-top: 1px dashed var(--sgx-term-line); }
+.cu-adm-hint { font-size: 12px; color: var(--sgx-text-tertiary); }
+.cu-adm-btn { height: 40px; min-width: 8rem; padding: 0 18px; border-radius: 8px; border: 1px dashed var(--sgx-term-line); background: transparent; color: var(--sgx-text-primary);
+  font-family: var(--sgx-font-mono); font-size: 13px; font-weight: 500; cursor: pointer; }
+.cu-adm-btn:disabled { opacity: .45; cursor: default; }
+.cu-adm-btn-primary { border: 0; background: var(--sgx-primary-fill); color: var(--sgx-on-primary-fill); }
+.cu-adm-btn-danger { color: var(--sgx-danger); }

@@ -1,0 +1,50 @@
+{{ define "main" }}
+{{ $lang := .Lang }}{{ $tr := partialCached "common/tr.html" (dict "lang" $lang "ns" "curio") (printf "curio-%s" $lang) }}
+{{ $lp := partial "common/lang-path.html" (dict "path" "/admin/curio/" "lang" $lang) }}
+{{/* /admin/curio/（前后台分离 v1.4 §六、§十二 U2 定案，Gray 2026-12-14 04:56）：「分类 / 收藏」两个标签（第 1 条；#links = 收藏）；每行只有标题、状态、use 开关，不渲染正文。
+   - 分类（默认）：名称 · 条数 · 状态（公开 / 未公开）· use 开关 · 上移 / 下移（POST /api/categories/reorder，全量 ids）。
+   - 收藏：按分类分组，顶部 chips 筛选，一次拉全（第 6 条）；标题 = 名字 · 域名（cu-lib linkTitle）；状态 公开 / 未公开 / 被分组隐藏，打开分组后生效（第 3 条：设计稿原文；被分组隐藏时只显示这一整句，开关照常可点）。
+     收藏的排序只在分类编辑页（第 7 条）。命令条：新建、导入、导出（第 10 条：root + GUI 通行密钥单次票，导入默认未公开，勾「导入为公开」才发 ?use=1）。
+   - 开关点了立刻 PATCH {"use": …}，失败回弹并 toast，不二次确认（同 U1）。各标签顶部「新建」→ categories/new/、links/new/（新建默认关，第 2 条）。
+   网关只放 console 组；没登录时页面是骨架（<html data-sgx-lock-session="locked">），骨架就是登录页（登录卡 partials/common/frame/admin-login.html）；admin.js 不取数据，GUI 登录后重载。 */}}
+{{ partial "common/frame/admin-login.html" (dict "tr" $tr.frame) }}
+<main id="cu-admin" data-sgx-admin-body class="cu-wrap cu-adm" data-cu-admin="list" data-cu-base="{{ $lp }}">
+  <header class="sgx-ph cu-adm-head"><h1 class="sgx-ph-title">{{ $tr.site.name }}</h1></header>
+  <nav class="sgx-ctab" aria-label="{{ $tr.site.name }}">
+    <div class="sgx-ctab-tabs" role="tablist">
+      <a class="sgx-ctab-a" href="#" role="tab" data-adm-tab="categories" aria-current="page">{{ $tr.admin.categories }}</a>
+      <a class="sgx-ctab-a" href="#links" role="tab" data-adm-tab="links">{{ $tr.admin.links }}</a>
+    </div>
+  </nav>
+  <section id="adm-pane-categories" class="cu-adm-pane" data-adm-pane="categories">
+    <div class="sgx-cmds cu-adm-bar"><a class="sgx-cmd" href="{{ $lp }}categories/new/"><i>{{ $tr.admin.newCmd }}</i></a></div>
+    <ul id="adm-categories" class="cu-adm-list" role="list"></ul>
+  </section>
+  <section id="adm-pane-links" class="cu-adm-pane" data-adm-pane="links" hidden>
+    <div class="sgx-cmds cu-adm-bar">
+      <a class="sgx-cmd" href="{{ $lp }}links/new/"><i>{{ $tr.admin.newCmd }}</i></a>
+      <button type="button" class="sgx-cmd" id="adm-import-open" aria-expanded="false" aria-controls="adm-import"><i>{{ $tr.admin.importCmd }}</i></button>
+      <button type="button" class="sgx-cmd" id="adm-export"><i>{{ $tr.admin.exportCmd }}</i></button>
+    </div>
+    <form id="adm-import" class="cu-adm-import" hidden novalidate>
+      <label class="cu-field"><span>{{ $tr.admin.importFile }}</span><input id="imp-file" type="file" accept=".html,.htm,text/html"></label>
+      <label class="flex items-center gap-3 cursor-pointer">
+        <span class="flex-1 text-[15px]">{{ $tr.admin.importPublic }}</span>
+        <input id="imp-public" type="checkbox" class="peer sr-only">
+        <span class="shrink-0 w-12 h-7 rounded-full bg-[var(--sgx-switch-track-off)] peer-checked:bg-[var(--sgx-switch-track-on)] relative transition-colors after:content-[''] after:absolute after:top-1 after:left-1 after:w-5 after:h-5 after:rounded-full after:bg-[var(--sgx-switch-thumb-off)] peer-checked:after:bg-[var(--sgx-switch-thumb-on)] after:shadow-sm after:transition-transform peer-checked:after:translate-x-5"></span>
+      </label>
+      <div class="cu-adm-actions"><button id="imp-go" type="button" class="cu-adm-btn">{{ $tr.admin.importGo }}</button></div>
+      <p id="imp-result" class="cu-note cu-adm-result hidden" role="status"></p>
+    </form>
+    <div id="adm-chips" class="sgx-chips cu-chips" role="tablist" aria-label="{{ $tr.finds.categories }}"></div>
+    <div id="adm-links"></div>
+  </section>
+  <p id="adm-note" class="cu-note">{{ $tr.finds.loading }}</p>
+</main>
+<div id="bk-toast" class="hidden fixed left-1/2 -translate-x-1/2 bottom-24 z-[80] max-w-[calc(100vw-2rem)] px-4 py-3 rounded-2xl bg-m-inverse-surface text-m-inverse-on-surface text-sm shadow-lg" role="status"></div>
+{{ end }}
+
+{{ define "pagejs" }}
+{{/* cu-lib.js（和浏览页共用的小工具）拼在 admin.js 前面，一个文件；三张 /admin 奇趣页同一份 */}}
+<script src="{{ (slice (resources.Get "curio/js/cu-lib.js") (resources.Get "curio/js/admin.js") | resources.Concat "curio/js/admin.js" | minify | fingerprint).RelPermalink }}"></script>
+{{ end }}

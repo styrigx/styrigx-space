@@ -1,4 +1,4 @@
-{{/* /admin/（中文 /zh/admin/；前后台分离 v1.2 §六、§十一第 6 条）：各站管理的入口，只列已接入的站，接入一站加一行，不放占位（现在只有日刻 → /admin/daymark/）。
+{{/* /admin/（中文 /zh/admin/；前后台分离 v1.2 §六、§十一第 6 条）：各站管理的入口，只列已接入的站，接入一站加一行，不放占位（现在日刻 → /admin/daymark/、奇趣 → /admin/curio/；顺序照 NAVIGATE，v1.4 §十二第 11 条）。
    网关（janus gate.js adminPage）只放 webmaster；没登录回本页骨架、页面标记 locked：骨架就是登录页（登录卡 partials/common/frame/admin-login.html，
    管理页 GUI 登录设计稿 v1.1 §三），正文 [data-sgx-admin-body] 隐藏；入口 entry-space-admin.js 不取数据，GUI 登录后重载当前 URL。
    站名用共享外壳 NAVIGATE 的名字（frame nav.<站>.title）。noindex（门内页，见 baseof），不在 public-pages.yaml（不进站点地图）。 */}}
@@ -10,6 +10,7 @@
   <header class="sgx-ph"><h1 class="sgx-ph-title">{{ .Title }}</h1></header>
   <ul class="admin-sites" role="list">
     <li><a class="admin-site" href="{{ partial "common/lang-path.html" (dict "path" "/admin/daymark/" "lang" $pageLang) }}">{{ $tr.frame.nav.daymark.title }}</a></li>
+    <li><a class="admin-site" href="{{ partial "common/lang-path.html" (dict "path" "/admin/curio/" "lang" $pageLang) }}">{{ $tr.frame.nav.curio.title }}</a></li>
   </ul>
 </div>
 {{ end }}

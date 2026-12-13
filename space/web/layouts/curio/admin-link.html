@@ -1,0 +1,59 @@
+{{ define "main" }}
+{{ $lang := .Lang }}{{ $tr := partialCached "common/tr.html" (dict "lang" $lang "ns" "curio") (printf "curio-%s" $lang) }}
+{{ $lp := partial "common/lang-path.html" (dict "path" "/admin/curio/" "lang" $lang) }}
+{{/* 收藏编辑页 /admin/curio/links/<id>/、新建 /admin/curio/links/new/（前后台分离 v1.4 §六、§十二 U2 定案）：表单原样搬自浏览页原来的编辑浮层，改成整页——
+   网址 +「自动填写」（POST /api/previews）、名字、英文名和英文简介、简介、分类（可当场新建，新分类同样默认关）、自定义图标；
+   「仅自己可见」换成 use 开关（新建默认关，第 2 条）。收藏的排序不在这里（第 7 条：只在分类编辑页）。
+   一张静态页（本页 = new/），带 id 的地址由 static/_redirects 200 改写过来。保存后回列表（收藏标签），toast 已保存；删除（manage）用确认框。 */}}
+{{ partial "common/frame/admin-login.html" (dict "tr" $tr.frame) }}
+<main id="cu-admin" data-sgx-admin-body class="cu-wrap cu-adm cu-adm-edit" data-cu-admin="link" data-cu-base="{{ $lp }}">
+  <header class="sgx-ph cu-adm-head"><h1 id="edit-title" class="sgx-ph-title"></h1></header>
+  <p id="adm-note" class="cu-note">{{ $tr.finds.loading }}</p>
+  <div id="adm-body" hidden>
+    <form id="edit-form" class="cu-adm-form flex flex-col gap-4" novalidate>
+      <div class="cu-field">
+        <label for="f-url">{{ $tr.finds.url }}</label>
+        <div class="cu-inline">
+          <input id="f-url" type="url" inputmode="url" maxlength="2048" autocomplete="off" spellcheck="false" placeholder="https://">
+          <button id="f-fill" type="button" class="cu-btn-text">{{ $tr.finds.autoFill }}</button>
+        </div>
+      </div>
+      <label class="cu-field"><span>{{ $tr.finds.name }}</span><input id="f-name" type="text" maxlength="80" autocomplete="off"></label>
+      <button id="f-en-toggle" type="button" class="cu-addlink">{{ $tr.finds.chineseNameAndNote }}</button>
+      <div id="f-en-wrap" class="hidden flex flex-col gap-4">
+        <label class="cu-field"><span>{{ $tr.finds.nameChinese }}</span><input id="f-name2" type="text" maxlength="80" autocomplete="off"></label>
+        <label class="cu-field"><span>{{ $tr.finds.noteChinese }}</span><input id="f-desc2" type="text" maxlength="160" autocomplete="off"></label>
+      </div>
+      <label class="cu-field"><span>{{ $tr.finds.note }}</span><input id="f-desc" type="text" maxlength="160" autocomplete="off" placeholder="{{ $tr.finds.whatItIsIn }}"></label>
+      <div class="cu-field">
+        <span>{{ $tr.finds.category }}</span>
+        <div id="f-cats" class="cu-chipset" role="radiogroup" aria-label="{{ $tr.finds.category }}"></div>
+        <div id="f-cat-new-row" class="cu-inline">
+          <input id="f-cat-name" type="text" maxlength="80" autocomplete="off" placeholder="{{ $tr.finds.newCategory }}">
+          <button id="f-cat-add" type="button" class="cu-btn-text">{{ $tr.finds.add }}</button>
+        </div>
+      </div>
+      <button id="f-icon-toggle" type="button" class="cu-addlink">{{ $tr.finds.customIcon }}</button>
+      <label id="f-icon-wrap" class="cu-field hidden"><span>{{ $tr.finds.iconUrlHttps }}</span><input id="f-icon" type="url" inputmode="url" maxlength="2048" autocomplete="off" spellcheck="false"></label>
+      <label class="flex items-center gap-3 cursor-pointer">
+        <span class="flex-1 text-[15px]">{{ $tr.admin.public }}</span>
+        <input id="f-use" type="checkbox" class="peer sr-only">
+        <span class="shrink-0 w-12 h-7 rounded-full bg-[var(--sgx-switch-track-off)] peer-checked:bg-[var(--sgx-switch-track-on)] relative transition-colors after:content-[''] after:absolute after:top-1 after:left-1 after:w-5 after:h-5 after:rounded-full after:bg-[var(--sgx-switch-thumb-off)] peer-checked:after:bg-[var(--sgx-switch-thumb-on)] after:shadow-sm after:transition-transform peer-checked:after:translate-x-5"></span>
+      </label>
+      <p id="edit-err" class="hidden text-sm text-m-error"></p>
+    </form>
+    <div class="cu-adm-actions">
+      <button id="edit-save" type="button" class="cu-adm-btn cu-adm-btn-primary">{{ $tr.finds.save }}</button>
+    </div>
+    <div class="cu-adm-danger">
+      <button id="edit-del" type="button" class="hidden cu-adm-btn cu-adm-btn-danger">{{ $tr.finds.delete }}</button>
+    </div>
+  </div>
+</main>
+{{ partial "curio/common.html" (dict "tr" $tr "lang" $lang) }}
+{{ end }}
+
+{{ define "pagejs" }}
+{{/* cu-lib.js（和浏览页共用的小工具）拼在 admin.js 前面，一个文件；三张 /admin 奇趣页同一份 */}}
+<script src="{{ (slice (resources.Get "curio/js/cu-lib.js") (resources.Get "curio/js/admin.js") | resources.Concat "curio/js/admin.js" | minify | fingerprint).RelPermalink }}"></script>
+{{ end }}

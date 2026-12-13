@@ -17,9 +17,6 @@ finds:
   categories: Categories
   more: More
   loading: Loading…
-  keep: Keep
-  manageCategories: Manage categories
-  close: Close
   url: URL
   autoFill: Auto-fill
   name: Name
@@ -33,14 +30,8 @@ finds:
   add: Add
   customIcon: + Custom icon
   iconUrlHttps: Icon URL (https)
-  onlyMe: Only me
-  position: Position
-  moveUp: Move up
-  moveDown: Move down
   delete: Delete
   save: Save
-  categories2: Categories
-  aCategoryCanBe: A category can be deleted once it's empty. Private categories, with everything in them, are only shown when you're signed in.
 curioCommon:
   cancel: Cancel
 list:
@@ -55,25 +46,41 @@ sort:
   recent: recently kept
   order: my order
   name: name
-cmd:
-  addFind: keep a find
-  cats: categories
+admin:
+  categories: Categories
+  links: Links
+  newCmd: New
+  importCmd: Import
+  exportCmd: Export
+  public: Public
+  nameZh: Name (Chinese)
+  nameEn: Name (English)
+  linksInCat: Links in this category
+  emptyOnly: A category can be deleted once it's empty.
+  importFile: Bookmarks file (the .html a browser exports)
+  importPublic: Import as public
+  importGo: Import
 js:
   curio:
+    hidden: Hidden
+    statusPublic: Public
+    groupHiddenHint: Hidden by collection, applies once it's on
+    editCat: Edit category
+    newCat: New category
+    needFile: Choose a bookmarks file first.
+    imported: Imported {added}, skipped {skipped}
+    exported: Exported.
     all: All
     add: Keep a link
     edit: Edit
     saved: Saved.
     deleted: Deleted.
     failed: Something went wrong. Please try again.
-    locked: Available after sign-in
     loadFail: "error: couldn't load the list  # refresh to retry"
     needUrl: Enter a valid web address.
     needName: Give it a name.
     needCat: Pick a category.
     dup: You already kept this one.
-    priv: Only you can see this
-    emptyAdmin: Nothing kept yet. Use "keep a find" above.
     emptyVisitor: Nothing here yet.
     noMatch: Nothing matches.
     filling: Fetching…
@@ -85,8 +92,6 @@ js:
     limit: That would go over the limit.
     count: '{n} links'
     count_one: '{n} link'
-    makePrivate: Only me
-    makePublic: Visible to visitors
     up: Move up
     down: Move down
     noPermission: Your current identity has no permission
