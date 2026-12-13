@@ -2,10 +2,12 @@
 // - 路由表与 src/curio/api 接口文件一一对应（含子目录 [名] ↔ :名）；访问表 ROUTE_ACCESS 快照：读公开，写 / 导出 / 导入 / 预览按 v6 路由档，每个请求每个 action 最多问网关一次
 // - 信封：成功 {ok, data, page?}，失败 {ok:false, error:{code, detail?}}；守卫、404、405、500 也是；list 的 limit / cursor
 // - 鉴权（v6）：没有身份 401 common.unauthorized、档不够 403 common.forbidden；导入 / 导出 = root
-// - 分类、收藏：没有 use 组只看公开（私密分类 / 私密收藏 / 没有可见收藏的分类都不给），有 use 组看全部；me 回 {use, manage}；写：非同源 403、校验、增改删排序，写接口只回这一条
-// - 导入：先备份原文到 R2（R2 不可用就不导入）、文件夹 → 分类、按网址去重、默认私密、超上限一条不写、记录 imports、只回计数
+// - 分类、收藏（前后台分离 U2，v1.4 §三、§四、§十二）：use 开关——不是 curio-manage 成员只看对外可见的（收藏自己 use 开且分类 use 开；分类 use 开且有对外可见的收藏），
+//   响应不带 use；成员看全部、带 use，private, no-store + Vary: Cookie；新建不给 use = 关；旧字段 private 不认；me 回 {manage, curio.links, curio.icon}；
+//   写：非同源 403、校验、增改删排序，写接口只回这一条
+// - 导入：先备份原文到 R2（R2 不可用就不导入）、文件夹 → 分类、按网址去重、默认未公开（?use=1 导入为公开）、超上限一条不写、记录 imports、只回计数
 // - 导出：Netscape HTML，root + 同站
-// - 图标：R2 缓存命中直接回；没缓存现抓并存；抓不到存「没有」标记；看不到私密收藏的图标 = 404；内网地址不抓
+// - 图标：R2 缓存命中直接回；没缓存现抓并存；抓不到存「没有」标记；看不到对外不可见收藏的图标 = 404；内网地址不抓
 // - 预览：POST /api/previews，抓不到 502 curio.preview_failed（detail.reason）
 // SQL 用 node:sqlite 真跑（CI 用 Node 22）。
 // 运行：node --test tests/workers/atlas/curio.test.mjs
@@ -104,7 +106,7 @@ async function all(db, who, p, limit = 200) {
     cursor = j.page.next_cursor;
   }
 }
-/** 分类 + 收藏拼成树（便于断言）：[{id, name, private, links:[...]}] */
+/** 分类 + 收藏拼成树（便于断言）：[{id, name, use?, links:[...]}] */
 async function tree(db, who) {
   const cats = await all(db, who, '/categories');
   const links = await all(db, who, '/links');
@@ -246,7 +248,7 @@ test('信封：404 / 405 / 500 也回信封；list 带 page；坏 limit、坏 cu
   assert.equal((await api('/links', { db: null })).status, 503);
 });
 
-test('每个接口请求每个 action 最多问网关一次（变量路由先问一次路由档，列表再问 private；me 只问 manage，变量走 switches）；cookie 原样转给 admit', async () => {
+test('每个接口请求每个 action 最多问网关一次（变量路由先问一次路由档，列表再问 manage（前后台分离 U2 起列表按 manage 分两种状态）；me 只问 manage，变量走 switches）；cookie 原样转给 admit', async () => {
   const calls = [];
   const db = makeD1();
   const env = (who) => ({ JANUS: whoAuth(who, { calls }), D1_FINDS: db, R2_PHOTOS: makeR2() });
@@ -370,11 +372,19 @@ test('校验：网址只收 http/https、不收带账号密码的；名字必填
   assert.equal(field(S.parseLink({ category_id: '1', url: 'javascript:alert(1)', name: 'x' }, false)), 'url');
   assert.equal(field(S.parseLink({ category_id: '1', url: 'https://a:b@x.com', name: 'x' }, false)), 'url');
   assert.equal(field(S.parseLink({ category_id: 'x', url: 'https://x.com', name: 'x' }, false)), 'category_id');
-  const ok = S.parseLink({ category_id: '1', url: ' https://x.com ', name: '名字', private: true }, false).value;
+  const ok = S.parseLink({ category_id: '1', url: ' https://x.com ', name: '名字', use: true }, false).value;
   assert.equal(ok.url, 'https://x.com/');
   assert.equal(ok.cat, 1);
   assert.deepEqual(ok.name, { zh: '名字', en: '' });
-  assert.equal(ok.private, 1);
+  assert.equal(ok.use, 1);
+  /* U2：use 只收布尔，不给 = 关（新建默认关，v1.4 §三）；旧字段 private 不认（不留兼容） */
+  assert.equal(S.parseLink({ category_id: '1', url: 'https://x.com', name: 'x' }, false).value.use, 0);
+  assert.equal(S.parseCategory({ name: 'x' }, false).value.use, 0);
+  assert.equal(field(S.parseLink({ category_id: '1', url: 'https://x.com', name: 'x', use: 1 }, false)), 'use');
+  assert.equal(field(S.parseCategory({ name: 'x', use: 'true' }, false)), 'use');
+  assert.equal(S.parseCategory({ private: true }, true).error, 'common.bad_request', '只带旧字段 private = 没有可改的');
+  assert.equal(S.parseLink({ private: false }, true).error, 'common.bad_request');
+  assert.equal('private' in S.parseLink({ category_id: '1', url: 'https://x.com', name: 'x', private: true }, false).value, false);
   assert.equal(field(S.parseCategory({ name: { zh: ' ', en: '' } }, false)), 'name');
   assert.equal(S.parseCategory({ name: 'a\u0000b' }, false).value.name.zh, 'ab');
   assert.equal(S.parseCategory({ name: 'x'.repeat(200) }, false).value.name.zh.length, S.LIMITS.name);
@@ -390,7 +400,8 @@ test('增、改、换分类、排序、删：写接口只回这一条；id 是�
   const db = makeD1();
   let r = await addCat(db, { name: { zh: '工具', en: 'Tools' } });
   const cat = (await r.json()).data;
-  assert.deepEqual(Object.keys(cat).sort(), ['created_at', 'id', 'name', 'private']);
+  assert.deepEqual(Object.keys(cat).sort(), ['created_at', 'id', 'name', 'use']);
+  assert.equal(cat.use, false, '新建不给 use = 关（v1.4 §三）');
   assert.equal(cat.id, '1');
   assert.match(cat.created_at, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/);
   assert.deepEqual(cat.name, { zh: '工具', en: 'Tools' });
@@ -410,11 +421,16 @@ test('增、改、换分类、排序、删：写接口只回这一条；id 是�
   assert.equal(mm.status, 409);
   assert.equal((await mm.json()).error.code, 'curio.order_mismatch');
 
-  r = await api('/links/' + a.id, { who: 'owner', db, method: 'PATCH', body: { name: { zh: 'A2', en: 'A2en' }, icon: 'https://a.example/i.png', private: true } });
+  r = await api('/links/' + a.id, { who: 'owner', db, method: 'PATCH', body: { name: { zh: 'A2', en: 'A2en' }, icon: 'https://a.example/i.png', use: true } });
   const a2 = (await r.json()).data;
   assert.deepEqual(a2.name, { zh: 'A2', en: 'A2en' });
   assert.equal(a2.icon, 'https://a.example/i.png');
-  assert.equal(a2.private, true);
+  assert.equal(a2.use, true);
+  /* 开关单独发 PATCH {use}（v1.4 §四）；旧字段 private 单独发 = 400 common.bad_request */
+  assert.equal((await (await api('/links/' + a.id, { who: 'owner', db, method: 'PATCH', body: { use: false } })).json()).data.use, false);
+  const old = await api('/links/' + a.id, { who: 'owner', db, method: 'PATCH', body: { private: true } });
+  assert.equal(old.status, 400);
+  assert.equal((await old.json()).error.code, 'common.bad_request');
   assert.equal((await api('/links/' + a.id, { who: 'owner', db, method: 'PATCH', body: { url: 'https://b.example/' } })).status, 409);
   assert.equal((await api('/links/' + a.id, { who: 'owner', db, method: 'PATCH', body: {} })).status, 400);
   assert.equal((await api('/links/x', { who: 'owner', db, method: 'PATCH', body: { name: 'x' } })).status, 400);
@@ -430,8 +446,9 @@ test('增、改、换分类、排序、删：写接口只回这一条；id 是�
   assert.deepEqual((await r.json()).data, { ids: [c2.id, cat.id] });
   assert.deepEqual((await tree(db, 'owner')).map((c) => c.id), [c2.id, cat.id]);
   assert.equal((await api('/categories/reorder', { who: 'owner', db, method: 'POST', body: { ids: [cat.id] } })).status, 409);
-  r = await api('/categories/' + c2.id, { who: 'owner', db, method: 'PATCH', body: { private: true } });
-  assert.equal((await r.json()).data.private, true);
+  r = await api('/categories/' + c2.id, { who: 'owner', db, method: 'PATCH', body: { use: true } });
+  assert.equal((await r.json()).data.use, true);
+  assert.equal((await api('/categories/' + c2.id, { who: 'owner', db, method: 'PATCH', body: { private: true } })).status, 400, '旧字段 private 不认');
 
   assert.equal((await api('/links/99999', { who: 'owner', db, method: 'DELETE' })).status, 404);
   const nc = await addLink(db, { category_id: '99999', url: 'https://x.com', name: 'x' });
@@ -444,21 +461,40 @@ test('增、改、换分类、排序、删：写接口只回这一条；id 是�
   assert.deepEqual((await tree(db, 'owner')).map((c) => c.id), [c2.id]);
 });
 
-test('读：不是 curio-manage 成员只看公开（私密分类整个不给、私密收藏不给、空分类不给），成员全看到；me 回 {manage, curio.links, curio.icon}', async () => {
+test('读：不是 curio-manage 成员只看对外可见的（分类关整个不给、收藏关不给、被分类隐藏的不给、空分类不给），成员全看到、带 use；me 回 {manage, curio.links, curio.icon}', async () => {
   const db = makeD1();
-  await addCat(db, { name: '公开' });
-  await addCat(db, { name: '私密', private: true });
-  await addCat(db, { name: '空的' });
-  await addLink(db, { category_id: '1', url: 'https://p.com', name: 'P' });
-  await addLink(db, { category_id: '1', url: 'https://q.com', name: 'Q', private: true });
-  await addLink(db, { category_id: '2', url: 'https://r.com', name: 'R' });
+  await addCat(db, { name: '公开', use: true });
+  await addCat(db, { name: '未公开' });
+  await addCat(db, { name: '空的', use: true });
+  await addCat(db, { name: '全关', use: true });
+  await addLink(db, { category_id: '1', url: 'https://p.com', name: 'P', use: true });
+  await addLink(db, { category_id: '1', url: 'https://q.com', name: 'Q' });
+  await addLink(db, { category_id: '2', url: 'https://r.com', name: 'R', use: true });
+  await addLink(db, { category_id: '4', url: 'https://s.com', name: 'S', use: false });
   assert.deepEqual(await meOf(db, 'lock'), { manage: false, 'curio.links': true, 'curio.icon': true });
   const v = await tree(db, 'lock');
-  assert.deepEqual(v.map((c) => c.name.zh), ['公开']);
+  assert.deepEqual(v.map((c) => c.name.zh), ['公开'], '分类关、空分类、里面全是关掉收藏的分类都不给');
   assert.deepEqual(v[0].links.map((l) => l.url), ['https://p.com/']);
-  assert.equal((await all(db, 'lock', '/links')).length, 1, '私密分类里的公开收藏也不给');
+  assert.equal((await all(db, 'lock', '/links')).length, 1, '收藏开、分类关（被分组隐藏）也不给');
+  /* 访客的响应不带 use，也不暴露关掉内容的数量或 id（v1.4 §四）；头带 Vary: Cookie */
+  const vr = await api('/links', { who: 'lock', db });
+  const vj = await vr.json();
+  assert.equal('use' in vj.data[0], false);
+  assert.equal(vr.headers.get('Vary'), 'Cookie');
+  const vc = await api('/categories', { db });
+  assert.equal('use' in (await vc.json()).data[0], false);
+  assert.equal(vc.headers.get('Vary'), 'Cookie');
   assert.deepEqual(await meOf(db, 'owner'), { manage: true, 'curio.links': true, 'curio.icon': true });
-  assert.deepEqual((await tree(db, 'owner')).map((c) => c.links.length), [2, 1, 0]);
+  const ot = await tree(db, 'owner');
+  assert.deepEqual(ot.map((c) => c.links.length), [2, 1, 0, 1]);
+  assert.deepEqual(ot.map((c) => c.use), [true, false, true, true], '成员每个分类带 use');
+  assert.deepEqual(ot[0].links.map((l) => l.use), [true, false], '成员每条收藏带 use');
+  /* 成员的响应不进共享缓存（v1.4 §四） */
+  for (const p of ['/links', '/categories']) {
+    const fr = await api(p, { who: 'owner', db });
+    assert.equal(fr.headers.get('Cache-Control'), 'private, no-store', p);
+    assert.equal(fr.headers.get('Vary'), 'Cookie', p);
+  }
   /* 有身份但不在 curio-manage（alice 只带旧组名 music-use）：私密不给、不能写 */
   assert.deepEqual(await meOf(db, 'noscope'), { manage: false, 'curio.links': true, 'curio.icon': true });
   assert.deepEqual((await tree(db, 'noscope')).map((c) => c.name.zh), ['公开']);
@@ -467,8 +503,8 @@ test('读：不是 curio-manage 成员只看公开（私密分类整个不给、
 
 test('分页：limit 切页、cursor 接着拉，不重不漏；分类的过滤在 SQL 里做（页大小才准）', async () => {
   const db = makeD1();
-  for (let c = 1; c <= 3; c++) await addCat(db, { name: 'c' + c, private: c === 2 });
-  for (let i = 0; i < 7; i++) await addLink(db, { category_id: String((i % 3) + 1), url: 'https://x' + i + '.example/', name: 'n' + i });
+  for (let c = 1; c <= 3; c++) await addCat(db, { name: 'c' + c, use: c !== 2 });
+  for (let i = 0; i < 7; i++) await addLink(db, { category_id: String((i % 3) + 1), url: 'https://x' + i + '.example/', name: 'n' + i, use: true });
   const full = await all(db, 'owner', '/links', 200);
   assert.equal(full.length, 7);
   assert.deepEqual((await all(db, 'owner', '/links', 2)).map((l) => l.id), full.map((l) => l.id));
@@ -547,11 +583,11 @@ test('导出的文件再解析回来，分类、网址、名字都一样', () =>
 /* ================= 导入 ================= */
 const imp = (db, r2, body, q = '', who = 'owner') => call('/curio/api/links/import' + q, { who, db, r2, method: 'POST', body, headers: { 'Content-Type': 'text/html' } });
 
-test('导入：先备份原文到 R2；文件夹 → 分类，已有同名分类并进去；按网址去重；默认私密；记录 imports', async () => {
+test('导入：先备份原文到 R2；文件夹 → 分类，已有同名分类并进去；按网址去重；默认未公开（use 关，v1.4 §十二第 10 条）；记录 imports', async () => {
   const db = makeD1();
   const r2 = makeR2();
-  await addCat(db, { name: '工具' });
-  await addLink(db, { category_id: '1', url: 'https://github.com', name: 'GitHub 已有' });
+  await addCat(db, { name: '工具', use: true });
+  await addLink(db, { category_id: '1', url: 'https://github.com', name: 'GitHub 已有', use: true });
   const r = await imp(db, r2, CHROME);
   assert.equal(r.status, 200);
   const j = (await r.json()).data;
@@ -566,16 +602,16 @@ test('导入：先备份原文到 R2；文件夹 → 分类，已有同名分类
   assert.equal(new TextDecoder().decode(r2.m.get(key).bytes), CHROME);
   const byName = Object.fromEntries((await tree(db, 'owner')).map((c) => [c.name.zh, c]));
   assert.deepEqual(byName['工具'].links.map((l) => l.url), ['https://github.com/', 'https://tools.example/a?x=1&y=2']);
-  assert.equal(byName['工具'].links[1].private, true);
-  assert.equal(byName['工具'].private, false);
-  assert.equal(byName['工具 / 更深'].private, true);
+  assert.equal(byName['工具'].links[1].use, false, '导入的收藏默认未公开');
+  assert.equal(byName['工具'].use, true, '并进已有分类不改它的 use');
+  assert.equal(byName['工具 / 更深'].use, false, '导入时新建的分类也跟着默认未公开');
   assert.deepEqual(byName['未归类'].name, { zh: '未归类', en: 'Unsorted' });
   assert.deepEqual(byName['未归类'].links.map((l) => l.url), ['https://other.example/']);
   const rec = db.raw.prepare('SELECT * FROM imports').all();
   assert.equal(rec.length, 1);
   assert.equal(rec[0].r2_key, key);
   assert.equal(rec[0].added, 3);
-  /* 没登录账号看不到导入的私密收藏 */
+  /* 没登录账号看不到导入的未公开收藏 */
   const v = await tree(db, 'lock');
   assert.deepEqual(v.map((c) => c.links.map((l) => l.url)), [['https://github.com/']]);
   /* 再导一次：全跳过，不新建分类 */
@@ -584,11 +620,15 @@ test('导入：先备份原文到 R2；文件夹 → 分类，已有同名分类
   assert.equal(j2.categories_added, 0);
 });
 
-test('导入：?private=0 导入成公开', async () => {
+test('导入：?use=1 导入成公开（U2 起代替 ?private=0；旧参数不认，照默认导入成未公开）', async () => {
   const db = makeD1();
-  assert.equal((await imp(db, makeR2(), CHROME, '?private=0')).status, 200);
-  assert.ok((await tree(db, 'owner')).every((c) => !c.private && c.links.every((l) => !l.private)));
+  assert.equal((await imp(db, makeR2(), CHROME, '?use=1')).status, 200);
+  assert.ok((await tree(db, 'owner')).every((c) => c.use === true && c.links.every((l) => l.use === true)));
   assert.equal((await tree(db, 'lock')).length, 3);
+  const db2 = makeD1();
+  assert.equal((await imp(db2, makeR2(), CHROME, '?private=0')).status, 200);
+  assert.ok((await tree(db2, 'owner')).every((c) => c.use === false && c.links.every((l) => l.use === false)), '旧参数 ?private=0 不认');
+  assert.equal((await tree(db2, 'lock')).length, 0);
 });
 
 test('导入：R2 不可用就一条不写；不是书签文件 400；空的 400；档不够 403 forbidden；非同源 403', async () => {
@@ -651,7 +691,7 @@ test('导入：一千多条一次写完（json_each 分块），顺序保持', a
 test('导出：v6 root 档 + 同源（直接点链接时认 Sec-Fetch-Site）；档不够 403 forbidden；文件能被再解析', async () => {
   const db = makeD1();
   await addCat(db, { name: { zh: '工具', en: 'Tools' } });
-  await addLink(db, { category_id: '1', url: 'https://a.example', name: 'A', private: true });
+  await addLink(db, { category_id: '1', url: 'https://a.example', name: 'A', use: false });
   const r = await call('/curio/api/links/export', { who: 'owner', db, origin: null, headers: { 'Sec-Fetch-Site': 'same-origin' } });
   assert.equal(r.status, 200);
   assert.match(r.headers.get('Content-Disposition'), /^attachment; filename="curio-\d{8}\.html"$/);
@@ -665,7 +705,7 @@ test('导出：v6 root 档 + 同源（直接点链接时认 Sec-Fetch-Site）；
   const na = await call('/curio/api/links/export', { who: 'lock', db });
   assert.equal(na.status, 403);
   assert.equal((await na.json()).error.code, 'common.forbidden');
-  /* 导出含私密 = root（Gray 2026-11-11）：站长也不够 */
+  /* 导出含未公开的 = root（Gray 2026-11-11）：站长也不够（/admin 经 GUI 单次票借 root，v6.5.5 第 17 条） */
   assert.equal((await call('/curio/api/links/export', { who: 'styrigx', db })).status, 403);
   assert.equal((await call('/curio/api/links/export', { who: null, db })).status, 401);
   const cs = await call('/curio/api/links/export', { who: 'owner', db, origin: null, headers: { 'Sec-Fetch-Site': 'cross-site' } });
@@ -690,9 +730,9 @@ function fakeFetch(map) {
 test('图标：没缓存现抓（apple-touch-icon → favicon.ico），存 R2 按域名共用；命中直接回', async () => {
   const db = makeD1();
   const r2 = makeR2();
-  await addCat(db, { name: 'x' });
-  await addLink(db, { category_id: '1', url: 'https://site.example/a', name: 'A' });
-  await addLink(db, { category_id: '1', url: 'https://site.example/b', name: 'B' });
+  await addCat(db, { name: 'x', use: true });
+  await addLink(db, { category_id: '1', url: 'https://site.example/a', name: 'A', use: true });
+  await addLink(db, { category_id: '1', url: 'https://site.example/b', name: 'B', use: true });
   const f = fakeFetch({ 'https://site.example/favicon.ico': () => new Response(PNG, { headers: { 'Content-Type': 'application/octet-stream' } }) });
   const ctxFetch = { waitUntil() {} };
   const req = (id) => new Request(ORIGIN + '/curio/api/links/' + id + '/icon', { headers: { Cookie: 'sgx-session=x' } });
@@ -712,12 +752,12 @@ test('图标：没缓存现抓（apple-touch-icon → favicon.ico），存 R2 �
   assert.equal(f.calls.length, 2);
 });
 
-test('图标：抓不到存「没有」标记，7 天内不再抓；账号未登录拿不到私密收藏的图标；坏 id 400', async () => {
+test('图标：抓不到存「没有」标记，7 天内不再抓；账号未登录拿不到未公开收藏的图标；坏 id 400', async () => {
   const db = makeD1();
   const r2 = makeR2();
-  await addCat(db, { name: 'x' });
-  await addLink(db, { category_id: '1', url: 'https://none.example/', name: 'N' });
-  await addLink(db, { category_id: '1', url: 'https://secret.example/', name: 'S', private: true });
+  await addCat(db, { name: 'x', use: true });
+  await addLink(db, { category_id: '1', url: 'https://none.example/', name: 'N', use: true });
+  await addLink(db, { category_id: '1', url: 'https://secret.example/', name: 'S', use: false });
   const f = fakeFetch({ 'https://none.example/favicon.ico': () => new Response('<html>', { headers: { 'Content-Type': 'text/html' } }) });
   const env = (who) => ({ JANUS: auth(who), D1_FINDS: db, R2_PHOTOS: r2 });
   const get = (id, who = 'owner') => I.onRequestGet({ request: new Request(ORIGIN + '/curio/api/links/' + id + '/icon'), params: { id: String(id) }, env: env(who), fetchImpl: f });
@@ -735,10 +775,10 @@ test('图标：抓不到存「没有」标记，7 天内不再抓；账号未登
 test('图标：公开（v5 S3）——private, no-cache + ETag，304 只在可见性过了才给', async () => {
   const db = makeD1();
   const r2 = makeR2();
-  await addCat(db, { name: 'x' });
-  await addLink(db, { category_id: '1', url: 'https://pub.example/', name: 'P' });
-  await addCat(db, { name: '私密', private: true });
-  await addLink(db, { category_id: '2', url: 'https://pub.example/2', name: 'Q' });
+  await addCat(db, { name: 'x', use: true });
+  await addLink(db, { category_id: '1', url: 'https://pub.example/', name: 'P', use: true });
+  await addCat(db, { name: '未公开', use: false });
+  await addLink(db, { category_id: '2', url: 'https://pub.example/2', name: 'Q', use: true }); /* 自己开、分类关 = 被分组隐藏 */
   const f = fakeFetch({ 'https://pub.example/apple-touch-icon.png': () => new Response(PNG, { headers: { 'Content-Type': 'image/png' } }) });
   const get = (id, who, inm) => call('/curio/api/links/' + id + '/icon', { who, headers: inm ? { 'If-None-Match': inm } : {}, db, r2 });
   /* 先由 handler 抓进 R2（call() 走 index.js 没法注入 fetchImpl） */
@@ -755,10 +795,10 @@ test('图标：公开（v5 S3）——private, no-cache + ETag，304 只在可�
   assert.equal((await nm.arrayBuffer()).byteLength, 0);
   assert.equal((await get(1, 'owner', 'W/' + etag + ', "zzz"')).status, 304, '弱比较、多个值');
   assert.equal((await get(1, 'owner', '"other"')).status, 200, 'ETag 不对回整张图');
-  /* 访客（没进门）：公开收藏的图标照给（304 / 200）；私密的下面照样 404 */
+  /* 访客（没进门）：对外可见收藏的图标照给（304 / 200）；被分组隐藏的照样 404 */
   assert.equal((await get(1, null, etag)).status, 304);
   assert.equal((await get(2, null, etag)).status, 404);
-  /* 私密分类下的收藏和公开的同域名共用一份图标缓存：账号未登录带着同一个 ETag 也是 404 */
+  /* 未公开分类下的收藏和公开的同域名共用一份图标缓存：账号未登录带着同一个 ETag 也是 404 */
   assert.equal((await get(2, 'lock', etag)).status, 404);
   assert.equal((await get(2, 'owner', etag)).status, 304);
 });

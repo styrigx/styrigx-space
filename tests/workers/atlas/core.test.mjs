@@ -31,9 +31,9 @@ function schemaOf(files) {
 const mig = (w) => readdirSync(REPO + '/space/workers/' + w + '/migrations').filter((n) => n.endsWith('.sql')).sort().map((n) => REPO + '/space/workers/' + w + '/migrations/' + n);
 
 
-test('迁移账本：0001_curio + 0002_daymark + 0003_book + 0004_drop_legacy + 0005_daymark_use + 0006_drop_games；空库终态 == README「现状表」；代码不建表', async () => {
+test('迁移账本：0001_curio + 0002_daymark + 0003_book + 0004_drop_legacy + 0005_daymark_use + 0006_drop_games + 0007_curio_use；空库终态 == README「现状表」；代码不建表', async () => {
   const atlas = mig('atlas');
-  assert.deepEqual(atlas.map((f) => path.basename(f)), ['0001_curio.sql', '0002_daymark.sql', '0003_book.sql', '0004_drop_legacy.sql', '0005_daymark_use.sql', '0006_drop_games.sql']);
+  assert.deepEqual(atlas.map((f) => path.basename(f)), ['0001_curio.sql', '0002_daymark.sql', '0003_book.sql', '0004_drop_legacy.sql', '0005_daymark_use.sql', '0006_drop_games.sql', '0007_curio_use.sql']);
   /* 0004 只删线上早已手工删掉的两张表（docs/archive/ops/2026-11-23-drop-devices-movies@2026-11-23--2026-11-30.sql（历史）） */
   const drop = readFileSync(atlas[3], 'utf8').split('\n').filter((l) => l.trim() && !l.trim().startsWith('--'));
   assert.deepEqual(drop, ['DROP TABLE IF EXISTS devices;', 'DROP TABLE IF EXISTS movies;']);
@@ -53,11 +53,31 @@ test('迁移账本：0001_curio + 0002_daymark + 0003_book + 0004_drop_legacy + 
   assert.match(fresh['table quotes'], /\buse INTEGER NOT NULL DEFAULT 0\b/);
   assert.doesNotMatch(fresh['table quotes'], /visibility/);
   assert.match(fresh['table collections'], /\buse INTEGER NOT NULL DEFAULT 0\b/);
-  /* 只有结构，不放数据（0005 的 UPDATE 只改已有行的初值） */
+  /* 0007 前后台分离 U2（v1.4 §三、§七、§十二）：cats、links 加 use，删 private */
+  for (const t of ['cats', 'links']) {
+    assert.match(fresh['table ' + t], /\buse INTEGER NOT NULL DEFAULT 0\b/, t);
+    assert.doesNotMatch(fresh['table ' + t], /\bprivate\b/, t);
+  }
+  /* 只有结构，不放数据（0005、0007 的 UPDATE 只改已有行的初值） */
   for (const f of atlas) assert.doesNotMatch(readFileSync(f, 'utf8'), /\bINSERT\b/i, path.basename(f));
   /* 代码不建表 */
   const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(d + '/' + e.name) : e.name.endsWith('.js') ? [d + '/' + e.name] : []);
   for (const f of walk(A + '/src')) assert.doesNotMatch(readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, ''), /\bCREATE\s+(TABLE|INDEX)\b/i, f);
+});
+
+test('0007_curio_use 迁移初值（v1.4 §七：迁完任何人的可见范围不变）：use = NOT private，分类、收藏各自按自己的 private 算；行数不变', () => {
+  const files = mig('atlas');
+  const db = new DatabaseSync(':memory:');
+  for (const f of files.slice(0, 6)) db.exec(readFileSync(f, 'utf8'));
+  db.exec("INSERT INTO cats (id, name_zh, name_en, private, pos, created_at) VALUES (1, '公开', '', 0, 0, 0), (2, '私密', '', 1, 1, 0)");
+  db.exec("INSERT INTO links (id, cat_id, url, name_zh, private, pos, created_at, updated_at) VALUES " +
+    "(11, 1, 'https://a/', 'a', 0, 0, 0, 0), (12, 1, 'https://b/', 'b', 1, 1, 0, 0), (21, 2, 'https://c/', 'c', 0, 0, 0, 0), (22, 2, 'https://d/', 'd', 1, 1, 0, 0)");
+  db.exec(readFileSync(files[6], 'utf8'));
+  assert.deepEqual(db.prepare('SELECT id, use FROM cats ORDER BY id').all().map((r) => [r.id, r.use]), [[1, 1], [2, 0]]);
+  assert.deepEqual(db.prepare('SELECT id, use FROM links ORDER BY id').all().map((r) => [r.id, r.use]), [[11, 1], [12, 0], [21, 1], [22, 0]]);
+  /* 访客可见的集合和迁移前（private = 0 且分类 private = 0）一样：只有 11 */
+  assert.deepEqual(db.prepare('SELECT l.id FROM links l JOIN cats c ON c.id = l.cat_id WHERE l.use = 1 AND c.use = 1').all().map((r) => r.id), [11]);
+  for (const t of ['cats', 'links']) assert.ok(!db.prepare('PRAGMA table_info(' + t + ')').all().some((c) => c.name === 'private'), t + ' 没有 private 列');
 });
 
 /** node:sqlite 包成 D1 的样子（同 daymark.test.mjs） */

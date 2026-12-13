@@ -84,12 +84,12 @@ test('两份 _auth.js 的 readAccess 已删，公开读接口都只调 common/vi
     assert.match(src, /import \{ canManage \} from '\.\.\/\.\.\/common\/visibility\.js'/, p);
     assert.match(src, /import \{ switchesOf, PRODUCT_SWITCHES \} from '\.\.\/\.\.\/common\/switch\.js'/, p);
   }
-  for (const p of ['daymark/api/quotes.js', 'daymark/api/collections.js']) {
+  /* 已接入前后台分离的产品（日刻 U1、奇趣 U2，v1.4 §四）：列表只按 canManage 分两种状态 */
+  for (const p of ['daymark/api/quotes.js', 'daymark/api/collections.js', 'curio/api/categories.js', 'curio/api/links.js']) {
     assert.match(readFileSync(SRC + p, 'utf8'), /import \{ canManage \} from '\.\.\/\.\.\/common\/visibility\.js'/, p);
   }
+  for (const p of ['curio/api/categories.js', 'curio/api/links.js']) assert.doesNotMatch(readFileSync(SRC + p, 'utf8'), /canSeePrivate/, p + '：U2 起不再按 private 一档过滤');
   for (const p of ['curio/api/links/[id]/icon.js']) assert.match(readFileSync(SRC + p, 'utf8'), /privateNotFound/, p);
-  /* 奇趣：列表按 canSeePrivate 过滤（API 契约 A4 curio） */
-  for (const p of ['curio/api/categories.js', 'curio/api/links.js']) assert.match(readFileSync(SRC + p, 'utf8'), /import \{[^}]*\bcanSeePrivate\b[^}]*\} from '\.\.\/\.\.\/common\/visibility\.js'/, p);
   /* 书库：列表按 canSeePrivate 过滤，文件 / 封面看不到 = 404（privateNotFound，书库传自己的信封 404） */
   assert.match(readFileSync(SRC + 'book/api/books.js', 'utf8'), /import \{[^}]*\bcanSeePrivate\b[^}]*\} from '\.\.\/\.\.\/common\/visibility\.js'/);
   for (const p of ['book/api/books/[id]/file.js', 'book/api/books/[id]/cover.js']) assert.match(readFileSync(SRC + p, 'utf8'), /privateNotFound\(context, isPrivateBook\(row\), notFound\)/, p);
