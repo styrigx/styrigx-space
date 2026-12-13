@@ -3,7 +3,8 @@
  * - 页面状态（data-sgx-lock-session，gate.js pageStateOf）：只有 v6 / 只有旧（v6 P4 起不认）/ 都没有 / v6 过期 / 救援 / RPC 出错；主站、子站、旧 /en/ 404 页同一套
  * - PAGE_PROBE（v6.5.4 第 5c 条：只查本人）= POST /api/identity action who，在账号路由表里是本人、不是救援可用、不挂组（判断只在 ROUTE_ACCESS + permits）
  * - 云同步 GET /api/prefs：纯 v6 过网关门、转给账号 Worker（数据归谁由账号 Worker dataUid 按 v6 uid 定）
- * - 网关自己的接口：/api/status（status-use 组）、/api/models、/api/answers（ai-use 组）认 v6；有 v6 身份但档不够 403 forbidden；访客 401
+ * - 网关自己的接口：/api/status（变量 status.summary）、/api/models、/api/answers（变量 ai.models / ai.ask）——v6.5.5 第 31、32 条：
+ *   变量关（默认）时只有该 manage 组成员能用，别人（含访客、失效会话）一律 404，不回 401 / 403、不出锁卡；变量开时谁都能用
  * 放行判断用 ../_v6admit.mjs（真的 ROUTE_ACCESS + permits）。
  * 运行：node --test tests/workers/janus/v6-session-pages.test.mjs
  */
@@ -11,7 +12,7 @@ import '../account/_cf-workers.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeAuthD1 } from '../_harness.mjs';
-import { admitFor } from '../_v6admit.mjs';
+import { admitFor, SWITCH_DEFAULTS } from '../_v6admit.mjs';
 
 const REPO = new URL('../../../', import.meta.url).pathname;
 const worker = (await import(REPO + 'space/workers/janus/src/handler.js')).default;
@@ -27,7 +28,7 @@ function setup(o = {}) {
     SGX_ENV: 'production', SGX_SITE: 'space',
     D1_JANUS: makeAuthD1(),
     ACCOUNT_VERIFIER: {
-      async admit(c, m, p, opts) { rec.calls.push([c, m, p]); if (o.throws) throw new Error('down'); return admitFor(c, m, p, opts); },
+      async admit(c, m, p, opts) { rec.calls.push([c, m, p]); if (o.throws) throw new Error('down'); return admitFor(c, m, p, opts, { ...SWITCH_DEFAULTS, ...(o.switches || {}) }); },
     },
     ACCOUNT: { async fetch(req) { rec.forwarded.push(new URL(req.url).pathname); return new Response('{"ok":true,"items":{},"updatedAt":0}', { headers: { 'Content-Type': 'application/json' } }); } },
     STATUS: { async fetch() { return new Response('{"ok":true,"sites":[]}', { status: 200 }); } },
@@ -107,31 +108,36 @@ test('云同步 GET /api/prefs：纯 v6 过网关门、转给账号 Worker；访
   assert.deepEqual(rec.forwarded, ['/api/prefs']);
 });
 
-test('/api/status（status-use 组）：纯 v6 styrigx 200，不在 status-use 组 403 forbidden，访客 401；关口问过的结论接口复用（只问一次）', async () => {
+test('/api/status（变量 status.summary，默认关）：纯 v6 styrigx（status-manage）200；非成员、访客、失效会话 404；关口问过的结论接口复用（只问一次）', async () => {
   const { env, rec } = setup();
   const get = (ck) => worker.fetch(new Request('https://styrigx.com/api/status', { headers: ck ? { Cookie: ck } : {} }), env, ctx);
   const ok = await get('sgx-session=styrigx');
   assert.equal(ok.status, 200);
-  assert.equal(rec.calls.length, 1, '接口用关口的 v6 结论');
+  assert.equal(rec.calls.length, 1, '接口用关口的结论');
   const f = await get('sgx-session=temp');
-  assert.equal(f.status, 403);
-  assert.deepEqual((await f.json()).error, { code: 'common.forbidden' });
-  assert.equal((await get('')).status, 401);
-  assert.equal((await get('sgx-session=expired')).status, 401);
+  assert.equal(f.status, 404);
+  assert.deepEqual((await f.json()).error, { code: 'common.not_found' });
+  assert.equal((await get('')).status, 404);
+  assert.equal((await get('sgx-session=expired')).status, 404);
   /* 接口直接调（没有关口结论）：自己问 */
   const S = await import(REPO + 'space/workers/janus/src/http/status.js');
   const d = await S.onRequestGet({ request: new Request('https://styrigx.com/api/status', { headers: { Cookie: 'sgx-session=temp' } }), env, data: {} });
-  assert.equal(d.status, 403);
+  assert.equal(d.status, 404);
+  /* 变量开：访客也 200 */
+  const on = setup({ switches: { 'status.summary': true } });
+  assert.equal((await worker.fetch(new Request('https://styrigx.com/api/status'), on.env, ctx)).status, 200);
 });
 
-test('GET /api/models（ai-use 组）：纯 v6 styrigx 能取模型列表；不在 ai-use 组（alice 只有 music-use）403 forbidden；访客 401', async () => {
+test('GET /api/models（变量 ai.models，父 ai.ask，默认关）：纯 v6 styrigx（ai-manage）能取模型列表；alice（旧组名 music-use 不认）与访客 404；父子都开时访客 200', async () => {
   const { env } = setup();
-  const get = (ck) => worker.fetch(new Request('https://styrigx.com/api/models', { headers: ck ? { Cookie: ck } : {} }), env, ctx);
+  const get = (ck, e = env) => worker.fetch(new Request('https://styrigx.com/api/models', { headers: ck ? { Cookie: ck } : {} }), e, ctx);
   assert.equal((await get('sgx-session=styrigx')).status, 200);
   const f = await get('sgx-session=alice');
-  assert.equal(f.status, 403);
-  assert.deepEqual((await f.json()).error, { code: 'common.forbidden' });
-  assert.equal((await get('')).status, 401);
+  assert.equal(f.status, 404);
+  assert.deepEqual((await f.json()).error, { code: 'common.not_found' });
+  assert.equal((await get('')).status, 404);
+  assert.equal((await get('', setup({ switches: { 'ai.models': true } }).env)).status, 404, '父 ai.ask 关 → 子按关');
+  assert.equal((await get('', setup({ switches: { 'ai.ask': true, 'ai.models': true } }).env)).status, 200);
 });
 
 test('newSessionSignedIn：没 cookie 不问；有 v6 会话 true；没绑定 → false（v6 P4 起 entryOrV6 随旧进站会话删除）', async () => {

@@ -1,7 +1,7 @@
 /**
  * 聊天 /chat/ 与服务状态 /status/（含 /zh/）和其他主站内页一样过网关 gate.js：
  *   v5 S3 整站放开：没会话 / 坏 cookie 也 200（页面标 locked，no-store，不 302）；v6 会话 200 标 valid（v6 P4 起旧进站会话不认）。
- *   监控数据 /api/status 仍要进站：没会话 401。
+ *   监控数据 /api/status 挂权限变量 status.summary（v6.5.5 第 32 条，默认关）：没会话 / 非成员 404（同不存在，从不出锁卡、不回 401，第 31 条）。
  *   /api/status 本身的会话校验见 tests/workers/janus/search-api.test.mjs。
  * 运行：node --test tests/workers/janus/status-page-gate.test.mjs
  */
@@ -32,7 +32,7 @@ function ctx(url, cookie) {
 /* 2026-11-12：状态单独成页 /status/；旷野 /wild/ 留着验证旧地址照样先过网关（之后由 Pages _redirects 301 到 /status/） */
 const PAGES = ['/status/', '/zh/status/', '/wild/', '/zh/wild/', '/chat/', '/zh/chat/'];
 
-test('没会话：/wild/、/status/、/chat/（中英）200 页面标 locked、no-store，不 302；/api/status 401', async () => {
+test('没会话：/wild/、/status/、/chat/（中英）200 页面标 locked、no-store，不 302；/api/status 404（status.summary 默认关）', async () => {
   for (const p of PAGES) {
     for (const cookie of ['', 'sgx-session=garbage', 'sgx-space-session=password.0.9999999999999.']) {
       const r = await mw(ctx('https://styrigx.com' + p + '?x=1', cookie));
@@ -42,7 +42,7 @@ test('没会话：/wild/、/status/、/chat/（中英）200 页面标 locked、n
       assert.equal(r.headers.get('Cache-Control'), 'private, no-store');
     }
   }
-  for (const cookie of ['', 'sgx-session=garbage', 'sgx-space-session=password.0.9999999999999.']) assert.equal((await mw(ctx('https://styrigx.com/api/status', cookie))).status, 401);
+  for (const cookie of ['', 'sgx-session=garbage', 'sgx-space-session=password.0.9999999999999.']) assert.equal((await mw(ctx('https://styrigx.com/api/status', cookie))).status, 404);
 });
 
 test('v6 会话（v6 P4 起只认它）：/status/、/chat/（中英）都放行 200、页面标 valid，页面上没有等级标记', async () => {

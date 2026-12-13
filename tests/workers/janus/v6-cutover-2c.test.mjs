@@ -1,7 +1,8 @@
 /**
  * 2c（v6 割接后续）：AI 回答的私密范围按 v6 身份——网关这一侧（space/workers/janus/src/http/answers.js aiConclusionHeaders）。
- * - 先问账号 Worker POST /api/answers 的 action private（ROUTE_ACCESS = webmaster，经 permits()）：styrigx（站长）/ root → 只写 X-Styrigx-Account-Session: 1
- * - v6 不够（bob：ai 组但不是站长）/ 没有 v6 会话 → 不写 = 只给公开内容（v6 P4 起旧账号会话回退删除，定稿 v5.2 §十三）
+ * - 先问账号 Worker POST /api/answers 的 action private（ROUTE_ACCESS = ai-manage，经 permits()）：styrigx（站长）/ root → 只写 X-Styrigx-Account-Session: 1
+ * - v6 不够（bob：已登录、不在 ai-manage）/ 没有 v6 会话 → 不写 = 只给公开内容（v6 P4 起旧账号会话回退删除，定稿 v5.2 §十三）
+ * - 进接口本身挂权限变量 ai.ask / ai.models（v6.5.5 第 32 条，默认关）：关时非成员 404；开时谁都能问（私密范围仍只给 ai-manage）
  * - GET /api/models（模型列表的 can_choose）问同一条，与 POST 一致
  * - 浏览器伪造的结论头不会带过去
  * 放行判断用 ../_v6admit.mjs（真的 ROUTE_ACCESS + permits）。
@@ -10,7 +11,7 @@
 import '../account/_cf-workers.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { admitFor } from '../_v6admit.mjs';
+import { admitFor, SWITCH_DEFAULTS } from '../_v6admit.mjs';
 import { withAuthD1 } from '../_harness.mjs';
 
 const REPO = new URL('../../../', import.meta.url).pathname;
@@ -20,12 +21,13 @@ const IA = await import(REPO + 'space/workers/janus/src/admit/identity-admit.js'
 const RA = await import(REPO + 'space/workers/account/src/access/route-access.js');
 
 const SESSION = 'X-Styrigx-Account-Session';
-/** @param {{ throws?: boolean }} [o] */
+/** @param {{ throws?: boolean, switches?: Record<string, boolean> }} [o] */
 function setup(o = {}) {
   const rec = { admits: [], sent: [] };
+  const values = Object.assign({}, SWITCH_DEFAULTS, o.switches || {});
   const env = withAuthD1({
     ACCOUNT_VERIFIER: {
-      async admit(c, m, p, opts) { rec.admits.push([m, p, opts && opts.action]); if (o.throws) throw new Error('down'); return admitFor(c, m, p, opts); },
+      async admit(c, m, p, opts) { rec.admits.push([m, p, opts && opts.action]); if (o.throws) throw new Error('down'); return admitFor(c, m, p, opts, values); },
     },
     AI_SERVICE: {
       async fetch(req) {
@@ -43,7 +45,9 @@ function setup(o = {}) {
 test('AI_PRIVATE：就是账号路由表里 POST /api/answers 的 action private（= ai-manage，v6.5.4 第 27 条），不是救援可用', () => {
   assert.deepEqual({ ...IA.AI_PRIVATE }, { method: 'POST', path: '/api/answers', action: 'private' });
   assert.equal(RA.levelOf('POST', '/api/answers', { action: 'private' }), 'ai-manage');
-  assert.equal(RA.levelOf('POST', '/api/answers'), 'ai-use', '进接口本身是 ai-use 组（组权限 v1.1 §六，原 ai）');
+  assert.equal(RA.levelOf('POST', '/api/answers'), 'public', 'v6.5.5 第 29 条：ai-use 组删除，进接口本身是 public + 变量 ai.ask');
+  assert.equal(RA.switchOf('POST', '/api/answers'), 'ai.ask');
+  assert.equal(RA.switchOf('GET', '/api/models'), 'ai.models');
   assert.equal(RA.rescueOf('POST', '/api/answers', { action: 'private' }), false);
 });
 
@@ -84,13 +88,14 @@ test('aiConclusionHeaders：v6 RPC 出错 → 不算（fail closed）；伪造�
   assert.equal(h.get('X-Styrigx-Account-Scopes'), null);
 });
 
-test('POST /api/answers：纯 v6 styrigx → 转给 styrigx-ai 带 Session: 1（scope private）；bob → 不带（scope public）', async () => {
+test('POST /api/answers：纯 v6 styrigx → 转给 styrigx-ai 带 Session: 1（scope private）；ai.ask 开时 bob → 不带（scope public）', async () => {
+  const sw = { 'ai.ask': true, 'ai.models': true };
   for (const [who, scope] of [['styrigx', 'private'], ['root', 'private'], ['bob', 'public']]) {
-    const { env, rec } = setup();
+    const { env, rec } = setup({ switches: sw });
     const req = new Request('https://styrigx.com/api/answers', {
       method: 'POST', headers: { Cookie: 'sgx-session=' + who, Origin: 'https://styrigx.com', 'Content-Type': 'application/json' }, body: '{"q":"hi"}',
     });
-    const res = await AI.onRequestPost({ request: req, env, data: { v6: IA.normalizeAdmit(admitFor('sgx-session=' + who, 'POST', '/api/answers')) } });
+    const res = await AI.onRequestPost({ request: req, env, data: { sw: IA.normalizeSwitch(admitFor('sgx-session=' + who, 'POST', '/api/answers', undefined, { ...SWITCH_DEFAULTS, ...sw })) } });
     assert.equal(res.status, 200, who);
     assert.equal(res.headers.get('X-Styrigx-AI-Scope'), scope, who);
     assert.equal(rec.sent[0].path, '/ask');
@@ -98,13 +103,26 @@ test('POST /api/answers：纯 v6 styrigx → 转给 styrigx-ai 带 Session: 1（
   }
 });
 
-test('GET /api/models：can_choose 跟同一个结论（问 POST /api/answers 的 private）——styrigx true、bob false', async () => {
+test('GET /api/models：can_choose 跟同一个结论（问 POST /api/answers 的 private）——styrigx true、bob false（ai.ask / ai.models 开）', async () => {
+  const sw = { 'ai.ask': true, 'ai.models': true };
   for (const [who, can] of [['styrigx', true], ['bob', false]]) {
-    const { env, rec } = setup();
+    const { env, rec } = setup({ switches: sw });
     const req = new Request('https://styrigx.com/api/models', { headers: { Cookie: 'sgx-session=' + who } });
-    const res = await MODELS.onRequestGet({ request: req, env, data: { v6: IA.normalizeAdmit(admitFor('sgx-session=' + who, 'GET', '/api/models')) } });
+    const res = await MODELS.onRequestGet({ request: req, env, data: { sw: IA.normalizeSwitch(admitFor('sgx-session=' + who, 'GET', '/api/models', undefined, { ...SWITCH_DEFAULTS, ...sw })) } });
     assert.equal(res.status, 200, who);
     assert.equal((await res.json()).data.can_choose, can, who);
     assert.deepEqual(rec.admits, [['POST', '/api/answers', 'private']], who + '：只问 private 这一次（路由档用关口的结论）');
+  }
+});
+
+test('变量关（默认）：bob / 访客问 POST /api/answers、GET /api/models → 404（不出锁卡）；styrigx（ai-manage 成员）照常用', async () => {
+  for (const [who, st] of [['bob', 404], ['', 404], ['styrigx', 200]]) {
+    const { env } = setup();
+    const headers = { Origin: 'https://styrigx.com', 'Content-Type': 'application/json' };
+    if (who) headers.Cookie = 'sgx-session=' + who;
+    const a = await AI.onRequestPost({ request: new Request('https://styrigx.com/api/answers', { method: 'POST', headers, body: '{"q":"hi"}' }), env, data: {} });
+    assert.equal(a.status, st, 'answers ' + (who || '访客'));
+    const m = await MODELS.onRequestGet({ request: new Request('https://styrigx.com/api/models', { headers: who ? { Cookie: 'sgx-session=' + who } : {} }), env, data: {} });
+    assert.equal(m.status, st, 'models ' + (who || '访客'));
   }
 });

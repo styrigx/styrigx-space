@@ -1,7 +1,8 @@
 /**
- * status 的每日任务（v5 S2 起；v6 P2c 加账号到期清理）：不另加 Cron，挂在 "41 * * * *" 上，只在 03:00 CST（UTC 19 点）那一轮
- * 经服务绑定 JOB_ACCOUNT 调账号 Worker 的命名入口 AccountJanitor.deleteExpiredUsers(at)。
+ * status 的每日任务（v5 S2 起）：不另加 Cron，挂在 "41 * * * *" 上，只在 03:00 CST（UTC 19 点）那一轮跑。
  * v6 P4（定稿 v5.2 §十三）：分享短链整套删除，原 JOB_SPACE（janus ShareJanitor）随之删除。
+ * v6.5.5 第 38 条：临时用户删除，原 JOB_ACCOUNT 的 AccountJanitor.deleteExpiredUsers(at) 随之删除——DAILY_JOBS 是空表，
+ * 那一轮只剩提醒汇总补发（ALERT.notifySummary）；JOB_ACCOUNT 绑定留给巡检 ping（src/targets.js）。
  * 运行：node --test tests/workers/status/daily.test.mjs
  */
 import { test } from 'node:test';
@@ -37,39 +38,35 @@ test('时段：只有 03:xx CST（= UTC 19 点）那一轮算每日；跨月、�
   for (const h of [0, 1, 2, 4, 5, 11, 12, 19, 23]) assert.equal(isDailyHour(cst(2026, 11, 11, h)), false, 'CST ' + h + ' 点不跑');
 });
 
-test('v6 P4：每日任务只剩 JOB_ACCOUNT（JOB_SPACE / purgeShareLinks 随分享短链删除）', () => {
-  assert.deepEqual(DAILY_JOBS, { JOB_ACCOUNT: 'deleteExpiredUsers' });
+test('v6.5.5 第 38 条：DAILY_JOBS 是空表（JOB_ACCOUNT / deleteExpiredUsers 随临时用户删除；JOB_SPACE 早已删）', () => {
+  assert.deepEqual(DAILY_JOBS, {});
+  assert.equal(Object.isFrozen(DAILY_JOBS), true);
 });
 
-test('runDailyJobs：03:41 CST 调一次 deleteExpiredUsers(at)、at 原样传；别的小时一次都不调', async () => {
+test('runDailyJobs：空表 → 任何小时都回 {}；绑定上就算还有 deleteExpiredUsers 也一次都不调', async () => {
   const log = [];
   const env = { JOB_ACCOUNT: accountJanitor(log) };
-  let hit = 0;
-  for (let h = 0; h < 24; h++) {
-    const at = cst(2026, 11, 11, h);
-    const out = await runDailyJobs(env, at);
-    if (h === 3) { assert.deepEqual(out, { JOB_ACCOUNT: 'ok' }); hit++; } else assert.deepEqual(out, { JOB_ACCOUNT: 'not-now' }, 'CST ' + h);
-  }
-  assert.equal(hit, 1);
-  assert.deepEqual(log, ['expire:' + cst(2026, 11, 11, 3)], '一天只调一次');
+  for (let h = 0; h < 24; h++) assert.deepEqual(await runDailyJobs(env, cst(2026, 11, 11, h)), {}, 'CST ' + h);
+  assert.deepEqual(log, [], '不再清理到期用户');
+  assert.deepEqual(await runDailyJobs({}, cst(2026, 11, 11, 3)), {});
+  assert.deepEqual(await runDailyJobs(undefined, cst(2026, 11, 11, 3)), {});
 });
 
-test('runDailyJobs：抛错 / 回 { ok:false } 只记 failed 不抛；没配绑定就跳过', async () => {
-  const at = cst(2026, 11, 11, 3);
+test('runDailyJobs：03:xx CST 那一轮照常调一次 ALERT.notifySummary；别的小时不调；它抛错不让 runDailyJobs 抛', async () => {
+  const calls = [];
+  const ALERT = { async notify() { calls.push('notify'); }, async notifySummary() { calls.push('summary'); } };
+  for (let h = 0; h < 24; h++) await runDailyJobs({ ALERT }, cst(2026, 11, 11, h));
+  assert.deepEqual(calls, ['summary'], '一天一次，且没有 job-failed');
   await quiet(async () => {
-    assert.deepEqual(await runDailyJobs({ JOB_ACCOUNT: accountJanitor([], { throws: true }) }, at), { JOB_ACCOUNT: 'failed' });
-    assert.deepEqual(await runDailyJobs({ JOB_ACCOUNT: accountJanitor([], { fail: true }) }, at), { JOB_ACCOUNT: 'failed' });
+    assert.deepEqual(await runDailyJobs({ ALERT: { async notifySummary() { throw new Error('x'); } } }, cst(2026, 11, 11, 3)), {});
   });
-  assert.deepEqual(await runDailyJobs({}, at), { JOB_ACCOUNT: 'skipped' });
-  assert.deepEqual(await runDailyJobs({ JOB_ACCOUNT: {} }, at), { JOB_ACCOUNT: 'skipped' });
-  assert.deepEqual(await runDailyJobs(undefined, at), { JOB_ACCOUNT: 'skipped' });
 });
 
 function hourlySvc(log, name) {
   return { async run(at) { log.push(name + ':' + at); return { ok: true }; } };
 }
 
-test('scheduled：41 分那轮在 03:41 CST 清理到期用户 + 照常叫每小时任务；清理失败不挡每小时任务、不让 scheduled 抛错', async () => {
+test('scheduled：41 分那轮在 03:41 CST 照常叫每小时任务，不再清理到期用户；不让 scheduled 抛错', async () => {
   for (const mode of [{}, { throws: true }, { fail: true }]) {
     const log = [];
     const at = cst(2026, 11, 11, 3);
@@ -80,7 +77,7 @@ test('scheduled：41 分那轮在 03:41 CST 清理到期用户 + 照常叫每小
       await Promise.all(waits);
     });
     assert.equal(waits.length, 1);
-    assert.deepEqual(log.slice().sort(), ['a:' + at, 't:' + at, 'expire:' + at].sort(), JSON.stringify(mode));
+    assert.deepEqual(log.slice().sort(), ['a:' + at, 't:' + at].sort(), JSON.stringify(mode));
   }
 });
 
@@ -100,7 +97,7 @@ test('scheduled：别的小时的 41 分、每分钟那轮都不清理', async (
   assert.equal(log.filter((x) => x.startsWith('expire')).length, 0);
 });
 
-test('wrangler：不加 Cron；status 绑 JOB_ACCOUNT → styrigx-account 的 AccountJanitor；JOB_SPACE / ShareJanitor 已删', () => {
+test('wrangler：不加 Cron；status 绑 JOB_ACCOUNT → styrigx-account 的 AccountJanitor（巡检 ping）；JOB_SPACE / ShareJanitor 已删', () => {
   const st = R('space/workers/status/wrangler.toml');
   assert.match(st, /^crons = \["\* \* \* \* \*", "41 \* \* \* \*"\]$/m, '还是两条 Cron');
   assert.doesNotMatch(st, /^binding = "JOB_SPACE"$/m);

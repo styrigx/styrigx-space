@@ -48,12 +48,12 @@ test('每小时任务：失败的那一步发 job-failed，成功的不发', asy
   assert.deepEqual(svc.calls, [{ kind: 'job-failed', fields: { job: 'hourly JOB_ATLAS' } }]);
 });
 
-test('每日任务：失败发 job-failed，并调 notifySummary；不是那一小时什么都不做', async () => {
+test('每日任务（v6.5.5 起 DAILY_JOBS 空表）：那一小时只调 notifySummary、不发 job-failed（JOB_ACCOUNT 不再被调）；不是那一小时什么都不做', async () => {
   const at = Date.UTC(2026, 10, 30, DAILY_UTC_HOUR, 41);
   const svc = alertSvc();
   const err = console.error; console.error = () => {};
   try { await runDailyJobs({ ALERT: svc, JOB_ACCOUNT: { deleteExpiredUsers: async () => { throw new Error('x'); } } }, at); } finally { console.error = err; }
-  assert.deepEqual(svc.calls, [{ kind: 'job-failed', fields: { job: 'daily JOB_ACCOUNT' } }, 'summary']);
+  assert.deepEqual(svc.calls, ['summary']);
   const quiet = alertSvc();
   await runDailyJobs({ ALERT: quiet, JOB_ACCOUNT: { deleteExpiredUsers: async () => ({ ok: true }) } }, at - 3600 * 1000);
   assert.deepEqual(quiet.calls, []);
