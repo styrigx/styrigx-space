@@ -38,8 +38,9 @@ export const API_ROUTES = new Map([
 
 /**
  * 访问档（一档一个守卫，见 app.js；/curio 前缀用回信封的守卫）：
- * - public：谁都能调（不拒绝、不问网关）。列表的私密行按公用 canSeePrivate 问 action private（= curio-manage，v6.5.5 第 30 条）；图标看不到 = 404，同不存在；
- *   GET /api/me 按 action private / manage 回 {use, manage}。
+ * - public：谁都能调（不拒绝、不问网关）。GET /api/me 按 action manage 回 {manage, curio.links, curio.icon}（v6.5.5 第 37 条）。
+ *   列表（switch 档，见下）按公用 canManage 问 action manage（= curio-manage，v6.5.5 第 30 条）：成员拿全部、每条带 use，访客只拿对外可见的（use 规则，前后台分离 v1.4 §三、§十二）；
+ *   图标对外不可见时按 canSeePrivate 问 action private（同 = curio-manage），看不到 = 404，同不存在。
  * - entry：按账号 Worker 路由表的档问 v6（没有身份 401 common.unauthorized，档不够 403 common.forbidden）：增删改、排序、抓预览 = curio-manage；
  *   导出、导入 = root（非 root 带一次性 sudo 票）；写在 handler 里另要同源。
  * - switch（v6.5.5 第 31、36 条）：挂了权限变量的读接口（行上 switch: '<产品>.<变量>'，同账号 Worker 路由表）。守卫 common/switch.js switchGuard

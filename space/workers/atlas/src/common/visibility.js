@@ -8,8 +8,8 @@
  *   奇趣、日刻、音乐的公开读接口都只调它（取代原来 curio / daymark 两份 _auth.js 里重复的 readAccess：
  *   原来只问一次 private，结果同时当 showPrivate 和 canWrite；两档仍分开问，路由表可以让它们不同）。
  * - 权限变量（v6.5.5 第 31、36 条：访客能不能用某个读接口）不在这里：common/switch.js（守卫 + /me 的变量）。/me 的形状 {manage, <变量>: bool}（第 37 条）。
- * - canManage(context)：只问 'manage' 一档（已接入前后台分离的产品用：日刻，v1.1 §四，该产品 manage 组成员读全部，v6.5.4 第 25 条）。
- * - canSeePrivate(context)：只问 'private' 一档（附件：照片、图标，每张图一个请求，不多问一次 manage）。
+ * - canManage(context)：只问 'manage' 一档（已接入前后台分离的产品用：日刻 U1、奇趣 U2，v1.4 §四，该产品 manage 组成员读全部，v6.5.4 第 25 条）。
+ * - canSeePrivate(context)：只问 'private' 一档（附件：照片、图标，每张图一个请求，不多问一次 manage；奇趣图标按 use 规则判「对外不可见」后才问）。
  * - privateNotFound(context, isPrivate, respond)：附件「看不到就 404」，同不存在（不让人探出私密条目在不在）；各产品列表的私密过滤写在自己的 SQL 里。
  *
  * 响应字段叫 canManage（v1.1 §八「不再用 write 这个词」，旧名 canWrite 不留别名）。
@@ -66,7 +66,7 @@ export async function canSeePrivate(context) {
 }
 
 /**
- * 只问管理那一档（action 'manage' = `<产品>-manage`）。已接入前后台分离的产品（日刻，v1.1 §四）读接口只分两种状态：
+ * 只问管理那一档（action 'manage' = `<产品>-manage`）。已接入前后台分离的产品（日刻、奇趣，v1.4 §四）读接口只分两种状态：
  * 是该产品 manage 组成员（能管，v6.5.4 第 25 条）就回全部，否则只回对外可见的。永不抛错。
  * @param {any} context @returns {Promise<boolean>}
  */
