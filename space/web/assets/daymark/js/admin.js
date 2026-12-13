@@ -6,7 +6,8 @@
  *   专题：上移 / 下移（POST /api/collections/reorder，全量 ids；失败回弹 + toast）。顶部「新建」进 quotes/new/、collections/new/。
  * - quote：/admin/daymark/quotes/<id>/（new = 新建）。表单原样搬自浏览页原来的编辑浮层，加 use 开关（新建默认关）；设为今日（PUT /api/today，409 daymark.quote_hidden 出它的文案）；
  *   保存（POST / PATCH /api/quotes）后回列表、toast 已保存；删除（DELETE，manage）用确认框。
- * - collection：/admin/daymark/collections/<id>/（new = 新建）。名称、简介、use；专题里的句子上移 / 下移（PATCH /api/collections/:id {quote_ids: 全量}，失败回弹 + toast；没有句子不出）；保存后回列表（专题标签）；删除整个专题 = root + sudo 票（同浏览页原来的流程）。
+ * - collection：/admin/daymark/collections/<id>/（new = 新建）。名称、简介、use；专题里的句子上移 / 下移（PATCH /api/collections/:id {quote_ids: 全量}，失败回弹 + toast；没有句子不出）；保存后回列表（专题标签）；
+ *   删除整个专题 = root + GUI 通行密钥单次票（dm-lib sudoTicket → window.SgxSudoPass，v6.5.5 第 17 条、v1.4 §十二第 8 条；取消什么都不发，只提示「已取消」）。
  * 带 id 的编辑页地址由 static/_redirects 200 改写到同一张静态页（new/），id 从 location.pathname 取（dm-lib adminRoute）。
  * 没登录：网关回骨架、页面标记 <html data-sgx-lock-session="locked">——不取任何数据；骨架就是登录页（登录卡 partials/common/frame/admin-login.html，
  * 管理页 GUI 登录设计稿 v1.1 §三），GUI 登录成功页面标记变成 valid 后重载当前 URL（深链保留）。原来的唤锁屏终端（sgx:sudo 预填 su ）随锁屏终端退役（§七）。
@@ -33,8 +34,12 @@ for (var k in T) if (k.indexOf('st_') === 0) ST_LABEL[k.slice(3)] = T[k];
 /* 保存 / 删除后回列表，toast 在列表页出（跨页一次性提示，键只在本页用） */
 var FLASH = 'sgx-dm-admin-flash';
 
-/** 写失败的提示：错误码在共享外壳表 errors.<产品>.<码>（如 daymark.quote_hidden）就用它；403 common.forbidden = 无权限句；其余通用 */
+/** 写失败的提示：单次票取消 / 没有通行密钥 = 外壳表 login.passkeyCancelled / passkeyUnavailable；错误码在共享外壳表 errors.<产品>.<码>（如 daymark.quote_hidden、account.passkey_unverified）就用它；
+ *  403 common.forbidden = 无权限句；其余通用 */
 function failText(e){
+  var LG = FRAME.login || {};
+  if (e && e.sgxCancelled) return LG.passkeyCancelled || T.failed;
+  if (e && e.sgxUnavailable) return LG.passkeyUnavailable || T.failed;
   var c = (e && e.code) || '';
   var dot = c.indexOf('.');
   var errs = FRAME.errors || {};
@@ -425,7 +430,7 @@ function collectionPage(route){
     var col = editing; if (!col) return;
     ask(T.delCol, T.del, function(){
       var path = '/collections/' + encodeURIComponent(col.id);
-      W.sudoTicket('sudo daymark collection rm ' + col.id, { method: 'DELETE', path: L.API + path }).then(function(t){
+      W.sudoTicket({ method: 'DELETE', path: L.API + path }).then(function(t){
         return W.send('DELETE', path, undefined, t);
       }).then(function(){ backToList('collections', T.deleted); })
         .catch(function(e){ if (!e.sgxLocked) toast(failText(e)); });
