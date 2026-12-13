@@ -1,6 +1,6 @@
 // space/workers/atlas/src/curio/api/categories.js
 // GET  /api/categories?limit=&cursor=   public：分类列表（pos、id 升序）→ data [{id, name:{zh,en}, private, created_at}]，page {next_cursor}。
-//      看不到私密的（没有 curio-use）：私密分类、没有可见收藏的分类都不给。limit 默认 50、上限 200。
+//      看不到私密的（不是 curio-manage 成员）：私密分类、没有可见收藏的分类都不给。limit 默认 50、上限 200。
 // POST /api/categories   curio-manage + 同源：body {name:{zh,en}, private?} → data 新分类；超出 200 个 409 curio.limit_reached。
 import { ok, fail, methodNotAllowed } from '../../common/http.js';
 import { canSeePrivate } from '../../common/visibility.js';

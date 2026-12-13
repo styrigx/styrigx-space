@@ -4,7 +4,7 @@
  * 路径参数写 `:名`，对应的文件 / 目录名写 `[名]`（/api/books/:id/file → api/books/[id]/file.js）；字面路径优先（/api/books/count 不当成 :id）。
  * src/book/api/ 新增或删除接口文件时这里要同步，tests/workers/atlas/book.test.mjs 会检查两边一致。
  * 下划线开头的文件不是接口（_lib、uploads/_sessions）。
- * 同一文件里的 ROUTE_ACCESS 是书库接口在本 Worker 的访问表（谁能调哪个接口；组名在账号 Worker 路由表按 product 推：book-use / book-manage）。
+ * 同一文件里的 ROUTE_ACCESS 是书库接口在本 Worker 的访问表（谁能调哪个接口；组名在账号 Worker 路由表按 product 推：book-manage；v6.5.5 第 29 条起没有 book-use）。
  * 权限不进路径（SGX-API-001 §3.3）：同一个资源只有一条路径，档位只看这张表和账号 Worker 的路由表。
  */
 import { makeMatcher, trimSlash } from '../common/route-path.js';
@@ -43,24 +43,26 @@ export const API_ROUTES = new Map([
 
 /**
  * 访问档（同 src/daymark/routes.js：一档一个守卫，见 app.js GUARDS）：
- * - public：谁都能调（不拒绝、不问网关）。书目 / 文件 / 封面的私密书按公用 canSeePrivate / privateNotFound 问 action private（= book-use），
+ * - public：谁都能调（不拒绝、不问网关）。书目 / 文件 / 封面的私密书按公用 canSeePrivate / privateNotFound 问 action private（= book-manage，v6.5.5 第 30 条），
  *   看不到的私密书 = 404，同不存在；GET /api/me 按 action private / manage 回 {use, manage}；状态接口完全公开。
- * - entry：按账号 Worker 路由表的档问 v6（没有身份 401 common.unauthorized，档不够 403 common.forbidden）：阅读进度 = book-use；
+ * - entry：按账号 Worker 路由表的档问 v6（没有身份 401 common.unauthorized，档不够 403 common.forbidden）：阅读进度 = book-manage（D4，处理器只读写自己的 uid）；
  *   计数、改 / 删一本、封面上传与补封面、分片上传 = book-manage；写在 handler 里另要同源。
+ * - switch（v6.5.5 第 31、36 条）：挂了权限变量的读接口（行上 switch: '<产品>.<变量>'，同账号 Worker 路由表）。守卫 common/switch.js switchGuard
+ *   带不带会话都经网关问账号 Worker：不能用 → 404 common.not_found（同不存在，从不出锁卡）；变量关时放行的成员响应改成 private, no-store。
  * 匹配「方法 + 路由表路径」（参数段逐段比对，字面路径优先；结尾一个 / 当同一条）；表里没有的方法 / 路径一律 entry（fail closed）。
  * product 都是 'book'（同账号 Worker 路由表 /book/api/* 行上的 product）；公用 visibility 从命中的这一行取。
  * 改这张表 = 改谁能调接口：tests/workers/atlas/book.test.mjs 对整张表做快照。
- * @type {ReadonlyArray<Readonly<{method: string, path: string, access: 'public'|'entry', product: 'book'}>>}
+ * @type {ReadonlyArray<Readonly<{method: string, path: string, access: 'public'|'entry'|'switch', product: 'book', switch?: string}>>}
  */
 export const ROUTE_ACCESS = Object.freeze([
   { method: 'GET', path: '/api/status', access: 'public', product: 'book' },
   { method: 'GET', path: '/api/me', access: 'public', product: 'book' },
-  { method: 'GET', path: '/api/books', access: 'public', product: 'book' },
+  { method: 'GET', path: '/api/books', access: 'switch', product: 'book', switch: 'book.catalog' },
   { method: 'GET', path: '/api/books/count', access: 'entry', product: 'book' },
   { method: 'PATCH', path: '/api/books/:id', access: 'entry', product: 'book' },
   { method: 'DELETE', path: '/api/books/:id', access: 'entry', product: 'book' },
-  { method: 'GET', path: '/api/books/:id/file', access: 'public', product: 'book' },
-  { method: 'GET', path: '/api/books/:id/cover', access: 'public', product: 'book' },
+  { method: 'GET', path: '/api/books/:id/file', access: 'switch', product: 'book', switch: 'book.read' },
+  { method: 'GET', path: '/api/books/:id/cover', access: 'switch', product: 'book', switch: 'book.cover' },
   { method: 'GET', path: '/api/books/:id/progress', access: 'entry', product: 'book' },
   { method: 'PUT', path: '/api/books/:id/progress', access: 'entry', product: 'book' },
   { method: 'POST', path: '/api/covers', access: 'entry', product: 'book' },

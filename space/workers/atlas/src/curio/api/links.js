@@ -1,6 +1,6 @@
 // space/workers/atlas/src/curio/api/links.js
 // GET  /api/links?limit=&cursor=   public：收藏列表（按分类 id、pos、id 升序）→ data [{id, category_id, url, name, desc, icon, private, created_at, updated_at}]，
-//      page {next_cursor}。看不到私密的（没有 curio-use）：私密收藏、私密分类里的收藏都不给。limit 默认 50、上限 200。
+//      page {next_cursor}。看不到私密的（不是 curio-manage 成员）：私密收藏、私密分类里的收藏都不给。limit 默认 50、上限 200。
 // POST /api/links   curio-manage + 同源：body {category_id, url, name, desc?, icon?, private?} → data 新收藏；
 //      分类不存在 404 common.not_found（detail.field）；网址已收藏 409 curio.duplicate_url（detail.id）；超出 5000 条 409 curio.limit_reached。
 import { ok, fail, methodNotAllowed } from '../../common/http.js';

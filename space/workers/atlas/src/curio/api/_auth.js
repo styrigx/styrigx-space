@@ -9,6 +9,7 @@
 // 旧的进站 / 账号结论（JanusVerifier.conclusion）随应用授权删除（定稿 v5.3 §十二）。
 // fail closed：绑定没有 admit / 出错 → 当没有 v6 身份。
 import { fail } from '../../common/http.js';
+import { switchGuard } from '../../common/switch.js';
 
 /* ---------- 两档守卫（v5 S3；routes.js ROUTE_ACCESS 的 public / entry，app.js handle 套用） ---------- */
 
@@ -29,7 +30,8 @@ export async function requireEntry(context) {
 }
 
 /** 档名 → 守卫 */
-export const GUARDS = Object.freeze({ public: publicRead, entry: requireEntry });
+/* switch（v6.5.5 第 31、36 条）：挂了权限变量的读接口，见 common/switch.js switchGuard（不能用 → 404） */
+export const GUARDS = Object.freeze({ public: publicRead, entry: requireEntry, switch: switchGuard });
 
 /* ---------- v6 会话（ADR-0006） ----------
  * 浏览器带了 sgx-session 时，经网关 JanusVerifier.admit 问账号 Worker「这个新会话能不能走这条路由」

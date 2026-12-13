@@ -21,6 +21,7 @@ import * as curioRoutes from './routes.js';
 import * as musicRoutes from '../music/routes.js';
 import { GUARDS, v6Of } from './api/_auth.js';
 import { fail } from '../common/http.js';
+import { withSwitchHeaders } from '../common/switch.js';
 import { rebuildSearchIndex, isContentMutation } from './search-index.js';
 import { runMusicJanitor, isJanitorHour } from '../music/janitor.js';
 
@@ -132,7 +133,8 @@ export async function handle(request, env, ctx) {
   if (!hit) return miss('not_found');
   const handler = pickHandler(hit.mod, request.method);
   if (!handler) return miss('method');
-  const res = await handler(context);
+  /* v6.5.5 第 34 条 (a)：变量关时成员拿到的响应 private, no-store */
+  const res = withSwitchHeaders(context, await handler(context));
   if (res && isContentMutation(hit.functionPath, request.method, res.status) && ctx && typeof ctx.waitUntil === 'function') {
     ctx.waitUntil(rebuildSearchIndex(env));
   }

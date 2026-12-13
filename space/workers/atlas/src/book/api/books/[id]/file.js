@@ -1,6 +1,6 @@
 // space/workers/atlas/src/book/api/books/[id]/file.js
 // GET /api/books/<id>/file   public：书文件（不套信封），支持 Range（206 / 416 book.range_not_satisfiable）。
-//   私密书要能看私密（公用 privateNotFound，按 action private 问 = book-use），看不到 = 404 common.not_found，同不存在。
+//   私密书要能看私密（公用 privateNotFound，按 action private 问 = book-manage），看不到 = 404 common.not_found，同不存在。
 //   Content-Type：epub application/epub+zip，pdf application/pdf；私密书另带 Cache-Control: private, no-store。
 import { contentTypeForFormat, serveR2File, isPrivateBook, idParam, dbMissing, notFound, methodNotAllowed, NO_STORE } from '../../_lib.js';
 import { privateNotFound } from '../../../../common/visibility.js';

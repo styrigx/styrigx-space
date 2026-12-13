@@ -8,6 +8,9 @@
 //   缓存：Cache-Control: public, max-age=N, s-maxage=N，N = min(60, 离北京时间零点的秒数)，不会跨过换天；
 //   边缘用 caches.default 存一份（键带当天日期，换天自然失效），首页的匿名流量大多不碰 D1。
 //   主人改了今日（或增删改了句子）后，本机房的边缘缓存当场清掉；别的机房和浏览器最多一分钟跟上。
+//   权限变量 daymark.today（v6.5.5 第 34 条 (d)）：变量判断在守卫里（common/switch.js switchGuard），先于这里读 caches.default——
+//   变量关时访客走不到这里（404）；成员走到这里也不读、不写内部缓存（switchOff），响应由 index.js 改成 private, no-store。
+//   拨关以后最多 60 秒处处生效（别的机房边缘和浏览器里已存的那份等过期）。
 // PUT（daymark-manage + 同源，同其他写接口）：余响「设为今日」。body {quote_id}，改写北京时间今天的那一句 → data 同 GET。
 //   错误：400 common.bad_request / common.bad_params（detail.field quote_id）/ common.bad_json；401 common.unauthorized；
 //   403 common.origin_denied / common.forbidden；404 common.not_found；409 daymark.quote_hidden（对外不可见的句子不能设为今日）。
@@ -16,6 +19,7 @@ import { dayInShanghai, ID_RE } from './_quotes.js';
 import { resolveDay, setPick, publicQuote, publicRow } from './_today.js';
 import { guardWrite, readJson } from './_rest.js';
 import { isFrozen } from '../../common/freeze.js';
+import { switchOff } from '../../common/switch.js';
 
 const MAX_AGE = 60;
 const DAY_MS = 86400000;
@@ -61,8 +65,8 @@ export async function onRequestGet(context) {
   const { request } = context;
   const now = Date.now();
   const today = dayInShanghai(now);
-  /* 零点前最后一秒不读也不存边缘缓存 */
-  const cache = cacheSeconds(now) > 0 ? edgeCache() : null;
+  /* 零点前最后一秒不读也不存边缘缓存；变量 daymark.today 关着（只有成员走得到这里）也不读不存（v6.5.5 第 34 条 (d)） */
+  const cache = cacheSeconds(now) > 0 && !switchOff(context) ? edgeCache() : null;
   const key = cache ? cacheKey(request, today) : null;
   if (cache) {
     const hit = await cache.match(key).catch(() => null);

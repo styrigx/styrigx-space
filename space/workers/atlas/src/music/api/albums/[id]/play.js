@@ -1,5 +1,5 @@
 // space/workers/atlas/src/music/api/albums/[id]/play.js
-// POST /api/albums/<id>/play   music-use + 同源（没有 body）：签这张专辑的播放令牌 → data {expires_at, ttl_ms, tracks:[{id, no, title, duration, lrc, src}]}。
+// POST /api/albums/<id>/play   变量 music.listen（关 = 只有 music-manage，v6.5.5 第 32 条）+ 同源（没有 body）：签这张专辑的播放令牌 → data {expires_at, ttl_ms, tracks:[{id, no, title, duration, lrc, src}]}。
 //   expires_at：令牌到期（ISO，SGX-API-001 §6.1）；ttl_ms：有效期毫秒数（前端按自己的时钟算续签，不拿服务端时间比）。
 //   src = /music/api/tracks/<曲目>/audio?t=<令牌>；令牌是随机 32 字节（不是 HMAC，不要 secret），存 D1 music_tokens，10 分钟有效，
 //   期间同一条地址可多次 Range 请求（拖进度）。lrc：歌词正文（没有就是空串）。记录不在 404 common.not_found。

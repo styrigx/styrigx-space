@@ -97,7 +97,7 @@ export async function onRequestGet(context) {
     .bind(id)
     .first();
   if (!link) return notFound();
-  /* 私密收藏：问 v6（action private = curio-use，只在这一行是私密的时候问）；看不到 = 404（公用 privateNotFound，组权限 v1.1 §八） */
+  /* 私密收藏：问 v6（action private = curio-manage，只在这一行是私密的时候问）；看不到 = 404（公用 privateNotFound，组权限 v1.1 §八） */
   const hidden = await privateNotFound(context, !!(link.lp || link.cp), notFound);
   if (hidden) return hidden;
   const plan = await iconPlan(link);
