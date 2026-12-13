@@ -16,7 +16,7 @@
 | `account/` | `styrigx-account` | 全量骨架：`index.js` / `handler.js` / `router.js` / `gate.js` / `secrets.js` / `config.js` + `http/`（一个资源一个文件）`rpc/` `lib/`，功能目录 `identity/` `access/` `users/` `audit/` `alert/` `rescue/`；`migrations/` |
 | `ai/` | `styrigx-ai` | `index.js` / `handler.js` / `router.js` + `http/` `rpc/` `lib/`，功能目录 `vector/` `recall/` `model/`；没有关口（只经服务绑定进来） |
 | `proxy/` | `styrigx-proxy` | `index.js` / `handler.js` / `router.js` / `secrets.js` + `http/` `rpc/` `sources/`（一个来源一个文件）`sub/` `lib/`；没有关口；`migrations/` |
-| `atlas/` | `styrigx-atlas` | `index.js` / `app.js`（按 `/curio/api/*`、`/daymark/api/*`、`/music/api/*`、`/games/api/*`、`/book/api/*` 前缀分流）+ `rpc/`；各产品代码在 `src/<产品>/`（各自的 `routes.js`、`api/`，`_` 开头的是接口共用模块），共用件在 `src/common/`；`migrations/` |
+| `atlas/` | `styrigx-atlas` | `index.js` / `app.js`（按 `/curio/api/*`、`/daymark/api/*`、`/music/api/*`、`/book/api/*` 前缀分流）+ `rpc/`；各产品代码在 `src/<产品>/`（各自的 `routes.js`、`api/`，`_` 开头的是接口共用模块），共用件在 `src/common/`；`migrations/` |
 | `status/` | `styrigx-status` | `index.js` 与顶层模块（`monitor.js`、`quota.js`、`targets.js`、`usage.js`、`hourly.js`、`daily.js`、`alert.js`）；读 Secrets Store 不经 `secrets.js`；`migrations/` |
 
 各 Worker 的现行摆法都有效：status 的 `index.js` + 顶层模块、atlas 的 `src/<产品>/` 都合约定。

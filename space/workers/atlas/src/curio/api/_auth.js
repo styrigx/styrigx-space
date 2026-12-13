@@ -1,7 +1,7 @@
 // space/workers/atlas/src/curio/api/_auth.js
 // 接口鉴权（v6 P4，定稿 v5.3 §十二）：本 Worker 不持任何钥匙，只认 v6 会话（sgx-session）。
 // 经网关 JanusVerifier.admit 问账号 Worker「这个会话能不能走这条路由」（路由表 ROUTE_ACCESS + permits 只在账号 Worker），本文件只认结论：
-//   - 两档守卫（v5 S3，GUARDS；app.js 按奇趣、音乐、游戏各自 routes.js 的 ROUTE_ACCESS 套用，每个请求只套一次）：
+//   - 两档守卫（v5 S3，GUARDS；app.js 按奇趣、音乐各自 routes.js 的 ROUTE_ACCESS 套用，每个请求只套一次）：
 //     publicRead（不拒绝）· requireEntry（按路由表的档问 admit，回信封）
 //   - 读私密 / manage 提示：不在这里——公用 visibility()（common/visibility.js，组权限 v1.1 §八），经本文件 v6Of 问 action private / manage
 // 错误码（信封，atlas 公用 common/http.js）：没有 v6 身份 401 common.unauthorized；有身份但档不够 403 common.forbidden；

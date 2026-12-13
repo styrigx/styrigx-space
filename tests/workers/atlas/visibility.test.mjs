@@ -11,7 +11,7 @@
 import '../account/_cf-workers.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -21,7 +21,6 @@ const V = await import(SRC + 'common/visibility.js');
 const CR = await import(SRC + 'curio/routes.js');
 const DR = await import(SRC + 'daymark/routes.js');
 const MR = await import(SRC + 'music/routes.js');
-const GR = await import(SRC + 'games/routes.js');
 const BR = await import(SRC + 'book/routes.js');
 const RA = await import(REPO + '/space/workers/account/src/access/route-access.js');
 
@@ -76,15 +75,15 @@ test('privateNotFound：公开条目不问；私密且看不到 → 产品自己
 test('两份 _auth.js 的 readAccess 已删，公开读接口都只调 common/visibility.js；atlas 不写组名', () => {
   for (const p of ['curio/api/_auth.js', 'daymark/api/_auth.js']) assert.doesNotMatch(readFileSync(SRC + p, 'utf8'), /readAccess/, p);
   /* curio/api/items.js、movies.js 奇趣重组 PR 3 删了 */
-  for (const p of ['curio/api/me.js', 'music/api/me.js', 'music/api/albums.js', 'games/api/me.js']) {
+  for (const p of ['curio/api/me.js', 'music/api/me.js', 'music/api/albums.js']) {
     assert.match(readFileSync(SRC + p, 'utf8'), /import \{[^}]*\bvisibility\b[^}]*\} from '\.\.\/\.\.\/common\/visibility\.js'/, p);
   }
   for (const p of ['daymark/api/me.js', 'daymark/api/quotes.js', 'daymark/api/collections.js']) {
     assert.match(readFileSync(SRC + p, 'utf8'), /import \{ canManage \} from '\.\.\/\.\.\/common\/visibility\.js'/, p);
   }
-  for (const p of ['games/api/games/[id]/cover.js', 'curio/api/links/[id]/icon.js']) assert.match(readFileSync(SRC + p, 'utf8'), /privateNotFound/, p);
-  /* 奇趣、游戏：列表按 canSeePrivate 过滤（API 契约 A4 curio、A4 games） */
-  for (const p of ['curio/api/categories.js', 'curio/api/links.js', 'games/api/games.js']) assert.match(readFileSync(SRC + p, 'utf8'), /import \{[^}]*\bcanSeePrivate\b[^}]*\} from '\.\.\/\.\.\/common\/visibility\.js'/, p);
+  for (const p of ['curio/api/links/[id]/icon.js']) assert.match(readFileSync(SRC + p, 'utf8'), /privateNotFound/, p);
+  /* 奇趣：列表按 canSeePrivate 过滤（API 契约 A4 curio） */
+  for (const p of ['curio/api/categories.js', 'curio/api/links.js']) assert.match(readFileSync(SRC + p, 'utf8'), /import \{[^}]*\bcanSeePrivate\b[^}]*\} from '\.\.\/\.\.\/common\/visibility\.js'/, p);
   /* 书库：列表按 canSeePrivate 过滤，文件 / 封面看不到 = 404（privateNotFound，书库传自己的信封 404）；me 按 visibility 回两档 */
   assert.match(readFileSync(SRC + 'book/api/books.js', 'utf8'), /import \{[^}]*\bcanSeePrivate\b[^}]*\} from '\.\.\/\.\.\/common\/visibility\.js'/);
   assert.match(readFileSync(SRC + 'book/api/me.js', 'utf8'), /import \{[^}]*\bvisibility\b[^}]*\} from '\.\.\/\.\.\/common\/visibility\.js'/);
@@ -92,13 +91,13 @@ test('两份 _auth.js 的 readAccess 已删，公开读接口都只调 common/vi
   /* 组名只在账号 Worker（permits 唯一判断）；atlas 代码（去掉注释）不出现任何组名 */
   const strip = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
   const G = /'(?:[a-z]+-(?:use|manage)|wheel|sudoers|listen|curio-write|daymark-write)'/;
-  for (const p of ['common/visibility.js', 'curio/api/_auth.js', 'daymark/api/_auth.js', 'curio/app.js', 'daymark/index.js', 'curio/routes.js', 'daymark/routes.js', 'music/routes.js', 'music/api/_store.js', 'music/api/albums.js', 'music/api/me.js', 'games/routes.js', 'games/api/games.js', 'games/api/me.js', 'games/api/_store.js', 'games/api/games/[id]/cover.js', 'curio/api/me.js', 'curio/api/links.js', 'curio/api/categories.js', 'book/app.js', 'book/routes.js', 'book/api/_lib.js', 'book/api/books.js', 'book/api/me.js']) {
+  for (const p of ['common/visibility.js', 'curio/api/_auth.js', 'daymark/api/_auth.js', 'curio/app.js', 'daymark/index.js', 'curio/routes.js', 'daymark/routes.js', 'music/routes.js', 'music/api/_store.js', 'music/api/albums.js', 'music/api/me.js', 'curio/api/me.js', 'curio/api/links.js', 'curio/api/categories.js', 'book/app.js', 'book/routes.js', 'book/api/_lib.js', 'book/api/books.js', 'book/api/me.js']) {
     assert.doesNotMatch(strip(readFileSync(SRC + p, 'utf8')), G, p);
   }
 });
 
 test('atlas 路由表每一行都有 product，与账号 Worker 路由表同一条路由的 product 一致（音乐搬家第 4 步：音乐只在 /music/api/*，product 是 music；奇趣表只有 curio）', () => {
-  for (const [base, R] of [['/curio', CR], ['/daymark', DR], ['/music', MR], ['/games', GR], ['/book', BR]]) {
+  for (const [base, R] of [['/curio', CR], ['/daymark', DR], ['/music', MR], ['/book', BR]]) {
     for (const r of R.ROUTE_ACCESS) {
       assert.ok(typeof r.product === 'string' && r.product, base + r.path);
       const acc = RA.ruleOf(r.method, base + r.path);
@@ -110,6 +109,6 @@ test('atlas 路由表每一行都有 product，与账号 Worker 路由表同一�
   }
   assert.ok(MR.ROUTE_ACCESS.length === 19 && MR.ROUTE_ACCESS.every((r) => r.product === 'music'), 'A4 music：19 行');
   assert.ok(CR.ROUTE_ACCESS.every((r) => r.product === 'curio'), '奇趣表里没有音乐的行了');
-  assert.ok(GR.ROUTE_ACCESS.length === 9 && GR.ROUTE_ACCESS.every((r) => r.product === 'games'), 'A4 games：游戏表 9 行，只有 games');
+  assert.equal(existsSync(SRC + 'games'), false, '游戏 2026-12-13 删了：atlas 没有 src/games/');
   assert.ok(BR.ROUTE_ACCESS.length === 16 && BR.ROUTE_ACCESS.every((r) => r.product === 'book'), '书库表只有 book（API 契约 A4 book：16 行）');
 });

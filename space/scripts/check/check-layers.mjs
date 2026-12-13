@@ -549,9 +549,9 @@ export function checkWorkerSkeleton(root) {
 
 /* ───────────── UI 骨架契约（规则 23–28，space/web/README.md） ───────────── */
 
-/* music：music 搬家第 3 步（2026-11-21，搬家设计稿 v1.1 3.1 第 2 条）升为第四个产品 / 子站；games：奇趣重组 PR 2（2026-11-22）第五个；
-   book：书库（设计稿 space-tasks「2026-11-28 书库并入 space 设计稿-v1.0」第 2 个 PR）第六个 */
-export const PRODUCTS = Object.freeze(['blog', 'curio', 'daymark', 'music', 'games', 'book']);
+/* music：music 搬家第 3 步（2026-11-21，搬家设计稿 v1.1 3.1 第 2 条）升为第四个产品 / 子站；
+   book：书库（设计稿 space-tasks「2026-11-28 书库并入 space 设计稿-v1.0」第 2 个 PR）第五个 */
+export const PRODUCTS = Object.freeze(['blog', 'curio', 'daymark', 'music', 'book']);
 
 /** 规则 26：允许的落点（space/web 的和 space/web/README.md「骨架」「落点」一致，space/scripts 的和 space/README.md「落点」一致；改落点两边同一个 PR 改） */
 export const ALLOWED_PLACES = Object.freeze([
@@ -559,11 +559,11 @@ export const ALLOWED_PLACES = Object.freeze([
   /^space\/web\/assets\/common\/js\/(?:core|i18n|prefs|ui|features|auth|music)\/.+/,
   /^space\/web\/assets\/common\/js\/frame\/(?:topbar|nav|term|ai|apps|status|account)\/.+/,
   /^space\/web\/assets\/common\/js\/tsconfig\.json$/,
-  /^space\/web\/assets\/(?:blog|curio|daymark|music|games|book)\/(?:css|js)\/.+/,
+  /^space\/web\/assets\/(?:blog|curio|daymark|music|book)\/(?:css|js)\/.+/,
   /^space\/web\/layouts\/[^/]+$/,
-  /^space\/web\/layouts\/(?:_default|common|blog|curio|daymark|music|games|book)\/.+/,
-  /^space\/web\/layouts\/partials\/(?:common|blog|curio|daymark|music|games|book)\/.+/,
-  /^space\/web\/data\/(?:common|blog|curio|daymark|music|games|book)\/.+/,
+  /^space\/web\/layouts\/(?:_default|common|blog|curio|daymark|music|book)\/.+/,
+  /^space\/web\/layouts\/partials\/(?:common|blog|curio|daymark|music|book)\/.+/,
+  /^space\/web\/data\/(?:common|blog|curio|daymark|music|book)\/.+/,
   /^space\/scripts\/(?:lib|build|check|gen|deploy|blog)\/.+/,
 ]);
 const PLACE_SCOPE_RE = /^space\/(?:web\/(?:assets|layouts|data)|scripts)\//;
@@ -584,7 +584,7 @@ export const EXCEPTIONS_FILE = 'space/scripts/check/layers-exceptions.json';
  */
 export function ownerOf(rel) {
   if (!rel.startsWith('space/web/')) return null;
-  const m = rel.match(/^space\/web\/(?:assets|data|layouts\/partials|layouts)\/(blog|curio|daymark|music|games|book)\//);
+  const m = rel.match(/^space\/web\/(?:assets|data|layouts\/partials|layouts)\/(blog|curio|daymark|music|book)\//);
   return m ? m[1] : 'platform';
 }
 

@@ -51,7 +51,7 @@ test('makeTr：占位替换、复数按 Intl.PluralRules（键_one 只英文有�
 });
 
 test('makeTr：页面把带数字的键改挂成函数（T.tracks = function(n){ return tr(\'tracks\', …) }）后，tr 仍读原始文案（各脚本同一份；curio-items / curio-movies 奇趣重组 PR 3 删了）', () => {
-  for (const f of ['curio/js/curio.js', 'music/js/music-page.js', 'games/js/games-page.js']) {
+  for (const f of ['curio/js/curio.js', 'music/js/music-page.js']) {
     const M = require('../../space/web/assets/' + f);
     const T = { tracks: '{n} 首', chosen: '已选 {n} 个' };
     const tr = M.makeTr(T, 'zh');
@@ -135,10 +135,11 @@ test('奇趣重组 PR 3：设备 / 电影的脚本（curio-items.js、curio-movi
   assert.doesNotMatch(src, /showItem|onItemRoute|goItem|paintTabsMore|cu-tabs-more|SgxCurioList|SgxCurioPhoto|curio\/api\/(items|movies|photo)/);
   const css = readFileSync(new URL('../../space/web/assets/curio/css/input.css', import.meta.url), 'utf8') + readFileSync(new URL('../../space/web/assets/curio/css/curio-tail.css', import.meta.url), 'utf8');
   assert.doesNotMatch(css, /cu-tabs-more|it-photo-prev--poster|#dv-edit-wrap|#mv-edit-wrap|is-retired/);
-  /* 游戏子站借奇趣 main.css 的卡片 / 条目页 / 裁剪规则，这几条留着 */
-  assert.match(css, /\.it-cc \.sgx-cc-im img \{ z-index: 1; \}/);
-  assert.match(css, /\.cu-item\[hidden\] \{ display: none; \}/);
-  assert.match(css, /\.cu-crop \{/);
+  /* 游戏子站借奇趣 main.css 的卡片 / 条目页 / 裁剪 / 封面编辑规则：游戏 2026-12-13 删了，构建产物里再没有使用方，一起删 */
+  assert.doesNotMatch(css, /\.it-cc\b|\.cu-item\b|\.cu-crop|\.it-photo-|\.it-star|\.it-stars|\.it-file\b|\.it-media-ic|\.it-name\b|\.it-status\b|#gm-edit-wrap/);
+  /* 音乐上传还在用的编辑部件留着 */
+  assert.match(css, /\.it-two \{/);
+  assert.match(css, /\.it-select \{/);
 });
 
 test('音乐：时间格式、文件名 → 曲序 / 曲名、自然排序、音频类型、歌词配对（倍速 / LRC 当前行随页内播放删了，music 搬家第 3 步；LRC 解析在共用核，播放器用）', () => {

@@ -121,7 +121,7 @@ node --test tests/space/ui/shell/ui-cookie-contract.test.mjs
 
 ## 9. 子站读端
 
-9.1 子站模板直接内联主站读端（`resources.Get "common/js/prefs/ui-cookie-read.js"`），没有副本。各站在读端后面加的一小段：博客 `layouts/partials/blog/sgx-inherit.html`；奇趣、日刻、书库 `assets/<站>/js/sgx/ui-inherit-run.js`；音乐、游戏用奇趣那一份 `assets/curio/js/sgx/ui-inherit-run.js`（`layouts/<站>/baseof.html`）。
+9.1 子站模板直接内联主站读端（`resources.Get "common/js/prefs/ui-cookie-read.js"`），没有副本。各站在读端后面加的一小段：博客 `layouts/partials/blog/sgx-inherit.html`；奇趣、日刻、书库 `assets/<站>/js/sgx/ui-inherit-run.js`；音乐用奇趣那一份 `assets/curio/js/sgx/ui-inherit-run.js`（`layouts/<站>/baseof.html`）。
 
 9.2 博客 `sgx-inherit.html` 有三个 `<script>`：① `lang-boot.js`；② `ui-cookie-read.js`；③ 博客胶水（只管外观）。（子站不加载 `palette-scheme.js`。）
 

@@ -7,10 +7,8 @@
 {{/* 主页（2026-11 对齐计划 PR-B，设计稿 tb4.html 主页默认 / m=1；Gray 10:43 / 10:45：功能一个不少，形式照稿）：
    首屏 = 居中 hero（状态胶囊 · $ whoami · 名字 · $ 标语打字轮播 + 闪烁光标 · # 签名）+ neofetch about 卡（v5 S7；原嵌入终端，终端挪到顶栏 >_）。
    头像只在顶栏右上；签名 2026-11-09 回到 hero 的 # 行；名字、签名都由 /api/profile 覆盖（data-sgx-profile）。
-   下面六节「[0n] // 名字」（Gray 2026-11-21 重排，同 NAVIGATE / 页脚顺序）：[01] 博客 最新 3 篇 · [02] 日刻 今日一句（强调线引言）· [03] 音乐 最新专辑 · [04] 奇趣 最新收藏 · [05] 游戏 最新游戏 · [06] 书库 最新的书
-   （奇趣重组 PR 2：游戏拆成第五个子站 /games/，追加 [05]；奇趣 = 发现，[04] 从三个目录卡改成最新收藏；[06] 书库接在最后）。
-   旧 [04] 旷野 2026-11-12 删除（状态单独成页 /status/，从 NAVIGATE STATUS 进）。
-   各节带 data-term-dir（终端 cd 的落点）和 data-term-label（落点提示）。内容宽 = 顶栏内容宽（--sgx-content-w 1080）。 */}}
+   首屏之下不放内容区块（Gray 2026-12-13：主页内容整块清，等重新设计）。
+   内容宽 = 顶栏内容宽（--sgx-content-w 1080）。 */}}
 {{ $h := $tr.home }}
 <div class="home-wrap home-term-wrap">
 
@@ -73,114 +71,9 @@
     </div>
   </section>
 
-  {{/* [01] 博客 · 最新 3 篇（构建期从博客分区取，同博客首页的排序 partials/common/posts-sorted.html） */}}
-  {{ $posts := partial "common/posts-sorted.html" (dict "pages" (where site.RegularPages "Section" "blog")) }}
-  {{ $blogUrl := partial "common/lang-path.html" (dict "path" "/blog/" "lang" $pageLang) }}
-  <section class="home-sec" id="blog" data-term-dir="blog" data-term-label="{{ $h.blogLabel }}" aria-labelledby="home-blog-h">
-    <div class="home-sec-h"><div><p class="home-sec-k" aria-hidden="true" translate="no">[01] // BLOG</p><h2 class="home-sec-t" id="home-blog-h">{{ $h.blog }}</h2></div><a class="home-sec-more" href="{{ $blogUrl }}" translate="no">ls blog/ --all →</a></div>
-    <p class="home-sec-cmd" aria-hidden="true" translate="no"><span class="home-pr">$</span> ls -lt blog/ | head -3</p>
-    <ul class="home-posts" role="list">
-      {{- range first 3 $posts }}
-      <li><a class="home-post" href="{{ .RelPermalink }}"><time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format "2006-01-02" }}</time><b>{{ .Title }}</b><i>{{ replace $h.minutes "{n}" (string .ReadingTime) }}</i></a></li>
-      {{- end }}
-    </ul>
-  </section>
-
-  {{/* [02] 日刻 · cat daymark/today（设计稿 .qt：左 2px 强调线 + 大字引句 + 一行小字）。数据 lib/daymark-today.js（/daymark/api/today，公开只读），
-     槽位 data-dm=text / trans / by / day / body / empty；拉不到且没缓存 → 整块保持隐藏（同锁屏）。测试构建（SGX_TEST_NO_WEATHER）不输出。 */}}
-  {{ $dmHome := partial "common/lang-path.html" (dict "path" "/daymark/" "lang" $pageLang) }}
-  <section class="home-sec" id="daymark" data-term-dir="daymark" data-term-label="{{ $h.daymarkLabel }}" aria-labelledby="home-dm-h">
-    <div class="home-sec-h"><div><p class="home-sec-k" aria-hidden="true" translate="no">[02] // DAYMARK</p><h2 class="home-sec-t" id="home-dm-h">{{ $h.daymark }}</h2></div><a class="home-sec-more" href="{{ $dmHome }}" translate="no">cd daymark/ →</a></div>
-    <p class="home-sec-cmd" aria-hidden="true" translate="no"><span class="home-pr">$</span> cat daymark/today</p>
-    {{ if ne (getenv "SGX_TEST_NO_WEATHER") "1" }}
-    {{/* 取今日一句的时候一行输出式的提示「› fetching daymark…」（Gray 2026-11-09 细节 3），有结论（画上 / 没取到）就收起（apps/index.js） */}}
-    <p class="sgx-wait home-wait" data-dm-wait role="status"><span aria-hidden="true">› </span>{{ replace $tr.frame.term.fetching "{x}" "daymark" }}</p>
-    <a id="w-daymark" href="{{ $dmHome }}" class="home-qt hidden">
-      <span class="home-qt-body" data-dm="body">
-        <span class="home-qt-text" data-dm="text"></span>
-        <span class="home-qt-trans hidden" data-dm="trans"></span>
-        {{- /* 小字两行（2026-11-15 偏离收尾 P3 / R-05，Gray 16:20 定）：上「— 作者《出处》」（没有就不占行）；
-           下按设计稿 tb4.html 主页 [03]（现第 2 节）「余响 · YYYY-MM-DD · 拾录 N · 百味 N」，计数前端运行时取（daymark-today.js mountDaymarkCounts），取不到只留「余响 · 日期」 */}}
-        <small class="home-qt-meta" data-dm="by"></small>
-        <small class="home-qt-meta home-qt-stats"><span>{{ $tr.index.dmWindow }}</span><span class="home-qt-sep" aria-hidden="true"> · </span><span data-dm="day"></span><span data-dm="counts" hidden></span></small>
-      </span>
-      <span class="home-qt-body hidden" data-dm="empty">
-        <span class="home-qt-text">{{ $tr.index.noLineForToday }}</span>
-        <small class="home-qt-meta">{{ $tr.index.tapToKeepOne }}</small>
-      </span>
-    </a>
-    {{ end }}{{/* /日刻 */}}
-  </section>
-
-  {{/* [03] 音乐 · ls music/（2026-11-21：music 搬家到子站 /music/ 后主页的入口）：最新几张专辑（封面 + 专辑名 + 歌手），
-     apps/index.js 运行时取 /music/api/albums（跟着 cursor 拉完，只有元数据，同音乐页），按记录 id 从新到旧取前 4 张专辑（不含单曲）。
-     首帧 4 个「—」占位（默认音符封面），取到就填上、多的占位删掉；取不到 / 没有专辑保持「—」，都链到音乐页。
-     点一张 = 音乐页直达这张专辑（/music/?album=<专辑 id>，zh 走 /music/zh/?album=；2026-11-21 起，之前链歌手页 ?artist=）。 */}}
-  {{ $muHome := partial "common/lang-path.html" (dict "path" "/music/" "lang" $pageLang) }}
-  {{ $note := `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5.5l11-2V16"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg>` }}
-  <section class="home-sec" id="music" data-term-dir="music" data-term-label="{{ $h.musicLabel }}" aria-labelledby="home-mu-h">
-    <div class="home-sec-h"><div><p class="home-sec-k" aria-hidden="true" translate="no">[03] // MUSIC</p><h2 class="home-sec-t" id="home-mu-h">{{ $h.music }}</h2></div><a class="home-sec-more" href="{{ $muHome }}" translate="no">cd music/ →</a></div>
-    <p class="home-sec-cmd" aria-hidden="true" translate="no"><span class="home-pr">$</span> ls music/</p>
-    <p class="sgx-wait home-wait" data-mu-wait role="status"><span aria-hidden="true">› </span>{{ replace $tr.frame.term.fetching "{x}" "music" }}</p>
-    <ul class="home-albs" role="list" data-home-music data-music-href="{{ $muHome }}">
-      {{- range seq 4 }}
-      <li><a class="home-alb" href="{{ $muHome }}" data-mu-slot><span class="home-alb-c">{{ $note | safeHTML }}</span><span class="home-alb-t" data-mu-title>—</span><small class="home-alb-a" data-mu-artist></small></a></li>
-      {{- end }}
-    </ul>
-  </section>
-
-  {{/* [04] 奇趣 · ls curio/（奇趣重组 PR 2 起奇趣 = 发现：原 finds / devices / games 三个目录卡删了）：最新几条收藏（名字 + 所在分类），
-     apps/index.js 运行时取 /curio/api/categories、/curio/api/links（跟着 cursor 拉完，私密的服务端不给），按记录 id 从新到旧取前 4 条。
-     首帧 4 个「—」占位，取到就填上、多的占位删掉；取不到 / 没有收藏保持「—」，都链到奇趣首页。点一条 = 奇趣首页那个分类（#c/<分类 id>）。 */}}
-  {{ $cuHome := partial "common/lang-path.html" (dict "path" "/curio/" "lang" $pageLang) }}
-  <section class="home-sec" id="curio" data-term-dir="curio" data-term-label="{{ $h.curioLabel }}" aria-labelledby="home-cu-h">
-    <div class="home-sec-h"><div><p class="home-sec-k" aria-hidden="true" translate="no">[04] // CURIO</p><h2 class="home-sec-t" id="home-cu-h">{{ $h.curio.title }}</h2></div><a class="home-sec-more" href="{{ $cuHome }}" translate="no">cd curio/ →</a></div>
-    <p class="home-sec-cmd" aria-hidden="true" translate="no"><span class="home-pr">$</span> ls curio/</p>
-    <ul class="home-finds" role="list" data-home-curio data-curio-href="{{ $cuHome }}">
-      {{- range seq 4 }}
-      <li><a class="home-find" href="{{ $cuHome }}" data-cu-slot><span class="home-find-t" data-cu-name>—</span><small class="home-find-c" data-cu-cat></small></a></li>
-      {{- end }}
-    </ul>
-  </section>
-
-  {{/* [05] 游戏 · ls games/（奇趣重组 PR 2：游戏拆成第五个子站 /games/ 后主页的入口，仿 [03] 音乐；Gray 2026-11-23 起桌面四栏铺满、竖封面 3:4、状态分颜色）：最新几个游戏（封面 + 名字 + 状态），
-     apps/index.js 运行时取 /games/api/games（信封，跟着 cursor 拉完；进门即可读，私密的服务端不给），按记录 id 从新到旧取前 4 个（不分状态）。
-     首帧 4 个「—」占位（默认手柄封面），取到就填上、多的占位删掉；取不到 / 没有游戏保持「—」，都链到游戏页。
-     点一个 = 游戏页直达这一款（/games/?game=<id>，zh 走 /games/zh/?game=）。 */}}
-  {{ $gmHome := partial "common/lang-path.html" (dict "path" "/games/" "lang" $pageLang) }}
-  {{ $pad := `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 6.5h10a5 5 0 0 1 5 5v2a3.5 3.5 0 0 1-6.4 2L14.5 14h-5l-1.1 1.5A3.5 3.5 0 0 1 2 13.5v-2a5 5 0 0 1 5-5z"/><path d="M7.5 9v4M5.5 11h4"/><path d="M15.5 10.5h.01M17.5 12.5h.01"/></svg>` }}
-  <section class="home-sec" id="games" data-term-dir="games" data-term-label="{{ $h.gamesLabel }}" aria-labelledby="home-gm-h">
-    <div class="home-sec-h"><div><p class="home-sec-k" aria-hidden="true" translate="no">[05] // GAMES</p><h2 class="home-sec-t" id="home-gm-h">{{ $h.games }}</h2></div><a class="home-sec-more" href="{{ $gmHome }}" translate="no">cd games/ →</a></div>
-    <p class="home-sec-cmd" aria-hidden="true" translate="no"><span class="home-pr">$</span> ls games/</p>
-    <p class="sgx-wait home-wait" data-gm-wait role="status"><span aria-hidden="true">› </span>{{ replace $tr.frame.term.fetching "{x}" "games" }}</p>
-    <ul class="home-albs home-albs--games" role="list" data-home-games data-games-href="{{ $gmHome }}">
-      {{- range seq 4 }}
-      <li><a class="home-alb" href="{{ $gmHome }}" data-gm-slot><span class="home-alb-c">{{ $pad | safeHTML }}</span><span class="home-alb-t" data-gm-title>—</span><small class="home-alb-a" data-gm-status></small></a></li>
-      {{- end }}
-    </ul>
-  </section>
-
-  {{/* [06] 书库 · ls book/（仿 [05] 游戏）：最新几本书（封面 + 书名 + 作者），
-     apps/index.js 运行时取 /book/api/books?limit=4（信封；公开只读，私密的服务端不给），按添加时间从新到旧取前 4 本。
-     首帧 4 个「—」占位（默认书本封面），取到就填上、多的占位删掉；取不到 / 没有书保持「—」，都链到书架。
-     点一本 = 阅读器直接打开这本（/book/read/?id=<id>，zh 走 /book/zh/read/?id=；同书架「less」）。封面竖版 2:3（同书架 .bo-cover）。 */}}
-  {{ $bkHome := partial "common/lang-path.html" (dict "path" "/book/" "lang" $pageLang) }}
-  {{ $bkRead := partial "common/lang-path.html" (dict "path" "/book/read/" "lang" $pageLang) }}
-  {{ $bk := `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5C10 4.9 7.2 4 4 4v14c3.2 0 6 .9 8 2.5 2-1.6 4.8-2.5 8-2.5V4c-3.2 0-6 .9-8 2.5z"/><path d="M12 6.5v14"/></svg>` }}
-  <section class="home-sec" id="book" data-term-dir="book" data-term-label="{{ $h.bookLabel }}" aria-labelledby="home-bk-h">
-    <div class="home-sec-h"><div><p class="home-sec-k" aria-hidden="true" translate="no">[06] // BOOK</p><h2 class="home-sec-t" id="home-bk-h">{{ $h.book }}</h2></div><a class="home-sec-more" href="{{ $bkHome }}" translate="no">cd book/ →</a></div>
-    <p class="home-sec-cmd" aria-hidden="true" translate="no"><span class="home-pr">$</span> ls book/</p>
-    <p class="sgx-wait home-wait" data-bk-wait role="status"><span aria-hidden="true">› </span>{{ replace $tr.frame.term.fetching "{x}" "book" }}</p>
-    <ul class="home-albs home-albs--book" role="list" data-home-book data-book-read="{{ $bkRead }}">
-      {{- range seq 4 }}
-      <li><a class="home-alb" href="{{ $bkHome }}" data-bk-slot><span class="home-alb-c">{{ $bk | safeHTML }}</span><span class="home-alb-t" data-bk-title>—</span><small class="home-alb-a" data-bk-author></small></a></li>
-      {{- end }}
-    </ul>
-  </section>
-
 </div>
 
 
-{{/* 脚本入口 entry-space.js（主页：日刻今日一句、最新专辑、最新收藏、最新游戏、最新的书、首屏状态胶囊） */}}
+{{/* 脚本入口 entry-space.js（主页：首屏状态胶囊、标语打字轮播、签名行） */}}
 {{ partial "common/space-i18n.html" (dict "tr" $tr) }}
 {{ end }}

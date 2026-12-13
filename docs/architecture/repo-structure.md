@@ -14,7 +14,7 @@
 
 1.1 按用途分层，根目录只放入口文件与顶层目录。改一处不牵连别处：换网站构建工具只动 `space/web/`，加 Worker 只动 `space/workers/`。
 
-1.2 网站只有一个：`space/web/` 是一个 Hugo 站（一份 `hugo.yaml`），一次构建出主站与六个子站（`blog` `curio` `daymark` `music` `games` `book`，`space/workers/janus/src/gate.js` `SUBSITES`），产物 `space/web/public/` 随 Pages 部署（ADR-0001）。
+1.2 网站只有一个：`space/web/` 是一个 Hugo 站（一份 `hugo.yaml`），一次构建出主站与五个子站（`blog` `curio` `daymark` `music` `book`，`space/workers/janus/src/gate.js` `SUBSITES`），产物 `space/web/public/` 随 Pages 部署（ADR-0001）。
 
 1.3 子站内容按站分目录放在同一个 Hugo 站里；共享外壳直接用主站的 partial 与 JS，MUST NOT 维护副本或同步脚本。
 
@@ -52,13 +52,13 @@ space/web/
 ├─ hugo.yaml          全站唯一配置（语言、博客 permalinks、taxonomies、子站输出格式）
 ├─ wrangler.toml      Pages 项目配置（生产无变量；preview 环境只给 passkey-e2e）
 ├─ archetypes/        hugo new 的模板（blog.md）
-├─ content/           主站英文在根、中文在 zh/；子站在 blog/ curio/ daymark/ music/ games/ book/；标签页 tags/
-├─ layouts/           _default/ 主站；common/ Framework 页面模板（共用播放器页）；blog/ curio/ daymark/ music/ games/ book/ 子站；partials/common/ Framework 片段，partials/<站>/ 子站片段（book 没有）
+├─ content/           主站英文在根、中文在 zh/；子站在 blog/ curio/ daymark/ music/ book/；标签页 tags/
+├─ layouts/           _default/ 主站；common/ Framework 页面模板（共用播放器页）；blog/ curio/ daymark/ music/ book/ 子站；partials/common/ Framework 片段，partials/<站>/ 子站片段（book 没有）
 ├─ assets/
 │  ├─ common/         Framework：css/（input.css、tw-input.css 源；main.css、tokens.css、frame.css 生成）、js/（库按功能分组，外壳在 frame/ 下；见 space/web/README.md「`assets/common/js/` 分组」）
-│  └─ blog/ curio/ daymark/ music/ games/ book/   子站的 css/ 与 js/（发布路径 /<站>/css/…、/<站>/js/…）
+│  └─ blog/ curio/ daymark/ music/ book/   子站的 css/ 与 js/（发布路径 /<站>/css/…、/<站>/js/…）
 ├─ static/            原样复制：字体、_redirects、_headers、robots.txt、_worker.js；static/<站>/ 子站静态文件（blog/ curio/ daymark/ book/）
-├─ data/              common/ Framework 数据（i18n、frame/i18n、调色板、导航、版本号……；nav.json、palette-list.json 等生成）；curio/ daymark/ music/ games/ book/ 各产品数据
+├─ data/              common/ Framework 数据（i18n、frame/i18n、调色板、导航、版本号……；nav.json、palette-list.json 等生成）；curio/ daymark/ music/ book/ 各产品数据
 ├─ i18n/              Hugo 字符串表（博客用）
 └─ public/            构建产物，不进仓库
 ```
@@ -113,7 +113,7 @@ tests/
 ├─ space/
 │  ├─ e2e/<功能>/ account passkey lock space topbar layout edge visual helpers
 │  └─ ui/<功能>/  account build home layout lock passkey shell space status sync theme topbar
-├─ blog/ curio/ daymark/ book/   子站：*.test.mjs、e2e/、config/（music、games 的用例在 curio/ 与 space/ 下）
+├─ blog/ curio/ daymark/ book/   子站：*.test.mjs、e2e/、config/（music 的用例在 curio/ 与 space/ 下）
 ├─ workers/<名字>/          Worker 单测；_harness.mjs / _harness.cjs / _v6admit.mjs / _v6who.mjs 是公共测试台
 └─ fixtures/      共享夹具（ui-cookie-contract.json 只此一份）
 ```

@@ -50,14 +50,14 @@ function req(url, cookieHeader) {
   return new Request(url, { headers: cookieHeader ? { Cookie: cookieHeader } : {} });
 }
 
-test('子站判断：只认主域名 styrigx.com + 第一段 blog / curio / daymark / music / games / book；旧子域名、别的主机都不算子站', () => {
+test('子站判断：只认主域名 styrigx.com + 第一段 blog / curio / daymark / music / book；旧子域名、别的主机、已删的 /games/ 都不算子站', () => {
   for (const u of ['https://styrigx.com/blog/', 'https://styrigx.com/curio/x', 'https://styrigx.com/daymark', 'https://styrigx.com/music/', 'https://styrigx.com/music/zh/player/?album=1&t=0',
-    'https://styrigx.com/games/', 'https://styrigx.com/book/', 'https://styrigx.com/book/zh/read/?id=x', 'https://styrigx.com/BOOK/admin/', 'https://styrigx.com/%62log/rss.xml', 'https://styrigx.com//blog/rss.xml', 'https://styrigx.com/BLOG/']) {
+    'https://styrigx.com/book/', 'https://styrigx.com/book/zh/read/?id=x', 'https://styrigx.com/BOOK/admin/', 'https://styrigx.com/%62log/rss.xml', 'https://styrigx.com//blog/rss.xml', 'https://styrigx.com/BLOG/']) {
     assert.ok(subsiteOf(new URL(u)), u);
   }
   for (const u of ['https://blog.styrigx.com/', 'https://curio.styrigx.com/curio/', 'https://book.styrigx.com/blog/',
     'https://evil.styrigx.com/blog/', 'https://styrigx.com/', 'https://styrigx.com/blogx/', 'https://styrigx.com/__proto__/', 'https://styrigx.com/zh/blog/', 'https://styrigx.com/zh/music/', 'https://styrigx.com/musicx/', 'https://music.styrigx.com/music/',
-    'https://styrigx.com/zh/book/', 'https://styrigx.com/books/']) {
+    'https://styrigx.com/zh/book/', 'https://styrigx.com/books/', 'https://styrigx.com/games/', 'https://styrigx.com/games/api/games']) {
     assert.equal(subsiteOf(new URL(u)), null, u);
   }
 });
@@ -74,14 +74,14 @@ test('路径归一：解码一次、反斜杠、小写、多斜杠、. / .. 段'
   assert.equal(normPath('/%zz/x'), '/%zz/x', '解不开就按原样');
 });
 
-test('路径归哪个站：第一段是 blog / curio / daymark / music / games / book 才算', () => {
+test('路径归哪个站：第一段是 blog / curio / daymark / music / book 才算', () => {
   assert.equal(siteOf('/blog/post/x/'), 'blog');
   assert.equal(siteOf('/curio/'), 'curio');
   assert.equal(siteOf('/daymark/zh/'), 'daymark');
   assert.equal(siteOf('/music/player/'), 'music');
   assert.equal(siteOf('/MUSIC/zh/'), 'music');
   assert.equal(siteOf('/zh/music/'), null, '旧 /zh/music/ 只是 301（_redirects），不是子站');
-  assert.equal(siteOf('/games/zh/'), 'games');
+  assert.equal(siteOf('/games/zh/'), null, '游戏 2026-12-13 删了：/games/ 落到主站 404');
   assert.equal(siteOf('/book/read/'), 'book');
   assert.equal(siteOf('/book/zh/admin/'), 'book');
   assert.equal(siteOf('/zh/book/'), null);

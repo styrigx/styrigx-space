@@ -85,7 +85,7 @@ function call(p, { who = null, db = makeD1(), r2 = makeR2(), method = 'GET', bod
   if (origin) headers.Origin = origin;
   if (body !== undefined && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
   const req = new Request(ORIGIN + p, { method, headers, body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body) });
-  return worker.fetch(req, { JANUS: auth(who, throws), D1_FINDS: db, D1_GAMES: db, R2_PHOTOS: r2 }, CTX);
+  return worker.fetch(req, { JANUS: auth(who, throws), D1_FINDS: db, R2_PHOTOS: r2 }, CTX);
 }
 
 const api = (p, o = {}) => call('/curio/api' + p, o);
@@ -196,7 +196,7 @@ test('访问表快照（A4 curio）：一档一个守卫，方法 + 路径（参
 });
 
 test('访客：public 的读 200、其余 401 common.unauthorized（信封），带运行标记；不存在的路径一律 401；网关挂了当没有 v6 → 401', async () => {
-  for (const p of ['/curio/api/me', '/curio/api/categories', '/curio/api/links', '/games/api/games']) {
+  for (const p of ['/curio/api/me', '/curio/api/categories', '/curio/api/links']) {
     const r = await call(p, { db: makeD1() });
     assert.equal(r.status, 200, p);
     assert.equal(r.headers.get('X-Curio-Runtime'), 'worker');
@@ -205,6 +205,12 @@ test('访客：public 的读 200、其余 401 common.unauthorized（信封），
     const r = await call(p);
     assert.equal(r.status, 401, p);
     assert.equal(r.headers.get('X-Curio-Runtime'), 'worker');
+  }
+  /* 游戏 2026-12-13 删了：/games/api/* 不是本站接口，直接 404（不问网关） */
+  for (const p of ['/games/api/games', '/games/api/me']) {
+    const g = await call(p, { db: makeD1() });
+    assert.equal(g.status, 404, p);
+    assert.deepEqual(await g.json(), { ok: false, error: { code: 'common.not_found' } }, p);
   }
   const u = await call('/curio/api/links/import', { method: 'POST', body: 'x' });
   assert.equal(u.status, 401);
@@ -239,7 +245,7 @@ test('信封：404 / 405 / 500 也回信封；list 带 page；坏 limit、坏 cu
 test('每个接口请求每个 action 最多问网关一次（公开读的列表只问 private，me 问 private、manage）；cookie 原样转给 admit', async () => {
   const calls = [];
   const db = makeD1();
-  const env = (who) => ({ JANUS: whoAuth(who, { calls }), D1_FINDS: db, D1_GAMES: db, R2_PHOTOS: makeR2() });
+  const env = (who) => ({ JANUS: whoAuth(who, { calls }), D1_FINDS: db, R2_PHOTOS: makeR2() });
   const req = (p, method = 'GET', body, type = 'application/json') => new Request(ORIGIN + p, {
     method,
     headers: { Cookie: 'sgx-session=x', Origin: ORIGIN, 'User-Agent': 'UA/1', ...(body ? { 'Content-Type': type } : {}) },
@@ -249,15 +255,12 @@ test('每个接口请求每个 action 最多问网关一次（公开读的列表
     ['owner', '/curio/api/me', 'GET', undefined, 2],
     ['owner', '/curio/api/links', 'GET', undefined, 1],
     ['lock', '/curio/api/categories', 'GET', undefined, 1],
-    ['owner', '/games/api/games', 'GET', undefined, 1],
-    ['owner', '/games/api/me', 'GET', undefined, 2],
+    ['owner', '/games/api/games', 'GET', undefined, 0],
     ['owner', '/curio/api/categories', 'POST', { name: '一' }, 1],
     ['lock', '/curio/api/categories', 'POST', { name: '二' }, 1],
-    ['owner', '/games/api/games', 'POST', { title: '空洞骑士', platform: 'PC', status: 'playing' }, 1],
     ['owner', '/curio/api/links/export', 'GET', undefined, 1],
     ['lock', '/curio/api/links/export', 'GET', undefined, 1],
     ['owner', '/curio/api/links/999/icon', 'GET', undefined, 0],
-    ['lock', '/games/api/games/999/cover', 'GET', undefined, 0],
     ['owner', '/curio/api/previews', 'POST', { url: 'javascript:1' }, 1],
     ['owner', '/curio/api/links/import', 'POST', 'x', 1, 'text/html'],
   ];
@@ -283,8 +286,7 @@ test('每个接口请求每个 action 最多问网关一次（公开读的列表
   for (const gone of ['conclusionOf', 'askConclusion', 'normalizeConclusion', 'canReadPrivate', 'can', 'visibility', 'readAccess', 'DENIED', 'SCOPE_WRITE', 'requireAccount']) assert.equal(gone in A, false, gone);
 });
 
-test('写接口（v6 路由档 curio-manage；游戏 games-manage）：没有身份 401 common.unauthorized、有身份没 manage 组 403 common.forbidden、有档放行', async () => {
-  const WEBP = new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50, 0, 0, 0, 0]);
+test('写接口（v6 路由档 curio-manage）：没有身份 401 common.unauthorized、有身份没 manage 组 403 common.forbidden、有档放行', async () => {
   const writes = [
     ['/curio/api/categories', 'POST', { name: '甲' }, 'application/json', 200],
     ['/curio/api/categories/1', 'PATCH', { name: '乙' }, 'application/json', 404],
@@ -295,12 +297,6 @@ test('写接口（v6 路由档 curio-manage；游戏 games-manage）：没有身
     ['/curio/api/links/1', 'DELETE', undefined, undefined, 404],
     ['/curio/api/links/reorder', 'POST', { category_id: '1', ids: ['1'] }, 'application/json', 409],
     ['/curio/api/previews', 'POST', { url: 'javascript:1' }, 'application/json', 400],
-    ['/games/api/games', 'POST', { title: '游戏', platform: 'PC', status: 'playing' }, 'application/json', 201],
-    ['/games/api/games/1', 'PATCH', { status: 'done' }, 'application/json', 404],
-    ['/games/api/games/1', 'DELETE', undefined, undefined, 404],
-    ['/games/api/games/reorder', 'POST', { ids: ['1'] }, 'application/json', 409],
-    ['/games/api/games/1/cover', 'PUT', WEBP, 'image/webp', 404],
-    ['/games/api/games/1/cover', 'DELETE', undefined, undefined, 404],
   ];
   for (const [p, method, body, type, okStatus] of writes) {
     const run = async (who) => {
@@ -308,7 +304,7 @@ test('写接口（v6 路由档 curio-manage；游戏 games-manage）：没有身
       if (type) headers['Content-Type'] = type;
       const b = body === undefined ? undefined : body instanceof Uint8Array ? body : JSON.stringify(body);
       const db = makeD1();
-      return worker.fetch(new Request(ORIGIN + p, { method, headers, body: b }), { JANUS: auth(who), D1_FINDS: db, D1_GAMES: db, R2_PHOTOS: makeR2() }, CTX);
+      return worker.fetch(new Request(ORIGIN + p, { method, headers, body: b }), { JANUS: auth(who), D1_FINDS: db, R2_PHOTOS: makeR2() }, CTX);
     };
     const tag = method + ' ' + p;
     let r = await run(null);
@@ -696,7 +692,7 @@ test('图标：没缓存现抓（apple-touch-icon → favicon.ico），存 R2 �
   const f = fakeFetch({ 'https://site.example/favicon.ico': () => new Response(PNG, { headers: { 'Content-Type': 'application/octet-stream' } }) });
   const ctxFetch = { waitUntil() {} };
   const req = (id) => new Request(ORIGIN + '/curio/api/links/' + id + '/icon', { headers: { Cookie: 'sgx-session=x' } });
-  const env = (who) => ({ JANUS: auth(who), D1_FINDS: db, D1_GAMES: db, R2_PHOTOS: r2 });
+  const env = (who) => ({ JANUS: auth(who), D1_FINDS: db, R2_PHOTOS: r2 });
   const r = await I.onRequestGet({ request: req(1), params: { id: '1' }, env: env('owner'), fetchImpl: f, ...ctxFetch });
   assert.equal(r.status, 200);
   assert.equal(r.headers.get('Content-Type'), 'image/x-icon');
@@ -719,7 +715,7 @@ test('图标：抓不到存「没有」标记，7 天内不再抓；账号未登
   await addLink(db, { category_id: '1', url: 'https://none.example/', name: 'N' });
   await addLink(db, { category_id: '1', url: 'https://secret.example/', name: 'S', private: true });
   const f = fakeFetch({ 'https://none.example/favicon.ico': () => new Response('<html>', { headers: { 'Content-Type': 'text/html' } }) });
-  const env = (who) => ({ JANUS: auth(who), D1_FINDS: db, D1_GAMES: db, R2_PHOTOS: r2 });
+  const env = (who) => ({ JANUS: auth(who), D1_FINDS: db, R2_PHOTOS: r2 });
   const get = (id, who = 'owner') => I.onRequestGet({ request: new Request(ORIGIN + '/curio/api/links/' + id + '/icon'), params: { id: String(id) }, env: env(who), fetchImpl: f });
   const miss = await get(1);
   assert.equal(miss.status, 404);
@@ -742,7 +738,7 @@ test('图标：公开（v5 S3）——private, no-cache + ETag，304 只在可�
   const f = fakeFetch({ 'https://pub.example/apple-touch-icon.png': () => new Response(PNG, { headers: { 'Content-Type': 'image/png' } }) });
   const get = (id, who, inm) => call('/curio/api/links/' + id + '/icon', { who, headers: inm ? { 'If-None-Match': inm } : {}, db, r2 });
   /* 先由 handler 抓进 R2（call() 走 index.js 没法注入 fetchImpl） */
-  const env = { JANUS: auth('owner'), D1_FINDS: db, D1_GAMES: db, R2_PHOTOS: r2 };
+  const env = { JANUS: auth('owner'), D1_FINDS: db, R2_PHOTOS: r2 };
   const first = await I.onRequestGet({ request: new Request(ORIGIN + '/curio/api/links/1/icon'), params: { id: '1' }, env, fetchImpl: f });
   const etag = first.headers.get('ETag');
   assert.ok(etag);

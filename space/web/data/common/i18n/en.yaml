@@ -7,26 +7,8 @@ notFound:
   backHome: Back home
   curio: Curio
 home:
-  # 主页首屏终端（2026-11 UI 重设计 PR-2；对齐 PR-B 按设计稿 tb4.html；2026-11-21 重排为 博客 / 日刻 / 音乐 / 奇趣，奇趣重组 PR 2 加 [05] 游戏、[04] 奇趣改成最新收藏；[06] 书库接在最后；旧 [04] 旷野 2026-11-12 删除）。status 是首帧文字，外壳取到 /api/status 后换成 js.space.homeStatusUp / Down
+  # 主页首屏状态胶囊的首帧文字；外壳取到 /api/status 后换成 js.space.homeStatusUp / Down。首屏之下不放内容区块（Gray 2026-12-13：主页内容整块清，等重新设计）
   status: "STATUS: ONLINE · 6/6 ACTIVE"
-  blog: Blog
-  minutes: "{n} min"
-  blogLabel: "[01] Blog · latest 3"
-  curioLabel: "[04] Curio · latest finds"
-  curio:
-    title: Curio
-  daymark: Daymark
-  daymarkLabel: "[02] Daymark · line of the day"
-  music: Music
-  musicLabel: "[03] Music · latest albums"
-  games: Games
-  gamesLabel: "[05] Games · latest"
-  book: Book
-  bookLabel: "[06] Book · latest"
-index:
-  dmWindow: Echo
-  noLineForToday: No line for today yet
-  tapToKeepOne: Tap to keep one in Daymark
 # 共用播放器页（layouts/common/player.html；2026-11 第 7 步从 data/curio/i18n 搬来）
 player:
   title: Player
@@ -111,13 +93,6 @@ js:
   space:
     homeStatusUp: "STATUS: ONLINE · {up}/{n} ACTIVE"
     homeStatusDown: "STATUS: DEGRADED · {up}/{n} ACTIVE"
-    dmSourceWrap: '{s}'
-    dmCounts: " · Trove {q} · Flavors {f}"
-    # 主页 [05] 游戏的状态（同 /games/ 的 chips，data/games/i18n js.gamesPage.status_*）
-    gameWant: Want to play
-    gamePlaying: Playing
-    gameDone: Finished
-    gameShelved: On hold
   status:
     activeUp: active (running)
     activeDown: degraded

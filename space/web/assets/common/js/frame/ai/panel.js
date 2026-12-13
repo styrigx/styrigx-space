@@ -103,7 +103,6 @@ const STR_EN = {
   sug3: "What devices do you use?",
   fsug1: "Music",
   fsug2: "Blog",
-  fsug3: "Games",
   findLabel: "Site search (no AI)",
   findGuest: "Site search, no AI. Available after sign-in",
   findNoAi: "Site search, no AI. This account doesn’t have AI access",
@@ -799,8 +798,8 @@ export function mountAiChat(dlg, opts) {
   function sugRow() {
     const row = doc.createElement('div');
     row.className = 'sgx-ai-sugs';
-    /* 索引档换成三个关键词（§三.5 / §五.3：音乐 / 博客 / 游戏，Music / Blog / Games，Gray 2026-11-24 14:46 定），点了就搜 */
-    for (const k of (isFind() ? ['fsug1', 'fsug2', 'fsug3'] : ['sug1', 'sug2', 'sug3'])) {
+    /* 索引档换成两个关键词（§三.5 / §五.3：音乐 / 博客，Music / Blog；Gray 2026-11-24 14:46 定三个，2026-12-13 删游戏时去掉「游戏」），点了就搜 */
+    for (const k of (isFind() ? ['fsug1', 'fsug2'] : ['sug1', 'sug2', 'sug3'])) {
       const q = t[k];
       if (!q) continue;
       const b = doc.createElement('button');

@@ -2,7 +2,7 @@
 {{- if and (eq .Lang "zh") (not (hasPrefix .RelPermalink "/book/zh/")) }}{{ errorf "合站：中文页 %s 的地址 %s 不在 /book/zh/ 下，在它的 front matter 写 url: /book/zh/…" .File.Path .RelPermalink }}{{ end -}}
 <!DOCTYPE html>
 {{/* 书库（设计稿 space-tasks「2026-11-28 书库并入 space 设计稿-v1.0」）：首页是 content/book/ 分区页（书架），阅读器 layout read、上传 layout admin 是普通页。
-   没有自己的 404（走根上的 404.html，同 music / games）。样式不用 Tailwind：assets/book/css/input.css 只 @import 主站 tokens.css / frame.css + 本站 bo- 规则。 */}}
+   没有自己的 404（走根上的 404.html，同 music）。样式不用 Tailwind：assets/book/css/input.css 只 @import 主站 tokens.css / frame.css + 本站 bo- 规则。 */}}
 {{ $isHome := and (eq .Kind "section") (eq .Section "book") }}
 {{ $lang := .Lang }}{{ $tr := partialCached "common/tr.html" (dict "lang" $lang "ns" "book") (printf "book-%s" $lang) }}
 <html lang="{{ $lang }}" data-sgx-langs="{{ range $i, $s := hugo.Sites }}{{ if $i }} {{ end }}{{ $s.Language.Lang }}{{ end }}">

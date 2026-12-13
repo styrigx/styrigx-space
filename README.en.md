@@ -6,7 +6,7 @@
 
 **A Personal Digital Space**
 
-The personal digital space of Sloan Gray (styrigx): a terminal-style personal website with six sub-sites (Blog, Curio, Daymark, Music, Games, Book) and a service status page.
+The personal digital space of Sloan Gray (styrigx): a terminal-style personal website with five sub-sites (Blog, Curio, Daymark, Music, Book) and a service status page.
 
 [styrigx.com](https://styrigx.com/) · [Blog](https://styrigx.com/blog/) · [GitHub @styrigx](https://github.com/styrigx) · [X @styrigx](https://x.com/styrigx)
 
@@ -37,10 +37,10 @@ The personal digital space of Sloan Gray (styrigx): a terminal-style personal we
 
 ## About
 
-This repository holds all of [styrigx.com](https://styrigx.com): one Hugo site (the main site plus six sub-sites) and a set of Cloudflare Workers.
+This repository holds all of [styrigx.com](https://styrigx.com): one Hugo site (the main site plus five sub-sites) and a set of Cloudflare Workers.
 
 - **Terminal style** — Home, the account and the AI window all work as "prompt + command + output", and every dialog opens centred; `Ctrl K` opens the site's single terminal on any page.
-- **One site, one build** — the main site and `/blog/`, `/curio/`, `/daymark/`, `/music/`, `/games/`, `/book/` are one Hugo site in one Cloudflare Pages project, sharing one shell (top bar, navigation panel, quick panel, terminal, AI window).
+- **One site, one build** — the main site and `/blog/`, `/curio/`, `/daymark/`, `/music/`, `/book/` are one Hugo site in one Cloudflare Pages project, sharing one shell (top bar, navigation panel, quick panel, terminal, AI window).
 - **Public pages, account permissions** — every page is open to visitors; private items, listening, AI, status monitoring and writes are granted by account and group. Identities are issued only by the account Worker (root / regular users, permission = group); sign in from the terminal with `su <user>` using a password or a passkey ([ADR-0006](docs/decisions/ADR-0006-identity-v6.md), [ADR-0007](docs/decisions/ADR-0007-groups-use-manage.md)).
 - **Bilingual** — English is the default language (`/`), Chinese lives at `/zh/`; 25 palettes to choose from.
 
@@ -57,13 +57,12 @@ Dark theme with the default motto. Phone shots use a Samsung phone viewport (412
 
 | Site | Address | What's there |
 |---|---|---|
-| Home | [`/`](https://styrigx.com/) (Chinese `/zh/`) | Hero (`$ whoami`, name, typed tagline, personal motto) with an embedded terminal; then one section per site: Blog, Daymark, Music, Curio, Games, Book |
+| Home | [`/`](https://styrigx.com/) (Chinese `/zh/`) | Hero (`$ whoami`, name, typed tagline, personal motto) with a neofetch-style about card |
 | Status | `/status/` (Chinese `/zh/status/`) | Read-only terminal window: service status, uptime, quota and usage; monitoring data is for the `status-use` group |
 | Blog | [`/blog/`](https://styrigx.com/blog/) (Chinese `/blog/zh/`) | Posts, a tree of series, tags, RSS |
 | Curio | `/curio/` (Chinese `/curio/zh/`) | Finds: collected sites and things |
 | Daymark | `/daymark/` (Chinese `/daymark/zh/`) | A collection of quotes and the quote of the day |
 | Music | `/music/` (Chinese `/music/zh/`) | Collected albums, played in a pop-out player; listening is for the `music-use` group |
-| Games | `/games/` (Chinese `/games/zh/`) | Played, playing, want to play |
 | Book | `/book/` (Chinese `/book/zh/`) | Books on the shelf, read right in the browser (EPUB / PDF) |
 
 Shared by every site:
@@ -88,14 +87,13 @@ Shared by every site:
 
 ```
 browser ──► styrigx.com/*             styrigx-janus   page gate (asks the account Worker about the v6 session), main-site APIs, forwarding
-                                         ├─ Pages  styrigx-space (static files for the main site + six sub-sites)
+                                         ├─ Pages  styrigx-space (static files for the main site + five sub-sites)
                                          ├─ service binding → styrigx-account   identity issuer, users and groups, credentials, personal data (no public route)
                                          ├─ service binding → styrigx-ai        on-site AI chat and keyword search
                                          └─ service binding → styrigx-status    monitoring, usage, scheduled jobs
         ──► styrigx.com/curio/api/*    ┐
         ──► styrigx.com/daymark/api/*  │
         ──► styrigx.com/music/api/*    ├ styrigx-atlas   content APIs (the gate asks back the site core)
-        ──► styrigx.com/games/api/*    │
         ──► styrigx.com/book/api/*     ┘
         ──► proxy.styrigx.com          styrigx-proxy        rule-set accelerating proxy, proxy subscriptions
 ```
@@ -126,7 +124,7 @@ git clone https://github.com/styrigx/styrigx-space.git
 cd styrigx-space
 npm ci
 npm run build:css
-hugo server -s space/web     # http://localhost:1313 — main site and all six sub-sites together
+hugo server -s space/web     # http://localhost:1313 — main site and all five sub-sites together
 ```
 
 Locally nothing goes through the site core, so pages render as a visitor sees them; parts that need an identity (sign-in, AI, listening) don't work locally.
@@ -172,7 +170,7 @@ The specifications live in [`docs/`](docs/README.md) (written in Chinese); the i
 | [System overview](docs/architecture/overview.md) | Request paths, Worker responsibilities, layering rules |
 | [Main site](docs/architecture/space.md) · [Blog](docs/architecture/blog.md) · [Curio and Daymark](docs/architecture/curio-daymark.md) | Pages and code locations per site |
 | [v6 route inventory](docs/architecture/v6-route-inventory.md) | Which level each route needs (public / user / group / root) |
-| [Content APIs atlas](space/workers/atlas/README.md) | APIs for the five products: Curio, Daymark, Music, Games, Book |
+| [Content APIs atlas](space/workers/atlas/README.md) | APIs for the four products: Curio, Daymark, Music, Book |
 | [Terminal-style UI system](docs/architecture/ui-system.md) · [Palette](docs/architecture/palette.md) | Interface rules |
 | [CI and deployment](docs/guides/operations/deploy.md) | Check jobs, deploy order, rollback |
 | [PRs and commits](docs/guides/contributing/pr-and-commits.md) · [Writing posts](docs/guides/contributing/blog-writing.md) | Contribution conventions |

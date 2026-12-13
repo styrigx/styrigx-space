@@ -28,7 +28,7 @@
 | `unit` | 构建 CSS 后 `node --test`：Worker 单测、主站前端单测 |
 | `build` | 旧 secret 名检查；6 个 Worker（`space/workers/` 下每个目录一个）与 passkey 预览合并入口 `tests/space/e2e/helpers/preview-worker.js` 的 `wrangler deploy --dry-run` 打包检查；生成物 `--check`（gen-common、gen-palettes、sync-book-vendor、gen-ui-cookie-contract、gen-csp）；check-layers、check-readme、check-toml-reads、check-frontend；生产构建与产物检查；前端技术名词检查；搜索索引（`site:space`、`site:blog`）；子站单测；check-worker-routes；子站生成物同步；stylelint；产物上传给下游作业 |
 | `e2e-login` | 对生产构建跑：`SGX_TEST_SUITE=login`（`login/admin-login.spec.js`、`login/admin-login-mobile.spec.js`、`lock/lock-flags.spec.js`：管理页 GUI 登录卡——未登录骨架显示登录卡、用户名密码 / 首登改密 / Passkey 不支持提示 / 救援形态、会话过期与 `exit` 回登录卡、三画幅布局，含登录卡手机 / 桌面与救援形态基线截图；管理页 GUI 登录设计稿 v1.1 §九，原 `e2e-lock` 作业随锁屏终端退役改名）、`edge`（`edge-flow.spec.js`：真实站点核心 + 线上路由规则 + 虚拟认证器）；最后另构建 lock-gate 关闭的版本跑 `lock-flags.spec.js` |
-| `e2e-sites` | 子站 Playwright，matrix 四路并行：`blog`、`curio`（含音乐与游戏页用例）、`daymark`、`book` |
+| `e2e-sites` | 子站 Playwright，matrix 四路并行：`blog`、`curio`（含音乐页用例）、`daymark`、`book` |
 | `visual` | 视觉回归，两片并行（`--shard=N/2`）；失败上传 `visual-diff-N` |
 | `lighthouse` | Lighthouse CI（`tests/config/lighthouserc.json`） |
 | `quality` | 汇总：needs 以上全部 |

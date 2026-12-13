@@ -52,7 +52,7 @@ function call(b, p, o = {}) {
   h['CF-Connecting-IP'] = '203.0.113.9';
   const body = o.body === undefined ? undefined : typeof o.body === 'string' ? o.body : JSON.stringify(o.body);
   const JANUS = v6Space({}, { calls: b.calls, audits: b.audits, throws: o.throws });
-  const env = { JANUS, D1_FINDS: b.db, D1_GAMES: b.db, D1_MUSIC: b.db, R2_PHOTOS: b.r2, R2_MUSIC: b.r2m, KV_SEARCH_INDEX: { async put() {}, async get() { return null; } } };
+  const env = { JANUS, D1_FINDS: b.db, D1_MUSIC: b.db, R2_PHOTOS: b.r2, R2_MUSIC: b.r2m, KV_SEARCH_INDEX: { async put() {}, async get() { return null; } } };
   return worker.fetch(new Request(ORIGIN + p, { method: o.method || 'GET', headers: h, body }), env, { waitUntil() {} });
 }
 const j = async (r) => ({ status: r.status, json: await r.json().catch(() => null) });

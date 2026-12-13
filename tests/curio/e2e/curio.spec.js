@@ -1,5 +1,5 @@
 // 奇趣（手机）：接口用 page.route 假数据，不碰线上。2026-11 对齐 PR-C2（设计稿 pg=curio）：首页 /curio/ 就是「发现」；奇趣重组 PR 2 起页头没有分区 tab 行
-//   （#cu-tabs 只剩 grep 一行），/curio/finds/ 301 到首页，游戏是第五个子站 /games/（用例在 games.spec.js），音乐是自己的子站 /music/（用例在 curio-music-*.spec.js）；
+//   （#cu-tabs 只剩 grep 一行），/curio/finds/ 301 到首页，音乐是自己的子站 /music/（用例在 curio-music-*.spec.js）；
 //   奇趣重组 PR 3 删了设备 / 电影子页：/curio/devices/、/curio/movies/（含中文）直接 404、不跳，首页旧 hash #devices 也不再转跳。
 // - 顶栏：字标 · 页名胶囊（首页 = 奇趣）· 外观 · 盾牌 · >_ · 头像；页头没有分区 tab
 // - 账号没登录（manage=false）：命令链里没有「收藏 / 管理分类 / 导入 / 导出」，只有「su · su 登录后可编辑」打开顶栏终端预填 su （2c，v6 割接）；封面卡点开新标签页；图标取不到显示首字母
@@ -135,12 +135,13 @@ test('账号未登录：首页就是发现（奇趣重组 PR 2：没有分区 ta
   await expect(page.locator('footer')).toHaveCount(1);
   await expect(page.locator('footer.sgx-foot .sgx-foot-win a[aria-current="page"]')).toHaveAttribute('data-win', 'curio');
   await expect(page.getByText('Powered by')).toHaveCount(0);
-  /* NAVIGATE 面板 #sgx-nav（主站共享外壳 nav.json）：00 主页 · 01 博客 · 02 日刻 · 03 音乐 · 04 奇趣 · 05 游戏 · 06 书库（Gray 2026-11-21；旧 05 旷野 2026-11-12 删除，奇趣重组 PR 2 追加 05 游戏，06 书库接在最后），奇趣是当前项；主站项绝对地址，子站之间同源相对；没有搜索框 */
+  /* NAVIGATE 面板 #sgx-nav（主站共享外壳 nav.json）：00 主页 · 01 博客 · 02 日刻 · 03 音乐 · 04 奇趣 · 05 书库（Gray 2026-11-21；旧 05 旷野 2026-11-12 删除；游戏 2026-12-13 删了，书库前移到 05），奇趣是当前项；主站项绝对地址，子站之间同源相对；没有搜索框 */
   await page.locator('.sgx-tb-grid').click();
   await expect(page.locator('#sgx-nav')).toHaveAttribute('data-state', 'open');
-  await expect(page.locator('#sgx-nav .sgx-nav-tile .sgx-nav-name')).toHaveText(['主页', '博客', '日刻', '音乐', '奇趣', '游戏', '书库']);
-  await expect(page.locator('#sgx-nav [data-nav-count]')).toHaveText('04/06');
-  await expect(page.locator('#sgx-nav [data-nav="games"]')).toHaveAttribute('href', '/games/zh/');
+  await expect(page.locator('#sgx-nav .sgx-nav-tile .sgx-nav-name')).toHaveText(['主页', '博客', '日刻', '音乐', '奇趣', '书库']);
+  await expect(page.locator('#sgx-nav [data-nav-count]')).toHaveText('04/05');
+  await expect(page.locator('#sgx-nav [data-nav="games"]')).toHaveCount(0);
+  await expect(page.locator('#sgx-nav [data-nav="book"]')).toHaveAttribute('href', '/book/zh/');
   await expect(page.locator('#sgx-nav [data-nav="home"]')).toHaveAttribute('href', 'https://styrigx.com/zh/');
   await expect(page.locator('#sgx-nav [data-nav="curio"]')).toHaveAttribute('href', '/curio/zh/');
   await expect(page.locator('#sgx-nav [data-nav="daymark"]')).toHaveAttribute('href', '/daymark/zh/');
@@ -286,7 +287,7 @@ test('英文页：分类名、命令说明用英文（英文空时退回中文�
 
 /* ================= 删掉的子页（奇趣重组 PR 3）：设备 / 电影 ================= */
 
-test('设备 / 电影子页删了：/curio/devices/、/curio/movies/（含中文）直接 404、不跳；首页旧 hash #devices、#games 不再转跳；#c/<分类> 首页就地筛选', async ({ page }) => {
+test('设备 / 电影子页删了：/curio/devices/、/curio/movies/（含中文）直接 404、不跳；首页旧 hash #devices 不再转跳；#c/<分类> 首页就地筛选', async ({ page }) => {
   await mock(page, true);
   for (const p of ['/curio/devices/', '/curio/zh/devices/', '/curio/movies/', '/curio/zh/movies/']) {
     const res = await page.goto(p);
@@ -296,10 +297,7 @@ test('设备 / 电影子页删了：/curio/devices/、/curio/movies/（含中文
   await page.goto('/curio/zh/#devices');
   await expect(page).toHaveURL(/\/curio\/zh\/#devices$/);
   await expect(page.locator('#cu-pane-finds')).toBeVisible();
-  await page.goto('/curio/zh/#games');
-  await expect(page).toHaveURL(/\/curio\/zh\/#games$/);
-  await expect(page.locator('#cu-pane-finds')).toBeVisible();
-  await expect(page.locator('#gm-fab, #gm-edit-wrap, #dv-edit-wrap, #mv-edit-wrap, #cu-item')).toHaveCount(0);
+  await expect(page.locator('#dv-edit-wrap, #mv-edit-wrap, #cu-item')).toHaveCount(0);
   await page.goto('/curio/zh/#c/2');
   await expect(page).toHaveURL(/\/curio\/zh\/#c\/2$/);
   await expect(page.locator('#cu-chips [data-cat="2"]')).toHaveAttribute('aria-selected', 'true');
@@ -311,4 +309,3 @@ function assert404(res, p) {
   expect(res.status(), p).toBe(404);
 }
 
-/* 游戏的添加 / 封面裁剪用例奇趣重组 PR 2 起在 games.spec.js（/games/、/games/api/*） */

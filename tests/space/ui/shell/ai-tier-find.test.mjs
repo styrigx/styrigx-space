@@ -3,7 +3,7 @@
  * - tierOf：GET /api/ai 200 = model，401 = guest，403 = noai，别的不切档
  * - cleanFind：按 url 去重（整个地址相同才算；同一个 /music/zh/ 多条只留第一条，只差 # 的日刻句子不算重复）后取前 FIND_SHOW（5）条；只留四个字段
  * - findPath：结果地址 → 站内路径；hasFind / 历史里 find 能存能读回
- * - 建议关键词：音乐 / 博客 / 游戏、Music / Blog / Games（Gray 2026-11-24 14:46）
+ * - 建议关键词：音乐 / 博客、Music / Blog（Gray 2026-11-24 14:46 定三个，2026-12-13 去掉「游戏」）
  * 运行：node --test tests/space/ui/shell/ai-tier-find.test.mjs
  */
 import { test } from 'node:test';
@@ -85,11 +85,14 @@ test('源码约定：索引档走 GET /api/find?…&mode=recall；loadModels 认
   assert.match(tb, /<img class="sgx-ai-badge-img" src="\{\{ replace \(\.avatar \| default "\/avatar\/192\.webp"\) "\/192\.webp" "\/96\.webp" \}\}" alt=""/);
 });
 
-test('建议关键词：音乐 / 博客 / 游戏，Music / Blog / Games（Gray 2026-11-24 14:46）；中英键一致', () => {
+test('建议关键词：音乐 / 博客，Music / Blog（Gray 2026-11-24 14:46 定三个；2026-12-13 删游戏时去掉「游戏」，只留两个）；中英键一致', () => {
   const zh = yaml.load(rd('space/web/data/common/frame/i18n/zh.yaml')).ai;
   const en = yaml.load(rd('space/web/data/common/frame/i18n/en.yaml')).ai;
-  assert.deepEqual([zh.fsug1, zh.fsug2, zh.fsug3], ['音乐', '博客', '游戏']);
-  assert.deepEqual([en.fsug1, en.fsug2, en.fsug3], ['Music', 'Blog', 'Games']);
+  assert.deepEqual([zh.fsug1, zh.fsug2, zh.fsug3], ['音乐', '博客', undefined]);
+  assert.deepEqual([en.fsug1, en.fsug2, en.fsug3], ['Music', 'Blog', undefined]);
+  const panel = rd('space/web/assets/common/js/frame/ai/panel.js');
+  assert.match(panel, /isFind\(\) \? \['fsug1', 'fsug2'\] :/, '索引档只出两个建议词');
+  assert.doesNotMatch(panel, /fsug3|"Games"/);
   assert.equal(zh.findLabel, '站内搜索（不经 AI）');
   assert.equal(zh.findGuest, '站内搜索，不经 AI。登录后可用', '不再叫人 su（§十一第 11 条）');
   assert.equal(zh.findNoAi, '站内搜索，不经 AI。这个账号没有 AI 权限');

@@ -7,11 +7,11 @@
  *   v6.5.4 第四节、第 5a 条）；
  *   产品组，每个产品一对 `<产品>-use` / `<产品>-manage`：use = 用这个产品（听歌、AI 窗口、状态卡、看这个产品的私密行），
  *   manage = 管这个产品的内容（上传、新增、编辑、单条删除）；manage 包含 use（permits 第 3 步一处实现，不靠同时加两个组）。
- *   USE_GROUPS：music-use、curio-use、daymark-use、status-use、ai-use、games-use、book-use（curio / daymark / games / book 四个 use 组
- *   随各站搬迁删，v6.5.4 第 28 条范围）；MANAGE_GROUPS：music-manage、curio-manage、daymark-manage、games-manage、book-manage，
+ *   USE_GROUPS：music-use、curio-use、daymark-use、status-use、ai-use、book-use（curio / daymark / book 三个 use 组
+ *   随各站搬迁删，v6.5.4 第 28 条范围）；MANAGE_GROUPS：music-manage、curio-manage、daymark-manage、book-manage，
  *   v6.5.4 第 27 条加 site-manage（站点设置：头像、资料、设置、设备列表；没有配对的 use 组）、ai-manage（AI 私密召回、切模型；
  *   与 ai-use 成对，manage ⊇ use）
- *   （games-use / games-manage：奇趣重组设计稿 v1.0 第三节 PR 1，游戏拆成第五个子站；book-use / book-manage：书库，设计稿 space-tasks「2026-11-28 书库并入 space 设计稿-v1.0」；新产品缀在最后）。
+ *   （book-use / book-manage：书库，设计稿 space-tasks「2026-11-28 书库并入 space 设计稿-v1.0」；新产品缀在最后）。
  *   删除不做组：批量 / 结构删除只属 root。（v1.1 前的旧名 listen / ai / status / curio-write / daymark-write 已不认，见 ADR-0007。）
  * - fail-closed：新用户默认无组；styrigx 的默认组 = STYRIGX_DEFAULT_GROUPS（= 全部组，v6.5.4 第四节「迁移」）。
  * - 代码强制的组（v6.5.4 第 5a 条）：styrigx 永远在 console 里——withForcedGroups 在判身份（identity/session.js）和读组时补上，
@@ -44,9 +44,9 @@ export const SPECIAL_GROUPS = Object.freeze(['wheel', 'sudoers', 'console']);
 export const CONSOLE_GROUP = 'console';
 
 /** use 组：用这个产品（含看这个产品的私密行；root 可授给任何人） */
-export const USE_GROUPS = Object.freeze(['music-use', 'curio-use', 'daymark-use', 'status-use', 'ai-use', 'games-use', 'book-use']);
+export const USE_GROUPS = Object.freeze(['music-use', 'curio-use', 'daymark-use', 'status-use', 'ai-use', 'book-use']);
 /** manage 组：管这个产品的内容——上传、新增、编辑、单条删除（只有站长）；site-manage、ai-manage 由 v6.5.4 第 27 条加（原 webmaster 档上的路由迁来） */
-export const MANAGE_GROUPS = Object.freeze(['music-manage', 'curio-manage', 'daymark-manage', 'games-manage', 'book-manage', 'site-manage', 'ai-manage']);
+export const MANAGE_GROUPS = Object.freeze(['music-manage', 'curio-manage', 'daymark-manage', 'book-manage', 'site-manage', 'ai-manage']);
 /** 全部组（顺序 = 展示顺序） */
 export const GROUPS = Object.freeze([...SPECIAL_GROUPS, ...USE_GROUPS, ...MANAGE_GROUPS]);
 /** styrigx 的默认组（v1.1 §四；v6.5.4 第四节「迁移」：仍是全部组，含 console、site-manage、ai-manage） */

@@ -3,7 +3,7 @@
  * 页面一律公开（例外：/admin、/zh/admin 由 adminPage 前缀守卫按 console 组拦，v6.5.4 第 5 条；原 v1.2 §六按 webmaster 档），接口按一张访问表 ROUTE_ACCESS 决定要不要 v6 会话；主站和子站同一个放行函数 admit。
  *
  * 调用点（handler.js）：
- * - 子站 styrigx.com/blog/ /curio/ /daymark/ /music/ /games/ /book/：handleSubsite(request, env, origin)（按路径前缀）
+ * - 子站 styrigx.com/blog/ /curio/ /daymark/ /music/ /book/：handleSubsite(request, env, origin)（按路径前缀）
  * - 主站 styrigx.com 其余路径：onRequest(context)（域名、会话、访问表、no-store），放行后 context.next() 交给 router.js
  * 会话只认 v6 会话（admit/identity-admit.js）。
  * 只 import admit/、lib/，不 import router / handler / http。
@@ -68,7 +68,7 @@ export const ACCESS = Object.freeze({ PUBLIC: 'public', ENTRY: 'entry' });
  * 2. /api/* 和 /<子站>/api/*：只有下表逐条写出的「方法 + 路径」是 public；其余（表里没有的路径、表里路径换了方法、
  *    路径后面多一段 /x）一律 entry（fail closed）。精确匹配，从不按前缀；只把结尾一个 / 当同一条（/api/geo/ = /api/geo）。
  * 3. 表里没有路径参数。
- * 子站接口（/curio/api/*、/daymark/api/*、/music/api/*、/games/api/*、/book/api/*）归各自的接口 Worker，有它们自己的访问表；漏到网关时按第 2 条一律 entry。
+ * 子站接口（/curio/api/*、/daymark/api/*、/music/api/*、/book/api/*）归各自的接口 Worker，有它们自己的访问表；漏到网关时按第 2 条一律 entry。
  * /proxy/api/*（API_SITES）同第 2 条一律 entry，经转发表交给账号 Worker。
  * /api/csp-report 在 handler.js 里先于网关回答（只记日志、204），不过这张表。
  * 改这张表 = 改谁能不登录调接口：tests/workers/janus/route-access.test.mjs 对整张表做快照，改动在评审里一眼可见。
@@ -128,7 +128,7 @@ export function accessOf(method, pathname) {
    /zh/en/、/blog/zh/en/、/daymark/api/en/（第二段是 api，不是 en）都不算。 */
 
 /**
- * 旧英文前缀命中时返回所在站的前缀（主站 ''，子站 '/blog'、'/curio'、'/daymark'、'/music'、'/games'、'/book'），没命中返回 null。
+ * 旧英文前缀命中时返回所在站的前缀（主站 ''，子站 '/blog'、'/curio'、'/daymark'、'/music'、'/book'），没命中返回 null。
  * @param {string} pathname
  * @returns {string|null}
  */
@@ -322,7 +322,7 @@ async function handleRequest(context) {
  * 会话检查由网关统一做（合并 PR3，2026-11-03）；v5 S3 起和主站同一套放行（admit + 访问表 accessOf）。
  *
  * 子站 Pages 不持有任何公钥、不带验票代码。网关整站通配 styrigx.com/*（路由见 wrangler.toml）；
- * styrigx.com/curio/api/*、styrigx.com/daymark/api/*、styrigx.com/music/api/*、styrigx.com/games/api/*、styrigx.com/book/api/* 是更具体的路由，归接口 Worker styrigx-atlas（space/workers/atlas；奇趣（音乐接口同一张表）、日刻各有自己的访问表），不进网关：
+ * styrigx.com/curio/api/*、styrigx.com/daymark/api/*、styrigx.com/music/api/*、styrigx.com/book/api/* 是更具体的路由，归接口 Worker styrigx-atlas（space/workers/atlas；奇趣（音乐接口同一张表）、日刻各有自己的访问表），不进网关：
  *   - 页面、RSS、站点地图、index.json：公开，HTML 注入会话状态（valid / locked）+ private, no-store
  *   - /<站>/api/*（正常归接口 Worker，漏到网关时）：访问表默认 entry，没有 v6 会话 401 JSON、档不够 403
  *   - 静态资源后缀（js/css/字体/图片）直接回源，不验会话；/curio/、/daymark/ 下像图片的回答由 Pages 的 _worker.js 404
@@ -342,10 +342,7 @@ export const SUBSITES = Object.freeze({
   /* music 搬家第 3 步（搬家设计稿 v1.1 3.1，2026-11-21）：音乐从奇趣搬出来成第四个子站（/music/、/music/zh/、/music/player/）；
      接口 /music/api/* 归 atlas（第 2 步登记的路由），漏到网关时和 /curio/api/* 一样按接口判（isApiPath） */
   music: { site: 'music' },
-  /* 奇趣重组 PR 2（设计稿 v1.0，2026-11-22）：游戏从奇趣拆出来成第五个子站（/games/、/games/zh/）；
-     接口 /games/api/* 归 atlas（PR 1 登记的路由），漏到网关时同 /curio/api/* 按接口判（isApiPath） */
-  games: { site: 'games' },
-  /* 书库（设计稿 space-tasks「2026-11-28 书库并入 space 设计稿-v1.0」第 2 个 PR）：第六个子站（/book/、/book/zh/、阅读器 /book/read/、上传 /book/admin/）；
+  /* 书库（设计稿 space-tasks「2026-11-28 书库并入 space 设计稿-v1.0」第 2 个 PR）：书库子站（/book/、/book/zh/、阅读器 /book/read/、上传 /book/admin/）；
      接口 /book/api/* 归 atlas（第 1 个 PR 登记的路由），漏到网关时同 /curio/api/* 按接口判（isApiPath） */
   book: { site: 'book' },
 });

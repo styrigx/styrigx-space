@@ -1,4 +1,4 @@
-# styrigx-atlas：内容层接口 Worker（CI 部署）。奇趣、音乐、游戏、日刻、书库的 /<产品>/api/*；职责、入口、绑定、表见 README.md。
+# styrigx-atlas：内容层接口 Worker（CI 部署）。奇趣、音乐、日刻、书库的 /<产品>/api/*；职责、入口、绑定、表见 README.md。
 # 不开 workers.dev、不开预览地址。
 
 name = "styrigx-atlas"
@@ -7,7 +7,7 @@ compatibility_date = "2026-10-21"
 workers_dev = false
 preview_urls = false
 
-# 路由：本文件是本 Worker 路由的唯一登记处（space/scripts/check/check-worker-routes.mjs 核对）。五个产品各一条：
+# 路由：本文件是本 Worker 路由的唯一登记处（space/scripts/check/check-worker-routes.mjs 核对）。四个产品各一条（games 2026-12-13 删，部署时 wrangler 按本文件整体覆盖，线上那条路由随之拿掉）：
 [[routes]]
 pattern = "styrigx.com/curio/api/*"
 zone_name = "styrigx.com"
@@ -21,10 +21,6 @@ pattern = "styrigx.com/music/api/*"
 zone_name = "styrigx.com"
 
 [[routes]]
-pattern = "styrigx.com/games/api/*"
-zone_name = "styrigx.com"
-
-[[routes]]
 pattern = "styrigx.com/book/api/*"
 zone_name = "styrigx.com"
 
@@ -32,17 +28,12 @@ zone_name = "styrigx.com"
 enabled = true
 head_sampling_rate = 1
 
-# D1 styrigx-atlas（WNAM；命名稿二 0c 由旧库迁来）：五个绑定名指同一个库，各产品用自己的名字取；迁移配在 D1_FINDS 上（migrations/ 是执行账本，现状表见 README.md）。
+# D1 styrigx-atlas（WNAM；命名稿二 0c 由旧库迁来）：四个绑定名指同一个库，各产品用自己的名字取；迁移配在 D1_FINDS 上（migrations/ 是执行账本，现状表见 README.md）。
 [[d1_databases]]
 binding = "D1_FINDS"
 database_name = "styrigx-atlas"
 database_id = "5d86b612-b1a4-4d96-bb61-8abd83c1ed0a"
 migrations_dir = "migrations"
-
-[[d1_databases]]
-binding = "D1_GAMES"
-database_name = "styrigx-atlas"
-database_id = "5d86b612-b1a4-4d96-bb61-8abd83c1ed0a"
 
 [[d1_databases]]
 binding = "D1_MUSIC"
@@ -59,7 +50,7 @@ binding = "D1_BOOKS"
 database_name = "styrigx-atlas"
 database_id = "5d86b612-b1a4-4d96-bb61-8abd83c1ed0a"
 
-# R2 styrigx-atlas（ENAM，0c 偏离见命名稿二实施记录；由旧桶迁来）：三个绑定名指同一个桶（键前缀 icons/、imports/、photos/game/、music/、book/）。
+# R2 styrigx-atlas（ENAM，0c 偏离见命名稿二实施记录；由旧桶迁来）：三个绑定名指同一个桶（键前缀 icons/、imports/、music/、book/；photos/game/、photos/device/、photos/movie/ 已无代码引用，上线后手动删）。
 [[r2_buckets]]
 binding = "R2_PHOTOS"
 bucket_name = "styrigx-atlas"

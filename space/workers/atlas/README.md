@@ -6,21 +6,20 @@
 
 ## 职责
 
-内容层的接口：奇趣（收藏）、音乐、游戏、日刻（句子）、书库五个产品的 `/<产品>/api/*`。门问站点核心（服务绑定 `JANUS` → `JanusVerifier`），权限按各产品 `routes.js` 的访问表（product 推组名 `<产品>-use` / `<产品>-manage`）；公开读的私密过滤只经 `src/common/visibility.js`。所有响应带 `X-Atlas-Runtime: worker`。
+内容层的接口：奇趣（收藏）、音乐、日刻（句子）、书库四个产品的 `/<产品>/api/*`。门问站点核心（服务绑定 `JANUS` → `JanusVerifier`），权限按各产品 `routes.js` 的访问表（product 推组名 `<产品>-use` / `<产品>-manage`）；公开读的私密过滤只经 `src/common/visibility.js`。所有响应带 `X-Atlas-Runtime: worker`。
 
-接口契约（SGX-API-001）按产品分批落地，进度见它的第 11 节：五个产品都已是信封、产品域错误码、游标分页（音乐、游戏另用字符串 id）。
+接口契约（SGX-API-001）按产品分批落地，进度见它的第 11 节：四个产品都已是信封、产品域错误码、游标分页（音乐另用字符串 id）。
 
 | 目录 | 产品 |
 |---|---|
-| `src/curio/` | 奇趣：`app.js`（也分发音乐、游戏）、`routes.js`、`api/`、`search-index.js`、`photo-sweep.js`、`reader.js` |
+| `src/curio/` | 奇趣：`app.js`（也分发音乐）、`routes.js`、`api/`、`search-index.js`、`reader.js` |
 | `src/music/` | 音乐：`routes.js`、`api/`（资源路径 `albums`、`tracks`、`artists`、`me`；`_store.js` 数据层、`_rest.js` 公用件）、`janitor.js` |
-| `src/games/` | 游戏：`routes.js`、`api/`（资源路径 `games`、`games/:id/cover`、`me`；`_store.js` 数据层、`_rest.js` 公用件） |
 | `src/daymark/` | 日刻：`index.js`、`routes.js`、`api/`、`search-index.js` |
 | `src/book/` | 书库：`app.js`、`routes.js`、`api/` |
 | `src/common/` | `visibility.js`、`freeze.js`；API 契约的公用件 `http.js`（信封 `ok` / `fail`）、`page.js`（`limit` / `cursor`）、`time.js`（ISO 输出）、`route-path.js`（`:名` 路径参数匹配） |
 | `src/errors.js` | 错误码登记表（`common.*` 与各产品域的码；SGX-API-001 §4.8） |
 
-每小时任务（`HourlyJob.run`）：先奇趣后日刻重建 KV 搜索索引（内容没变不写）；UTC 19 点那一轮另扫无人引用的游戏照片（`src/curio/photo-sweep.js`）并跑音乐空记录清理。
+每小时任务（`HourlyJob.run`）：先奇趣后日刻重建 KV 搜索索引（内容没变不写）；UTC 19 点那一轮另跑音乐空记录清理（`src/music/janitor.js`）。游戏封面清扫 `photo-sweep.js` 随游戏产品 2026-12-13 删除。
 
 ### 音乐空记录清理（Janitor）
 
@@ -37,14 +36,14 @@
 `src/common/freeze.js`，命名设计稿 0c 把 D1 与 R2 从 `styrigx-atlas` 搬到 `styrigx-atlas` 时用：窗口里旧库和旧桶不能再有写入。
 
 - **开关** `ATLAS_WRITE_FREEZE`（Worker secret，`wrangler secret put`，`wrangler.toml` 不写）：值不为空 = 冻结；没设或为空 = 不冻结，行为与没有这个开关时一样。
-- **冻结时**：Atlas 接口除 GET / HEAD 外一律 503，带 `Retry-After: 900`，不进产品（五个产品都回信封 `common.unavailable`，`detail.reason` 为 `write_freeze`）；每小时任务（`HourlyJob.run`、`scheduled`）整轮跳过、照报成功；两个会顺手写的读接口改成只读：今日一句（`GET /daymark/api/today`、`DaymarkReader`）不回写 `daily_pick`，图标（`GET /curio/api/links/:id/icon`）照抓照回、不写 R2 缓存也不记 miss。
+- **冻结时**：Atlas 接口除 GET / HEAD 外一律 503，带 `Retry-After: 900`，不进产品（四个产品都回信封 `common.unavailable`，`detail.reason` 为 `write_freeze`）；每小时任务（`HourlyJob.run`、`scheduled`）整轮跳过、照报成功；两个会顺手写的读接口改成只读：今日一句（`GET /daymark/api/today`、`DaymarkReader`）不回写 `daily_pick`，图标（`GET /curio/api/links/:id/icon`）照抓照回、不写 R2 缓存也不记 miss。
 - 窗口结束删掉 secret 即恢复。单测 `tests/workers/atlas/write-freeze.test.mjs`。
 
 ## 入口
 
 | 导出 | 文件 | 做什么 | 调用方 |
 |---|---|---|---|
-| `default` | `src/app.js` | 按前缀分流：`/curio/api/*`、`/music/api/*`、`/games/api/*` → `curio/app.js`；`/daymark/api/*` → `daymark/index.js`；`/book/api/*` → `book/app.js`；其他 404 | 路由（见下） |
+| `default` | `src/app.js` | 按前缀分流：`/curio/api/*`、`/music/api/*` → `curio/app.js`；`/daymark/api/*` → `daymark/index.js`；`/book/api/*` → `book/app.js`；其他 404 | 路由（见下） |
 | `CurioReader` | `src/curio/rpc/reader.js` | `listAlbums(params)`：问句里提到的专辑和曲目（只读） | styrigx-ai（`CURIO`） |
 | `DaymarkReader` | `src/rpc/daymark-reader.js` | `today()`：今日一句 | styrigx-ai（`DAYMARK`） |
 | `HourlyJob` | `src/rpc/hourly-job.js` | `run(at)` 每小时任务；`ping()` 给巡检 | styrigx-status（`JOB_ATLAS`） |
@@ -56,10 +55,9 @@
 | `styrigx.com/curio/api/*` | 奇趣接口 |
 | `styrigx.com/daymark/api/*` | 日刻接口 |
 | `styrigx.com/music/api/*` | 音乐接口 |
-| `styrigx.com/games/api/*` | 游戏接口 |
 | `styrigx.com/book/api/*` | 书库接口 |
 
-`space/scripts/check/check-worker-routes.mjs` 核对这 5 条；页面本身归站点核心的 `styrigx.com/*`。
+`space/scripts/check/check-worker-routes.mjs` 核对这 4 条；页面本身归站点核心的 `styrigx.com/*`。
 
 奇趣接口（`src/curio/routes.js`）。档位取自账号 Worker 访问表 `ROUTE_ACCESS` 里 `/curio/api/*` 的行，资源词登记在 `docs/architecture/api-vocabulary.md`。
 
@@ -80,20 +78,6 @@
 | GET | `/curio/api/links/export` | `links` | `root` |
 | POST | `/curio/api/links/import` | `links` | `root` |
 | POST | `/curio/api/previews` | `previews` | `curio-manage` |
-
-游戏接口（`src/games/routes.js`）。档位取自账号 Worker 访问表 `ROUTE_ACCESS` 里 `/games/api/*` 的行，资源词登记在 `docs/architecture/api-vocabulary.md`。
-
-| 方法 | 路径 | 资源 | 档位 |
-|---|---|---|---|
-| GET | `/games/api/me` | `me` | `public` |
-| GET | `/games/api/games` | `games` | `public` |
-| POST | `/games/api/games` | `games` | `games-manage` |
-| POST | `/games/api/games/reorder` | `games` | `games-manage` |
-| PATCH | `/games/api/games/:id` | `games` | `games-manage` |
-| DELETE | `/games/api/games/:id` | `games` | `games-manage` |
-| GET | `/games/api/games/:id/cover` | `games` | `public` |
-| PUT | `/games/api/games/:id/cover` | `games` | `games-manage` |
-| DELETE | `/games/api/games/:id/cover` | `games` | `games-manage` |
 
 书库接口（`src/book/routes.js`）。档位取自账号 Worker 访问表 `ROUTE_ACCESS` 里 `/book/api/*` 的行，资源词登记在 `docs/architecture/api-vocabulary.md`。
 
@@ -120,8 +104,8 @@
 
 | 类型 | 名字 | 指向 |
 |---|---|---|
-| D1 | `D1_FINDS`、`D1_GAMES`、`D1_MUSIC`、`D1_QUOTES`、`D1_BOOKS` | 同一个库 `styrigx-atlas`（奇趣 / 游戏 / 音乐 / 日刻 / 书库各用自己的名字；迁移配在 `D1_FINDS` 上） |
-| R2 | `R2_PHOTOS`、`R2_MUSIC`、`R2_BOOKS` | 同一个桶 `styrigx-atlas`（键前缀 `icons/`、`imports/`、`photos/game/`、`music/`、`book/`） |
+| D1 | `D1_FINDS`、`D1_MUSIC`、`D1_QUOTES`、`D1_BOOKS` | 同一个库 `styrigx-atlas`（奇趣 / 音乐 / 日刻 / 书库各用自己的名字；迁移配在 `D1_FINDS` 上） |
+| R2 | `R2_PHOTOS`、`R2_MUSIC`、`R2_BOOKS` | 同一个桶 `styrigx-atlas`（键前缀 `icons/`、`imports/`、`music/`、`book/`；`photos/game/`、`photos/device/`、`photos/movie/` 已无代码引用，待手动删） |
 | 服务 | `JANUS` | styrigx-janus / `JanusVerifier` |
 | KV | `KV_SEARCH_INDEX` | `styrigx-search` 的全站搜索索引（奇趣写 `site:curio`、日刻写 `site:daymark`） |
 | Cron | 无 | 每小时任务由 styrigx-status 调 `HourlyJob` |
@@ -134,7 +118,7 @@
 
 ## 数据与迁移
 
-D1 `styrigx-atlas`；表只由迁移建，代码不建表。迁移账本在 `migrations/`（见 `migrations/README.md`）：`0001_curio.sql`、`0002_daymark.sql`、`0003_book.sql`、`0004_drop_legacy.sql`，空库跑完正好是下表（`tests/workers/atlas/core.test.mjs` 核对）。
+D1 `styrigx-atlas`；表只由迁移建，代码不建表。迁移账本在 `migrations/`（见 `migrations/README.md`）：`0001_curio.sql`、`0002_daymark.sql`、`0003_book.sql`、`0004_drop_legacy.sql`、`0005_daymark_use.sql`、`0006_drop_games.sql`（2026-12-13 删游戏产品：删 `games` 表和 `games_status` 索引），空库跑完正好是下表（`tests/workers/atlas/core.test.mjs` 核对）。
 
 ### 现状表
 
@@ -143,7 +127,6 @@ D1 `styrigx-atlas`；表只由迁移建，代码不建表。迁移账本在 `mig
 | `cats` | 奇趣收藏分类 |
 | `links` | 奇趣收藏 |
 | `imports` | 奇趣书签导入记录（原始文件在 R2 `imports/`） |
-| `games` | 游戏（`device_id` 列无读写，接口里没有这个字段） |
 | `music_albums` | 音乐专辑 / 单曲 |
 | `music_tracks` | 音乐曲目 |
 | `music_artists` | 歌手 |

@@ -73,7 +73,6 @@ ai:
   # 索引档（2026-11-24 AI 窗口分档·索引直出设计稿 v1.0）：建议关键词、胶囊说明、结果文案
   fsug1: "Music"
   fsug2: "Blog"
-  fsug3: "Games"
   findLabel: Site search (no AI)
   findGuest: Site search, no AI. Available after sign-in
   findNoAi: "Site search, no AI. This account doesn’t have AI access"
@@ -99,9 +98,6 @@ nav:
   music:
     title: "Music"
     sub: "Albums and singles"
-  games:
-    title: "Games"
-    sub: "Playing and played"
   book:
     title: "Book"
     sub: "Shelf and reader"
@@ -125,7 +121,6 @@ foot:
     curio: "curio"
     daymark: "daymark"
     music: "music"
-    games: "games"
     book: "book"
   status: "Service status"
   clock: "Beijing time"
@@ -726,6 +721,3 @@ errors:
     artist_has_works: "This artist still has albums or tracks; merge it instead"
     token_invalid: "This play link has expired; play again"
     length_required: "The upload is missing its size; try again"
-  games:
-    limit_reached: "Limit reached"
-    order_mismatch: "The order is out of date; refresh and try again"

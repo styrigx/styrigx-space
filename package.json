@@ -3,7 +3,7 @@
   "dependencies": {
     "tailwindcss": "4.3.5"
   },
-  "description": "Styrigx's Space —— Sloan Gray 的个人数字空间：终端风格主站＋博客、奇趣、日刻、音乐、游戏、书库六个子站。",
+  "description": "Styrigx's Space —— Sloan Gray 的个人数字空间：终端风格主站＋博客、奇趣、日刻、音乐、书库五个子站。",
   "keywords": [
     "hugo",
     "tailwindcss",

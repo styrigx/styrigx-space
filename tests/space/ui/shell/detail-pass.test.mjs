@@ -32,10 +32,10 @@ test('头像外圈：表面色实心环 + 环外沿细线 + 投影；弧压在�
     assert.match(s, /\.reduced-motion \.sgx-tb-av::before \{ animation: none; \}/);
     assert.match(s, /@media \(prefers-reduced-motion: reduce\) \{ \.sgx-tb-av::before \{ animation: none; \} \}/);
   }
-  /* 忙的来源都发 sgx-busy：站内终端等待、AI 回答、主页日刻；顶栏按计数合并 */
+  /* 忙的来源都发 sgx-busy：站内终端等待、AI 回答；顶栏按计数合并（主页日刻一节 2026-12-13 随主页内容整块清掉） */
   assert.match(read('space/web/assets/common/js/frame/term/terminal.js'), /busyEv\(true\);[\s\S]*busyEv\(false\);/);
   assert.match(read('space/web/assets/common/js/frame/ai/panel.js'), /dispatchEvent\(new CustomEvent\('sgx-busy', \{ detail: v \}\)\)/);
-  assert.match(read('space/web/assets/common/js/frame/apps/index.js'), /CustomEvent\('sgx-busy', \{ detail: true \}\)[\s\S]*CustomEvent\('sgx-busy', \{ detail: false \}\)/);
+  assert.doesNotMatch(read('space/web/assets/common/js/frame/apps/index.js'), /sgx-busy/);
   assert.match(read('space/web/assets/common/js/frame/topbar/panel.js'), /export function mountAvBusy\(d\)[\s\S]*classList\.toggle\('is-busy', on\)/);
 });
 
@@ -47,7 +47,7 @@ test('触屏点击区 ≥ 44：透明 ::after 撑到 22px 半径；目录行纵�
 
 test('字距：标签统一 --sgx-track-label .08em（v5 S5：锁屏标题栏 / 状态胶囊随锁屏删了）', () => {
   assert.match(css, /--sgx-track-label: \.08em;/);
-  for (const k of ['.home-sec-k', '.sgx-yr', '.sgx-nav-h, .sgx-nav-f', '.sgx-pop-g']) {
+  for (const k of ['.home-pill', '.sgx-yr', '.sgx-nav-h, .sgx-nav-f', '.sgx-pop-g']) {
     const i = css.indexOf('\n' + k + ' {');
     assert.ok(i > 0, k);
     assert.match(css.slice(i, css.indexOf('}', i)), /letter-spacing: var\(--sgx-track-label\)/, k);

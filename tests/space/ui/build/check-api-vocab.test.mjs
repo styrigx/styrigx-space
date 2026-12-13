@@ -28,9 +28,10 @@ test('读词表：域、动作、已定与待定资源、保留命令族', () =>
   assert.deepEqual(v.reservedActions, ['su-challenge', 'su']);
 });
 
-test('仓库里的词表读得出来：十个域、common 不在域表里、保留族含 su 与 rescue', () => {
+test('仓库里的词表读得出来：九个域（games 2026-12-13 删）、common 不在域表里、保留族含 su 与 rescue', () => {
   const v = readVocabulary(ROOT);
-  assert.equal(v.domains.length, 10);
+  assert.equal(v.domains.length, 9);
+  assert.ok(!v.domains.includes('games'), 'games 域随游戏删了');
   assert.ok(!v.domains.includes('common'));
   for (const c of ['su', 'sudo', 'passwd', 'rescue']) assert.ok(v.reserved.includes(c), c);
 });

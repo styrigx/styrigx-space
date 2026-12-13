@@ -1,8 +1,7 @@
 {{ define "main" }}
 {{ $lang := .Lang }}{{ $tr := partialCached "common/tr.html" (dict "lang" $lang "ns" "curio") (printf "curio-%s" $lang) }}
 {{/* 奇趣首页（2026-11 对齐 PR-C2，设计稿 tb4.html pg=curio）：「ls curio/」一页就是发现（partials/curio/finds-main.html）。
-   奇趣重组 PR 2 去掉了分区 tab、游戏搬成子站 /games/；PR 3 删了设备 / 电影子页，旧 hash #devices 的客户端转跳脚本一起删掉
-   （/curio/devices/、/curio/movies/ 直接 404，不跳）。#c/<分类> 就地生效。顶栏页名胶囊显示站名。 */}}
+   没有分区 tab（/curio/devices/、/curio/movies/ 直接 404，不跳）。#c/<分类> 就地生效。顶栏页名胶囊显示站名。 */}}
 {{ partial "curio/finds-main.html" (dict "page" . "tr" $tr "lang" $lang "home" true) }}
 {{ end }}
 

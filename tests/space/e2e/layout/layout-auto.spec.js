@@ -6,7 +6,7 @@
  * 手机 UA 的用例见 tests/space/e2e/topbar/topbar-length.spec.js。
  */
 const { test } = require('@playwright/test');
-const { blockExternalRequests, freezeTime, setHomeCards, expect } = require('../helpers/helpers');
+const { blockExternalRequests, freezeTime, expect } = require('../helpers/helpers');
 
 async function go(page, vp, url, pref) {
   await page.setViewportSize(vp);
@@ -157,45 +157,12 @@ for (const w of [719, 720, 721]) {
       const want = w >= 720 ? 'dex' : 'mobile';
       await expect(page.locator('html')).toHaveClass(new RegExp('\\blayout-' + want + '\\b'));
       await expect(page.locator('#home-hero')).toBeVisible();
-      /* 2026-11 PR-2：首页各块（hero、终端、分节）都铺满内容栏，不会窄到 320 以下；
-         奇趣重组 PR 2：[04] 奇趣是四张收藏卡（桌面四栏、手机两栏），每张 ≥ 140（720 宽桌面四栏约 160；原三张目录卡 ≥ 200 随目录卡删除） */
+      /* 2026-11 PR-2：首页各块（hero、终端）都铺满内容栏，不会窄到 320 以下；首屏之下的分节和奇趣收藏卡 2026-12-13 随主页内容整块清 */
       const m = await page.evaluate(() => ({ sw: document.scrollingElement.scrollWidth, iw: innerWidth,
-        cards: [...document.querySelectorAll('#home-hero, #about, .home-sec')].filter((e) => e.offsetParent !== null).map((e) => [e.id, e.getBoundingClientRect().width]),
-        minis: [...document.querySelectorAll('.home-finds > li')].map((e) => e.getBoundingClientRect().width) }));
+        cards: [...document.querySelectorAll('#home-hero, #about')].filter((e) => e.offsetParent !== null).map((e) => [e.id, e.getBoundingClientRect().width]) }));
       expect(m.sw).toBeLessThanOrEqual(m.iw);
       expect(m.cards.length).toBeGreaterThan(0);
       for (const [id, cw] of m.cards) expect(cw, `${id} 宽 ${cw}`).toBeGreaterThanOrEqual(320);
-      expect(m.minis.length).toBe(4); /* 奇趣 4 条收藏占位 */
-      for (const cw of m.minis) expect(cw, `小卡宽 ${cw}`).toBeGreaterThanOrEqual(140);
-    });
-  }
-}
-
-/* ----- 首页（2026-11 PR-2 首屏终端；原「首页栅格」「栅格退列」用例随小组件网格删除）：日刻有 / 没数据都不留空白——
-   有数据引言铺满 [03] 日刻分节；没数据（.hidden）分节只剩标题和命令行，下一节紧接着（[04] 旷野 2026-11-12 删除） ----- */
-for (const [w, h] of [[1920, 950], [1280, 760], [841, 673]]) {
-  for (const dm of [true, false]) {
-    test(`首页分节 ${w}×${h}：日刻${dm ? '有' : '无'}数据，卡片铺满分节、没有空白`, async ({ page }) => {
-      await go(page, { width: w, height: h }, '/');
-      await expect(page.locator('html')).toHaveClass(/\blayout-dex\b/);
-      await expect(page.locator('#home-hero')).toBeVisible();
-      await setHomeCards(page, { daymark: dm });
-      const m = await page.evaluate(() => {
-        const box = (e) => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, w: r.width, t: r.top, b: r.bottom }; };
-        const sec = document.getElementById('daymark');
-        const head = sec.querySelector('.home-sec-cmd');
-        return { sec: box(sec), head: box(head), dm: box(document.getElementById('w-daymark')), dmShown: !document.getElementById('w-daymark').classList.contains('hidden'),
-          wild: !!document.getElementById('wild') };
-      });
-      expect(m.wild, '主页没有 [04] 旷野一节（2026-11-12）').toBe(false);
-      if (dm) {
-        expect(m.dmShown).toBe(true);
-        expect(Math.abs(m.dm.l - m.sec.l)).toBeLessThanOrEqual(1);
-        expect(Math.abs(m.dm.r - m.sec.r), '日刻卡铺满').toBeLessThanOrEqual(1);
-        expect(m.dm.w).toBeGreaterThanOrEqual(320);
-      } else {
-        expect(m.sec.b - m.head.b, '没数据时分节不留空白').toBeLessThanOrEqual(24);
-      }
     });
   }
 }
@@ -203,13 +170,12 @@ for (const [w, h] of [[1920, 950], [1280, 760], [841, 673]]) {
 test('首页收窄：容器 700 / 600 / 330 → 各块跟着收、终端不超出、不出横向滚动', async ({ page }) => {
   await go(page, { width: 1920, height: 950 }, '/');
   await expect(page.locator('html')).toHaveClass(/\blayout-dex\b/);
-  await setHomeCards(page, { daymark: true });
   for (const px of [700, 600, 330]) {
     const c = await page.evaluate((v) => {
       const g = document.querySelector('.home-wrap');
       g.style.width = v + 'px';
       const gr = g.getBoundingClientRect();
-      const over = [...g.querySelectorAll('#about, .home-sec, #w-daymark, .home-find')].filter((e) => e.offsetParent !== null)
+      const over = [...g.querySelectorAll('#home-hero, #about')].filter((e) => e.offsetParent !== null)
         .filter((e) => { const r = e.getBoundingClientRect(); return r.left < gr.left - 1 || r.right > gr.right + 1; }).map((e) => e.id);
       return { over, sw: document.scrollingElement.scrollWidth, iw: innerWidth };
     }, px);

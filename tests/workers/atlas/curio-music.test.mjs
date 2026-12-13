@@ -75,7 +75,7 @@ function call(e, p, { who = null, method = 'GET', body, origin = ORIGIN, type, h
   if (length !== undefined) h['Content-Length'] = String(length);
   else if (b instanceof Uint8Array) h['Content-Length'] = String(b.length);
   const waits = [];
-  const env = { JANUS: whoAuth(who), D1_FINDS: e.db, D1_GAMES: e.db, D1_MUSIC: e.db, R2_PHOTOS: e.r2p, R2_MUSIC: e.r2m, KV_SEARCH_INDEX: e.kv };
+  const env = { JANUS: whoAuth(who), D1_FINDS: e.db, D1_MUSIC: e.db, R2_PHOTOS: e.r2p, R2_MUSIC: e.r2m, KV_SEARCH_INDEX: e.kv };
   return worker.fetch(new Request(ORIGIN + p, { method, headers: h, body: b }), env, { waitUntil(x) { waits.push(x); } }).then((r) => { r.waits = waits; return r; });
 }
 const WEBP = new Uint8Array([0x52, 0x49, 0x46, 0x46, 0x10, 0, 0, 0, 0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38, 0x20]);
@@ -350,7 +350,7 @@ test('索引：音乐元数据进 site:curio（不标 private，进门即可问�
   await mu(e, 'PATCH', '/tracks/' + (await albumsOf(e, 'owner'))[0].tracks[0].id, { lrc: '[00:01.00]lyricszz' });
   assert.equal(SI.isContentMutation('/api/movies', 'POST', 200), false, '电影接口删了');
   assert.equal(SI.isContentMutation('/api/items', 'POST', 200), false, '设备 / 游戏旧接口删了');
-  assert.equal(SI.isContentMutation('/api/games', 'POST', 200), true);
+  assert.equal(SI.isContentMutation('/api/games', 'POST', 200), false, '游戏 2026-12-13 删了');
   for (const [k, m] of [['/api/albums', 'POST'], ['/api/albums/:id', 'PATCH'], ['/api/albums/:id', 'DELETE'], ['/api/albums/:id/tracks', 'POST'], ['/api/tracks/:id', 'PATCH'],
     ['/api/tracks/:id', 'DELETE'], ['/api/artists/:id', 'PATCH'], ['/api/artists/:id', 'DELETE'], ['/api/artists/:id/merge', 'POST']]) assert.equal(SI.isContentMutation(k, m, 200), true, m + ' ' + k);
   for (const [k, m] of [['/api/albums', 'GET'], ['/api/albums/:id/cover', 'PUT'], ['/api/artists/:id/avatar', 'PUT'], ['/api/albums/:id/play', 'POST'], ['/api/music', 'POST'], ['/api/music-upload', 'POST']]) {
@@ -1112,7 +1112,7 @@ test('M4 合并歌手（root）：名下专辑 / 单曲记录（artist_id + 显�
   const audits = [];
   const env = { JANUS: whoAuth('owner', { audits }) };
   const r = await worker.fetch(new Request(ORIGIN + '/music/api/artists/' + from + '/merge', { method: 'POST', headers: { Cookie: 'sgx-session=x', Origin: ORIGIN, 'Content-Type': 'application/json' }, body: JSON.stringify({ into }) }),
-    { ...env, D1_MUSIC: e.db, R2_MUSIC: e.r2m, R2_PHOTOS: e.r2p, KV_SEARCH_INDEX: e.kv, D1_FINDS: e.db, D1_GAMES: e.db }, { waitUntil() {} });
+    { ...env, D1_MUSIC: e.db, R2_MUSIC: e.r2m, R2_PHOTOS: e.r2p, KV_SEARCH_INDEX: e.kv, D1_FINDS: e.db }, { waitUntil() {} });
   assert.equal(r.status, 200);
   assert.deepEqual(seen, [[av, false]], '原歌手头像在 D1 提交之后删');
   assert.deepEqual(audits.map((x) => x.command), ['merge curio artist ' + from + ' ' + into]);

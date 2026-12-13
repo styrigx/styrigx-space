@@ -69,7 +69,6 @@ ai:
   # 索引档（2026-11-24 AI 窗口分档·索引直出设计稿 v1.0）：建议关键词、胶囊说明、结果文案
   fsug1: "音乐"
   fsug2: "博客"
-  fsug3: "游戏"
   findLabel: 站内搜索（不经 AI）
   findGuest: 站内搜索，不经 AI。登录后可用
   findNoAi: 站内搜索，不经 AI。这个账号没有 AI 权限
@@ -95,9 +94,6 @@ nav:
   music:
     title: "音乐"
     sub: "专辑与单曲"
-  games:
-    title: "游戏"
-    sub: "在玩与玩过"
   book:
     title: "书库"
     sub: "书架与阅读"
@@ -120,7 +116,6 @@ foot:
     curio: "curio"
     daymark: "daymark"
     music: "music"
-    games: "games"
     book: "book"
   status: "服务状态"
   clock: "北京时间"
@@ -722,6 +717,3 @@ errors:
     artist_has_works: "名下还有专辑或曲目，只能合并"
     token_invalid: "播放链接已失效，请重新播放"
     length_required: "上传缺少文件大小，请重试"
-  games:
-    limit_reached: "超出上限"
-    order_mismatch: "顺序对不上，请刷新后再试"

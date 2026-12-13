@@ -40,7 +40,7 @@ const MAX_LINE = 2000;
 const EXEC_TYPES = new Set(['', 'text/javascript', 'application/javascript', 'module']);
 
 /** 子站目录（和主站同一棵 public/）。子站页面的内联脚本同样进哈希并集，这张表只用来在注释里标「出自哪个站」 */
-export const SUBSITE_DIRS = Object.freeze(['blog', 'curio', 'daymark', 'music', 'games', 'book']);
+export const SUBSITE_DIRS = Object.freeze(['blog', 'curio', 'daymark', 'music', 'book']);
 
 /** 相对 public/ 的路径属于哪个站（子站目录名，其余算「主站」） @param {string} rel */
 export function siteOf(rel) {

@@ -55,3 +55,13 @@ A.2 **现行规则**：/admin 网关只看 `console` 组（控制台 / Admin Pan
 A.3 **理由**：权限等于组，用户与权限无直接关联；除 root 外，webmaster（styrigx）身份本身不带权限（第一节，第 1 条）。「只有 styrigx 能登录」是登录（认证）层的事实，不是权限，「已登录即 manage」作废（第 2 条）。`console` 是进入组：登录看身份，进 /admin 看 `console` 组，能管什么看 root 把他加进哪些 manage 组（第 5、5a 条）。webmaster 档已删，「webmaster」只指身份、不是访问档；访问档只剩 public、组名、root（第 28 条）。
 
 A.4 **不变**：§2.5 其余部分（去掉临时用户；root 不作 /admin 登录身份，UI 只接 sudo 单次票，终端 su root + sudo，API token 永不给 root；终端管理命令保留，不新增 use 命令）照旧。`curio-use`、`daymark-use`、`games-use`、`book-use` 与 user 档仍按 §2.6 随各站搬迁删，`ai-use`、`status-use`、`music-use` 保留（第四节、第 28 条）。
+
+## 附录（2026-12-13）：games 产品删除
+
+> docs/decisions 只追加不改写，上文原文不动，本附录记录变化。
+
+B.1 游戏（games）作为整个产品删除（Gray 2026-12-13，`chore/delete-games`），本记录里涉及游戏的部分作废：
+- 文首注与附录 A.4 列出的待删 use 组里的 `games-use`：该组随产品删除直接去掉，不再等 §2.6 的分站搬迁；`games-manage` 同删，两组成员行由 v6.5.5 账号迁移 `0015` 删除。
+- §1.2「cats、links、games 用 `private` 0/1」中的 games：`games` 表已删（atlas 迁移 `0006_drop_games.sql`）。
+- §2.3「书库、游戏没有分组」中的游戏。
+- §3.1 分站顺序里的「游戏」：U 序列去掉游戏，现为日刻试点 → 奇趣 → 音乐 → 书库 → blog → 收尾；SGX-API-001 第 11 节 U5（游戏）标为取消。
