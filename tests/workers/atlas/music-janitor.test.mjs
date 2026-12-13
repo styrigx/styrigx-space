@@ -10,6 +10,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { existsSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -339,6 +340,11 @@ test('all：每轮合计最多 20 条（单曲 + 专辑），多的 deferred', a
 });
 
 test('每小时任务：只有清扫时段（UTC 19 点）跑；开了 singles 才删', async () => {
+  /* 清扫时段判断在 janitor.js（游戏封面清扫 photo-sweep.js 2026-12-13 随游戏删了，时段判断搬过来） */
+  assert.equal(J.JANITOR_UTC_HOUR, 19);
+  assert.equal(J.isJanitorHour(Date.UTC(2026, 9, 24, 19, 23)), true);
+  assert.equal(J.isJanitorHour(Date.UTC(2026, 9, 24, 20, 23)), false);
+  assert.equal(existsSync(A + '/curio/photo-sweep.js'), false, 'photo-sweep.js 已删');
   const db = makeD1();
   const ids = await seed(db);
   const r2 = makeR2(R2_KEYS);

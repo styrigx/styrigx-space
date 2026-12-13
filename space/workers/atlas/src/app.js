@@ -6,7 +6,6 @@
  *   /curio/api/*   → src/curio/app.js（X-Curio-Runtime）
  *   /daymark/api/* → src/daymark/index.js（X-Daymark-Runtime）
  *   /music/api/*   → 同样交给 src/curio/app.js（路由表 src/music/routes.js，handler 在 src/music/api/；路径按 API 契约 A4 music）
- *   /games/api/*   → 同样交给 src/curio/app.js（路由表 src/games/routes.js，handler 在 src/games/api/；路径按 API 契约 A4 games）
  *   /book/api/*    → src/book/app.js（X-Book-Runtime；书库，设计稿 space-tasks「2026-11-28 书库并入 space 设计稿-v1.0」：路由表 src/book/routes.js）
  *   其他           → 404
  * 所有响应另打 X-Atlas-Runtime: worker（从外部确认接口走了本 Worker；产品头 X-Curio-Runtime / X-Daymark-Runtime 照旧）。
@@ -27,7 +26,6 @@ export function productOf(pathname) {
   if (p.startsWith('/curio/api/')) return 'curio';
   if (p.startsWith('/daymark/api/')) return 'daymark';
   if (p.startsWith('/music/api/')) return 'music';
-  if (p.startsWith('/games/api/')) return 'games';
   if (p.startsWith('/book/api/')) return 'book';
   return '';
 }
@@ -46,7 +44,7 @@ export function tag(res) {
 }
 
 /**
- * 每小时任务：先奇趣（搜索索引兜底 + 清扫时段的照片清扫），再日刻（搜索索引兜底）。
+ * 每小时任务：先奇趣（搜索索引兜底 + 清扫时段的音乐空记录清理），再日刻（搜索索引兜底）。
  * 一边失败不影响另一边；返回各自结果。
  * @param {Record<string, any>} env @param {number} at
  */
@@ -60,7 +58,7 @@ export async function runHourly(env, at) {
 }
 
 /**
- * 写入冻结的回答（五个产品都用）：503 common.unavailable，detail.reason 'write_freeze'，Retry-After 是 common/freeze.js 的 FREEZE_RETRY_AFTER 秒。
+ * 写入冻结的回答（四个产品都用）：503 common.unavailable，detail.reason 'write_freeze'，Retry-After 是 common/freeze.js 的 FREEZE_RETRY_AFTER 秒。
  */
 export function frozenEnvelope() {
   return fail('common.unavailable', { reason: 'write_freeze', retry_after_ms: FREEZE_RETRY_AFTER * 1000 });
@@ -80,7 +78,7 @@ export default {
       const product = productOf(new URL(request.url).pathname);
       /* 写入冻结（common/freeze.js）：Atlas 的接口除 GET/HEAD 外一律 503，不进各产品 */
       if (product && request.method !== 'GET' && request.method !== 'HEAD' && isFrozen(env)) return tag(frozenEnvelope());
-      if (product === 'curio' || product === 'music' || product === 'games') return tag(await curio.fetch(request, env, ctx));
+      if (product === 'curio' || product === 'music') return tag(await curio.fetch(request, env, ctx));
       if (product === 'daymark') return tag(await daymark.fetch(request, env, ctx));
       if (product === 'book') return tag(await book.fetch(request, env, ctx));
       return notFound();

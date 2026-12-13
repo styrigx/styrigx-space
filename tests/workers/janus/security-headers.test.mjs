@@ -442,7 +442,7 @@ test('_headers：每个路径最多一条 Cache-Control（不再逗号拼接）�
     '/og.png': 'public, max-age=300',
     '/robots.txt': 'public, max-age=300',
     '/sitemap.xml': 'public, max-age=300',
-    /* 书库（第六个子站）：带指纹的 css / js 长期缓存；阅读器第三方库文件名不带哈希，每次重新验证；页面不写 */
+    /* 书库（第五个子站）：带指纹的 css / js 长期缓存；阅读器第三方库文件名不带哈希，每次重新验证；页面不写 */
     '/book/css/main.min.abc.css': 'public, max-age=31536000, immutable',
     '/book/js/reader.abc.js': 'public, max-age=31536000, immutable',
     '/book/vendor/pdfjs/pdf.worker.min.mjs': 'no-cache',
@@ -538,7 +538,7 @@ test('模板：会执行的内联脚本只在 baseof（6 段：P4-3 PR-4c 加了
     const n = gen.inlineScripts(src).length;
     const rel = path.relative(REPO + '/space/web/layouts', f).split(path.sep).join('/');
     /* 子站模板（layouts/<站>/、layouts/partials/<站>/）也在这里；这条只数主站模板（子站页面的哈希由 gen-csp 从构建产物取并集，不按模板数） */
-    if (n && !/^(partials\/)?(blog|curio|daymark|music|games|book)\//.test(rel)) where[rel] = n; /* 奇趣重组 PR 2：games 是第五个子站；书库第 2 个 PR：book 是第六个 */
+    if (n && !/^(partials\/)?(blog|curio|daymark|music|book)\//.test(rel)) where[rel] = n; /* 书库第 2 个 PR：book 是第五个子站 */
     assert.deepEqual(gen.unhashable(src.replace(/\{\{[\s\S]*?\}\}/g, '')), [], f);
   }
   assert.deepEqual(where, { '_default/baseof.html': 6, 'alias.html': 1 });

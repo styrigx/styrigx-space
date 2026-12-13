@@ -1,5 +1,5 @@
 // 页面模板（space/web/layouts/curio）：共享外壳顶栏（页名胶囊：首页 = 站名、子页 = 子页名）、首页 = 发现（2026-11 对齐 PR-C2：页头 + 封面卡；奇趣重组 PR 2 去掉分区 tab、
-// PR 3 删了设备 / 电影子页和奇趣的条目页）、游戏 / 音乐子站部件都在、收录规则。
+// PR 3 删了设备 / 电影子页和奇趣的条目页）、音乐子站部件都在（游戏子站 2026-12-13 删了）、收录规则。
 // 只读模板源码，不用构建；构建后的行为在手机 E2E（tests/curio/e2e）。
 // 运行：node --test tests/curio/layout.test.mjs
 import { test } from 'node:test';
@@ -18,10 +18,9 @@ const index = read('space/web/layouts/curio/section.html');
 const page = (n) => read('space/web/layouts/curio/' + n + '.html');
 const part = (n) => read('space/web/layouts/partials/curio/' + n + '.html');
 const findsMain = part('finds-main');
-/* 奇趣重组 PR 2：奇趣 = 发现（finds.html 删了，首页 section.html 就是发现）；游戏搬成第五个子站 layouts/games/（curio/games.html 删了） */
+/* 奇趣重组 PR 2：奇趣 = 发现（finds.html 删了，首页 section.html 就是发现）；curio/games.html 删了，游戏子站 layouts/games/ 2026-12-13 也删了 */
 const finds = index + '\n' + findsMain;
 /* 奇趣重组 PR 3：设备 / 电影子页（curio/devices.html、movies.html）和奇趣条目页 partial（curio/item-page.html）删了 */
-const games = read('space/web/layouts/games/section.html'), gamesBase = read('space/web/layouts/games/baseof.html');
 /* music 搬家第 3 步：音乐页搬到第四个子站 layouts/music/（页头 / 弹层 / curio.js 照旧借奇趣的） */
 const music = read('space/web/layouts/music/section.html'), musicBase = read('space/web/layouts/music/baseof.html');
 const parts = ['common', 'page-head', 'list'].map(part).join('\n');
@@ -71,11 +70,11 @@ test('留言板撤了（2026-10-24）：没有 /guestbook/ 页面、模板、脚
   assert.doesNotMatch(css.slice(css.indexOf('@import "../../common/css/frame.css";')), /cu-gb-|giscus|guestbook/);
 });
 
-test('导航：九宫格导航面板（PR-4b；原快捷面板第 1 页）用主站共享外壳的 nav.json（顶栏 v3：主页 / 博客 / 日刻 / 音乐 / 奇趣 / 游戏 / 书库；旧 05 旷野 2026-11-12 删除，奇趣重组 PR 2 追加 05 游戏，06 书库接在最后），模板不写死项；奇趣是当前项；主站项走 https://styrigx.com', () => {
+test('导航：九宫格导航面板（PR-4b；原快捷面板第 1 页）用主站共享外壳的 nav.json（顶栏 v3：主页 / 博客 / 日刻 / 音乐 / 奇趣 / 书库；旧 05 旷野 2026-11-12 删除，游戏 2026-12-13 删除，书库接在最后 05），模板不写死项；奇趣是当前项；主站项走 https://styrigx.com', () => {
   const nav = JSON.parse(readFileSync(path.join(REPO, 'space/web/data/common/frame/nav.json'), 'utf8'));
   /* 语言包化（2026-11-07）：nav.json 只有 id / 图标 / 地址，站名在外壳字符串表（sync-shell 同步到 data/common/frame/i18n/<语言>.yaml） */
   const trZh = /** @type {any} */ (yaml.load(readFileSync(path.join(REPO, 'space/web/data/common/frame/i18n/zh.yaml'), 'utf8')));
-  assert.deepEqual(nav.items.map((i) => trZh.nav[i.id].title), ['主页', '博客', '日刻', '音乐', '奇趣', '游戏', '书库']); /* 顶栏 v3 NAVIGATE 00–06（Gray 2026-11-21：加音乐、重排，编号从 00 起；奇趣重组 PR 2 追加 05 游戏；06 书库接在最后） */
+  assert.deepEqual(nav.items.map((i) => trZh.nav[i.id].title), ['主页', '博客', '日刻', '音乐', '奇趣', '书库']); /* 顶栏 v3 NAVIGATE 00–05（Gray 2026-11-21：加音乐、重排，编号从 00 起；05 书库接在最后） */
   assert.deepEqual(nav.footer, []);
   assert.equal(nav.me.href, undefined, '账号页地址删了（/account/* 直接 404，§十一第 11 条）');
   assert.match(base, /\{\{ \$frameNav := hugo\.Data\.common\.frame\.nav \}\}/); /* 合站：直接读主站 data/common/frame/nav.json，没有副本 */
@@ -101,9 +100,11 @@ test('首页（2026-11 对齐 PR-C2，设计稿 pg=curio）：就是「发现」
     for (const md of [`${f}.md`, `${f}.zh.md`]) assert.ok(!existsSync(path.join(REPO, 'space/web/content/curio', md)), 'content/curio/' + md + ' 删了');
   }
   const redir = read('space/web/static/_redirects');
-  for (const [a, b] of [['/curio/finds/', '/curio/'], ['/curio/zh/finds/', '/curio/zh/'], ['/curio/games/', '/games/'], ['/curio/zh/games/', '/games/zh/']]) {
+  for (const [a, b] of [['/curio/finds/', '/curio/'], ['/curio/zh/finds/', '/curio/zh/']]) {
     assert.match(redir, new RegExp('^' + reEsc(a) + '\\s+' + reEsc(b) + '\\s+301$', 'm'), a);
   }
+  /* 游戏 2026-12-13 删了：旧 /curio/games/、/curio/zh/games/ 的 301 一起删，直接 404（不跳、不回 410） */
+  assert.doesNotMatch(redir, /games/, '_redirects 里没有 games');
   const b = index.indexOf('js/curio.js'), c = index.indexOf('js/curio-list.js');
   assert.ok(b > 0 && b < c, '脚本顺序');
   assert.doesNotMatch(index, /curio-home|curio-items|curio-movies|curio-tabs/);
@@ -127,7 +128,7 @@ test('首页（2026-11 对齐 PR-C2，设计稿 pg=curio）：就是「发现」
     assert.doesNotMatch(redir, new RegExp('^/curio/(zh/)?' + id + '/', 'm'), id + ' 不跳');
   }
   for (const f of ['curio-items.js', 'curio-movies.js', 'curio-home.js']) assert.ok(!existsSync(path.join(REPO, 'space/web/assets/curio/js', f)), f + ' 删了');
-  assert.ok(!existsSync(path.join(REPO, 'space/web/layouts/partials/curio/item-page.html')), '奇趣条目页 partial 删了（游戏有自己的 #cu-item）');
+  assert.ok(!existsSync(path.join(REPO, 'space/web/layouts/partials/curio/item-page.html')), '奇趣条目页 partial 删了');
   for (const l of ['en', 'zh']) {
     const t = yaml.load(read(`space/web/data/curio/i18n/${l}.yaml`));
     for (const k of ['devices', 'movies', 'curioItemView']) assert.equal(t[k], undefined, l + ' ' + k);
@@ -160,24 +161,10 @@ test('发现：分类 chips、封面卡网格、分页条（排序 最近收藏 
   assert.match(list, /<select data-cu-sort/);
 });
 
-test('游戏子站：只有自己的面板和编辑弹层；条目页（#cu-item）；命令链新建；脚本 games-ui.js → games-list.js → games-page.js；没有 hidden 面板（设备子页奇趣重组 PR 3 删了）', () => {
-  /* 奇趣重组 PR 2：游戏页 layouts/games/section.html；「在哪台设备上」（gm-device）去掉；「sort games/」调整顺序 */
-  for (const id of ['gm-chips', 'gm-list', 'gm-empty', 'gm-fab', 'gm-order-open', 'gm-photo', 'gm-title', 'gm-status', 'gm-platform', 'gm-platforms', 'gm-edition', 'gm-rating', 'gm-review', 'gm-private', 'gm-del', 'gm-save']) {
-    assert.ok(hasId(games, id), id);
-  }
-  assert.ok(!hasId(games, 'gm-device'), '没有「在哪台设备上」');
-  assert.match(games, /partial "common\/frame\/page-head\.html" \(dict "cmd" "ls games\/"/);
-  assert.match(games, /<section id="cu-item" class="cu-item" hidden aria-live="polite"><\/section>/);
-  assert.match(games, /<script id="cu-posts" type="application\/json">/, '游戏条目页的相关文章候选');
-  assert.match(gamesBase, /"site" "games"/);
+test('游戏子站 2026-12-13 删了：layouts/games/、content/games/、assets/games/、data/games/ 都没有；奇趣的部件里也没有条目页', () => {
+  for (const d of ['layouts/games', 'layouts/partials/games', 'content/games', 'assets/games', 'data/games']) assert.ok(!existsSync(path.join(REPO, 'space/web', d)), d + ' 删了');
   assert.ok(!existsSync(path.join(REPO, 'space/web/layouts/partials/curio/item-view.html')), '旧详情弹层删除');
   assert.doesNotMatch(parts, /it-view|id="cu-item"|cu-posts/, '奇趣的部件里没有条目页了');
-  assert.match(games, /id="gm-fab"><span class="sgx-cmd-k" translate="no">touch games\/ \+<\/span>/);
-  assert.doesNotMatch(games, /id="dv-|id="mv-/);
-  assert.doesNotMatch(games, /hidden inert|curio-tabs|<button id="gm-fab"/);
-  const g1 = games.indexOf('js/games-ui.js'), g2 = games.indexOf('js/games-list.js'), g3 = games.indexOf('js/games-page.js');
-  assert.ok(g1 > 0 && g1 < g2 && g2 < g3, '游戏脚本顺序');
-  assert.doesNotMatch(games, /js\/curio(-items|-list)?\.js/, '游戏页不加载奇趣脚本');
 });
 
 test('音乐子站：部件都在；脚本 music-ui.js → music-core.js → music-tags.js → music-page.js（打磨 6.2 不再加载 curio.js），只看模式的锁标、上传上限说明，上传是页头命令；音乐页不出声', () => {
@@ -254,7 +241,7 @@ test('收录按 R-23：公开页不带 noindex，只有 404 带（设备 / 电�
   assert.doesNotMatch(base, /eq \.Layout "movies"/, '电影页不再单独 noindex');
   assert.equal((base.match(/<meta name="robots"/g) || []).length, 1, 'robots 只有这一处、带条件');
   assert.ok(base.indexOf('ui-inherit-run.js') < base.indexOf('css/main.css'));
-  assert.doesNotMatch(base + index + finds + games + music, /daymark|日刻分区|dm-/);
+  assert.doesNotMatch(base + index + finds + music, /daymark|日刻分区|dm-/);
   /* 站点地图只列首页（奇趣重组 PR 3 删掉的设备 / 电影子页不在里面） */
   const sm = read('space/web/layouts/curio/section.curiositemap.xml');
   assert.doesNotMatch(sm, /music|movies|devices|\.Pages|RegularPages/);
@@ -292,7 +279,7 @@ test('head 内联脚本不打包整份 palette-list.json（预设表 / 深套表
 });
 
 test('测试构建不问新加的读接口（对齐 PR-C2）：SGX_TEST_NO_WEATHER=1 时 <html data-sgx-test-no-api>；生产构建不加属性；奇趣重组 PR 2 起 curio-list.js 没有 tab 计数，不再问别的分区接口', () => {
-  for (const b of [base, gamesBase]) assert.match(b, /\{\{ if eq \(getenv "SGX_TEST_NO_WEATHER"\) "1" \}\} data-sgx-test-no-api\{\{ end \}\}>/);
+  for (const b of [base]) assert.match(b, /\{\{ if eq \(getenv "SGX_TEST_NO_WEATHER"\) "1" \}\} data-sgx-test-no-api\{\{ end \}\}>/);
   const js = read('space/web/assets/curio/js/curio-list.js');
   assert.doesNotMatch(js, /countSources|data-cu-count|\/curio\/api\/(links|items|movies|photo)/, 'curio-list.js 不问接口');
 });

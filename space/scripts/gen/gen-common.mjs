@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 共享外壳（shared shell）：主站是唯一来源。主站和各子站（blog / curio / daymark / music / games / book）是同一个 Hugo 站（space/web/），
+ * 共享外壳（shared shell）：主站是唯一来源。主站和各子站（blog / curio / daymark / music / book）是同一个 Hugo 站（space/web/），
  * 子站直接用主站的 partial（frame/topbar.html、frame/page-head.html、tr.html、lang-path.html；平铺入口 sgx-entries.html、段式标签 sgx-segtabs.html 对齐 PR-C2 退役）
  * 和 JS（assets/common/js/ 各组），没有副本、没有同步脚本、没有 lock。
  *

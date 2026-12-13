@@ -10,8 +10,8 @@ import path from 'node:path';
 import { REPO, rawTable, tableLangs, strings, flatKeys, deepMerge } from '../../../fixtures/strings.mjs';
 
 const rd = (/** @type {string} */ p) => readFileSync(path.join(REPO, p), 'utf8');
-const SITES = ['space', 'curio', 'daymark', 'music', 'games', 'book'];
-const PUB = { space: 'space/web/public', blog: 'space/web/public/blog', curio: 'space/web/public/curio', daymark: 'space/web/public/daymark', music: 'space/web/public/music', games: 'space/web/public/games', book: 'space/web/public/book' };
+const SITES = ['space', 'curio', 'daymark', 'music', 'book'];
+const PUB = { space: 'space/web/public', blog: 'space/web/public/blog', curio: 'space/web/public/curio', daymark: 'space/web/public/daymark', music: 'space/web/public/music', book: 'space/web/public/book' };
 const built = Object.values(PUB).every((d) => existsSync(path.join(REPO, d, 'index.html')));
 
 /* 只在英文表里、不需要译文的键（品牌 / 产品名，回退英文就是对的） */
@@ -112,7 +112,7 @@ function pages(dir, keep) {
 }
 const isZh = (/** @type {string} */ rel) => rel.startsWith('zh/');
 /* 2026-11 合站：子站页面和主站同在 space/web/public/，主站这一组跳过 /<站>/ 目录（子站各自一组） */
-const ownPage = (/** @type {string} */ site, /** @type {string} */ rel) => site !== 'space' || !/^(blog|curio|daymark|music|games|book)\//.test(rel);
+const ownPage = (/** @type {string} */ site, /** @type {string} */ rel) => site !== 'space' || !/^(blog|curio|daymark|music|book)\//.test(rel);
 
 test('英文页没有中文：四站英文页的可见文字和读屏文字里没有 CJK（个人信息 / translate="no" 节点除外；博客文章正文是内容，不查）', { skip: !built && '没构建' }, () => {
   const bad = [];
@@ -184,10 +184,9 @@ test('标签页标题（Gray 2026-11-07）：四站「页名 | 站名」，站�
       assert.equal(title(pre + '404.html'), `${t.baseof.pageNotFound} | ${t.site.name}`, `${s} ${l} 404`);
     }
   }
-  /* 奇趣重组 PR 2：奇趣 = 发现（/curio/finds/ 301 到首页，不再构建）；游戏是第五个子站，首页只有站名 */
-  assert.ok(!existsSync(path.join(REPO, 'space/web/public/curio/finds/index.html')) && !existsSync(path.join(REPO, 'space/web/public/curio/games/index.html')));
-  for (const l of ['en', 'zh']) assert.equal(title(`space/web/public/games/${l === 'en' ? '' : l + '/'}index.html`), strings('games', l).site.name, `games ${l} 首页`);
-  /* 书库（第六个子站）：书架首页只有站名，阅读器 / 上传页「页名 | 站名」（页名 = front matter title；阅读器打开一本书后脚本换成书名） */
+  /* 奇趣 = 发现（/curio/finds/ 301 到首页，不再构建）；游戏 2026-12-13 删了，/games/、/curio/games/ 都不构建 */
+  for (const p of ['curio/finds/index.html', 'curio/games/index.html', 'games/index.html', 'games/zh/index.html']) assert.ok(!existsSync(path.join(REPO, 'space/web/public', p)), p);
+  /* 书库（第五个子站）：书架首页只有站名，阅读器 / 上传页「页名 | 站名」（页名 = front matter title；阅读器打开一本书后脚本换成书名） */
   for (const l of ['en', 'zh']) {
     const pre = `space/web/public/book/${l === 'en' ? '' : l + '/'}`;
     const name = strings('book', l).site.name;
@@ -248,7 +247,6 @@ test('奇趣 / 日刻页面脚本（语言包化第二部分）：文案只读 #
     ['curio', 'space/web/assets/curio/js/curio.js', 'curio'],
     /* curio-items.js（curioItems）、curio-movies.js（curioMovies）奇趣重组 PR 3 删了 */
     ['music', 'space/web/assets/music/js/music-page.js', 'musicPage'],
-    ['games', 'space/web/assets/games/js/games-page.js', 'gamesPage'],
     ['daymark', 'space/web/assets/daymark/js/daymark.js', 'daymark'],
   ];
   const bad = [];
@@ -257,7 +255,7 @@ test('奇趣 / 日刻页面脚本（语言包化第二部分）：文案只读 #
     assert.match(src, new RegExp("readDict\\(doc, '" + table + "'\\)"), file + ' 读 #sgx-i18n-' + table);
     assert.doesNotMatch(src, /\bisEn\b|\ben \?/, file + ' 不按语言二选一');
     const t = (strings(site, 'en').js || {})[table] || {};
-    /* T.kinds / T.status / ST_LABEL 由 sub('前缀') 从同一张表展开；游戏页（games-page.js）的 T.status 是 {} 再按 status_* 逐个填 */
+    /* T.kinds / T.status / ST_LABEL 由 sub('前缀') 从同一张表展开 */
     const built = new Set([...src.matchAll(/T\.(\w+) = (?:sub\(|\{\};)/g)].map((m) => m[1]));
     for (const [, key] of src.matchAll(/\bT\.(\w+)/g)) if (!built.has(key) && t[key] == null) bad.push(file + ': T.' + key);
     for (const [, key] of src.matchAll(/\btr\('(\w+)'/g)) if (t[key] == null) bad.push(file + ": tr('" + key + "')");
@@ -265,7 +263,7 @@ test('奇趣 / 日刻页面脚本（语言包化第二部分）：文案只读 #
   }
   assert.deepEqual(bad, [], '缺键');
   /* 两站模板把整张 js 表按表名输出（页面脚本运行前） */
-  for (const s of ['curio', 'daymark', 'music', 'games']) {
+  for (const s of ['curio', 'daymark', 'music']) {
     const tpl = rd(`space/web/layouts/${s}/baseof.html`);
     assert.ok(tpl.indexOf('<script id="sgx-i18n-{{ $tbl }}"') !== -1 && tpl.indexOf('sgx-i18n-{{ $tbl }}') < tpl.indexOf('{{ block "main" . }}'), s + ' baseof 在 main 前输出文案表');
   }
@@ -281,7 +279,7 @@ test('构建产物：奇趣 / 日刻中文页的页面文案表是中文、英�
     const m = new RegExp('<script id="?sgx-i18n-' + id + '"? type="?application/json"?>(.*?)</script>').exec(html);
     return m ? JSON.parse(m[1]) : null;
   };
-  const cases = [['space/web/public/curio', 'index.html', 'curio', 'count'], ['space/web/public/daymark', 'index.html', 'daymark', 'count'], ['space/web/public/games', 'index.html', 'gamesPage', 'all']];
+  const cases = [['space/web/public/curio', 'index.html', 'curio', 'count'], ['space/web/public/daymark', 'index.html', 'daymark', 'count']];
   for (const [pub, page, id, key] of cases) {
     const en = dict(read(`${pub}/${page}`), id), zh = dict(read(`${pub}/zh/${page}`), id);
     assert.ok(en && zh, pub + ' 有 #sgx-i18n-' + id);
@@ -312,8 +310,10 @@ test('Worker 名字（语言包化第二部分）：服务状态站名接口只�
   assert.ok(!Object.keys(en.space).some((k) => k.startsWith('wb')) && !Object.keys(zh.space || {}).some((k) => k.startsWith('wb')), '字符串表里不留 wb*');
   /* 奇趣搜索索引的页签 / 类型标签：英文底 + 中文层，缺键回退英文 */
   const { labels } = await import('../../../../space/workers/atlas/src/curio/search-index.js');
-  assert.equal(labels('zh').status.done, '通关');
-  assert.equal(labels('en').status.done, 'Finished');
+  assert.equal(labels('zh').status, undefined, '游戏状态标签随游戏删了（2026-12-13）');
+  assert.equal(labels('zh').games, undefined);
+  assert.equal(labels('zh').finds, '发现');
+  assert.equal(labels('en').finds, 'Finds');
   assert.equal(labels('zh').kinds, undefined, '设备类型标签随设备删了（奇趣重组 PR 3）');
   assert.deepEqual(labels('fr'), labels('en'), '没有语言层的语言整份英文');
 });

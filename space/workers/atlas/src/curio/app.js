@@ -1,30 +1,28 @@
 /**
- * @fileoverview 奇趣、音乐、游戏的接口（styrigx-atlas 的 /curio/api/*、/music/api/*、/games/api/*，由 src/app.js 分流进来）。
+ * @fileoverview 奇趣、音乐的接口（styrigx-atlas 的 /curio/api/*、/music/api/*，由 src/app.js 分流进来）。
  *
- * 数据接口都在这里，D1（D1_FINDS / D1_GAMES / D1_MUSIC，同一个库）和 R2（R2_PHOTOS：图标缓存、导入原文备份、游戏封面；
+ * 数据接口都在这里，D1（D1_FINDS / D1_MUSIC，同一个库）和 R2（R2_PHOTOS：图标缓存、导入原文备份；
  * R2_MUSIC：私人音乐的音频和封面，同一个桶的 music/ 前缀）只绑在本 Worker 上；Pages 只放静态文件。
  * 本 Worker 不持任何钥匙：会话交给主站鉴权网关验（服务绑定 JANUS，见 api/_auth.js）。
  *
- * 三个前缀各查各的表（下面的 /api/* 都是去掉前缀后的路径）：/curio → routes.js，/music → ../music/routes.js，/games → ../games/routes.js；
+ * 两个前缀各查各的表（下面的 /api/* 都是去掉前缀后的路径）：/curio → routes.js，/music → ../music/routes.js；
  * 一个前缀查不到另一个前缀的行。请求顺序：
  *   1. 访问档：那张表的 ROUTE_ACCESS 按「方法 + 路径」给出 public / entry（不在表里 = entry），在这里套上那一档的守卫，
  *      entry 档在守卫里经网关 JanusVerifier.admit 问 v6 会话的档；public 档要私密行 / manage 的 handler 调公用 visibility / canSeePrivate
  *      （common/visibility.js，分别问 action private / manage）；每个请求每个 action 最多问一次。没有 v6 身份 → 401（不 302，fetch 不跟跳转），档不够 → 403。
  *   2. 按路由表交给 handler（路径参数 `:名` 逐段比对，解码后放进 context.params）；写要同源（handler 里查）。
  * 不在路由表里的路径 → 404；方法不支持 → 405。
- * 三个前缀的响应一律信封（API 契约 A4 curio、music、games；atlas 公用 common/http.js），守卫与 404 / 405 / 500 也回信封；
+ * 两个前缀的响应一律信封（API 契约 A4 curio、music；atlas 公用 common/http.js），守卫与 404 / 405 / 500 也回信封；
  * 图标、导出文件、封面、头像、音频不套信封。
  *
  * 全站搜索：改内容的写接口成功后 ctx.waitUntil 重建 KV site:curio；每小时兜底（status 的 Cron 经服务绑定调 rpc/hourly-job.js），见 search-index.js。
  */
 import * as curioRoutes from './routes.js';
 import * as musicRoutes from '../music/routes.js';
-import * as gamesRoutes from '../games/routes.js';
 import { GUARDS, v6Of } from './api/_auth.js';
 import { fail } from '../common/http.js';
 import { rebuildSearchIndex, isContentMutation } from './search-index.js';
-import { sweepPhotos, isSweepHour } from './photo-sweep.js';
-import { runMusicJanitor } from '../music/janitor.js';
+import { runMusicJanitor, isJanitorHour } from '../music/janitor.js';
 
 const METHODS = ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'HEAD', 'OPTIONS'];
 
@@ -44,16 +42,15 @@ export function pickHandler(mod, method) {
   return null;
 }
 
-/** 前缀 → 那张路由表（/curio → 奇趣 routes.js，/music → ../music/routes.js，/games → ../games/routes.js） @param {string} base */
+/** 前缀 → 那张路由表（/curio → 奇趣 routes.js，/music → ../music/routes.js） @param {string} base */
 export function tableOf(base) {
   if (base === MUSIC_BASE) return musicRoutes;
-  if (base === GAMES_BASE) return gamesRoutes;
   return curioRoutes;
 }
 
 /**
  * 找处理模块：{ mod, params, functionPath }（functionPath = 路由表路径）或 null（base 缺省 = 奇趣）。
- * 三张表都有路径参数，按 matchRoute 逐段比对。
+ * 两张表都有路径参数，按 matchRoute 逐段比对。
  * @param {string} pathname @param {string} [base]
  */
 export function resolve(pathname, base) {
@@ -100,22 +97,18 @@ function tag(res) {
 export const BASE = '/curio';
 /** 音乐的前缀（music 搬家设计稿 v1.0 第 2 步；第 4 步起是音乐唯一的接口地址）：/music/api/* 只查 ../music/routes.js，handler 在 ../music/api/ */
 export const MUSIC_BASE = '/music';
-/** 游戏的前缀：/games/api/* 只查 ../games/routes.js，handler 在 ../games/api/ */
-export const GAMES_BASE = '/games';
 
-/** 公开地址 → 路由表里的路径（/curio/api/x、/music/api/x、/games/api/x → /api/x）；不是本站接口返回 '' */
+/** 公开地址 → 路由表里的路径（/curio/api/x、/music/api/x → /api/x）；不是本站接口返回 '' */
 export function apiPath(pathname) {
   if (pathname.startsWith(BASE + '/api/')) return pathname.slice(BASE.length);
   if (pathname.startsWith(MUSIC_BASE + '/api/')) return pathname.slice(MUSIC_BASE.length);
-  if (pathname.startsWith(GAMES_BASE + '/api/')) return pathname.slice(GAMES_BASE.length);
   return '';
 }
 
-/** 这个公开地址走的是哪个前缀（'/curio'、'/music' 或 '/games'；不是本站接口 → ''） @param {string} pathname */
+/** 这个公开地址走的是哪个前缀（'/curio' 或 '/music'；不是本站接口 → ''） @param {string} pathname */
 export function baseOf(pathname) {
   if (pathname.startsWith(BASE + '/api/')) return BASE;
   if (pathname.startsWith(MUSIC_BASE + '/api/')) return MUSIC_BASE;
-  if (pathname.startsWith(GAMES_BASE + '/api/')) return GAMES_BASE;
   return '';
 }
 
@@ -125,7 +118,7 @@ export async function handle(request, env, ctx) {
   if (!path) return miss('not_found');
   const base = baseOf(url.pathname);
 
-  /* 三个前缀各查各的表，谁都不能从另一个前缀绕进去（表外路径 = entry 档 → 账号 Worker 表里也没有 → 一律 401） */
+  /* 两个前缀各查各的表，谁都不能从另一个前缀绕进去（表外路径 = entry 档 → 账号 Worker 表里也没有 → 一律 401） */
   const table = tableOf(base);
   const row = table.routeOf(request.method, path);
   const hit = resolve(path, base);
@@ -148,16 +141,13 @@ export async function handle(request, env, ctx) {
 
 /**
  * 每小时任务（2026-11-10 起由 styrigx-status 的 Cron 经服务绑定调 rpc/hourly-job.js，本 Worker 不再自带 Cron；scheduled 保留给手动 / 本地触发）。
- * 兜底重建：内容和 KV 里那份一样就不写（省账号共享的 KV 写额度）；清扫时段顺带清照片、跑音乐空记录清理
+ * 兜底重建：内容和 KV 里那份一样就不写（省账号共享的 KV 写额度）；清扫时段（UTC 19 点，isJanitorHour）顺带跑音乐空记录清理
  * （../music/janitor.js；开关 env.MUSIC_JANITOR，缺省 report 只报不删）。
  * @param {Record<string, any>} env @param {number} at
  */
 export function runHourly(env, at) {
   const jobs = [rebuildSearchIndex(env, Date.now(), { skipUnchanged: true })];
-  if (isSweepHour(at)) {
-    jobs.push(sweepPhotos(env, at).catch(() => {}));
-    jobs.push(runMusicJanitor(env, at).catch(() => {}));
-  }
+  if (isJanitorHour(at)) jobs.push(runMusicJanitor(env, at).catch(() => {}));
   return Promise.all(jobs);
 }
 
@@ -177,7 +167,7 @@ export default {
   },
 
   /**
-   * Cron 入口（2026-11-10 起 wrangler.toml 不再挂 Cron，每小时由 status 调 HourlyJob；这里保留给手动触发）：每小时兜底重建全站搜索索引（内容没变不写 KV）；每天一次（UTC 19 点那轮）顺带清扫没人引用的照片（src/photo-sweep.js）。出错只打日志。
+   * Cron 入口（2026-11-10 起 wrangler.toml 不再挂 Cron，每小时由 status 调 HourlyJob；这里保留给手动触发）：每小时兜底重建全站搜索索引（内容没变不写 KV）；每天一次（UTC 19 点那轮）顺带跑音乐空记录清理（../music/janitor.js）。出错只打日志。
    * @param {any} controller
    * @param {Record<string, any>} env
    * @param {{ waitUntil(p: Promise<any>): void }} ctx

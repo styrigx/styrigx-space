@@ -11,7 +11,7 @@
 请求流程（`src/handler.js`）：
 1. 静态资源（`/css/` `/js/` `/fonts/` `/fav/` `/images/`）原样回源，不验会话、不改响应。
 2. `POST /api/csp-report`：Report-Only CSP 的违规报告，只记日志、回 204（`src/csp-report.js`）。
-3. 关口 `src/gate.js`：主站与子站（`SUBSITES`：blog、curio、daymark、music、games、book）按路径前缀验 v6 会话（`src/admit/identity-admit.js` 问 `ACCOUNT_VERIFIER.admit`）。
+3. 关口 `src/gate.js`：主站与子站（`SUBSITES`：blog、curio、daymark、music、book）按路径前缀验 v6 会话（`src/admit/identity-admit.js` 问 `ACCOUNT_VERIFIER.admit`）。
 4. 路由 `src/router.js`：本 Worker 的接口 `API_ROUTES`；转发表 `FORWARDING`；其余回源 Pages。
 
 | 接口（`API_ROUTES`） | 去向 |

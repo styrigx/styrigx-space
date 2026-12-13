@@ -86,11 +86,12 @@ test('共享外壳：frame/page-head.html 只有主站一份（2026-11 合站后
   }
 });
 
-test('子站接入（对齐 PR-C2；奇趣重组 PR 2 / 3）：奇趣只剩首页 = 发现一页（页头 + grep + 命令链，没有分区 tab 行；设备 / 电影子页 PR 3 删了），游戏 / 音乐用共享外壳页头，日刻拾录 / 百味各一个页头 + cd ..；博客首页 / 目录页 / 标签页用 sgx-ph；都不用段式标签 / 平铺入口', () => {
-  /* 奇趣重组 PR 2：游戏是第五个子站（layouts/games/section.html），奇趣的 games.html / finds.html 删了（finds = 奇趣首页）；PR 3 删了 devices.html / movies.html */
+test('子站接入（对齐 PR-C2；奇趣重组 PR 2 / 3）：奇趣只剩首页 = 发现一页（页头 + grep + 命令链，没有分区 tab 行；设备 / 电影子页 PR 3 删了），音乐用共享外壳页头（游戏 2026-12-13 删了），日刻拾录 / 百味各一个页头 + cd ..；博客首页 / 目录页 / 标签页用 sgx-ph；都不用段式标签 / 平铺入口', () => {
+  /* 奇趣的 games.html / finds.html 删了（finds = 奇趣首页）；PR 3 删了 devices.html / movies.html；游戏子站 layouts/games/ 2026-12-13 整个删了 */
+  assert.ok(!has('space/web/layouts/games'), 'layouts/games/ 应已删除');
   for (const f of ['games.html', 'finds.html', 'devices.html', 'movies.html']) assert.ok(!has(`space/web/layouts/curio/${f}`), 'curio/' + f + ' 应已删除');
-  /* 打磨 6.1：音乐页（layouts/music/section.html）用自己的页头：共享外壳 page-head「ls music/」，不再借奇趣的（没有奇趣 tab、grep）；游戏页同样「ls games/」 */
-  for (const s of ['music', 'games']) {
+  /* 打磨 6.1：音乐页（layouts/music/section.html）用自己的页头：共享外壳 page-head「ls music/」，不再借奇趣的（没有奇趣 tab、grep） */
+  for (const s of ['music']) {
     const sec = rd(`space/web/layouts/${s}/section.html`);
     assert.match(sec, new RegExp(`partial "common/frame/page-head\\.html" \\(dict "cmd" "ls ${s}/"`), s);
     assert.doesNotMatch(sec, /partial "curio\/page-head\.html"/, s);
@@ -99,7 +100,7 @@ test('子站接入（对齐 PR-C2；奇趣重组 PR 2 / 3）：奇趣只剩首�
   assert.match(rd('space/web/layouts/partials/curio/finds-main.html'), /partial "curio\/page-head\.html" \(dict "page" \$p "id" "finds"/);
   assert.match(rd('space/web/layouts/curio/section.html'), /partial "curio\/finds-main\.html"/, 'section.html');
   for (const id of ['devices', 'movies']) for (const f of [`${id}.md`, `${id}.zh.md`]) assert.ok(!has(`space/web/content/curio/${f}`), 'content/curio/' + f + ' 应已删除');
-  for (const s of ['music', 'games']) for (const f of ['_index.md', '_index.zh.md']) assert.match(rd(`space/web/content/${s}/${f}`), /^description: '.+'$/m, s + '/' + f);
+  for (const s of ['music']) for (const f of ['_index.md', '_index.zh.md']) assert.match(rd(`space/web/content/${s}/${f}`), /^description: '.+'$/m, s + '/' + f);
   const head = rd('space/web/layouts/partials/curio/page-head.html');
   assert.match(head, /partial "common\/frame\/page-head\.html"/);
   assert.match(head, /<div class="sgx-ctab" id="cu-tabs">/);

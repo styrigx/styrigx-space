@@ -12,11 +12,11 @@
  *     都被网关路由覆盖，且都在网关转发表 src/router.js FORWARDING 里、转给 ACCOUNT；转发表的路径不在网关路由表 API_ROUTES 里（不两处处理）；
  *     账号 Worker 没有任何路由（wrangler.toml 无 [[routes]]）
  * 3. 路由不重复，只登记 styrigx.com（旧图志域名的 301 和接口 Worker 的旧路由已于 P4-3 PR-1 删除，别的域名一律报错）
- * 4. 子站（SUBSITES：styrigx.com/blog/ /curio/ /daymark/ /music/ /games/ /book/）必须登记的路径（含各站首页 + 查询串、RSS、站点地图）和各子站产物里的每个页面
+ * 4. 子站（SUBSITES：styrigx.com/blog/ /curio/ /daymark/ /music/ /book/）必须登记的路径（含各站首页 + 查询串、RSS、站点地图）和各子站产物里的每个页面
  *    都归网关（页面公开，网关按路径前缀注入会话标记）
  * 5. 子站接口 Worker styrigx-atlas（space/workers/atlas/wrangler.toml；2026-11-14 由 curio-core、daymark-core 合并而来）：
- *    styrigx.com/curio/api/*、styrigx.com/daymark/api/*、styrigx.com/music/api/*（music 搬家设计稿 v1.0 第 2 步）、styrigx.com/games/api/*（奇趣重组 PR 1）、
- *    styrigx.com/book/api/*（书库）必须登记、归它，只许登记这五条；
+ *    styrigx.com/curio/api/*、styrigx.com/daymark/api/*、styrigx.com/music/api/*（music 搬家设计稿 v1.0 第 2 步）、
+ *    styrigx.com/book/api/*（书库）必须登记、归它，只许登记这四条；
  *    网关不得有更具体的规则抢走，
  *    它也不得抢走网关的接口、主站页面和子站页面
  * 6. 没有公开地址的 Worker（NO_ROUTE_WORKERS：P4-1 起 styrigx-ai）：wrangler.toml 一条路由都没有，workers_dev / preview_urls 关，
@@ -50,22 +50,22 @@ const ACCOUNT_MUST = ['/api/devices', '/api/devices/3/revoke', '/api/devices/rev
 /* 转发表允许的绑定 */
 const FORWARD_BINDINGS = new Set(['ACCOUNT']);
 /* 子站（合并 PR3）：主域名下的前缀，各站产物都按 /<站>/ 登记（music 搬家第 3 步加 music；书库第 2 个 PR 加 book） */
-export const SUBSITES = ['blog', 'curio', 'daymark', 'music', 'games', 'book'];
+export const SUBSITES = ['blog', 'curio', 'daymark', 'music', 'book'];
 /* 子站在主域名上必须归网关的路径（页面、RSS、站点地图；v5 S3 起都公开，但要经网关注入会话标记） */
 const SUBSITE_MUST = ['/blog/', '/blog/?utm=1', '/blog/post/x/', '/blog/post/x/?a', '/blog/tags/x/', '/blog/zh/', '/blog/zh/?a', '/blog/zh/post/x/', '/blog/rss.xml', '/blog/rss.xml?a',
   '/curio/', '/curio/?x=1', '/curio/zh/', '/curio/sitemap.xml', '/curio/sitemap.xml?a',
-  /* /curio/movies/、/curio/zh/devices/：奇趣重组 PR 3 删了页面，Pages 回 404，照样要过网关（不跳转） */
+  /* /curio/movies/、/curio/zh/devices/、/curio/games/：页面已删、旧 301 也删了，Pages 回 404，照样要过网关（不跳转） */
   '/curio/finds/', '/curio/zh/devices/', '/curio/games/', '/curio/movies/', '/curio/zh/music/', '/curio/music/?artist=1',
   '/daymark/', '/daymark/?x=1', '/daymark/zh/', '/daymark/sitemap.xml', '/daymark/sitemap.xml?a',
   /* music 搬家第 3 步：新页面地址；旧 /curio/music/… 留在上面（301 由 Pages _redirects 回，也要过网关） */
   '/music/', '/music/?artist=1', '/music/zh/', '/music/player/', '/music/player/?album=1&t=0', '/music/zh/player/', '/music/sitemap.xml', '/music/sitemap.xml?a',
-  /* 奇趣重组 PR 2：游戏子站页面；旧 /curio/games/、/curio/finds/ 留在上面（301 由 Pages _redirects 回，也要过网关） */
-  '/games/', '/games/?game=1', '/games/zh/', '/games/zh/?game=1', '/games/sitemap.xml',
+  /* 游戏 2026-12-13 删除（chore(games)）：页面、站点地图、接口都回 404，照样要过网关、不许再归 atlas（不跳转、不回 410） */
+  '/games/', '/games/?game=1', '/games/zh/', '/games/sitemap.xml', '/games/api/games', '/games/api/me',
   /* 书库页面（设计稿 space-tasks「2026-11-28 书库并入 space 设计稿-v1.0」第 2 个 PR）：书架、阅读器、上传；接口 /book/api/* 归 atlas（见 CORE_WORKERS） */
   '/book/', '/book/zh/', '/book/read/?id=x', '/book/zh/read/?id=x', '/book/admin/', '/book/zh/admin/', '/book/sitemap.xml'];
 /* 子站接口 Worker：必须登记的路由（每个站一条 /<站>/api/*）和归它的样例路径（主域名） */
 export const CORE_WORKERS = [
-  { name: 'atlas', label: '内容层接口 Worker（styrigx-atlas）', dir: 'space/workers/atlas', sites: ['curio', 'daymark', 'music', 'games', 'book'],
+  { name: 'atlas', label: '内容层接口 Worker（styrigx-atlas）', dir: 'space/workers/atlas', sites: ['curio', 'daymark', 'music', 'book'],
     /* 奇趣接口（路径按 API 契约 A4 curio） */
     samples: ['/curio/api/me', '/curio/api/categories?limit=50', '/curio/api/categories/1', '/curio/api/links', '/curio/api/links/1/icon', '/curio/api/links/import',
       '/curio/api/links/export', '/curio/api/previews',
@@ -75,8 +75,6 @@ export const CORE_WORKERS = [
       /* 音乐接口（路径按 API 契约 A4 music；只在 /music/api/*） */
       '/music/api/me', '/music/api/albums?limit=50', '/music/api/albums/1', '/music/api/albums/1/cover', '/music/api/albums/1/tracks?no=1&title=x', '/music/api/albums/1/play',
       '/music/api/tracks/1', '/music/api/tracks/1/audio?t=x', '/music/api/artists', '/music/api/artists/1', '/music/api/artists/1/avatar', '/music/api/artists/1/merge',
-      /* 游戏接口（路径按 API 契约 A4 games） */
-      '/games/api/me', '/games/api/games?limit=200', '/games/api/games/1', '/games/api/games/reorder', '/games/api/games/1/cover',
       /* 书库接口（设计稿 space-tasks「2026-11-28 书库并入 space 设计稿-v1.0」；路径按 API 契约 A4 book） */
       '/book/api/status', '/book/api/me', '/book/api/books?limit=50', '/book/api/books/x/file', '/book/api/books/x/cover', '/book/api/uploads/x/parts/1'] },
 ];

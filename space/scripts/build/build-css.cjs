@@ -6,7 +6,7 @@
    是否还必须两步没有重新验证，先保持不变。
    合站（2026-11）起顺带构建子站的样式（同一个 Hugo 站要全部样式才能构建），各自一份、互不扫描：
      博客  node space/scripts/blog/build-css.mjs → space/web/assets/blog/css/main.css
-     奇趣 / 日刻 / 音乐 / 游戏  tailwindcss -i space/web/assets/<站>/css/input.css -o space/web/assets/<站>/css/main.css --minify
+     奇趣 / 日刻 / 音乐  tailwindcss -i space/web/assets/<站>/css/input.css -o space/web/assets/<站>/css/main.css --minify
      书库  不用 Tailwind：space/web/assets/book/css/input.css 按 @import 顺序展开（space/scripts/lib/css-expand.cjs）→ space/web/assets/book/css/main.css（Hugo 压缩）
    子站样式一律压缩（同合站前），--minify 只管主站。--main-only：只构建主站。
    用法：node space/scripts/build/build-css.cjs [--minify] [--main-only] */
@@ -49,11 +49,10 @@ if (!process.argv.includes('--main-only')) {
   const repo = path.join(__dirname, '..', '..', '..');
   execSync(`"${process.execPath}" space/scripts/blog/build-css.mjs`, { cwd: repo, stdio: 'inherit' });
   /* music：music 搬家第 3 步（2026-11-21）起的第四个子站，assets/music/css/input.css（只要主题 + 工具类，音乐页同时引奇趣的 main.css） */
-  /* games：奇趣重组 PR 2（2026-11-22）起的第五个子站，assets/games/css/input.css（同 music：只要主题 + 工具类 + 游戏自己的规则，游戏页同时引奇趣的 main.css） */
-  for (const site of ['curio', 'daymark', 'music', 'games']) {
+  for (const site of ['curio', 'daymark', 'music']) {
     execSync(`npx --no-install tailwindcss -i space/web/assets/${site}/css/input.css -o space/web/assets/${site}/css/main.css --minify`, { cwd: repo, stdio: 'inherit' });
   }
-  /* book：书库（设计稿 space-tasks「2026-11-28 书库并入 space 设计稿-v1.0」）是第六个子站，样式全是自己写的 bo- 类，只 @import 共享外壳的 tokens.css / frame.css，不过 Tailwind */
+  /* book：书库（设计稿 space-tasks「2026-11-28 书库并入 space 设计稿-v1.0」）是第五个子站，样式全是自己写的 bo- 类，只 @import 共享外壳的 tokens.css / frame.css，不过 Tailwind */
   const bookCss = path.join(root, 'assets/book/css');
   const book = require('../lib/css-expand.cjs').expandImports(path.join(bookCss, 'input.css'));
   fs.writeFileSync(path.join(bookCss, 'main.css'), book);

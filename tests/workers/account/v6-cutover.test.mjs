@@ -150,7 +150,7 @@ test('路由表：action private 挂在奇趣 / 日刻 / 音乐公开 GET 上（
   assert.deepEqual(withPrivate.map((r) => r.method + ' ' + r.path).sort(), [
     'GET /book/api/books', 'GET /book/api/books/:id/cover', 'GET /book/api/books/:id/file', 'GET /book/api/me',
     'GET /curio/api/categories', 'GET /curio/api/links', 'GET /curio/api/links/:id/icon', 'GET /curio/api/me',
-    'GET /daymark/api/collections', 'GET /daymark/api/me', 'GET /daymark/api/quotes', 'GET /games/api/games', 'GET /games/api/games/:id/cover', 'GET /games/api/me', 'GET /music/api/albums', 'GET /music/api/me', 'POST /api/answers',
+    'GET /daymark/api/collections', 'GET /daymark/api/me', 'GET /daymark/api/quotes', 'GET /music/api/albums', 'GET /music/api/me', 'POST /api/answers',
   ]);
   for (const r of withPrivate) {
     if (r.path === '/api/answers') {
@@ -163,7 +163,7 @@ test('路由表：action private 挂在奇趣 / 日刻 / 音乐公开 GET 上（
     }
     assert.deepEqual(Object.keys(r.actions).sort(), ['manage', 'private'], r.path);
     assert.equal(r.level, 'public', r.path);
-    const product = r.path.startsWith('/book/') ? 'book' : r.path.startsWith('/music/') ? 'music' : r.path.startsWith('/games/') ? 'games' : r.path.startsWith('/curio/') ? 'curio' : 'daymark';
+    const product = r.path.startsWith('/book/') ? 'book' : r.path.startsWith('/music/') ? 'music' : r.path.startsWith('/curio/') ? 'curio' : 'daymark';
     assert.equal(r.product, product, r.path);
     assert.equal(r.actions.private, product + '-use', r.path);
     assert.equal(r.actions.manage, product + '-manage', r.path);

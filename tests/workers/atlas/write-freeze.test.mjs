@@ -58,7 +58,7 @@ function atlasEnv({ who = null, freeze } = {}) {
   const kv = new Map();
   const env = {
     JANUS: whoAuth(who),
-    D1_FINDS: d1, D1_GAMES: d1, D1_MUSIC: d1, D1_QUOTES: d1, D1_BOOKS: d1,
+    D1_FINDS: d1, D1_MUSIC: d1, D1_QUOTES: d1, D1_BOOKS: d1,
     R2_PHOTOS: r2, R2_MUSIC: r2, R2_BOOKS: r2,
     KV_SEARCH_INDEX: { async get(k) { return kv.has(k) ? kv.get(k) : null; }, async put(k, v) { log.push('kv.put ' + k); kv.set(k, v); } },
   };
@@ -82,10 +82,10 @@ test('isFrozen：只认非空字符串；没设、空串、空白、非字符串
   assert.equal(F.isFrozen({ ATLAS_WRITE_FREEZE: 'on' }), true);
 });
 
-test('冻结：五个产品前缀的非 GET/HEAD 一律 503 + Retry-After（五个产品都回 common.unavailable 信封，detail.reason write_freeze），不进产品、不碰任何绑定', async () => {
+test('冻结：四个产品前缀的非 GET/HEAD 一律 503 + Retry-After（四个产品都回 common.unavailable 信封，detail.reason write_freeze），不进产品、不碰任何绑定', async () => {
   const env = untouchable('1');
   const paths = ['/curio/api/links', '/curio/api/links/import', '/daymark/api/quotes', '/daymark/api/today', '/music/api/albums/1/play',
-    '/music/api/albums/1/tracks', '/games/api/games', '/games/api/games/1', '/games/api/games/1/cover', '/book/api/uploads', '/book/api/books/x/progress'];
+    '/music/api/albums/1/tracks', '/book/api/uploads', '/book/api/books/x/progress'];
   for (const p of paths) {
     for (const method of ['POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']) {
       const r = await worker.fetch(req(p, { method, headers: { Origin: ORIGIN } }), env, CTX);
@@ -98,6 +98,7 @@ test('冻结：五个产品前缀的非 GET/HEAD 一律 503 + Retry-After（五�
   }
   /* 不是 Atlas 的路径照旧 404，不因冻结变 503 */
   assert.equal((await worker.fetch(req('/nope', { method: 'POST' }), env, CTX)).status, 404);
+  assert.equal((await worker.fetch(req('/games/api/games', { method: 'POST', headers: { Origin: ORIGIN } }), env, CTX)).status, 404, '游戏 2026-12-13 删了：不是 Atlas 的产品');
 });
 
 test('冻结：GET / HEAD 照常放行（读接口不受影响）', async () => {

@@ -6,7 +6,7 @@
  *
  * 请求顺序（下面的 /api/* 都是去掉 /book 前缀后的路径，公开地址是 styrigx.com/book/api/*）：
  *   1. 访问档：routes.js ROUTE_ACCESS 按「方法 + 路径」给出 public / entry（不在表里 = entry），在这里套上那一档的守卫（GUARDS；
- *      v6Of 用奇趣的 curio/api/_auth.js，同音乐、游戏）。entry 没有身份 → 401 common.unauthorized（不 302，fetch 不跟跳转），档不够 → 403 common.forbidden。
+ *      v6Of 用奇趣的 curio/api/_auth.js，同音乐）。entry 没有身份 → 401 common.unauthorized（不 302，fetch 不跟跳转），档不够 → 403 common.forbidden。
  *   2. 按路由表交给 src/book/api/<路径>.js（路径参数 `:名` 逐段比对，解码后放进 context.params）；public 档读私密书按公用
  *      canSeePrivate / privateNotFound（common/visibility.js，action private = book-use）；写要同源（handler 里查，非同源 403 common.origin_denied）。
  * 不在路由表里的路径 → 404 common.not_found；方法不支持 → 405 common.method_not_allowed。书库不进全站搜索索引，没有每小时任务。

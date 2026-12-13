@@ -2,8 +2,8 @@
  * @fileoverview 音乐空记录清理（Janitor，音乐分层方案 v1.20 14.2 / 14.4、搬家设计稿 v1.1 第五节「空记录清理」）。
  *
  * 来由：上传窗「放弃剩下的」不删已建的空单曲 / 空专辑（可复用），「以后由 Janitor 统一清」（Gray 2026-11-20 22:35）。
- * 跑在哪：不另加 Cron、不加路由。挂在 atlas 每小时任务的清扫时段（curio/app.js runHourly，isSweepHour = UTC 19 点 / 北京 03 点，
- *        与照片清扫 photo-sweep.js 同一轮；status 的 "41 * * * *" 经 JOB_ATLAS 调 HourlyJob.run）。
+ * 跑在哪：不另加 Cron、不加路由。挂在 atlas 每小时任务的清扫时段（curio/app.js runHourly，isJanitorHour = UTC 19 点 / 北京 03 点；
+ *        原先与照片清扫 photo-sweep.js 同一轮，2026-12-13 删游戏时 photo-sweep 一起删了，时段判断搬到本文件；status 的 "41 * * * *" 经 JOB_ATLAS 调 HourlyJob.run）。
  *
  * 空记录（只认 D1 styrigx-atlas 的 music_albums 一行，kind = single 或 album）同时满足：
  *   1. music_tracks 里没有一首 album_id 指着它（0 首）；
@@ -24,6 +24,14 @@
  *   - D1 读不到（表不在、库出错）→ 整轮不删；R2 列不到 → 只是「缺音频」那一项报不出来，不影响空记录（空记录不看 R2）。
  * 日志只写 id 和数量，不写歌名 / 歌手名。
  */
+
+/** 清扫时段：每小时任务只在 UTC 19 点（北京 03 点）那一轮跑清理 */
+export const JANITOR_UTC_HOUR = 19;
+
+/** 这一轮该不该清理 @param {number} at 毫秒 */
+export function isJanitorHour(at) {
+  return new Date(at).getUTCHours() === JANITOR_UTC_HOUR;
+}
 
 /** 多旧才算（毫秒）：24 小时 */
 export const MIN_AGE_MS = 24 * 3600 * 1000;

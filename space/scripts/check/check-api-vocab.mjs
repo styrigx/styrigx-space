@@ -20,7 +20,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const VOCAB_FILE = 'docs/architecture/api-vocabulary.md';
 /** atlas 是五个产品域的宿主 */
-export const HOSTS = Object.freeze({ atlas: Object.freeze(['book', 'curio', 'daymark', 'games', 'music']) });
+export const HOSTS = Object.freeze({ atlas: Object.freeze(['book', 'curio', 'daymark', 'music']) });
 /** 权限不进路径（SGX-API-001 §3） */
 export const PERMISSION_SEGMENTS = Object.freeze(['admin', 'private']);
 

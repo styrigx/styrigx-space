@@ -51,9 +51,9 @@ test('宽屏平铺（Gray 2026-11-07；2026-11 PR-A 起内容区回 1080）：�
     assert.doesNotMatch(readFileSync(path.join(web, f), 'utf8'), /sgx-flat/, f);
   }
   const home = readFileSync(path.join(web, 'index.html'), 'utf8');
-  /* 2026-11 PR-2 首屏终端：名片（#w-profile）并进居中 hero，不再是卡片；对齐 PR-B：日刻是强调线引言（.home-qt，本身无卡片底，不挂 .sgx-flat）（屏幕时间小卡 v6 P4 删除） */
+  /* 2026-11 PR-2 首屏终端：名片（#w-profile）并进居中 hero，不再是卡片；首屏之下的内容区块（含日刻引言 #w-daymark）2026-12-13 整块清掉（屏幕时间小卡 v6 P4 删除） */
   assert.match(home, /<div id="w-profile" class="home-id">/);
-  assert.match(home, /id="w-daymark" [^>]*class="home-qt /);
+  assert.doesNotMatch(home, /id="w-daymark"|home-qt|home-sec/);
   assert.doesNotMatch(home, /sgx-flat/, '主页不再用 .sgx-flat');
   assert.doesNotMatch(home, /id="w-screen"/);
 });
@@ -92,14 +92,14 @@ test('快捷面板（P5-1，替代抽屉；PR-4b 单页 + 导航面板）：非�
   assert.doesNotMatch(s, /is-fading|is-curtain|--sgx-curtain/);
 });
 
-test('nav.json（顶栏 v3 NAVIGATE / tmux 页脚，2026-11 UI 重设计 PR-1）：00 主页 01 博客 02 日刻 03 音乐 04 奇趣 05 游戏 06 书库（Gray 2026-11-21 加音乐并重排；旧 05 旷野 2026-11-12 删除；奇趣重组 PR 2 追加 05 游戏；06 书库接在最后），没有账号 / 设置项；终端路径提示、页脚外链；顶栏 / AI 图标都在', () => {
+test('nav.json（顶栏 v3 NAVIGATE / tmux 页脚，2026-11 UI 重设计 PR-1）：00 主页 01 博客 02 日刻 03 音乐 04 奇趣 05 书库（Gray 2026-11-21 加音乐并重排；旧 05 旷野 2026-11-12 删除；游戏 2026-12-13 删除，书库由 06 前移到 05），没有账号 / 设置项；终端路径提示、页脚外链；顶栏 / AI 图标都在', () => {
   const nav = JSON.parse(files['nav.json']);
-  assert.deepEqual(nav.items.map((i) => i.id), ['home', 'blog', 'daymark', 'music', 'curio', 'games', 'book']);
-  assert.deepEqual(nav.items.map((i) => i.hint), ['~', 'blog/', 'daymark/', 'music/', 'curio/', 'games/', 'book/']);
-  const games = nav.items.find((i) => i.id === 'games');
-  assert.deepEqual([games.icon, games.origin, games.path], ['nav-games', 'https://styrigx.com', '/games/'], '游戏项：子站 /games/（奇趣重组 PR 2）');
+  assert.deepEqual(nav.items.map((i) => i.id), ['home', 'blog', 'daymark', 'music', 'curio', 'book']);
+  assert.deepEqual(nav.items.map((i) => i.hint), ['~', 'blog/', 'daymark/', 'music/', 'curio/', 'book/']);
+  assert.ok(!nav.items.some((i) => i.id === 'games' || /games/.test(i.path)), '没有游戏项（2026-12-13 删）');
+  assert.equal(nav.icons['nav-games'], undefined, '游戏图标随之删了');
   const book = nav.items.find((i) => i.id === 'book');
-  assert.deepEqual([book.icon, book.origin, book.path], ['nav-book', 'https://styrigx.com', '/book/'], '书库项：子站 /book/，接在最后（06）');
+  assert.deepEqual([book.icon, book.origin, book.path], ['nav-book', 'https://styrigx.com', '/book/'], '书库项：子站 /book/，接在最后（05）');
   const music = nav.items.find((i) => i.id === 'music');
   assert.deepEqual([music.icon, music.origin, music.path], ['nav-music', 'https://styrigx.com', '/music/'], '音乐项：子站 /music/');
   assert.ok(!nav.items.some((i) => i.id === 'wild' || /wild/.test(i.path)), '没有旷野项');
@@ -122,9 +122,9 @@ test('nav.json（顶栏 v3 NAVIGATE / tmux 页脚，2026-11 UI 重设计 PR-1）
   assert.deepEqual(nav.me, { avatar: 'https://styrigx.com/avatar/192.webp', email: prof.email }, '账号页地址删了（/account/* 直接 404）');
   assert.equal(prof.email, 'styrigx@gmail.com');
   const tr = { en: yaml.load(files['i18n-en.yaml']), zh: yaml.load(files['i18n-zh.yaml']) };
-  assert.deepEqual(nav.items.map((i) => tr.zh.nav[i.id].title), ['主页', '博客', '日刻', '音乐', '奇趣', '游戏', '书库']);
-  assert.deepEqual(nav.items.map((i) => tr.en.nav[i.id].title), ['Home', 'Blog', 'Daymark', 'Music', 'Curio', 'Games', 'Book']);
-  assert.deepEqual(nav.items.map((i) => tr.en.foot.win[i.id]), ['home', 'blog', 'daymark', 'music', 'curio', 'games', 'book'], '页脚窗口名');
+  assert.deepEqual(nav.items.map((i) => tr.zh.nav[i.id].title), ['主页', '博客', '日刻', '音乐', '奇趣', '书库']);
+  assert.deepEqual(nav.items.map((i) => tr.en.nav[i.id].title), ['Home', 'Blog', 'Daymark', 'Music', 'Curio', 'Book']);
+  assert.deepEqual(nav.items.map((i) => tr.en.foot.win[i.id]), ['home', 'blog', 'daymark', 'music', 'curio', 'book'], '页脚窗口名');
   for (const i of nav.items) for (const l of ['en', 'zh']) assert.ok(tr[l].foot.win[i.id], i.id + ' 页脚窗口名 ' + l);
   for (const i of [...nav.items, ...nav.footer]) assert.match(nav.icons[i.icon], /^<svg[\s\S]*<\/svg>$/, i.icon);
   for (const k of ['tb-palette', 'tb-shield', 'tb-term', 'tb-chat', 'lock', 'tb-undo', 'tb-send', 'tb-newchat', 'tb-history']) assert.match(nav.icons[k], /^<svg[\s\S]*<\/svg>$/, k);

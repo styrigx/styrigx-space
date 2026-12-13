@@ -1,7 +1,7 @@
 /* assets/js/curio.js —— 奇趣「发现」页逻辑 + 确认框 / 提示条 / 弹层开关 / 页底一行（浏览器 IIFE；node 测试时导出纯函数）。
  *
  * - 「发现」= 奇趣首页 /curio/ 和 /curio/finds/（中文 /curio/zh/…；2026-11 对齐 PR-C2 起同一份内容）：分类 chips（全部 + 每个分类，hash #c/<分类 id>，只用 replaceState）。
- *   奇趣重组后奇趣只剩这一页（PR 2 游戏搬成子站 /games/、音乐早已是 /music/，PR 3 删了设备 / 电影子页和它们的条目页 ?id=），
+ *   奇趣只有这一页（音乐是自己的子站 /music/，没有条目页 ?id=），
  *   本文件不再给别的子页用；window.SgxCurioUI 只留确认框 / 提示条 / 弹层（没有 #cu-list 时后面「发现」的部件不启动）。
  *   grep / 排序 / 分页在 curio-list.js（只动画好的卡片）；filterCats 的搜索词留给以后。
  * - 封面卡（设计稿 .cc）：封面位放站点图标（/api/links/<id>/icon，R2 缓存；取不到显示首字母方块）、「finds · 域名」、名字、#分类；私密的带小锁（只有账号已登录看得到私密的）。
@@ -9,7 +9,7 @@
  * - 能编辑（GET /api/me 回 manage：curio-manage）：页头命令链「收藏 / 管理分类」；长按卡片（或键盘 E 键）编辑。
  *   导入 / 导出书签是 root 档（sudo 票），浏览页不放（前后台分离设计稿 v1.4 §十一第 11 条；接口不动，U2 搬进 /admin 时接通行密钥单次票）。
  *   编辑弹层：网址（「自动填写」抓标题、简介、图标）、名字、英文名和英文简介、简介、分类（可就地新建）、自定义图标、仅自己可见、上移 / 下移、删除。
- * - 不能编辑（manage=false）：命令链空着（同 /music/、/games/；§十一第 11 条删了「su 登录后可编辑」入口）。
+ * - 不能编辑（manage=false）：命令链空着（同 /music/；§十一第 11 条删了「su 登录后可编辑」入口）。
  * - 中英文：名字、简介各两份，当前语言那份为空时显示另一份。
  *
  * 数据（API 契约 A4 curio，信封 {ok, data, page?} / {ok:false, error:{code, detail?}}）：GET /api/me、/api/categories、/api/links（跟着 cursor 拉完，拼成分类树）；
@@ -358,7 +358,7 @@ $('#cu-chips').addEventListener('click', function(e){
   try { G.history.replaceState(null, '', G.location.pathname + G.location.search + catHash(cat)); } catch (err) {}
   render();
 });
-/* 同页改 hash（手输 #c/<分类>、从 #games 等不认识的 hash 跳过来；奇趣重组 PR 2 起 #games 不再整页跳走）：就地换分类 */
+/* 同页改 hash（手输 #c/<分类>、从不认识的 hash 跳过来）：就地换分类 */
 G.addEventListener('hashchange', function(){
   var next = parseHash(G.location.hash);
   if (next === cat) return;

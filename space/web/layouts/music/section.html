@@ -9,7 +9,7 @@
    上传：「上传专辑」弹层，分段「单首 | 批量」（M2）：歌名 / 歌手按音频标签、没有再按文件名预填；可选封面 + 可选 .lrc 歌词，浏览器直传（单个音频 ≤ 95 MB）。 */}}
 <main id="cu-main" class="cu-wrap mu-wrap" data-cu-page="music">
 {{/* 页头（打磨 6.1，搬家设计稿 v1.1 §六，Gray 2026-11-21 15:42）：音乐自己的页头——共享外壳 sgx-ph「ls music/」· 音乐_ · 本站一句话（data/music/i18n site），
-   不再借奇趣的页头（没有奇趣的 tab 行 finds/ devices/ games/ movies/ music/，没有 grep）；下面一行命令链只有「上传专辑」（能写才显示，music-page.js 按 GET /music/api/me 的 manage 开） */}}
+   不再借奇趣的页头（没有 grep）；下面一行命令链只有「上传专辑」（能写才显示，music-page.js 按 GET /music/api/me 的 manage 开） */}}
 {{ partial "common/frame/page-head.html" (dict "cmd" "ls music/" "title" $tr.site.name "desc" $tr.site.description "path" .File.Path) }}
 <div class="sgx-cmds" id="cu-cmds">
   <button type="button" class="sgx-cmd hidden" id="mu-upload"><span class="sgx-cmd-k" translate="no">cp *.flac music/ +</span><i>{{ $tr.cmd.upload }}</i></button>
@@ -94,7 +94,7 @@
    非模态 <dialog class="sgx-qp sgx-up">（共享外壳 .sgx-qp：顶栏下方铺满、dialog 本身是遮罩、顶栏留在上面可点）+ 共享 modalSheet（系统返回 / Esc / bfcache）；
    点遮罩关，点顶栏任一按钮也先关它（顶栏窗口互斥）。外观在 music/css/input.css .sgx-up（原在奇趣 input.css）。
    桌面（Gray 03:50–03:51）：只取终端窗那种横版矩形——居中宽窗；内容自己排：表单左右两栏（左：音频 + 文字 + 说明，右：封面 / 歌词 + 批量预填列表；M2），按钮靠右。
-   这次只换音乐上传；设备 / 游戏 / 电影 / 发现 / 日刻的 bk-overlay 后续跟进。 ===== */}}
+   这次只换音乐上传；发现 / 日刻的 bk-overlay 后续跟进。 ===== */}}
 <dialog id="mu-up-wrap" class="sgx-qp sgx-up" aria-labelledby="mu-up-title">
   <div class="sgx-qp-sheet" tabindex="-1">
     <div class="mu-up-head">

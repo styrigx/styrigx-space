@@ -20,7 +20,7 @@
 // R2（绑定 R2_MUSIC，同一个桶 styrigx-atlas）：music/<专辑 id>/<曲序>-<时间>.<扩展名>、music/<专辑 id>/cover-<时间>.<扩展名>；
 //   曲目移出专辑变单曲时复制的封面：music/t<曲目 id>/cover-<时间>.<扩展名>（复制在写 D1 之前，那时还没有单曲 id）。
 //   歌手头像（M4）：music/artist/<歌手 id>/avatar-<时间>.<jpg|png|webp>；合并 / 删歌手时等 D1 提交成功之后删。
-//   不在 photos/ 下，照片清扫（photo-sweep.js）不碰；删专辑 / 删曲目时当场删。
+//   不在 photos/ 下；删专辑 / 删曲目时当场删。
 // 元数据进全站搜索索引（curio/search-index.js 直接读这些表；音频 / 封面 / 歌词不进）；不进站点地图（页面 noindex）。
 
 

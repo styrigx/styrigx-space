@@ -1,5 +1,5 @@
 // atlas 的 API 契约公用件（space/workers/atlas/src/errors.js、src/common/http.js、page.js、time.js、route-path.js；SGX-API-001 §4–§6）：
-// - 登记表：common.* 与其他模块（janus、account、ai）逐条一致；码都是 <ns>.<snake_case>，ns 是 common 或 atlas 宿主的五个产品域
+// - 登记表：common.* 与其他模块（janus、account、ai）逐条一致；码都是 <ns>.<snake_case>，ns 是 common 或 atlas 宿主的四个产品域
 // - ok / fail：信封外形、状态码按登记表、没登记的码按 common.internal、429 / 503 带 Retry-After
 // - 分页：limit 默认 50、上限 200；游标 base64url 往返，坏的回 null
 // - 时间：毫秒 → ISO 带毫秒和 Z；路径参数：字面优先、逐段、解码
@@ -21,7 +21,7 @@ test('登记表：common.* 与 janus / account / ai 一致；码的写法与命�
     assert.deepEqual(common(ERRORS), common(other), mod);
   }
   for (const [code, status] of Object.entries(ERRORS)) {
-    assert.match(code, /^(common|book|curio|daymark|games|music)\.[a-z][a-z0-9_]*$/, code);
+    assert.match(code, /^(common|book|curio|daymark|music)\.[a-z][a-z0-9_]*$/, code);
     assert.ok(Number.isInteger(status) && status >= 400 && status < 600, code);
   }
 });

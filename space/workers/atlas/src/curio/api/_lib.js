@@ -1,5 +1,5 @@
 // space/workers/atlas/src/curio/api/_lib.js
-// 共享工具：同源 / 同站检查（奇趣、音乐、游戏、书库的写接口与导出用）。下划线开头：不是接口。
+// 共享工具：同源 / 同站检查（奇趣、音乐、书库的写接口与导出用）。下划线开头：不是接口。
 
 /** 写操作必须同源：Origin 头的 host 等于请求 host（styrigx.com；按请求 host 比） */
 export function isSameOrigin(request) {
