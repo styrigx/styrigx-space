@@ -69,7 +69,8 @@ D1 `styrigx-account`，一个绑定 `D1_ACCOUNT`（`src/lib/db.js`）；表只�
 | 表 | 用途 |
 |---|---|
 | `account_users` | 用户（uid、用户名、期限、epoch） |
-| `account_user_groups` | 用户所在组 |
+| `account_user_groups` | 用户所在组（组只在代码里，`src/access/groups.js`） |
+| `account_group_switches` | 权限变量的值（`grp, name, value`；定义在 `src/access/switch-defs.js`，读写在 `src/access/switches.js`；迁移 0015 建表并写 15 个默认值，v6.5.5 第 36 条） |
 | `account_user_password` | 用户密码记录（含 `pepper_id`） |
 | `account_user_passkey` | 用户通行密钥 |
 | `account_sessions` | v6 会话 |

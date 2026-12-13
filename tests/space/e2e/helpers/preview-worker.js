@@ -22,7 +22,7 @@
  */
 import gateway from '../../../../space/workers/janus/src/handler.js';
 import { serviceFetch } from '../../../../space/workers/account/src/rpc/account-service.js';
-import { checkAdmit, checkCreateAudits, checkListAudits, checkAdmitSudoTickets } from '../../../../space/workers/account/src/rpc/account-verifier.js';
+import { checkAdmit, checkSwitches, checkCreateAudits, checkListAudits, checkAdmitSudoTickets } from '../../../../space/workers/account/src/rpc/account-verifier.js';
 
 /** 账号那一半能看到的 env 键（同 space/workers/account/wrangler.toml 的绑定 / 变量；预览不绑账号资料库，有就带上） */
 export const ACCOUNT_ENV_KEYS = Object.freeze([
@@ -90,8 +90,9 @@ export function gatewayEnvOf(env, ctx) {
   const acct = accountEnvOf(env);
   out.ACCOUNT = { fetch: (/** @type {Request} */ req) => serviceFetch(req, acct, ctx) };
   out.ACCOUNT_VERIFIER = {
-    /* 同正式 AccountVerifier 的四个方法 admit / createAudits / admitSudoTickets / listAudits（方法集由 tests/workers/account/preview-worker.test.mjs 对正式类核对）：网关 admit/identity-admit.js 经它问 v6 会话、给 root 特权操作留痕 */
+    /* 同正式 AccountVerifier 的五个方法 admit / switches / createAudits / admitSudoTickets / listAudits（方法集由 tests/workers/account/preview-worker.test.mjs 对正式类核对）：网关 admit/identity-admit.js 经它问 v6 会话、给 root 特权操作留痕 */
     admit: (/** @type {string} */ cookie, /** @type {string} */ method, /** @type {string} */ path, /** @type {any} */ opts) => checkAdmit(acct, cookie, method, path, opts),
+    switches: (/** @type {string} */ cookie) => checkSwitches(acct, cookie),
     createAudits: (/** @type {string} */ cookie, /** @type {string} */ command, /** @type {string} */ address) => checkCreateAudits(acct, cookie, command, address),
     listAudits: (/** @type {string} */ cookie) => checkListAudits(acct, cookie),
     admitSudoTickets: (/** @type {string} */ cookie, /** @type {string} */ ticket, /** @type {string} */ method, /** @type {string} */ path) => checkAdmitSudoTickets(acct, cookie, ticket, method, path),

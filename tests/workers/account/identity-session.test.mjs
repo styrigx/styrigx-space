@@ -58,7 +58,7 @@ test('styrigx 会话：一次查询、不写库；身份 = styrigx + 默认组',
   const a = await S.admitSession(env, t, NOW);
   assert.equal(a.ok, true);
   assert.equal(a.sessionId, id);
-  assert.deepEqual(a.identity, { uid: 1000, name: 'styrigx', groups: ['ai-manage', 'ai-use', 'book-manage', 'book-use', 'console', 'curio-manage', 'curio-use', 'daymark-manage', 'daymark-use', 'music-manage', 'music-use', 'site-manage', 'status-use', 'sudoers', 'wheel'], rescue: false });
+  assert.deepEqual(a.identity, { uid: 1000, name: 'styrigx', groups: ['ai-manage', 'book-manage', 'console', 'curio-manage', 'daymark-manage', 'music-manage', 'site-manage', 'status-manage', 'sudoers', 'wheel'], rescue: false });
   assert.equal(a.via, null);
   assert.equal(a.renew, false);
   assert.equal(env.D1_ACCOUNT.statements.length, 1, '一次 D1 查询');
@@ -152,10 +152,10 @@ test('renew 标志：剩余不到一半且一天内没续过才是 true（admit 
 
 test('组：只回认识的组（库里混进的未知组丢掉），排序', async () => {
   const env = identityEnv();
-  /* 组权限 v1.1 §九：部署后旧组名（listen、ai、status、curio-write、daymark-write）在会话读组时一样被过滤掉，不给任何权限 */
-  seedUser(env, { uid: 1001, name: 'alice', groups: ['status-use', 'music-use', 'admin', 'listen', 'ai', 'status', 'curio-write', 'daymark-write'] });
-  const { token: t } = await seedSession(env, { uid: 1001 });
-  assert.deepEqual((await S.admitSession(env, t, NOW)).identity.groups, ['music-use', 'status-use']);
+  /* 组权限 v1.1 §九、v6.5.5 第 29 条：旧组名（listen、curio-write …，以及全部 *-use、games-manage）在会话读组时被过滤掉，不给任何权限（fail closed） */
+  seedUser(env, { uid: 1000, name: 'styrigx', groups: ['status-use', 'music-use', 'admin', 'listen', 'ai', 'status', 'curio-write', 'daymark-write', 'games-manage', 'games-use', 'status-manage', 'music-manage'] });
+  const { token: t } = await seedSession(env, { uid: 1000 });
+  assert.deepEqual((await S.admitSession(env, t, NOW)).identity.groups, ['console', 'music-manage', 'status-manage']);
 });
 
 test('admitRequest：从 Cookie 取 sgx-session；没有 → no-cookie（不查库）；读库出错 → error（fail closed）', async () => {
@@ -175,10 +175,10 @@ test('v6.5.4 第 5a 条：console 代码强制——styrigx 库里没有 console
   const env = identityEnv();
   seedBase(env);
   env.D1_ACCOUNT.raw.prepare("DELETE FROM account_user_groups WHERE uid = 1000").run();
-  seedUser(env, { uid: 1001, name: 'alice', groups: ['music-use'] });
+  seedUser(env, { uid: 1001, name: 'alice', groups: ['music-manage'] });
   const { token: t } = await seedSession(env, { uid: 1000 });
   const a = await S.admitSession(env, t, NOW);
   assert.deepEqual(a.identity.groups, ['console'], '只有代码强制的 console');
   const { token: t2 } = await seedSession(env, { uid: 1001 });
-  assert.deepEqual((await S.admitSession(env, t2, NOW)).identity.groups, ['music-use']);
+  assert.deepEqual((await S.admitSession(env, t2, NOW)).identity.groups, ['music-manage'], '别的 uid 不补 console');
 });

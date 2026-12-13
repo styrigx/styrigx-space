@@ -1,10 +1,9 @@
 /**
  * v6 用户的期限、组与 epoch（space/workers/account/src/users/users.js）：
- * - expiryFromDate：useradd -e YYYY-MM-DD 按 Linux 语义，该日 00:00 Asia/Shanghai 起失效；不合法日期 → null
  * - 自己改凭据：epoch +1，当前会话续命（快照刷新，admit 仍有效），别的会话作废并删行
  * - root 替人重置：epoch +1，该用户会话全部作废（含别人会话里压着的这一层）
- * - 加组 / 删组 / 改期限：epoch +1、会话全部作废；没变化不动 epoch
- * - 临时用户进不了特权组 / 写组；在这些组里的用户不能设期限；root 不能有期限
+ * - 加组 / 删组：epoch +1、会话全部作废；没变化不动 epoch；不认识的组（含旧 *-use）、root 拒
+ * - v6.5.5 第 38 条：期限（useradd -e / usermod -e）与到期删除随临时用户删除——expiryFromDate、setUserExpiry、deleteUserRows 都没了
  * - 每次变更一个 batch：+1 与作废要么都成要么都不成
  *
  * 运行：node --test tests/workers/account/identity-users.test.mjs
@@ -16,11 +15,8 @@ import { users as U, idSession as S, identityEnv, seedBase, seedUser, seedSessio
 const epoch = (env, uid) => all(env, 'SELECT epoch FROM account_users WHERE uid = ?', uid)[0].epoch;
 const sessions = (env, uid) => all(env, 'SELECT id FROM account_sessions WHERE uid = ? ORDER BY id', uid).map((r) => r.id);
 
-test('expiryFromDate：该日 00:00 Asia/Shanghai（UTC 前一天 16:00）；不合法 → null', () => {
-  assert.equal(U.expiryFromDate('2026-12-01'), Date.UTC(2026, 10, 30, 16, 0, 0));
-  assert.equal(new Date(U.expiryFromDate('2027-01-01')).toISOString(), '2026-12-31T16:00:00.000Z');
-  for (const bad of ['', '2026-13-01', '2026-02-30', '2026-2-1', '20261201', null, '2026-12-01T00:00']) assert.equal(U.expiryFromDate(bad), null, String(bad));
-  assert.equal(U.SHANGHAI_OFFSET_MS, 8 * 3600000);
+test('v6.5.5 第 38 条：期限与删用户的函数随普通用户 / 临时用户删除', () => {
+  for (const gone of ['expiryFromDate', 'SHANGHAI_OFFSET_MS', 'setUserExpiry', 'deleteUserRows']) assert.equal(gone in U, false, gone);
 });
 
 test('isUserActive', () => {
@@ -71,40 +67,24 @@ test('root 替别人重置：epoch +1、该用户会话全部作废', async () =
   await assert.rejects(() => U.credentialsChanged(env, 4242, {}), /user-missing/);
 });
 
-test('加组 / 删组：变了才 +1 并作废会话；临时用户进不了特权 / 写组', async () => {
+test('加组 / 删组：变了才 +1 并作废会话；不认识的组（含旧 *-use、games-manage）与 root 拒', async () => {
   const env = identityEnv();
   seedBase(env);
-  seedUser(env, { uid: 1001, name: 'alice', expiresAt: NOW + 7 * DAY });
-  const s = await seedSession(env, { uid: 1001 });
-  assert.deepEqual(await U.addToGroup(env, 1001, 'music-use', NOW), { ok: true, changed: true });
-  assert.equal(epoch(env, 1001), 1);
-  assert.deepEqual(sessions(env, 1001), [], '组变了 → 会话作废');
+  env.D1_ACCOUNT.raw.prepare('DELETE FROM account_user_groups WHERE uid = 1000').run();
+  const s = await seedSession(env, { uid: 1000 });
+  assert.deepEqual(await U.addToGroup(env, 1000, 'music-manage', NOW), { ok: true, changed: true });
+  assert.equal(epoch(env, 1000), 1);
+  assert.deepEqual(sessions(env, 1000), [], '组变了 → 会话作废');
   assert.equal((await S.admitSession(env, s.token, NOW)).ok, false);
-  assert.deepEqual(await U.addToGroup(env, 1001, 'music-use', NOW), { ok: true, changed: false });
-  assert.equal(epoch(env, 1001), 1, '没变化不动 epoch');
-  for (const g of ['wheel', 'sudoers', 'curio-manage', 'daymark-manage']) assert.deepEqual(await U.addToGroup(env, 1001, g, NOW), { ok: false, reason: 'temporary' });
+  assert.deepEqual(await U.addToGroup(env, 1000, 'music-manage', NOW), { ok: true, changed: false });
+  assert.equal(epoch(env, 1000), 1, '没变化不动 epoch');
+  for (const g of ['music-use', 'ai-use', 'games-manage', 'ai']) assert.deepEqual(await U.addToGroup(env, 1000, g, NOW), { ok: false, reason: 'unknown-group' }, g);
   assert.deepEqual(await U.addToGroup(env, 0, 'wheel', NOW), { ok: false, reason: 'root' });
-  assert.deepEqual(await U.addToGroup(env, 4242, 'ai', NOW), { ok: false, reason: 'no-user' });
-  assert.deepEqual(await U.getGroups(env, 1001), ['music-use']);
-  assert.deepEqual(await U.removeFromGroup(env, 1001, 'music-use'), { ok: true, changed: true });
-  assert.equal(epoch(env, 1001), 2);
-  assert.deepEqual(await U.removeFromGroup(env, 1001, 'music-use'), { ok: true, changed: false });
-});
-
-test('改期限：+1 并作废会话；在特权 / 写组里不能设期限；root 不能有期限；坏值拒绝', async () => {
-  const env = identityEnv();
-  seedBase(env);
-  seedUser(env, { uid: 1001, name: 'bob', groups: ['ai'] });
-  await seedSession(env, { uid: 1001 });
-  const exp = U.expiryFromDate('2026-12-01');
-  assert.deepEqual(await U.setUserExpiry(env, 1001, exp), { ok: true, changed: true });
-  assert.equal(epoch(env, 1001), 1);
-  assert.deepEqual(sessions(env, 1001), []);
-  assert.deepEqual(await U.setUserExpiry(env, 1001, exp), { ok: true, changed: false });
-  assert.deepEqual(await U.setUserExpiry(env, 1000, exp), { ok: false, reason: 'privileged-groups' });
-  assert.deepEqual(await U.setUserExpiry(env, 0, exp), { ok: false, reason: 'root' });
-  assert.deepEqual(await U.setUserExpiry(env, 1001, -1), { ok: false, reason: 'bad-expiry' });
-  assert.deepEqual(await U.setUserExpiry(env, 1001, 0), { ok: true, changed: true }, '改回永久');
+  assert.deepEqual(await U.addToGroup(env, 4242, 'wheel', NOW), { ok: false, reason: 'no-user' });
+  assert.deepEqual(await U.getGroups(env, 1000), ['console', 'music-manage']);
+  assert.deepEqual(await U.removeFromGroup(env, 1000, 'music-manage'), { ok: true, changed: true });
+  assert.equal(epoch(env, 1000), 2);
+  assert.deepEqual(await U.removeFromGroup(env, 1000, 'music-manage'), { ok: true, changed: false });
 });
 
 test('原子：batch 里任一句失败，epoch 与会话都不变', async () => {

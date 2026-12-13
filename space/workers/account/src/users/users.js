@@ -15,7 +15,7 @@
  * 只 import lib/db.js 和 access/groups.js。
  */
 import { onDb } from '../lib/db.js';
-import { canJoinGroup, withForcedGroups } from '../access/groups.js';
+import { canJoinGroup, withForcedGroups, GROUPS } from '../access/groups.js';
 
 /**
  * @typedef {{ uid:number, name:string, avatar:string, expiresAt:number, epoch:number, disabled:boolean }} User
@@ -45,7 +45,8 @@ export async function getUser(env, uid) {
 export async function getGroups(env, uid) {
   return onDb(env, async (d) => {
     const r = await d.prepare('SELECT grp FROM account_user_groups WHERE uid = ? ORDER BY grp').bind(uid).all();
-    return withForcedGroups(uid, (r.results || []).map((x) => String(x.grp)));
+    /* 只回 GROUPS 里认识的组（同 identity/session.js 读组）：库里残留的旧名（*-use、games-manage …，v6.5.5 第 29 条）不显示、不算 */
+    return withForcedGroups(uid, (r.results || []).map((x) => String(x.grp)).filter((g) => GROUPS.indexOf(g) !== -1));
   });
 }
 
