@@ -5,23 +5,23 @@
 
 /** 用户名（同服务端 USER_NAME_RE） */
 export const USER_NAME_RE = /^[a-z][a-z0-9-]{1,31}$/;
-/** sudo 能借 root 跑的命令（同服务端 SUDO_COMMANDS 的终端写法） */
-export const SUDO_CMDS = Object.freeze(['useradd', 'userdel', 'usermod', 'passwd', 'groups', 'who']);
+/** sudo 能借 root 跑的命令（同服务端 SUDO_COMMANDS 的终端写法；useradd / userdel 随普通用户删除，v6.5.5 第 38 条） */
+export const SUDO_CMDS = Object.freeze(['usermod', 'passwd', 'groups', 'who']);
+
+/** 权限变量名的写法（同服务端 access/switch-defs.js SWITCH_NAME_RE）：`<产品>.<变量>` */
+export const SWITCH_NAME_RE = /^[a-z][a-z0-9]*\.[a-z][a-z0-9]*$/;
 
 /**
- * useradd 的参数：<名> [-e YYYY-MM-DD] [-G 组,组]（顺序随意）。不合法 → null。
- * @param {string[]} a @returns {{name: string, expire?: string, groups?: string[]}|null}
+ * switch 的参数（v6.5.5 第 36 条、D6）：不带参数 = 列出；`<产品>.<变量> on|off` = 拨。不合法 → null。
+ * @param {string[]} a @returns {{name?: string, value?: 'on'|'off'}|null}
  */
-export function parseUseradd(a) {
-  /** @type {{name: string, expire?: string, groups?: string[]}} */
-  const r = { name: '' };
-  for (let i = 0; i < a.length; i++) {
-    if (a[i] === '-e') { if (!/^\d{4}-\d{2}-\d{2}$/.test(a[i + 1] || '')) return null; r.expire = a[++i]; continue; }
-    if (a[i] === '-G') { if (!a[i + 1]) return null; r.groups = a[++i].split(',').filter(Boolean); continue; }
-    if (r.name || a[i].charAt(0) === '-') return null;
-    r.name = a[i];
-  }
-  return r.name ? r : null;
+export function parseSwitch(a) {
+  if (!a.length) return {};
+  if (a.length !== 2) return null;
+  const name = String(a[0]).toLowerCase();
+  const v = String(a[1]).toLowerCase();
+  if (!SWITCH_NAME_RE.test(name) || (v !== 'on' && v !== 'off')) return null;
+  return { name: name, value: /** @type {'on'|'off'} */ (v) };
 }
 
 /** usermod -aG|-rG <组[,组]> <名> → { op, groups, name }；不合法 → null @param {string[]} a */
@@ -38,8 +38,6 @@ export function parseUsermod(a) {
 export function sudoCommand(a) {
   const c = a[0] || '';
   const rest = a.slice(1);
-  if (c === 'useradd') { const u = parseUseradd(rest); return u ? Object.assign({ action: 'useradd' }, u) : null; }
-  if (c === 'userdel') return rest.length === 1 ? { action: 'userdel', name: rest[0] } : null;
   if (c === 'usermod') { const m = parseUsermod(rest); return m ? Object.assign({ action: 'usermod' }, m) : null; }
   if (c === 'passwd') return rest.length === 1 ? { action: 'passwd-user', name: rest[0] } : { action: 'passwd' };
   if (c === 'groups') return rest.length <= 1 ? { action: 'groups', user: rest[0] || '' } : null;

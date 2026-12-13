@@ -128,5 +128,5 @@ test('第 7 项：ask 进 root6 的 man（带一行 Gray AI 权限说明），�
   assert.ok(!(await names('nobody')).includes('ask'), '访客不列 ask');
   assert.equal(PAGES.ask.desc.length, 1);
   assert.equal(EN.manBody.ask.desc[0], PAGES.ask.desc[0]);
-  assert.equal(ZH.manBody.ask.desc[0], 'ask <问题>：开 AI 窗口，把问题发给 Gray AI；Gray AI 只对 ai-use 组开放。');
+  assert.equal(ZH.manBody.ask.desc[0], 'ask <问题>：开 AI 窗口，把问题发给 Gray AI；访客只有在变量 ai.ask 开着时能问，ai-manage 成员一直能问。', 'v6.5.5：ai-use 组删除，访客看变量 ai.ask');
 });

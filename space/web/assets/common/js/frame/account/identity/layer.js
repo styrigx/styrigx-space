@@ -2,7 +2,8 @@
  * @fileoverview 全站终端里的 v6 身份层（P2b，定稿 v4 §六 / §七 / §八；命令手册 docs/archive/architecture/v6-identity-migration@2026-11-21--2026-12-01.md（历史））。
  *
  * 终端命令（term/cmds/ident、keys/sudo.js、base/exit.js、keys/lock.js、acct passwd）在有 v6 新会话或用 v6 写法时调这里：
- * su root、sudo <命令>、exit、lock、whoami、groups、who、useradd / userdel / usermod、passwd / passwd <名>。
+ * su root、sudo <命令>、exit、lock、whoami、groups、who、usermod、switch（v6.5.5 权限变量）、passwd / passwd <名>。
+ * useradd / userdel 随普通用户删除（v6.5.5 第 38 条）。
  * 登录（用户名密码 / 通行密钥 / 首登改密）与救援入口不在终端里：管理页 GUI 登录卡（account/login/card.js，管理页 GUI 登录设计稿 v1.1 §四、§七）；
  * 终端访客 su <用户> 与 rescue 命令随锁屏终端退役。
  * 前台空闲计时（Page Visibility）：root 层前台空闲 15 分钟 → POST idle 弹回普通用户；页面隐藏 / 锁屏时暂停计时。
@@ -16,7 +17,7 @@ import { layerCtx } from '../../term/view/layer-ctx.js';
 import * as api from './api.js';
 import { sudoCommand } from '../../term/core/ident-args.js';
 
-export { USER_NAME_RE, SUDO_CMDS, parseUseradd, parseUsermod, sudoCommand } from '../../term/core/ident-args.js';
+export { USER_NAME_RE, SUDO_CMDS, parseUsermod, parseSwitch, sudoCommand } from '../../term/core/ident-args.js';
 
 /** 前台空闲多久弹回（毫秒；服务端 whoami 的 idleMs 为准，这里是缺省） */
 export const ROOT_IDLE_MS = 15 * 60 * 1000;
@@ -73,7 +74,7 @@ export function mountIdentityLayer(o) {
   /**
    * 错误码 → 一行红字。走到服务端的命令，执行者都有这条命令（root，或 sudo 中的 sudoers；没权限的在前端就报找不到命令）：
    * 参数被拒报真实原因（v1.1 §九，Gray 2026-11-21 02:22 / 02:23）。
-   * @param {{s:number, j:any}} r @param {string} [cmd] @param {any} [obj] 发出去的命令对象（usermod / useradd 的组，用来说清是哪个组）
+   * @param {{s:number, j:any}} r @param {string} [cmd] @param {any} [obj] 发出去的命令对象（usermod 的组，用来说清是哪个组）
    */
   function fail(r, cmd, obj) {
     const j = (r && r.j) || {};
@@ -88,15 +89,18 @@ export function mountIdentityLayer(o) {
     }
     const map = {
       'account.bad_credentials': t('authFail'), 'common.rate_limited': t('cooldown'),
-      'account.already_root': t('alreadyRoot'), 'account.root_credentials': t('rootCreds'), 'account.temporary_user': t('temporary', { g: j.group || '' }),
-      'account.bad_group': t('group', { g: j.group || '' }), 'account.bad_expiry': t('expiry'), 'account.bad_name': t('name'), 'account.user_exists': t('exists'),
+      'account.already_root': t('alreadyRoot'), 'account.root_credentials': t('rootCreds'),
+      'account.bad_group': t('group', { g: j.group || '' }), 'account.bad_name': t('name'),
       'common.not_found': t('notFound'), 'account.weak_password': t('weak'), 'common.unauthorized': t('notSignedIn'),
-      /* 同一个 403 account.protected_user，按命令分开说（R-34，Gray 02:36）：passwd styrigx →「站长凭据只能本人修改或走救援」；userdel 照旧 */
+      /* 同一个 403 account.protected_user，按命令分开说（R-34，Gray 02:36）：passwd styrigx →「站长凭据只能本人修改或走救援」 */
       /* v6.5.4 第 5a 条：console 从 styrigx 身上移不掉（target console）；styrigx 不能自己退出特殊组（target self） */
       'account.protected_user': j.target === 'console' ? t('protectedConsole') : j.target === 'self' ? t('protectedSelf', { g: j.group || '' })
         : /^(?:sudo\s+)?passwd\b/.test(String(cmd || '')) ? t('protectedPasswd') : t('protected'),
       'account.permission_denied': j.need === 'wheel' ? t('notWheel') : t('permission', { c: cmd || '' }),
     };
+    /* switch（v6.5.5）：不认识的变量名（detail.field = 'name'）→「没有这个变量」，提示先 switch 列出 */
+    if (e === 'common.bad_params' && j.field === 'name' && /^switch\b/.test(String(cmd || ''))) { C.err(t('switchUnknown', { n: obj && obj.name ? obj.name : '' }), 'switch'); return; }
+    if (e === 'account.permission_denied' && /^switch\b/.test(String(cmd || ''))) { C.err(t('switchDenied', { n: obj && obj.name ? obj.name : '', g: j.need || '' })); return; }
     if (e === 'common.bad_params' && j.field === 'action') {
       /* 服务端不认的 action（detail.field = 'action'）：普通用户（uid ≥ 1001）进 wheel / sudoers / manage 组被拒（canJoinGroup）→ 报真实原因「<组> 只给站长」；
          执行者有这条命令，不再伪装成找不到命令（原 Gray 11-11 22:36 的映射收窄，v1.1 §九）。别的（前端发了服务端不认识的命令）仍是找不到命令 */
@@ -227,7 +231,6 @@ export function mountIdentityLayer(o) {
   /* ---------- 用户管理（root 直接跑；sudoers 走 sudo） ---------- */
   /** 命令的结果 → 输出 @param {string} action @param {any} j @param {any} [cmd] 发出去的命令对象 */
   function adminOk(action, j, cmd) {
-    if (action === 'useradd') { C.ok(t('created', { u: j.user.name })); C.out(esc(t('otp', { p: j.password }))); C.note(t('otpNote')); return; }
     if (action === 'passwd-user') {
       C.ok(t('reset')); C.out(esc(t('otp', { p: j.password }))); C.note(t('otpNote'));
       /* 救援 passwd styrigx（R-34 细则 7）：到期时间 + 首登改密、丢失的钥匙登录后 passkey rm、去 Cloudflare 换救援钥匙；救援会话不自动退出 */
@@ -237,7 +240,6 @@ export function mountIdentityLayer(o) {
       }
       return;
     }
-    if (action === 'userdel') { C.ok(t('deleted')); return; }
     if (action === 'usermod') {
       /* 改的是本会话的底层用户（站长 sudo usermod … styrigx；root via styrigx 改 styrigx 同理）：服务端 epoch +1，整个会话已作废 →
          终端直接降到 nobody，不再要人先 exit（v1.1 §九 修法 1）。root 改别人不动自己的终端 */
@@ -282,6 +284,44 @@ export function mountIdentityLayer(o) {
     }
     runAdmin(cmd, null, label);
   };
+  /* ---------- 权限变量（v6.5.5 第 36 条、D6）：switch / switch <产品>.<变量> on|off ---------- */
+  /** @param {boolean|null} v */
+  function swWord(v) { return v === null ? t('swUnset') : v ? t('swOn') : t('swOff'); }
+  /** @param {{name?: string, value?: 'on'|'off'}} s */
+  C.cmdSwitch = function (s) {
+    if (!me()) { C.err(t('notSignedIn')); return; }
+    C.setMode('busy');
+    if (!s.name) {
+      api.post('switch').then(function (r) {
+        if (!(r.j && r.j.ok)) { fail(r, 'switch'); C.toCmd(); return; }
+        const list = Array.isArray(r.j.switches) ? r.j.switches : [];
+        if (!list.length) { C.out(esc(t('switchNone'))); C.toCmd(); return; }
+        const w = list.reduce(function (n, /** @type {any} */ x) { return Math.max(n, String(x.name).length); }, 0);
+        list.forEach(function (/** @type {any} */ x) {
+          const pad = String(x.name) + ' '.repeat(Math.max(1, w - String(x.name).length + 2));
+          const eff = x.effective === true;
+          const tail = (x.value === true) !== eff ? ' <span class="sgx-at-dim">· ' + esc(t('swEff', { v: swWord(eff) })) + (x.parent ? ' · ' + esc(t('swParent', { p: x.parent })) : '') + '</span>' : '';
+          C.out(esc(pad + swWord(x.value === true || x.value === false ? x.value : null)) + tail);
+        });
+        C.note(t('switchHint'), 'switch ' + String(list[0].name) + ' on');
+        C.toCmd();
+      }, net);
+      return;
+    }
+    const label = 'switch ' + s.name + ' ' + s.value;
+    api.post('switch', { name: s.name, value: s.value }).then(function (r) {
+      if (r.j && r.j.ok) {
+        const old = r.j.old === true || r.j.old === false ? r.j.old : null;
+        C.ok(t('switchSet', { n: String(r.j.name || s.name), o: swWord(old), v: swWord(r.j.value === true) }));
+        if (r.j.value === true && r.j.effective !== true) C.warn(t('switchParentOff', { n: String(r.j.name || s.name) }));
+        C.note(t('switchCache'));
+        C.toCmd();
+        return;
+      }
+      fail(r, label, s); C.toCmd();
+    }, net);
+  };
+
   /** sudo <命令…> @param {string[]} argv */
   C.cmdSudo = function (argv) {
     const u = me();

@@ -170,7 +170,7 @@ term:
   opening: "打开 {x} …"
   todayNone: "今天还没有句子 · {x}"
   todayFail: "今日一句没取到 · {x}"
-  usageSudo: "用法：sudo useradd | userdel | usermod | passwd <名字> | groups [名字] | who"
+  usageSudo: "用法：sudo usermod | passwd <名字> | groups [名字] | who"
   usageTheme: "用法：theme [调色板 id] · 按 Tab 看全部"
   usageCat: "用法：cat daymark/today"
   themeSet: "theme → {x}"
@@ -195,9 +195,8 @@ term:
   usageSu: "用法：su root"
   usageGroups: "用法：groups [用户]"
   usageWho: "用法：who"
-  usageUseradd: "用法：useradd <名字> [-e YYYY-MM-DD] [-G 组,组]"
-  usageUserdel: "用法：userdel <名字>"
   usageUsermod: "用法：usermod -aG | -rG <组[,组]> <名字>"
+  usageSwitch: "用法：switch [<产品>.<变量> on | off]"
   needRoot6: "当前用户没有这个权限 · 先 {x}"
   needSu: "没有登录 · 先 {x}"
   suUser: "<用户>"
@@ -227,15 +226,14 @@ man:
   su: "切到 root（wheel 组）"
   groups: "列出用户所在的组"
   who: "列出登录中的会话和身份路径"
-  useradd: "新建用户（一次性密码，只显示一次）"
-  userdel: "删除用户，连同会话、钥匙和组"
   usermod: "把用户加进组或移出组"
+  switch: "列出或拨动权限变量（各产品对访客开放到什么程度）"
 # 站内终端 man 页的正文（S9：DESCRIPTION / AUTH / NOTES；英文底在 assets/common/js/frame/term/man/pages.js，行数一一对应）。命令写法、提示符不翻译。
 # 中文页每一页都要有（tests/space/ui/shell/man-i18n.test.mjs 查）。
 manBody:
   ask:
     desc:
-      - "ask <问题>：开 AI 窗口，把问题发给 Gray AI；Gray AI 只对 ai-use 组开放。"
+      - "ask <问题>：开 AI 窗口，把问题发给 Gray AI；访客只有在变量 ai.ask 开着时能问，ai-manage 成员一直能问。"
   lock:
     auth: "不用验证"
   exit:
@@ -244,7 +242,7 @@ manBody:
   passwd:
     desc:
       - "passwd：改自己的密码。root 和 styrigx 先用当前密码或通行密钥验证；其他用户输当前密码。"
-      - "passwd <名字>（root，或 sudo passwd <名字>）：给普通用户发一次性密码。styrigx 的凭据不能这样重置。"
+      - "passwd <名字>（root，或 sudo passwd <名字>）：给那个用户发一次性密码。styrigx 的凭据不能这样重置。"
       - "救援会话里：passwd 重设 root 的密码；passwd styrigx 给站长发一次性密码。"
     auth: "已登录；先输当前密码"
   passkey:
@@ -290,7 +288,7 @@ manBody:
   groups:
     desc:
       - "不带名字列出自己的组，格式 <名字> : <组> <组> …；带名字列出那个用户的。"
-      - "产品组成对：<产品>-use（能用）和 <产品>-manage（还能管理；只给站长）。"
+      - "每个产品只有一个组 <产品>-manage（管理内容、看私密条目；只给站长）。对访客开放到什么程度由权限变量定（见 switch），不靠组。"
       - "console（控制台）：只是进管理页的资格，不带管理能力；能管什么看各个 manage 组。site-manage 管站点设置（头像、资料、设置、设备列表），ai-manage 管 AI 私密召回和切模型。"
     auth: "已登录；看别人的组要 root"
     notes:
@@ -298,19 +296,6 @@ manBody:
   who:
     desc:
       - "每个会话的身份路径（root via styrigx）和开始时间；不是 root 只看到自己的。"
-  useradd:
-    desc:
-      - "印出一次性密码，只显示一次（24 小时内有效）；用户第一次登录必须改掉。"
-    opt:
-      - "到那一天 00:00（北京时间）起账号失效（YYYY-MM-DD）。"
-      - "要加入的组，用逗号隔开。"
-    auth: "root，或 sudo useradd（sudoers）"
-    notes:
-      - "有期限的用户不能进 wheel、sudoers 和 manage 组。"
-  userdel:
-    auth: "root，或 sudo userdel（sudoers）"
-    notes:
-      - "root 和 styrigx 不能删。"
   usermod:
     desc:
       - "用户的会话作废，要重新登录。"
@@ -321,6 +306,14 @@ manBody:
     notes:
       - "console（控制台）：styrigx 永远在里面，谁都移不掉。"
       - "styrigx 不能自己退出 wheel、sudoers；root 可以移除，移除最后一个成员会先问一次。"
+  switch:
+    desc:
+      - "switch：列出你能拨的变量和库里的值；父变量关着的子变量另外标出实际值。"
+      - "switch <产品>.<变量> on | off：on = 访客能用（私密条目照样看不到）；off = 只有该产品 manage 组的成员能用，访客得到 404。"
+    auth: "已登录；manage 组成员拨自己产品的变量，root 拨全部"
+    notes:
+      - "子变量只在父变量开着时才算开。拨动对下一个请求生效；边缘节点和浏览器里已缓存的那份最多 60 秒过期。"
+      - "每次拨动都记审计 switch-set <产品>.<变量> <旧>→<新>。救援会话不能拨。"
 # 终端窗口底部的按键提示行（Gray 2026-11-09 细节 1）：键名同英文表
 kh:
   cmd: "enter 执行 · esc 关闭"
@@ -526,7 +519,7 @@ space:
     noOption: "没有这个选项"
   keys:
     nameAria: "名字"
-# 终端里的 v6 身份层（P2b，shell/identity/layer.js）：su / sudo / exit / lock / whoami / groups / who / useradd / userdel / usermod / passwd。提示符、命令写法不翻译。
+# 终端里的 v6 身份层（P2b，shell/identity/layer.js）：su / sudo / exit / lock / whoami / groups / who / usermod / switch / passwd（useradd / userdel 随普通用户删除，v6.5.5 第 38 条）。提示符、命令写法不翻译。
 identity:
   pwPrompt: "Password:"
   pwFor: "[sudo] password for {u}:"
@@ -551,11 +544,8 @@ identity:
   sudoGranted: "已验证 · 回到页面继续（一次有效，60 秒内）"
   layerTimeout: "{r} 已超时退出，当前是 {u}，未执行 · 请重新 {x} 后再试"
   layerGone: "{r} 会话已失效，当前是 {u}，未执行 · 请重新 {x} 后再试"
-  temporary: "有期限的用户不能进 {g}"
   group: "没有这个组：{g}"
-  expiry: "日期要是将来的 YYYY-MM-DD"
   name: "用户名不合法（a–z、0–9、-；2–32 位、字母开头；root 和 styrigx 保留）"
-  exists: "这个用户已经有了"
   notFound: "没有这个用户"
   protected: "root 和 styrigx 不能删"
   protectedPasswd: "站长凭据只能本人修改或走救援"
@@ -571,13 +561,11 @@ identity:
   idleBack: "root 空闲 15 分钟 · 已回到 {u}"
   via: "{p}"
   current: "本会话"
-  created: "✓ 用户已建好"
   reset: "✓ 密码已重置"
   otp: "一次性密码：{p}"
   otpNote: "只显示这一次 · 24 小时内有效 · 首次登录必须改掉"
   otpUntil: "到期：{d}"
   rescueReset: "首次登录须改密码；丢失的通行密钥登录后用 passkey rm 删除；记得去 Cloudflare 换救援钥匙"
-  deleted: "✓ 用户已删除"
   changed: "✓ 组已更新 · 该用户要重新登录"
   sessionGone: "{u} 的会话已作废 · 请重新登录"
   webmasterOnly: "{g} 只给站长"
@@ -588,8 +576,20 @@ identity:
   yes: "是"
   no: "否"
   passwdDone: "✓ 密码已改 · 其他会话已退出"
-  usageSudo: "用法：sudo useradd | userdel | usermod | passwd <名字> | groups [名字] | who"
+  usageSudo: "用法：sudo usermod | passwd <名字> | groups [名字] | who"
   usageSu: "用法：su root"
+  swOn: "开"
+  swOff: "关"
+  swUnset: "未设"
+  swEff: "实际 {v}"
+  swParent: "父变量 {p}"
+  switchNone: "没有你能拨的变量"
+  switchHint: "拨一个：{x}"
+  switchSet: "✓ {n}：{o} → {v}"
+  switchParentOff: "父变量关着，{n} 对访客仍按关"
+  switchCache: "对下一个请求生效 · 已缓存的那份 60 秒内过期"
+  switchUnknown: "没有这个变量：{n} · 用 {x} 列出"
+  switchDenied: "switch {n}：权限不够 · 要 {g}"
 # 管理页 GUI 登录卡（管理页 GUI 登录设计稿 v1.1 §三、§四、§六、§八；layouts/partials/common/frame/admin-login.html 与 assets/common/js/frame/account/login/card.js 读；英文底在 card.js LOGIN_EN）
 login:
   title: "登录"

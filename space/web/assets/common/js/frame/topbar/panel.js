@@ -19,11 +19,37 @@
  *   浏览页接口 401（会话已没）发 window 'sgx:session' { ok: false, live: true }，这里当场降回 nobody。
  * - 音乐图标（音乐方案 2c）：mountMusic——没开就弹出播放器小窗（手机是新标签页）、已开就切过去、被拦直接跳到播放器页；单窗口。
  * - 管理页（o.admin = topbar/admin.js mountAdmin，只由管理页入口传）：终端、账号卡、Ctrl / ⌘ K、>_ 都在那边；浏览页不传，不挂终端。
+ * - 入口可见（v6.5 权限设计稿 v6.5.5 第 35 条、D3）：o.switches（account/identity/whoami.js switches，账号身份端点报的 15 个变量「当前调用者能不能用」）
+ *   回来后按变量藏入口（applyEntries）：NAVIGATE 的日刻 / 音乐 / 奇趣 / 书库格、顶栏音乐键、AI 键、STATUS 区与「systemctl status」链接；
+ *   status.summary 关时不问 /api/status（第 34 条 (c)：前端不去调已关的路由）。只在页面经过网关（有 data-sgx-lock-session 标记）时问；
+ *   问不到（网络错）不改入口。su / exit / lock 之后（window 'sgx:session' live）重问一次。
  */
 
 const QP_MS = 240;
 /** AI 窗口在减弱动效下的淡入淡出（减弱动效只做短淡入淡出、不位移） */
 const AI_RM_MS = 120;
+
+/** 入口 → 跟哪个权限变量（第 35 条的表；首页、博客没有变量，一直在） */
+export const ENTRY_SWITCHES = Object.freeze({ daymark: 'daymark.list', music: 'music.playlist', curio: 'curio.links', book: 'book.catalog' });
+
+/**
+ * 按权限变量藏 / 显入口（第 35 条）。sw = undefined（没问到）→ 不动。
+ * @param {Document} doc @param {Record<string, boolean>|undefined} sw
+ */
+export function applyEntries(doc, sw) {
+  if (!sw) return;
+  /** @param {Element|null} el @param {boolean} on */
+  const show = function (el, on) { if (el) /** @type {HTMLElement} */ (el).hidden = !on; };
+  for (const id of Object.keys(ENTRY_SWITCHES)) {
+    const on = sw[/** @type {keyof typeof ENTRY_SWITCHES} */ (ENTRY_SWITCHES[/** @type {keyof typeof ENTRY_SWITCHES} */ (id)])] === true;
+    doc.querySelectorAll('[data-nav="' + id + '"]').forEach(function (a) { show(a.closest('li') || a, on); });
+    doc.querySelectorAll('.sgx-foot-win [data-win="' + id + '"]').forEach(function (a) { show(a, on); });
+  }
+  doc.querySelectorAll('.sgx-tb-music').forEach(function (b) { show(b, sw['music.playlist'] === true); });
+  doc.querySelectorAll('.sgx-tb-ask').forEach(function (b) { show(b, sw['ai.ask'] === true); });
+  const st = sw['status.summary'] === true;
+  doc.querySelectorAll('[data-nav-status], .sgx-nav-flink[href], [data-sgx-status-count]').forEach(function (el) { show(el, st); });
+}
 
 /** 三档身份 → 盾牌徽章（data-sgx-tier） */
 export const SHIELD_TIER = Object.freeze({ nobody: 'guest', styrigx: 'webmaster', root: 'root' });
@@ -162,6 +188,7 @@ export function resolveLang(v, nav, langs) {
  *   ai?: (dlg: HTMLDialogElement, o: { lang: 'zh'|'en', close: Function, navigate: Function, keyboard?: Function }) => ({ onOpen?: () => void } | void),
  *   keyboard?: (cb: (h: number) => void) => () => void,
  *   whoami?: () => Promise<any>,
+ *   switches?: (fresh?: boolean) => Promise<Record<string, boolean>|undefined>,
  *   admin?: (ctx: any) => any,
  *   subscribe?: (repaint: () => void) => void,
  *   reload?: () => void,
@@ -180,6 +207,14 @@ export function mountTopbar(o) {
   const aiDlg = /** @type {HTMLDialogElement|null} */ (doc.getElementById('sgx-ai'));
   const navigate = o.navigate || function (/** @type {string} */ u) { location.href = u; };
   const replace = o.replace || function (/** @type {string} */ u) { location.replace(u); };
+  /* 权限变量（v6.5.5 第 35、37 条）：只在页面经过网关（有登录标记）时问账号身份端点；没标记（本地 / 测试构建）= 不问、入口不动 */
+  const gated = /^(valid|locked)$/.test(doc.documentElement.getAttribute('data-sgx-lock-session') || '');
+  /** @type {(fresh?: boolean) => Promise<Record<string, boolean>|undefined>} */
+  const sw = function (fresh) { return gated && o.switches ? o.switches(fresh) : Promise.resolve(undefined); };
+  sw().then(function (v) { applyEntries(doc, v); });
+  window.addEventListener('sgx:session', function (/** @type {any} */ e) {
+    if (e && e.detail && e.detail.live) sw(true).then(function (v) { applyEntries(doc, v); });
+  });
   /** @type {any[]} */
   const sheets = [];
   const raf = function (/** @type {() => void} */ f) {
@@ -463,7 +498,7 @@ export function mountTopbar(o) {
     /** @type {any} */
     let chat = null;
     ai = wire(aiBtn, aiDlg, 'sgxAi', function () {
-      if (!chat && o.ai) chat = o.ai(aiDlg, { lang: doc.documentElement.lang || 'en', close: function (/** @type {any} */ after) { if (ai) ai.ms.close(after); }, navigate: navigate, keyboard: o.keyboard }) || {};
+      if (!chat && o.ai) chat = o.ai(aiDlg, { lang: doc.documentElement.lang || 'en', close: function (/** @type {any} */ after) { if (ai) ai.ms.close(after); }, navigate: navigate, keyboard: o.keyboard, switches: sw }) || {};
       if (chat && chat.onOpen) chat.onOpen();
     }, AI_RM_MS);
     /* 头部 ×（2026-11 PR-5 ai-v1）：同 Esc / 点遮罩 */
@@ -503,7 +538,7 @@ export function mountTopbar(o) {
     if (b && b.closest && b.closest('[data-mu="open"]')) mu.ms.close();
   });
   if (mu) doc.addEventListener('sgx-music-off', function () { if (mu.ms.isShown()) mu.ms.close(); });
-  const status = mountStatus(doc);
+  const status = mountStatus(doc, sw);
   if (status && navBtn) navBtn.addEventListener('click', function () { status(); });
   const out = { nav: nav && nav.ms, qp: qp && qp.ms, ai: ai && ai.ms, mu: mu && mu.ms, ident: ident, paint: paint, paintNav: paintNav };
   /* 管理页（只由管理页入口传 o.admin = topbar/admin.js mountAdmin）：终端、账号卡、Ctrl / ⌘ K、>_；浏览页不传，本文件不碰终端 */
@@ -1013,10 +1048,11 @@ export function mountClock(d) {
  *   auth = 网关本身（这一问能回 200 就是在线，延迟 = 这一问的往返）。延迟取各项最近一次检查的 last.ms。
  * 页面加载后空闲时取一次；结果在 sessionStorage 存 2 分钟（翻页不重复问）；打开 NAVIGATE 时过期了再取。
  * 取不到（锁着 401 / 出错 / 离线）：点保持灰色、延迟空着，头部维持「待接入」字样，页脚 –/5。
- * @param {Document} [d]
+ * v6.5.5（第 34 条 (c)、35 条）：先等 sw()（权限变量）；status.summary 关（当前调用者不能用）→ 不问 /api/status，STATUS 区由 applyEntries 藏起来。
+ * @param {Document} [d] @param {() => Promise<Record<string, boolean>|undefined>} [sw]
  * @returns {(() => void) | null} 刷新（缓存没过期就不发请求）
  */
-export function mountStatus(d) {
+export function mountStatus(d, sw) {
   const doc = d || document;
   const box = doc.querySelector('[data-nav-status]');
   const counts = Array.from(doc.querySelectorAll('[data-sgx-status-count]'));
@@ -1072,7 +1108,11 @@ export function mountStatus(d) {
       paint(v);
     });
   }
+  /** 变量的结论：undefined = 没问到 / 没经过网关（照旧问）；false = status.summary 关（不问） */
+  let allow = /** @type {boolean|undefined} */ (undefined);
   const refresh = function () {
+    if (allow === false) return;
+    if (allow === undefined && sw) { sw().then(function (v) { allow = v ? v['status.summary'] === true : true; refresh(); }); return; }
     let cached = null;
     try { cached = JSON.parse(sessionStorage.getItem(KEY) || 'null'); } catch (e) {}
     if (cached && cached.t && (ownPage || Date.now() - cached.t < TTL)) { paint(cached); return; }

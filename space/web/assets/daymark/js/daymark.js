@@ -10,9 +10,12 @@
  *   长按复制（toast 已复制）；分享本页并入顶栏 NAVIGATE share。
  * - 拾录：全部句子，新的在前；没有搜索。
  * - 百味：先是自建专题，再是按作者自动分组的「人物」；点进去是该组的句子（页内返回）。
- * - 「未公开」标记（v1.2 §五）：GET /api/me 回 manage（webmaster）时读接口回全部，每条带 use；use 关的句子 / 专题、被分组隐藏的句子（use 开但所属专题全关）在标题后加锁图标 +「未公开」。访客的响应没有 use，永远看不到。
+ * - 「未公开」标记（v1.2 §五）：GET /api/me 回 manage（daymark-manage）时读接口回全部，每条带 use；use 关的句子 / 专题、被分组隐藏的句子（use 开但所属专题全关）在标题后加锁图标 +「未公开」。访客的响应没有 use，永远看不到。
  *
  * 数据（API 契约 A4 daymark，信封 {ok, data, page?}）：GET /api/me、/api/quotes、/api/collections（list 跟着 cursor 拉完）、/api/today、/api/days（往前几天）。
+ * 权限变量（v6.5 权限设计稿 v6.5.5 第 32、34 条 (c)/(d)、37 条）：先读 GET /api/me → {manage, daymark.list, daymark.collections, daymark.days, daymark.today}
+ *   （每个 = 当前调用者能不能用；四个互相独立），变量关的接口不去调：list 关 → 不取句子；collections 关 → 不取专题；days 关 → 不问往前几天；
+ *   today 关 → 不问 /api/today，余响不显示今日一句（日期按北京时间本地算，日期条 / 往前几天照常，D3「只留顶栏 / 余响的今日一句」的反面同理）。
  * 纯函数导出给 tests/daymark/daymark.test.mjs。
  */
 (function(){
@@ -142,7 +145,8 @@ var esc = L.esc, toast = W.toast, haptic = W.haptic;
 var $ = function(s){ return doc.querySelector(s); };
 var quotes = [];
 var collections = [];
-var canManage = false;    /* GET /api/me 的 manage（webmaster）：读接口回全部、每条带 use，显示「未公开」标记 */
+var canManage = false;    /* GET /api/me 的 manage（daymark-manage）：读接口回全部、每条带 use，显示「未公开」标记 */
+var sw = { list: true, collections: true, days: true, today: true }; /* GET /api/me 的四个权限变量（v6.5.5；读到 /me 前不调任何读接口） */
 var loaded = false;
 var today = { day: '', quote: null };
 var echoQuote = null;
@@ -222,7 +226,7 @@ function renderEcho(){
   var q = echoQuote, d = shownDay(), past = !!(view && view !== today.day);
   $('#dm-cmd-day').textContent = drawn ? 'trove | shuf -n1' : (d || 'today');
   $('#dm-echo-day').textContent = drawn ? fmtKept(q && q.created_at, lang, tr) : dayDots(d, lang);
-  var none = past ? (view > today.day ? T.notYet : (view in picks ? T.noDay : '')) : (loaded || today.day ? T.noToday : '');
+  var none = past ? (view > today.day ? T.notYet : (view in picks ? T.noDay : '')) : (!sw.today ? '' : (loaded || today.day ? T.noToday : ''));
   $('#dm-echo-body').innerHTML = q ? bodyHTML(q) : '<p class="dm-trans">' + esc(none) + '</p>';
   $('#dm-back-today').classList.toggle('hidden', !(drawn || past));
   renderStrip(); renderNx(); renderWindows();
@@ -273,6 +277,7 @@ function ensureDays(center){
   if (!today.day) return;
   /* 测试构建（<html data-sgx-test-no-api>，CI 静态服务器没有接口）不问，免得 404 进控制台；e2e 要测时先设 window.__sgxDaymarkApi = true */
   if (G.document.documentElement.hasAttribute('data-sgx-test-no-api') && !G.__sgxDaymarkApi) return;
+  if (!sw.days) return; /* v6.5.5：daymark.days 关 → 不问 */
   var from = addDay(center, -6), to = addDay(center, 6);
   if (to >= today.day) to = addDay(today.day, -1);
   if (!from || from > to) return;
@@ -436,16 +441,22 @@ function loadToday(){
     ensureDays(view || today.day);
   }, function(e){ if (!e.sgxLocked) renderEcho(); });
 }
+/** 北京时间的今天（YYYY-MM-DD）：daymark.today 关时余响不问 /api/today，日期条按它画（上海不用夏令时，恒 UTC+8） */
+function bjToday(){ return new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10); }
 function boot(){
   var r = parseHash(G.location.hash) || { tab: 'echo' };
   go(r, { initial: true });
   renderEcho();
-  loadToday();
-  Promise.all([W.getJSON('/me'), W.getAll('/quotes'), W.getAll('/collections').catch(function(e){ if (e && e.sgxLocked) throw e; return []; })]).then(function(res){
-    var me = res[0].data || {};
+  W.getJSON('/me').then(function(m){
+    var me = (m && m.data) || {};
     canManage = !!me.manage;
-    quotes = res[1];
-    collections = res[2];
+    sw = { list: me['daymark.list'] === true, collections: me['daymark.collections'] === true, days: me['daymark.days'] === true, today: me['daymark.today'] === true };
+    if (sw.today) loadToday();
+    else { today = { day: bjToday(), quote: null }; echoQuote = null; renderEcho(); ensureDays(view || today.day); }
+    return Promise.all([sw.list ? W.getAll('/quotes') : [], sw.collections ? W.getAll('/collections').catch(function(e){ if (e && e.sgxLocked) throw e; return []; }) : []]);
+  }).then(function(res){
+    quotes = res[0];
+    collections = res[1];
     loaded = true;
     renderAll();
     setTab(tab, { initial: true });

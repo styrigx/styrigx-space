@@ -1,10 +1,10 @@
 /**
- * @fileoverview 书架 /book/（layouts/book/section.html）：先探能力（book-core.js probe：book-use / book-manage），再取书目，画 tab / 命令链 / chips / 最近条 / 书架 / 详情弹层。
+ * @fileoverview 书架 /book/（layouts/book/section.html）：先探能力（book-core.js probe：book-manage + 权限变量 book.catalog / book.cover / book.read，v6.5.5），再取书目，画 tab / 命令链 / chips / 最近条 / 书架 / 详情弹层。
  * 过滤、排序、最近条的规则在 shelf-core.js（纯函数，有单测）；这里只管 DOM 和接口调用。
  * - 访客：只有公开书；没有「在读」tab、阅读状态 chips、最近阅读排序；公开书 ≥ 8 本时出「最近添加」条。
- * - book-use：全部书 + 进度（角标、在读 tab、状态 chips、最近阅读条、默认按最近阅读排序）。
- * - book-manage：多出「上传书籍」「补封面」两条命令；详情里能改公开、放进书单、换封面（上传图片 / 从书里重新提取）、改书名作者、删除（二次确认）。
+ * - book-manage（v6.5.5 起私密书与进度只认它，book-use 删除）：全部书 + 进度（角标、在读 tab、状态 chips、最近阅读条、默认按最近阅读排序）；另外多出「上传书籍」「补封面」两条命令；详情里能改公开、放进书单、换封面（上传图片 / 从书里重新提取）、改书名作者、删除（二次确认）。
  *   书目只取 GET /book/api/books（服务端按身份给：能看私密的拿到全部 + 进度）；能力取 GET /book/api/me。
+ * - 权限变量（第 32、34 条 (c)）：book.catalog 关 → 不取书目（按空书架画）；book.cover 关 → 只画排版封面；book.read 关 → 没有「开始阅读」、不下载文件。
  */
 import { i18nTable } from '../../common/js/i18n/i18n.js';
 import {
@@ -16,8 +16,8 @@ import { grepWords, groupCounts, filtersActive, visibleBooks, stripOf, pickRando
 const tx = i18nTable('book');
 const $ = (/** @type {string} */ id) => /** @type {any} */ (document.getElementById(id));
 
-/** @type {{use: boolean, manage: boolean}} */
-let can = { use: false, manage: false };
+/** @type {{manage: boolean, catalog: boolean, cover: boolean, read: boolean}} */
+let can = { manage: false, catalog: false, cover: false, read: false };
 /** @type {any[]} */
 let books = [];
 const st = { group: 'all', statuses: new Set(), formats: new Set(), words: /** @type {string[]} */ ([]), sort: 'added', layout: 'grid' };
@@ -45,9 +45,9 @@ function statusLabel(b) {
   return tx('readingPct', { n: Math.round(p) });
 }
 
-/** 封面右下角标：book-use 才有，在读显示百分比、读完显示 ✓ @param {any} b */
+/** 封面右下角标：book-manage 才有（进度只给成员，D4），在读显示百分比、读完显示 ✓ @param {any} b */
 function badgeHTML(b) {
-  if (!can.use) return '';
+  if (!can.manage) return '';
   const s = readState(b);
   if (s === 'read') return '<span class="bo-badge bo-badge-done" aria-hidden="true">✓</span>';
   if (s === 'reading') return '<span class="bo-badge" aria-hidden="true">' + Math.round(/** @type {number} */ (pctOf(b))) + '%</span>';
@@ -68,7 +68,7 @@ function swHTML(f, label, on) {
 /** @param {any} b */
 function itemHTML(b) {
   const meta = [b.author, String(b.format || '').toUpperCase()].filter(Boolean).join(' · ');
-  const sub = can.use ? statusLabel(b) : fmtDate(b.created_at, lang);
+  const sub = can.manage ? statusLabel(b) : fmtDate(b.created_at, lang);
   if (st.layout === 'list') {
     return '<button type="button" class="bo-row" data-bo-book="' + esc(b.id) + '">'
       + '<span class="bo-row-cv">' + coverBoxHTML(b, 'sm', badgeHTML(b)) + '</span>'
@@ -98,7 +98,7 @@ function renderControls() {
 
 function renderStrip() {
   const box = $('bo-strip');
-  const s = stripOf(books, can.use, filtersActive(st));
+  const s = stripOf(books, can.manage, filtersActive(st));
   if (!s) { box.hidden = true; $('bo-strip-list').innerHTML = ''; return; }
   const h = $('bo-strip-h');
   h.textContent = h.getAttribute(s.kind === 'recent' ? 'data-recent' : 'data-added') || '';
@@ -154,7 +154,7 @@ function metaLines(b) {
   if (b.author) a.push(b.author);
   if (b.format) a.push(String(b.format).toUpperCase());
   if (b.pages) a.push(tx('pages', { n: b.pages }));
-  if (can.use) a.push(statusLabel(b));
+  if (can.manage) a.push(statusLabel(b));
   const c = [];
   if (b.size) c.push(fmtSize(b.size));
   if (Array.isArray(b.tags) && b.tags.length) c.push(b.tags.join(lang === 'zh' ? '、' : ', '));
@@ -181,7 +181,7 @@ function renderDetail() {
   }
   const [m1, m2] = metaLines(b);
   const p = pctOf(b);
-  const prog = can.use && p != null && p > 0
+  const prog = can.manage && p != null && p > 0
     ? '<div class="bo-prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(p) + '" aria-label="' + esc(statusLabel(b)) + '"><i style="width:' + Math.round(p) + '%"></i></div>' : '';
   const manage = can.manage
     ? '<div class="bo-detail-mg">' + swHTML('vis', tx('publicToVisitors'), b.visibility === 'public') + swHTML('shelf', tx('inShelf'), Number(b.in_shelf) === 1)
@@ -192,9 +192,9 @@ function renderDetail() {
     + '<h3 class="bo-detail-t">' + esc(b.title) + '</h3>'
     + (m1 ? '<p class="bo-detail-m">' + esc(m1) + '</p>' : '') + (m2 ? '<p class="bo-detail-m">' + esc(m2) + '</p>' : '')
     + prog + '</div></div>' + manage;
-  const readLabel = can.use && p != null && p > 0 ? tx('continueReading') : tx('startReading');
+  const readLabel = can.manage && p != null && p > 0 ? tx('continueReading') : tx('startReading');
   acts.innerHTML = '<div class="sgx-cmds">'
-    + '<a class="sgx-cmd bo-go" href="' + esc(readHref(readBase, b.id)) + '"><span class="sgx-cmd-k" translate="no">less</span><i>' + esc(readLabel) + '</i></a>'
+    + (can.read ? '<a class="sgx-cmd bo-go" href="' + esc(readHref(readBase, b.id)) + '"><span class="sgx-cmd-k" translate="no">less</span><i>' + esc(readLabel) + '</i></a>' : '')
     + (can.manage ? cmdBtn('vi', tx('edit'), 'data-bo-act="edit"') + cmdBtn('rm', tx('deleteBook'), 'data-bo-act="del"', 'bo-danger') : '')
     + '</div>';
 }
@@ -286,7 +286,7 @@ async function backfill() {
     const fixed = Number(j.fixed || 0), checked = Number(j.checked || 0);
     if (fixed > 0) {
       toast(tx('backfillDone', { fixed, checked }));
-      books = await loadBooks();
+      books = can.catalog ? await loadBooks() : [];
       renderAll();
     } else toast(tx('backfillNone'));
   } catch (e) { toast(tx('failed')); }
@@ -388,7 +388,7 @@ async function boot() {
   installCoverFallback(document);
   wire();
   can = await probe();
-  if (can.use) {
+  if (can.manage) {
     for (const el of document.querySelectorAll('[data-bo-group="reading"], [data-bo-status], [data-bo-use]')) {
       /** @type {any} */ (el).hidden = false;
       el.removeAttribute('disabled');
@@ -396,10 +396,12 @@ async function boot() {
     st.sort = 'recent';
   }
   if (can.manage) { $('bo-upload').hidden = false; $('bo-backfill').hidden = false; }
+  /* book.read 关：没有「随便读一本」（阅读器取不到文件，变量关 = 不存在，第 31 条） */
+  if (!can.read) $('bo-random').hidden = true;
   const h = location.hash.slice(1);
-  if (h === 'shelf' || (h === 'reading' && can.use)) st.group = h;
+  if (h === 'shelf' || (h === 'reading' && can.manage)) st.group = h;
   try {
-    books = await loadBooks();
+    books = can.catalog ? await loadBooks() : [];
   } catch (e) {
     $('bo-loading').textContent = tx('failed');
     return;

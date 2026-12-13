@@ -5,7 +5,7 @@ import { takeSudoGrant } from '../../core/sudo-grant.js';
 
 /**
  * sudo（v6，定稿 v5.2 §六：sudoers 用户每次输自己的凭据，借 root 执行一条，不发票据，不压栈）：
- * sudo useradd | userdel | usermod | passwd <名> | groups [名] | who → 身份层（identity/layer.js）。
+ * sudo usermod | passwd <名> | groups [名] | who → 身份层（identity/layer.js；useradd / userdel 随普通用户删除，v6.5.5 第 38 条）。
  * sudo passkey … → 身份层回 rootCreds（定稿 §十：sudo 不能动 root 的凭据）。
  * sudo device … / sudo sub …（P4-3，定稿 v5.5 §四「后台数据控制……站长用 sudo 提权」）：借 root 跑账号层这一条（sudo app 随 app 命令删除，定稿 v5.3 §十二）。
  *   用法行 / man SYNOPSIS 维持 main 原文。

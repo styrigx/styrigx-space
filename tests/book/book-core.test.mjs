@@ -41,11 +41,17 @@ test('book-core：读信封（成功 data / page，失败 error.code，不是信
   assert.deepEqual(await C.envelope(new Response(JSON.stringify({ ok: false, error: { code: 'common.forbidden' } }), { status: 403 })), { ok: false, code: 'common.forbidden', detail: null });
   assert.equal((await C.envelope(new Response('<html>', { status: 502 }))).code, 'HTTP 502');
 
-  let seen = await withFetch((u) => (u === '/book/api/me' ? [200, { ok: true, data: { use: true, manage: false } }] : [404, {}]), async () => {
-    assert.deepEqual(await C.probe(), { use: true, manage: false });
+  /* v6.5.5 第 37 条：GET /book/api/me = {manage, book.catalog, book.cover, book.read}（旧形状 {use, manage} 不留） */
+  const ME = { manage: false, 'book.catalog': true, 'book.cover': false, 'book.read': true };
+  let seen = await withFetch((u) => (u === '/book/api/me' ? [200, { ok: true, data: ME }] : [404, {}]), async () => {
+    assert.deepEqual(await C.probe(), { manage: false, catalog: true, cover: false, read: true });
   });
-  assert.deepEqual(seen, ['/book/api/me'], '一个请求问两档');
-  await withFetch(() => [500, 'x'], async () => assert.deepEqual(await C.probe(), { use: false, manage: false }, '取不到 = 两样都没有'));
+  assert.deepEqual(seen, ['/book/api/me'], '一个请求问全部');
+  assert.equal(C.coverUrl({ id: 'x', cover_key: 'book/covers/k.webp' }), '', 'book.cover 关：不去取封面图（画排版封面）');
+  await withFetch(() => [200, { ok: true, data: { use: true, manage: true } }], async () => assert.deepEqual(await C.probe(), { manage: true, catalog: false, cover: false, read: false }, '旧形状的 use 不认；变量缺 = 不能用'));
+  await withFetch(() => [500, 'x'], async () => assert.deepEqual(await C.probe(), { manage: false, catalog: false, cover: false, read: false }, '取不到 = 全都没有（fail closed）'));
+  await withFetch(() => [200, { ok: true, data: { ...ME, 'book.cover': true } }], async () => assert.equal((await C.probe()).cover, true));
+  assert.equal(C.coverUrl({ id: 'x', cover_key: 'book/covers/k.webp' }), '/book/api/books/x/cover', 'book.cover 开：照常');
 
   const pages = { '': { data: [{ id: 'a' }, { id: 'b' }], next: 'C1' }, C1: { data: [{ id: 'c' }], next: null } };
   seen = await withFetch((u) => {

@@ -1,10 +1,11 @@
 /**
  * @fileoverview 阅读器 /book/read/?id=<书 id>（layouts/book/read.html）：EPUB 用 foliate-js 的 <foliate-view>，PDF 用 pdf.js 逐页画 canvas（只画看得见的前后几页）。
  * 第三方库都是 /book/vendor/ 下的本地副本，按需动态 import（book-meta.js importVendor / loadPdfjs）。设置、进度规则在 reader-core.js。
- * - 书目：取 GET /book/api/books（服务端按身份给：能看私密的含私密书），找这本；找不到 = 「找不到这本书」。文件取 books/<id>/file（私密书服务端只给 book-use）。
+ * - 书目：取 GET /book/api/books（服务端按身份给：能看私密的含私密书），找这本；找不到 = 「找不到这本书」。文件取 books/<id>/file（私密书服务端只给 book-manage）。
+ * - 权限变量（v6.5.5 第 32、34 条 (c)）：book.catalog 或 book.read 关（GET /book/api/me 报的当前调用者能不能用）→ 不去调，直接「找不到这本书」（变量关 = 不存在，第 31 条）。
  * - 配色跟共享外壳的调色板：EPUB 正文的底色 / 字色 / 链接色读 <html> 上的 --sgx-* 当前值，调色板一换（<html> 的 class / data-palette 变）就重设；
  *   PDF 页在深色调色板下反色显示。
- * - 进度：翻页即写 localStorage（sgx-book-progress-<id>）；有 book-use 时 2 秒合并一次 PUT /book/api/books/<id>/progress {location, percent}，离开页面补发（keepalive）。
+ * - 进度：翻页即写 localStorage（sgx-book-progress-<id>）；有 book-manage 时（D4：进度路由档 = book-manage）2 秒合并一次 PUT /book/api/books/<id>/progress {location, percent}，离开页面补发（keepalive）。
  *   打开时本地和接口两份取新的。EPUB 的位置是 CFI，PDF 是页码。
  * 测试钩子：#bo-rd 的 data-state（loading → ready / error）和 data-format（epub / pdf）。
  */
@@ -480,7 +481,9 @@ async function boot() {
   wireSheet();
   wireSearch();
   if (!bookId) { showError(tx('errNoId')); return; }
-  use = (await probe()).use;
+  const can = await probe();
+  use = can.manage;
+  if (!can.catalog || !can.read) { showError(tx('errNotFound')); return; }
   let book = null;
   try {
     book = (await loadBooks()).find((/** @type {any} */ b) => String(b.id) === bookId) || null;

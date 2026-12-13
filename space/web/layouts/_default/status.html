@@ -15,7 +15,8 @@
 
   {{/* status：systemctl status space.target。#st-root 及其子节点 id 不变（apps/space-status.js、tests/space/e2e/space/space-status.spec.js 按 id 找）；
      状态 data-state：loading 骨架 · ready 有数据 · empty 还没有任何检查结果 · error 第一次就失败（之后刷新失败只在末行提示，保留旧数据）
-     · locked 没登录（接口 401；v5 S3 三处上锁之一）或身份不够（403）：只剩锁卡 #st-locked，不给按钮、不指向入口（前后台分离 v1.4 §十一第 11 条） */}}
+     · locked 没登录（接口 401；v5 S3 三处上锁之一）或身份不够（403）：只剩锁卡 #st-locked，不给按钮、不指向入口（前后台分离 v1.4 §十一第 11 条）
+     · off 权限变量 status.summary 关（v6.5.5 第 31 条：接口 404，或账号身份端点报不能用）：数据区整块不显示，没有锁卡 */}}
   <section class="status-sec" id="status" aria-labelledby="status-sys-h">
     <div class="sgx-term sgx-term--static trm-win st-wrap" id="st-root" data-state="loading" aria-busy="true">
       <div class="sgx-term-bar"><span class="sgx-term-dots" aria-hidden="true"><i></i><i></i><i></i></span><h2 class="sgx-term-title" id="status-sys-h" translate="no">status</h2><em class="sgx-term-count" id="st-checked" translate="no"></em></div>

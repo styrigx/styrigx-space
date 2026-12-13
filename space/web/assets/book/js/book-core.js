@@ -56,13 +56,18 @@ async function getData(path) {
 }
 
 /**
- * 这位访客在书库能做什么（GET me，公开，服务端按 book-use / book-manage 两档回）：use = 能看私密书、记进度；manage = 能上传和管理。
- * 取不到按两样都没有算。manage 不一定带 use（组各管各的），两样分开看。
- * @returns {Promise<{use: boolean, manage: boolean}>}
+ * 这位访客在书库能做什么（GET me，公开；v6.5.5 第 37 条形状 {manage, book.catalog, book.cover, book.read}，旧形状 {use, manage} 不留）：
+ * manage = book-manage 成员：能上传和管理、看私密书、记进度（D4：进度路由档 = book-manage）；
+ * catalog / cover / read = 权限变量 book.catalog、book.cover、book.read（当前调用者能不能用；成员恒为 true）。变量关的路由前端不去调（第 34 条 (c)）。
+ * 取不到按全都没有算（fail closed）。顺手把 cover 记下（coverUrl 关时一律回 ''，画排版封面，不去取图）。
+ * @returns {Promise<{manage: boolean, catalog: boolean, cover: boolean, read: boolean}>}
  */
 export async function probe() {
   const d = await getData('me');
-  return { use: !!(d && d.use === true), manage: !!(d && d.manage === true) };
+  const on = (/** @type {string} */ k) => !!(d && d[k] === true);
+  const can = { manage: on('manage'), catalog: on('book.catalog'), cover: on('book.cover'), read: on('book.read') };
+  coverOn = can.cover;
+  return can;
 }
 
 /**
@@ -97,12 +102,15 @@ export function msOf(v) {
   return Number.isFinite(n) ? n : 0;
 }
 
+/** 能不能取封面图（权限变量 book.cover，probe 记下；没探过当能，老调用方与单测不变） */
+let coverOn = true;
+
 /**
  * 封面地址：books/<id>/cover（私密书服务端只给能看私密的）。没封面 ''。
  * @param {any} b
  */
 export function coverUrl(b) {
-  if (!b || !b.cover_key || b.id == null) return '';
+  if (!coverOn || !b || !b.cover_key || b.id == null) return '';
   /* 带上 updated_at 让浏览器在换封面后取新图 */
   return API + '/books/' + encodeURIComponent(String(b.id)) + '/cover' + (b.updated_at ? '?v=' + encodeURIComponent(String(b.updated_at)) : '');
 }

@@ -4976,6 +4976,8 @@ body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-even
   .sgx-seg2 button:first-child { border-radius: 7px 0 0 7px; }
   .sgx-seg2 button:last-child { border-radius: 0 7px 7px 0; }
 }
+/* 入口可见（v6.5.5 第 35 条，topbar/panel.js applyEntries）：权限变量关时入口带 hidden 属性；这些元素本身有 display，所以单写一条 */
+.sgx-tb-btn[hidden], .sgx-nav-list > li[hidden], .sgx-nav-st[hidden], .sgx-nav-flink[hidden], .sgx-foot-win > a[hidden], .sgx-foot-st[hidden] { display: none; }
 /* @frame:end topbar-frame */
 /* 主站 layout 层（2026-10-23 PR-D，只在主站，不进共享外壳）：外壳框最宽 Mobile 640（宽竖屏内容栏）、桌面通栏（宽屏平铺 PR）—— 由共享外壳 topbar-frame 段按
    <html data-sgx-layout> 统一定（P4-3 顶栏长度统一，四站同一处，这里不再按 html.layout-* 另写一遍）。
@@ -5805,11 +5807,9 @@ html:not([data-sgx-account-session="out"]) .sgx-envps-g, html:not([data-sgx-acco
 .mu-toggle .mu-ic-pause, .mu-toggle.is-playing .mu-ic-play { display: none; }
 .mu-toggle.is-playing .mu-ic-pause { display: block; }
 .mu-cbtn:focus-visible, .mu-speed:focus-visible, .mu-play-all:focus-visible { outline: 2px solid var(--sgx-focus-ring); outline-offset: 2px; }
-/* 只看模式（没进站，v5 S3）：音乐页「播放整张」、播放器的播放键换锁标、灰底；点了发 sgx:sudo（music-page.js / music-player.js）；播放器的上一首 / 下一首 / 倍速 / 进度 / 随机变淡见下面 #mp-* */
-.mu-ic-lock { display: none; }
-html.mu-view-only .mu-play-all, html.mu-view-only .mu-toggle { background: var(--sgx-surface-container-high); color: var(--sgx-on-surface-variant); }
-html.mu-view-only .mu-play-all > svg:not(.mu-ic-lock), html.mu-view-only .mu-toggle > svg:not(.mu-ic-lock) { display: none; }
-html.mu-view-only .mu-ic-lock { display: block; }
+/* 不能听（v6.5.5 D5：music.listen 关，html.mu-no-listen；music-page.js / music-player.js）：音乐页没有「播放整张」，播放器没有播放 / 上一首 / 下一首键；
+   不换锁标、不提示登录（变量关对访客 = 不存在，第 31 条）。播放器的倍速 / 进度 / 随机变淡见下面 #mp-* */
+html.mu-no-listen .mu-play-all, html.mu-no-listen .mu-toggle, .mu-play-all[hidden] { display: none; }
 
 /* 弹出播放器（/music/player/，音乐方案 v1.13 第二步 2b；music-player.js）。打磨 6.4（v2 稿，Gray 2026-11-22）整页重排：
    手机 = 两页左右滑（.mp-strip 两倍宽，--p 0 = 播放页、1 = 歌词页，JS 拖动时直接写 --p）；桌面 = 左播放右歌词（两页同一份标记，.mp-pager / .mp-strip 变 display: contents 排进网格）。
@@ -5887,7 +5887,6 @@ a.mu-artist-a:focus-visible { outline: 2px solid var(--sgx-focus-ring); outline-
 .mp-play { width: 68px; height: 68px; flex: none; box-shadow: 0 6px 22px color-mix(in srgb, var(--sgx-primary) 28%, transparent); }
 .mp-app .mp-play { display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; background: var(--sgx-primary-fill); color: var(--sgx-on-primary-fill); }
 .mp-app .mp-play-s { width: 46px; height: 46px; box-shadow: none; }
-html.mu-view-only .mp-app .mp-play { background: var(--sgx-surface-container-high); color: var(--sgx-on-surface-variant); box-shadow: none; }
 .mp-ic-shuffle, .mp-ic-repeat, :is(.mp-mode, .mp-modechip):is(.is-shuffle, .is-repeat) .mp-ic-seq { display: none; }
 .mp-mode.is-shuffle .mp-ic-shuffle, .mp-modechip.is-shuffle .mp-ic-shuffle, .mp-mode.is-repeat .mp-ic-repeat, .mp-modechip.is-repeat .mp-ic-repeat { display: block; }
 .mp-app .mp-mode:is(.is-shuffle, .is-repeat) { color: var(--sgx-primary); }
@@ -5920,7 +5919,8 @@ html.mu-view-only .mp-app .mp-play { background: var(--sgx-surface-container-hig
 .mp-dock-t i { font-style: normal; color: var(--sgx-text-tertiary); }
 .mp-dock-b { margin-left: auto; display: flex; align-items: center; gap: 4px; }
 .mp-dock-b .mp-ib { width: 44px; height: 44px; }
-html.mu-view-only :is(#mp-prev, #mp-next, #mp-d-prev, #mp-d-next, #mp-speed, #mp-seek, #mp-shuffle) { opacity: .38; }
+html.mu-no-listen :is(#mp-prev, #mp-next, #mp-d-prev, #mp-d-next) { display: none; }
+html.mu-no-listen :is(#mp-speed, #mp-seek, #mp-shuffle) { opacity: .38; }
 /* 主站底边渐隐（#edge-bottom，fixed 96px）会把贴底的控制行 / 歌词页播放条压暗：播放器页手机布局不要它 */
 :root:not([data-sgx-layout="desktop"]):has(#mp-app) #edge-bottom { display: none; }
 

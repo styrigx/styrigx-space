@@ -1,8 +1,9 @@
 import { layer, FLOW } from '../keys/gate.js';
-import { parseUseradd, parseUsermod } from '../../core/ident-args.js';
+import { parseUsermod, parseSwitch } from '../../core/ident-args.js';
 
 /**
- * v6 身份命令（P2b，定稿 v4 §六 / §八）：whoami · su root · groups · who · useradd · userdel · usermod。
+ * v6 身份命令（P2b，定稿 v4 §六 / §八）：whoami · su root · groups · who · usermod · switch（v6.5.5 第 36 条、D6）。
+ * useradd / userdel 随普通用户删除（v6.5.5 第 38 条）。
  * 访客 su <用户> 与救援入口 rescue 随锁屏终端退役，改由管理页 GUI 登录卡（管理页 GUI 登录设计稿 v1.1 §四、§七）。
  * 流程在身份层（identity/layer.js，终端里的 x.v.ident）；这里只查参数。真正的权限判断在服务端（permits）。
  * man 索引只给 v6 身份列（user = v6 普通用户，root6 = v6 root；core/who.js kindOf），没有 v6 会话时四种旧身份的 man 不变（分步割接）。
@@ -75,34 +76,6 @@ const who = {
   },
 };
 
-const useradd = {
-  name: 'useradd',
-  takesArgs: true,
-  audience: V6_ROOT,
-  /** @param {any} p @param {any} x */
-  run: function (p, x) {
-    const u = parseUseradd(p.args);
-    if (!u) return usage(x, 'usageUseradd');
-    const r = ident(x);
-    if (!r.I) return r.no;
-    r.I.cmdAdmin(Object.assign({ action: 'useradd' }, u), 'useradd ' + p.args.join(' '));
-    return FLOW;
-  },
-};
-
-const userdel = {
-  name: 'userdel',
-  takesArgs: true,
-  audience: V6_ROOT,
-  /** @param {any} p @param {any} x */
-  run: function (p, x) {
-    if (p.args.length !== 1) return usage(x, 'usageUserdel');
-    const r = ident(x);
-    if (!r.I) return r.no;
-    r.I.cmdAdmin({ action: 'userdel', name: p.args[0] }, 'userdel ' + p.args[0]);
-    return FLOW;
-  },
-};
 
 const usermod = {
   name: 'usermod',
@@ -119,4 +92,23 @@ const usermod = {
   },
 };
 
-export const IDENT_CMDS = [whoami, su, groups, who, useradd, userdel, usermod];
+/**
+ * switch（v6.5.5 第 36 条、D6，Gray 2026-12-13 00:59）：不带参数列出调用者能拨的权限变量（库值、实际值、父）；`switch <产品>.<变量> on|off` 拨一个。
+ * 已登录才有（访客找不到命令）；能拨哪个由服务端 permits 判（manage 成员拨自己组的，root 拨全部；救援会话不能拨），每次拨动服务端记审计 switch-set。
+ */
+const switchCmd = {
+  name: 'switch',
+  takesArgs: true,
+  audience: V6,
+  /** @param {any} p @param {any} x */
+  run: function (p, x) {
+    const s = parseSwitch(p.args);
+    if (!s) return usage(x, 'usageSwitch');
+    const r = ident(x);
+    if (!r.I) return r.no;
+    r.I.cmdSwitch(s);
+    return FLOW;
+  },
+};
+
+export const IDENT_CMDS = [whoami, su, groups, who, usermod, switchCmd];
