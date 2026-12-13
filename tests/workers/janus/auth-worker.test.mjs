@@ -190,21 +190,21 @@ test('锁着也公开：标签页图标 / 分享卡片图（Pages 中间件放�
   }
   /* 对照：要进站的接口没会话 401 */
   const res = await pagesMw.onRequest({
-    request: new Request('https://styrigx.com/api/status'), env: baseEnv(), params: {}, data: {}, waitUntil() {},
+    request: new Request('https://styrigx.com/api/audits'), env: baseEnv(), params: {}, data: {}, waitUntil() {},
     next: async () => new Response('api'),
   });
   assert.equal(res.status, 401);
 });
 
 test('所有响应带 X-SGX-Runtime: worker，且不改动原有头和正文', async () => {
-  const res = await worker.fetch(new Request('https://styrigx.com/api/status'), baseEnv(), CTX);
+  const res = await worker.fetch(new Request('https://styrigx.com/api/audits'), baseEnv(), CTX);
   assert.equal(res.status, 401);
   assert.equal(res.headers.get('X-SGX-Runtime'), 'worker');
   assert.deepEqual(await res.json(), { ok: false, error: { code: 'common.unauthorized' } });
 });
 
 test('非 styrigx.com 的 /api 请求 → 403 common.forbidden（与 Pages 生产规则一致）', async () => {
-  const res = await worker.fetch(new Request('https://styrigx-janus.example.workers.dev/api/status'), baseEnv(), CTX);
+  const res = await worker.fetch(new Request('https://styrigx-janus.example.workers.dev/api/audits'), baseEnv(), CTX);
   assert.equal(res.status, 403);
   assert.deepEqual(await res.json(), { ok: false, error: { code: 'common.forbidden' } });
 });

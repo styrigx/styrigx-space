@@ -14,13 +14,14 @@ import * as L from '../../../space/workers/janus/src/limit/ai-limit.js';
 import { API_ROUTES } from '../../../space/workers/janus/src/router.js';
 import '../account/_cf-workers.mjs';
 import { withAuthD1, makeAuthD1 } from '../_harness.mjs';
-import { admitFor } from '../_v6admit.mjs';
+import { admitFor, SWITCH_DEFAULTS } from '../_v6admit.mjs';
 
 const REPO = new URL('../../../', import.meta.url).pathname;
 const worker = (await import(REPO + 'space/workers/janus/src/handler.js')).default;
 const CTX = { waitUntil() {} };
 
-/* v6 身份（../_v6admit.mjs）：bob = ai 组、不是站长（只召回公开）；styrigx = 站长（私密）；temp = 无组 */
+/* v6 身份（../_v6admit.mjs）：bob = 已登录、不在 ai-manage（只召回公开）；styrigx = 站长（ai-manage，私密）；temp = 无组。
+   v6.5.5 第 32 条：进门看变量 ai.ask / ai.models（默认关）；下面的替身默认把两个变量拨开（测转发、限流、结论头），门的用例另用 SWITCH_DEFAULTS（关） */
 const PW_SESS = 'bob';
 
 function kv() {
@@ -40,12 +41,15 @@ function aiSvc(log, fn) {
     },
   };
 }
-const ACCOUNT_VERIFIER = {
+const ON = Object.freeze({ ...SWITCH_DEFAULTS, 'ai.ask': true, 'ai.models': true });
+const verifier = (values) => ({
   async admit(c, m, p, o) {
     if (/sgx-session=boom/.test(c) && o && o.action === 'private') throw new Error('rpc');
-    return admitFor(String(c).replace('sgx-session=boom', 'sgx-session=styrigx'), m, p, o);
+    return admitFor(String(c).replace('sgx-session=boom', 'sgx-session=styrigx'), m, p, o, values);
   },
-};
+});
+const ACCOUNT_VERIFIER = verifier(ON);
+const VERIFIER_OFF = verifier(SWITCH_DEFAULTS);
 /** Rate Limiting 替身：每个 key 计数，超过 limit 回 success:false */
 function limiter(limit) {
   const m = new Map();
@@ -81,7 +85,7 @@ test('路由（A3）：POST /api/answers → http/answers.js，GET /api/models �
   assert.deepEqual(Object.keys(modelsApi).filter((k) => k.startsWith('onRequest')).sort(), ['onRequestGet']);
 });
 
-test('GET /api/models（P4-2）：v6 身份（ai 组）才转 GET /models；站长写结论头、不转 cookie；不计 AI 限流；绑定缺失 503 / 抛错 502', async () => {
+test('GET /api/models（P4-2）：变量 ai.models 开谁都能取、关只有 ai-manage（别人 404）；站长写结论头、不转 cookie；不计 AI 限流；绑定缺失 503 / 抛错 502', async () => {
   const get = ({ cookie = PW_SESS, acc } = {}) => {
     const c = [];
     if (acc || cookie) c.push('sgx-session=' + (acc || cookie));
@@ -91,9 +95,19 @@ test('GET /api/models（P4-2）：v6 身份（ai 组）才转 GET /models；站�
   const lim = limiter(0);
   let log = [];
   let e = env({ AI_SERVICE: aiSvc(log, models), AI_LIMITER: lim });
-  let r = await modelsApi.onRequestGet({ request: get({ cookie: null }), env: e, data: {} });
-  assert.equal(r.status, 401);
+  const off = env({ AI_SERVICE: aiSvc(log, models), ACCOUNT_VERIFIER: VERIFIER_OFF });
+  let r = await modelsApi.onRequestGet({ request: get({ cookie: null }), env: off, data: {} });
+  assert.equal(r.status, 404, '变量关：访客 404（v6.5.5 第 31 条）');
+  r = await modelsApi.onRequestGet({ request: get(), env: off, data: {} });
+  assert.equal(r.status, 404, '变量关：不在 ai-manage 404');
   assert.equal(log.length, 0);
+  r = await modelsApi.onRequestGet({ request: get({ acc: 'styrigx' }), env: off, data: {} });
+  assert.equal(r.status, 200, '变量关：ai-manage 成员照常');
+  log.length = 0;
+  r = await modelsApi.onRequestGet({ request: get({ cookie: null }), env: e, data: {} });
+  assert.equal(r.status, 200, '变量开：访客也能取');
+  assert.equal((await r.json()).data.can_choose, false);
+  log.length = 0;
   r = await modelsApi.onRequestGet({ request: get(), env: e, data: {} });
   assert.equal(r.status, 200);
   assert.equal((await r.json()).data.can_choose, false);
@@ -110,28 +124,25 @@ test('GET /api/models（P4-2）：v6 身份（ai 组）才转 GET /models；站�
   assert.equal(r.status, 502);
 });
 
-test('门：跨源 403 common.origin_denied；没身份 401 common.unauthorized；不在 ai 组 403 common.forbidden；都不转发、不计数', async () => {
-  const e = env({ AI_LIMITER: limiter(6) });
+test('门：跨源 403 common.origin_denied；变量 ai.ask 关时访客 / 坏令牌 / 不在 ai-manage 一律 404（从不出锁卡）；都不转发、不计数', async () => {
+  const e = env({ AI_LIMITER: limiter(6), ACCOUNT_VERIFIER: VERIFIER_OFF });
   let r = await call(req({ origin: 'https://evil.example' }), e);
   assert.equal(r.status, 403);
   assert.equal(await errOf(r), 'common.origin_denied');
   r = await call(req({ origin: null }), e);
   assert.equal(r.status, 403);
-  r = await call(req({ cookie: null }), e);
-  assert.equal(r.status, 401);
-  assert.equal(await errOf(r), 'common.unauthorized');
-  r = await call(req({ cookie: 'garbage' }), e);
-  assert.equal(r.status, 401);
-  r = await call(req({ cookie: 'temp' }), e);
-  assert.equal(r.status, 403);
-  assert.equal(await errOf(r), 'common.forbidden');
+  for (const cookie of [null, 'garbage', 'temp', 'bob']) {
+    r = await call(req({ cookie }), e);
+    assert.equal(r.status, 404, String(cookie));
+    assert.equal(await errOf(r), 'common.not_found');
+  }
   assert.equal(e.log.length, 0);
   assert.equal(e.AI_LIMITER.calls.size, 0);
   assert.deepEqual(rows(e) || [], []);
 });
 
-test('ai 组就行：不是站长（bob）也转发，但不写结论头（只召回公开）', async () => {
-  for (const cookie of [PW_SESS]) {
+test('ai.ask 开：不是站长（bob）、访客也转发，但不写结论头（只召回公开）', async () => {
+  for (const cookie of [PW_SESS, null]) {
     const e = env();
     const r = await call(req({ cookie }), e);
     assert.equal(r.status, 200);
@@ -169,10 +180,10 @@ test('整条链路：浏览器伪造的 X-Styrigx-Account-* / x-sgx-* 被剥，�
   assert.equal(h['x-styrigx-account-session'], undefined);
   assert.equal(h['x-styrigx-account-scopes'], undefined);
   assert.equal(h['x-sgx-anything'], undefined);
-  /* 没会话：网关的门先 401 */
-  const e2 = env();
+  /* ai.ask 关、没会话：网关的门先 404（v6.5.5 第 31 条） */
+  const e2 = env({ ACCOUNT_VERIFIER: VERIFIER_OFF });
   const r2 = await worker.fetch(req({ cookie: null }), e2, CTX);
-  assert.equal(r2.status, 401);
+  assert.equal(r2.status, 404);
   assert.equal(e2.log.length, 0);
 });
 

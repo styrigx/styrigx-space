@@ -163,17 +163,17 @@ test('GET /api/find：网关自己的错误是信封（400 common.bad_params）'
   assert.deepEqual(j.error.detail, { field: 'q' });
 });
 
-test('GET /api/status：网关自己的错误是信封（没绑 STATUS → 503 common.unavailable）', async () => {
-  const data = { v6: { allowed: true, signedIn: true, uid: 1000 } };
+test('GET /api/status：网关自己的错误是信封（没绑 STATUS → 503 common.unavailable；变量 status.summary 不能用 → 404 common.not_found）', async () => {
+  const data = { sw: { allowed: true, switchOn: true } };
   const r = await API_ROUTES.get('/api/status').onRequestGet({ request: new Request('https://styrigx.com/api/status'), env: {}, data });
   await assertFail(r, 'common.unavailable');
   assert.ok(Number(r.headers.get('Retry-After')) >= 1);
-  const g = await API_ROUTES.get('/api/status').onRequestGet({ request: new Request('https://styrigx.com/api/status'), env: {}, data: { v6: { allowed: false, signedIn: false } } });
-  await assertFail(g, 'common.unauthorized');
+  const g = await API_ROUTES.get('/api/status').onRequestGet({ request: new Request('https://styrigx.com/api/status'), env: {}, data: { sw: { allowed: false, switchOn: false } } });
+  await assertFail(g, 'common.not_found');
 });
 
 test('GET /api/status：上游 /summary 的信封和状态码原样转（A6；200 与 503 都不改写），上游抛错 → 502 common.upstream', async () => {
-  const data = { v6: { allowed: true, signedIn: true, uid: 1000 } };
+  const data = { sw: { allowed: true, switchOn: true } };
   const call = (svc) => API_ROUTES.get('/api/status').onRequestGet({ request: new Request('https://styrigx.com/api/status'), env: { STATUS: svc }, data });
   const okBody = { ok: true, data: { now: 1, today: '2026-12-10', all_up: true, sites: [], incidents: [] } };
   let r = await call({ fetch: async () => new Response(JSON.stringify(okBody), { status: 200 }) });
