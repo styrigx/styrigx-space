@@ -20,10 +20,6 @@
  *   musicHandshakes(page)     记本页之后发的播放器握手 player-hello，返回等待函数：等到每一次都有播放器回了 player-state
  *                             （交接 reach() 已收尾，不会再到点开窗）。
  *
- * - setHomeCards(page, { daymark })：模拟首页日刻有没有数据（true = 显示，false = .hidden）。
- *   测试构建（SGX_TEST_NO_WEATHER=1）不输出日刻卡，就在 [03] 日刻分节里补一个同 id 的占位（和真的一样是 .home-qt 引言，
- *   高度 96），再按参数切 .hidden —— 和 daymark-today.js 显隐真卡的方式一致。（P4-2c 起双时钟、天气已删）
- *
  * 注意：/api/* 的 mock 由各测试自己在测试体内注册（注册顺序靠后，
  * Playwright 按注册倒序匹配，mock 会优先于本 helper 的通配拦截生效）。
  */
@@ -213,22 +209,4 @@ async function musicHandshakes(page) {
   })).toBe(true);
 }
 
-/** 首页日刻卡显隐（见文件头）。2026-11 PR-2 首屏终端起日刻卡在 [02] 日刻分节 #daymark 里（测试构建不输出卡片时补一张占位） */
-async function setHomeCards(page, { daymark }) {
-  await page.evaluate((dm) => {
-    const sec = document.getElementById('daymark');
-    let el = document.getElementById('w-daymark');
-    if (!el) {
-      el = document.createElement('a');
-      el.id = 'w-daymark';
-      /* 对齐 PR-B：日刻是强调线引言 .home-qt（同 layouts/index.html #w-daymark），占位高度 96 */
-      el.className = 'home-qt hidden';
-      el.style.minHeight = '96px';
-      sec.appendChild(el);
-    }
-    el.classList.toggle('hidden', !dm);
-    void sec.offsetWidth;
-  }, !!daymark);
-}
-
-module.exports = { blockExternalRequests, freezeTime, setHomeCards, nextFrames, animationsDone, scrolledTo, flushRequests, armNavProbe, langBootStayed, openPages, musicHandshakes, expect };
+module.exports = { blockExternalRequests, freezeTime, nextFrames, animationsDone, scrolledTo, flushRequests, armNavProbe, langBootStayed, openPages, musicHandshakes, expect };

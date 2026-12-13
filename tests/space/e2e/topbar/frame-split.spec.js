@@ -24,7 +24,7 @@ async function go(page, path, o = {}) {
 }
 
 test.describe('浏览页不挂终端', () => {
-  for (const path of ['/zh/', '/zh/status/', '/blog/zh/', '/curio/zh/', '/daymark/zh/', '/music/zh/', '/games/zh/', '/book/zh/']) {
+  for (const path of ['/zh/', '/zh/status/', '/blog/zh/', '/curio/zh/', '/daymark/zh/', '/music/zh/', '/book/zh/']) {
     test(`${path}：没有终端 / 账号卡 DOM、>_、头像；Ctrl K / ⌘ K 无反应`, async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 800 });
       await go(page, path);

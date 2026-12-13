@@ -197,7 +197,7 @@ jobs:
         run: |
           pattern="$(node -e "process.stdout.write(require('./space/scripts/check/retired-names.json').html.join('|'))")"
           test -n "$pattern"
-          if grep -rlE "$pattern" space/web/public/ --include="*.html" | grep -vE '^space/web/public/(blog|curio|daymark|music|games|book)/'; then
+          if grep -rlE "$pattern" space/web/public/ --include="*.html" | grep -vE '^space/web/public/(blog|curio|daymark|music|book)/'; then
             echo "FAIL: 技术变量名出现在 HTML 产物中"
             exit 1
           fi
@@ -235,7 +235,7 @@ jobs:
         # v5 S8：#370 的中文标签漏翻（lang-pack「中文页没有漏翻」）在 unit job 里一直是 skip，CI 没拦住；这里对生产构建再跑一遍
         run: node --test tests/space/ui/build/lang-pack.test.mjs tests/space/ui/build/one-site.test.mjs tests/space/ui/build/search-index.test.mjs tests/space/ui/build/space-entries.test.mjs tests/space/ui/build/space-merge.test.mjs tests/space/ui/home/home-typer.test.mjs tests/space/ui/topbar/topbar-four-sites.test.mjs
 
-      - name: Check site tree (根文件只在域名根、子站都在、子站 /js/ 带指纹、/curio/ /daymark/ /music/ /games/ /book/ 和根上没有多余图片)
+      - name: Check site tree (根文件只在域名根、子站都在、子站 /js/ 带指纹、/curio/ /daymark/ /music/ /book/ 和根上没有多余图片；/games/ 已删)
         # 2026-11 合站前这一步查拼好的 dist/site；合站后同样的断言直接查生产构建 space/web/public
         run: |
           set -u
@@ -255,18 +255,21 @@ jobs:
           for f in _worker.js _headers _redirects robots.txt; do test ! -e "$T/music/$f" || fail "$T/music/$f must not exist (root-only file)"; done
           grep -q "^/music/js/\*$" "$T/_headers" || fail "_headers has no /music/js/* cache rule"
           test ! -e "$T/curio/music" || fail "$T/curio/music still built (moved to /music/, 301 in _redirects)"
-          # 第五个子站 games（奇趣重组 PR 2，2026-11-22）：只有首页（中英），没有自己的 404（走根上的 404.html）；旧 /curio/games/、/curio/finds/ 不再构建（301 在 _redirects）
-          for f in index.html zh/index.html sitemap.xml; do test -s "$T/games/$f" || fail "$T/games/$f missing"; done
-          for f in _worker.js _headers _redirects robots.txt; do test ! -e "$T/games/$f" || fail "$T/games/$f must not exist (root-only file)"; done
-          grep -q "^/games/js/\*$" "$T/_headers" || fail "_headers has no /games/js/* cache rule"
-          for d in curio/games curio/zh/games curio/finds curio/zh/finds; do test ! -e "$T/$d" || fail "$T/$d still built (301 in _redirects)"; done
+          # 游戏子站 games（奇趣重组 PR 2 加，2026-12-13 整个删了）：/games/ 不再构建，_headers 没有 /games/ 的规则，_redirects 没有 games 的 301（旧 /curio/games/ 直接 404）；
+          # 旧 /curio/finds/ 照旧不构建（301 在 _redirects）
+          test ! -e "$T/games" || fail "$T/games still built (games product deleted 2026-12-13)"
+          if grep -q "^/games/" "$T/_headers"; then fail "_headers still has /games/ rules"; fi
+          if grep -q "games" "$T/_redirects"; then fail "_redirects still mentions games"; fi
+          if grep -q "/games/" "$T/robots.txt"; then fail "robots.txt still mentions /games/"; fi
+          for d in curio/games curio/zh/games; do test ! -e "$T/$d" || fail "$T/$d still built (games deleted)"; done
+          for d in curio/finds curio/zh/finds; do test ! -e "$T/$d" || fail "$T/$d still built (301 in _redirects)"; done
           # 第六个子站 book（书库，设计稿 space-tasks「2026-11-28 书库并入 space 设计稿-v1.0」）：书架 + 阅读器 + 上传（中英），没有自己的 404（走根上的 404.html）；
           # 阅读器第三方库在 /book/vendor/（不带指纹，_headers 给 no-cache）
           for f in index.html zh/index.html read/index.html zh/read/index.html admin/index.html zh/admin/index.html sitemap.xml vendor/pdfjs/pdf.worker.min.mjs vendor/foliate-js/view.js; do test -s "$T/book/$f" || fail "$T/book/$f missing"; done
           for f in _worker.js _headers _redirects robots.txt; do test ! -e "$T/book/$f" || fail "$T/book/$f must not exist (root-only file)"; done
           for r in js css vendor; do grep -q "^/book/$r/\*$" "$T/_headers" || fail "_headers has no /book/$r/* cache rule"; done
           # 子站 /js/ 引用都带内容指纹（_headers 给它们一年 immutable）
-          refs=$(grep -rhoE 'src="?/(blog|curio|daymark|music|games|book)/js/[a-zA-Z0-9_./-]+\.js' "$T/blog" "$T/curio" "$T/daymark" "$T/music" "$T/games" "$T/book" | sort -u || true)
+          refs=$(grep -rhoE 'src="?/(blog|curio|daymark|music|book)/js/[a-zA-Z0-9_./-]+\.js' "$T/blog" "$T/curio" "$T/daymark" "$T/music" "$T/book" | sort -u || true)
           bad=$(echo "$refs" | grep -vE '\.[0-9a-f]{8,}\.(js|mjs)$' | grep -v '^$' || true)
           [ -z "$bad" ] || fail "unversioned subsite /js/ refs: $bad"
           # 图片一律要过会话（2026-10-29）：/curio/ /daymark/ 一张都不许有；根上只许主站已有的 /images/ /avatar/ /fav/ og.png favicon.*
@@ -1122,6 +1125,17 @@ jobs:
             echo "styrigx.com $p -> $code"
             [ "$code" = "404" ] || { echo "::error::$p should be 404"; exit 1; }
           done
+          # 游戏产品 2026-12-13 删了：子站页、接口、旧 /curio/games/ 都直接 404、不跳（新 Pages 上线以后才成立，所以放在这里；HTML 是 max-age=0，重试等边缘换新）
+          for p in /games/ /games/zh/ /games/api/games /games/api/me /curio/games/; do
+            pass=1
+            for i in 1 2 3 4 5 6; do
+              code=$(curl -sS -o /dev/null -w '%{http_code}' "https://styrigx.com$p" || true)
+              echo "styrigx.com $p -> $code (try $i)"
+              [ "$code" = "404" ] && { pass=0; break; }
+              sleep 5
+            done
+            [ $pass = 0 ] || { echo "::error::$p should be 404 (games deleted 2026-12-13)"; exit 1; }
+          done
           # 关键页：首页（未登录照常 200 访客态，网关回源 Pages）带的是这次构建的短 SHA（<html data-sgx-build>，HTML 是 max-age=0）
           short="${GITHUB_SHA:0:7}"
           for i in $(seq 1 12); do
@@ -1579,7 +1593,8 @@ jobs:
     # 内容层接口 Worker styrigx-atlas（space/workers/atlas；2026-11-14 Atlas 后端合并：原 deploy-curio-core / deploy-daymark-core 两个 job 合成本 job）。
     # 奇趣 + 日刻 + 音乐一个 Worker、一个 D1、一个 R2；路由见 space/workers/atlas/wrangler.toml：styrigx.com/curio/api/*、styrigx.com/daymark/api/*、
     # styrigx.com/music/api/*（music 搬家第 2 步加；第 4 步删掉旧 /curio/api/music*，旧地址落在 /curio/api/* 上回 401），
-    # styrigx.com/games/api/*（奇趣重组设计稿 v1.0 第三节 PR 1；CF 上这条路由第一次由本 job 建，部署要 Gray 单独批；PR 3 删掉旧 /curio/api/items、movies、photo，同样落在 /curio/api/* 上回 401），
+    # 奇趣重组 PR 3 删掉旧 /curio/api/items、movies、photo，同样落在 /curio/api/* 上回 401；styrigx.com/games/api/*（奇趣重组 PR 1 加）随游戏 2026-12-13 删了，
+    # 下一次 wrangler deploy 整体覆盖路由时线上这条就没了，/games/api/* 落到网关、回 Pages 的 404），
     # 比网关的整站通配更具体；workers_dev=false、preview_urls=false。不持任何钥匙：v6 会话经站点核心 JanusVerifier.admit() 问账号 Worker（服务绑定 JANUS）。
     # 排在 styrigx-janus 之后（needs）：服务绑定 JANUS 指向的 Worker / 入口 JanusVerifier 要先在。status（JOB_ATLAS）、ai（CURIO）绑本 Worker 的入口，
     # 本 Worker 已在线上（2026-11-14 不挂路由先部署过），所以它们排在前面也部署得了。
@@ -1622,7 +1637,7 @@ jobs:
         run: node "$GITHUB_WORKSPACE/space/scripts/deploy/deploy-rollback.mjs" worker-snapshot
 
       - name: Deploy Atlas Worker (styrigx-atlas)
-        # wrangler deploy 按 wrangler.toml 的 [[routes]] 整体覆盖线上路由：/curio/api/*、/daymark/api/*、/music/api/*、/games/api/*（奇趣重组 PR 1）四条
+        # wrangler deploy 按 wrangler.toml 的 [[routes]] 整体覆盖线上路由：/curio/api/*、/daymark/api/*、/music/api/*、/book/api/* 四条（/games/api/* 随游戏 2026-12-13 删，这一步部署时从线上撤掉）
         uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3.15.0
         with:
           apiToken: ${{ secrets.STYRIGX_ATLAS_DEPLOY }}
@@ -1639,7 +1654,7 @@ jobs:
           PREVIOUS: ${{ steps.live.outputs.version }}
         run: node "$GITHUB_WORKSPACE/space/scripts/deploy/deploy-rollback.mjs" worker-verify --previous "$PREVIOUS"
 
-      - name: Smoke test production (styrigx.com/curio/api/*, /daymark/api/*, /music/api/* and /games/api/* land on this Worker)
+      - name: Smoke test production (styrigx.com/curio/api/*, /daymark/api/*, /music/api/* land on this Worker; /games/api/* no longer does)
         # 只发不带 cookie 的只读请求。X-Atlas-Runtime 只有本 Worker 打（产品头 X-Curio-Runtime / X-Daymark-Runtime 旧 Worker 也有，分不出来）。
         run: |
           set -u
@@ -1668,10 +1683,20 @@ jobs:
           check "https://styrigx.com/music/api/tracks/1/audio?t=smoke" 401 || ok=1
           check "https://styrigx.com/music/api/music" 401 || ok=1
           check "https://styrigx.com/music/api/links" 401 || ok=1
-          # A4 games：游戏接口 /games/api/*（列表公开；旧 /games/api/cover 删掉、不留别名，奇趣接口不能从这个前缀走——表外路径 401）
-          check "https://styrigx.com/games/api/games" 200 || ok=1
-          check "https://styrigx.com/games/api/cover?id=1" 401 || ok=1
-          check "https://styrigx.com/games/api/links" 401 || ok=1
+          # 游戏 2026-12-13 删了：/games/api/* 不再挂在本 Worker 上（没有 X-Atlas-Runtime，也不是 200）；
+          # 这时 Pages 还是旧部署，严格的 404 断言在 build-and-deploy 的 Pages 冒烟里（新 Pages 上线以后）
+          for u in "https://styrigx.com/games/api/games" "https://styrigx.com/games/api/me"; do
+            gone=1
+            for i in 1 2 3 4 5 6; do
+              hdr=$(curl -sS -o /dev/null -D - -w 'HTTP_CODE:%{http_code}\n' "$u" | tr -d '\r' || true)
+              code=$(printf '%s' "$hdr" | sed -n 's/^HTTP_CODE://p')
+              rt=$(printf '%s' "$hdr" | awk -F': ' 'tolower($1)=="x-atlas-runtime"{print $2}')
+              echo "$u -> $code X-Atlas-Runtime=${rt:-none} (try $i)"
+              if [ -z "$rt" ] && [ -n "$code" ] && [ "$code" != "200" ] && [ "$code" != "000" ]; then gone=0; break; fi
+              sleep 5
+            done
+            [ $gone = 0 ] || { echo "::error::$u still answered by the Atlas Worker (games deleted 2026-12-13)"; ok=1; }
+          done
           # 奇趣重组 PR 3：旧 /curio/api/items（设备 + 游戏）、/curio/api/movies、/curio/api/photo 删掉、不留别名——表外路径（401，不再 200）
           check "https://styrigx.com/curio/api/items" 401 || ok=1
           check "https://styrigx.com/curio/api/movies" 401 || ok=1

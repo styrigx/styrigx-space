@@ -52,7 +52,7 @@ test.describe('AI 窗口（ai-v1，按设计稿）', () => {
     { title: '伟大的渺小', url: 'https://styrigx.com/music/zh/', site: 'curio', snippet: '奇趣 · 音乐' },
     { title: '晴天', url: 'https://styrigx.com/music/zh/', site: 'curio', snippet: '奇趣 · 音乐' },
     { title: '网站改版：把整个站做成一个终端', url: 'https://styrigx.com/blog/zh/post/terminal/', site: 'blog', snippet: '博客' },
-    { title: '动物森友会', url: 'https://styrigx.com/curio/zh/games/acnh/', site: 'curio', snippet: '' },
+    { title: '一个书签', url: 'https://styrigx.com/curio/zh/', site: 'curio', snippet: '' },
     { title: 'v5：一个终端', url: 'https://styrigx.com/blog/zh/post/v5/', site: 'blog', snippet: '博客' },
     { title: '身份统一 v6', url: 'https://styrigx.com/blog/zh/post/v6/', site: 'blog', snippet: '博客' },
     { title: '第六条', url: 'https://styrigx.com/blog/zh/post/six/', site: 'blog', snippet: '博客' },
@@ -96,7 +96,7 @@ test.describe('AI 窗口（ai-v1，按设计稿）', () => {
       await expect(chip).toHaveAttribute('aria-label', '站内搜索（不经 AI）');
       await expect(ai.locator('[data-ai-model-lock]')).toHaveCount(0);
       /* 建议问题换成关键词 */
-      await expect(ai.locator('.sgx-ai-sug')).toHaveText(['音乐', '博客', '游戏']);
+      await expect(ai.locator('.sgx-ai-sug')).toHaveText(['音乐', '博客']);
       await askIn(page, '最近在听什么');
       const items = ai.locator('.sgx-ai-msg[data-find] .sgx-ai-find');
       await expect(items).toHaveCount(5);
@@ -106,7 +106,7 @@ test.describe('AI 窗口（ai-v1，按设计稿）', () => {
       expect(log.finds[0].searchParams.get('lang')).toBe('zh');
       expect(log.finds[0].searchParams.get('mode')).toBe('recall');
       /* 同一个 /music/zh/ 三条只留第一条 */
-      await expect(ai.locator('.sgx-ai-find-t')).toHaveText(['太阳之子', '网站改版：把整个站做成一个终端', '动物森友会', 'v5：一个终端', '身份统一 v6']);
+      await expect(ai.locator('.sgx-ai-find-t')).toHaveText(['太阳之子', '网站改版：把整个站做成一个终端', '一个书签', 'v5：一个终端', '身份统一 v6']);
       await expect(items.first().locator('.sgx-ai-find-p')).toHaveText('/music/zh/');
       await expect(items.first().locator('.sgx-ai-find-s')).toHaveText('奇趣 · 音乐');
       await expect(items.nth(1)).toHaveAttribute('href', '/blog/zh/post/terminal/');
@@ -202,7 +202,7 @@ test.describe('AI 窗口（ai-v1，按设计稿）', () => {
     await expect(chip).toHaveClass(/is-find/);
     await expect(chip).toHaveAttribute('aria-label', '站内搜索（不经 AI）');
     /* 之后的问都走索引档 */
-    await askIn(page, '游戏');
+    await askIn(page, '博客');
     await expect(ai.locator('.sgx-ai-msg[data-find]')).toHaveCount(2);
     expect(posts).toBe(1);
     expect(finds.length).toBe(2);

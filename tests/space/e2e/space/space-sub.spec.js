@@ -42,7 +42,7 @@ async function pinLang(pg, lang) {
 /* Mobile（竖屏）：单列 */
 test.use({ viewport: { width: 412, height: 915 } });
 
-test('home (mobile, 对齐 PR-B; 2026-11-12 no wild; 2026-11-21 reorder; 奇趣重组 PR 2 adds games; book last): hero, then [01] blog · [02] daymark · [03] music · [04] curio · [05] games · [06] book in order; no category entries, no account card, no option groups', async ({ page: pg }) => {
+test('home (mobile, 对齐 PR-B; 2026-12-13 content blocks cleared): hero + #about only, no [0n] sections; no category entries, no account card, no option groups', async ({ page: pg }) => {
   await pinLang(pg, 'zh');
   await gotoSettings(pg, '/zh/');
   await expect(pg).toHaveTitle('主页 | Styrigx');
@@ -55,214 +55,21 @@ test('home (mobile, 对齐 PR-B; 2026-11-12 no wild; 2026-11-21 reorder; 奇趣�
   await expect(pg.locator('#w-screen')).toHaveCount(0);
   /* 分类入口（旧 sgx-entries 平铺行 + 标题带）删除 */
   await expect(pg.locator('#space-entries, .home-wrap .sgx-ents, .home-wrap [aria-label="分类"]')).toHaveCount(0);
-  // 六节顺序：hero 在上，[01]–[06] 自上而下（Gray 2026-11-21 重排；旧 [04] 旷野 2026-11-12 删除；奇趣重组 PR 2 追加 [05] 游戏；[06] 书库接在最后）
-  await expect(pg.locator('.home-sec .home-sec-k')).toHaveText(['[01] // BLOG', '[02] // DAYMARK', '[03] // MUSIC', '[04] // CURIO', '[05] // GAMES', '[06] // BOOK']);
+  // 首屏之下的内容区块 [01]–[06] 2026-12-13 整块清（Gray：主页内容整块清，等重新设计；游戏同日删）：hero、#about、状态胶囊、标语打字轮播保留
+  await expect(pg.locator('#home-hero')).toBeVisible();
+  await expect(pg.locator('#home-hero #about')).toHaveCount(1);
+  await expect(pg.locator('[data-home-status]')).toHaveCount(1);
+  await expect(pg.locator('[data-home-typer]')).toHaveCount(1);
+  await expect(pg.locator('.home-sec, .home-sec-k, #w-daymark, .home-finds, .home-albs')).toHaveCount(0);
+  await expect(pg.locator('.home-wrap').locator('#blog, #daymark, #music, #curio, #games, #book')).toHaveCount(0);
   await expect(pg.locator('#wild, .home-mini')).toHaveCount(0);
-  const ys = [];
-  for (const id of ['#home-hero', '#blog', '#daymark', '#music', '#curio', '#games', '#book']) ys.push((await pg.locator(id).boundingBox()).y);
-  expect([...ys].sort((a, b) => a - b)).toEqual(ys);
-  // [03] 音乐：cd music/ → /music/zh/，测试构建不问接口，4 个「—」占位、等待提示收起
-  await expect(pg.locator('#music .home-sec-more')).toHaveAttribute('href', '/music/zh/');
-  await expect(pg.locator('#music .home-alb-t')).toHaveText(['—', '—', '—', '—']);
-  await expect(pg.locator('#music [data-mu-wait]')).toBeHidden();
-  // [04] 奇趣（奇趣重组 PR 2 起 = 发现）：cd curio/ → /curio/zh/，测试构建不问接口，4 个「—」占位都链到奇趣首页；没有目录卡
-  await expect(pg.locator('#curio .home-sec-more')).toHaveAttribute('href', '/curio/zh/');
-  await expect(pg.locator('#curio .home-find-t')).toHaveText(['—', '—', '—', '—']);
-  expect(await pg.locator('#curio a.home-find').evaluateAll((els) => els.map((a) => a.getAttribute('href')))).toEqual(['/curio/zh/', '/curio/zh/', '/curio/zh/', '/curio/zh/']);
-  await expect(pg.locator('#curio .home-dir')).toHaveCount(0);
-  // [05] 游戏：cd games/ → /games/zh/，同音乐 4 个「—」占位、等待提示收起
-  await expect(pg.locator('#games .home-sec-more')).toHaveAttribute('href', '/games/zh/');
-  await expect(pg.locator('#games .home-alb-t')).toHaveText(['—', '—', '—', '—']);
-  await expect(pg.locator('#games [data-gm-wait]')).toBeHidden();
-  // [06] 书库：cd book/ → /book/zh/，同游戏 4 个「—」占位都链到书架、等待提示收起
-  await expect(pg.locator('#book .home-sec-more')).toHaveAttribute('href', '/book/zh/');
-  await expect(pg.locator('#book .home-alb-t')).toHaveText(['—', '—', '—', '—']);
-  expect(await pg.locator('#book a.home-alb').evaluateAll((els) => els.map((a) => a.getAttribute('href')))).toEqual(['/book/zh/', '/book/zh/', '/book/zh/', '/book/zh/']);
-  await expect(pg.locator('#book [data-bk-wait]')).toBeHidden();
+  await expect(pg.locator('a[href^="/games/"]')).toHaveCount(0);
   // 删掉的分类（含显示页、旷野）不再有链接；页面上没有任何指向旧设置层的链接
   for (const gone of ['display', 'manage', 'accessibility', 'goodlock', 'advanced', 'apps', 'wellbeing', 'wild', 'about']) await expect(pg.locator(`a[href="/${gone}/"], a[href="/zh/${gone}/"]`), gone).toHaveCount(0);
   await expect(pg.locator(`a[href^="${OLD}"], a[href^="/zh${OLD}"]`)).toHaveCount(0);
   // 选项组与 DeX 双栏都不在主页
   await expect(pg.locator('#sg-display, #sg-theme, #sg-wellbeing, #sg-about, #set-cat-nav, .set-col-r')).toHaveCount(0);
 });
-
-/* [03] 音乐（2026-11-21；A4 music 起分页信封）：取 /music/api/albums 跟着 cursor 拉完（测试构建要先设 window.__sgxMusicApi），最新 4 张专辑（不含单曲，id 从新到旧）填进占位；
-   有封面画 /music/api/albums/<id>/cover，链接 = 音乐页直达专辑 ?album=<id>；只有 2 张时多的占位删掉；接口失败保持「—」 */
-test('home [03] music: latest albums from /music/api/albums (all pages) fill the row; fewer albums drop slots; API failure keeps —', async ({ page: pg }) => {
-  await pinLang(pg, 'zh');
-  await pg.addInitScript(() => { window.__sgxMusicApi = true; });
-  const albums = [
-    { id: '1', kind: 'album', title: 'Blue', artist: 'Joni Mitchell', artist_id: '2', cover: true },
-    { id: '2', kind: 'album', title: 'Court and Spark', artist: 'Joni Mitchell', artist_id: '2', cover: false },
-    { id: '3', kind: 'album', title: 'Ammonia Avenue', artist: 'APP', artist_id: '4', cover: true },
-    { id: '41', kind: 'single', title: 'River', artist: 'Joni Mitchell', artist_id: '2', cover: true },
-    { id: '5', kind: 'album', title: 'Hejira', artist: 'Joni Mitchell', artist_id: '2', cover: false },
-    { id: '6', kind: 'album', title: 'Mingus', artist: '', artist_id: null, cover: false },
-  ];
-  /* 每页 3 条：要跟着 next_cursor 拉第二页才看得到 5、6 */
-  let reply = albums;
-  const pageOf = (url) => {
-    const from = Number(new URL(url).searchParams.get('cursor') || 0);
-    return { ok: true, data: reply.slice(from, from + 3), page: { next_cursor: from + 3 < reply.length ? String(from + 3) : null } };
-  };
-  /* 先挂兜底（后挂的路由先匹配），再挂假接口 */
-  await blockExternalRequests(pg);
-  await pg.route(/\/music\/api\/albums(\?|$)/, (r) => r.fulfill(reply ? { json: pageOf(r.request().url()) } : { status: 503, json: { ok: false, error: { code: 'common.unavailable', message: 'common.unavailable' } } }));
-  await pg.route(/\/music\/api\/albums\/\d+\/cover/, (r) => r.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>' }));
-  await pg.goto('/zh/', { waitUntil: 'domcontentloaded' });
-  const t = pg.locator('#music .home-alb-t');
-  await expect(t).toHaveText(['Mingus', 'Hejira', 'Ammonia Avenue', 'Court and Spark']);
-  await expect(pg.locator('#music [data-mu-wait]')).toBeHidden();
-  expect(await pg.locator('#music a.home-alb').evaluateAll((els) => els.map((a) => a.getAttribute('href')))).toEqual(['/music/zh/?album=6', '/music/zh/?album=5', '/music/zh/?album=3', '/music/zh/?album=2']);
-  await expect(pg.locator('#music .home-alb img')).toHaveCount(1);
-  await expect(pg.locator('#music .home-alb').nth(2).locator('img')).toHaveAttribute('src', '/music/api/albums/3/cover');
-  const row = await pg.locator('#music .home-albs').evaluate((ul) => ({ cols: getComputedStyle(ul).gridTemplateColumns.split(' ').length, sw: document.scrollingElement.scrollWidth, vw: innerWidth }));
-  expect(row.cols).toBe(4);
-  expect(row.sw).toBeLessThanOrEqual(row.vw);
-  reply = albums.slice(0, 2);
-  await pg.reload();
-  await expect(t).toHaveText(['Court and Spark', 'Blue']);
-  reply = null;
-  await pg.reload();
-  await expect(pg.locator('#music [data-mu-wait]')).toBeHidden();
-  await expect(t).toHaveText(['—', '—', '—', '—']);
-});
-
-/* [04] 奇趣（API 契约 A4 curio）：取 /curio/api/categories、/curio/api/links（信封，跟着 cursor 拉完；测试构建要先设 window.__sgxCurioApi），
-   收藏按 id 从新到旧取 4 条，名字 + 分类；链接 = 奇趣首页这个分类 #c/<分类 id>；只有 2 条时多的占位删掉；接口失败保持「—」 */
-test('home [04] curio: latest finds from /curio/api/categories + links fill the row; fewer drop slots; API failure keeps —', async ({ page: pg }) => {
-  await pinLang(pg, 'zh');
-  await pg.addInitScript(() => { window.__sgxCurioApi = true; });
-  const cats = [{ id: '1', name: { zh: '工具', en: 'Tools' } }, { id: '2', name: { zh: '阅读', en: 'Reading' } }];
-  const links = [
-    { id: '3', category_id: '1', name: { zh: '三', en: 'Three' }, url: 'https://a.com/' },
-    { id: '9', category_id: '1', name: { zh: '九', en: 'Nine' }, url: 'https://b.com/' },
-    { id: '5', category_id: '2', name: { zh: '', en: '' }, url: 'https://c.example.org/x' },
-    { id: '1', category_id: '2', name: { zh: '一' }, url: 'https://d.com/' },
-    { id: '7', category_id: '2', name: { zh: '七' }, url: 'https://e.com/' },
-  ];
-  /** @type {{cats: any[], links: any[]}|null} */
-  let reply = { cats, links };
-  await blockExternalRequests(pg);
-  /* 收藏分两页给（第二页靠 cursor），看主页确实跟着 cursor 拉完 */
-  await pg.route(/\/curio\/api\/(categories|links)(\?|$)/, (r) => {
-    if (!reply) return r.fulfill({ status: 500, json: { ok: false, error: { code: 'common.internal' } } });
-    const u = new URL(r.request().url());
-    if (u.pathname.endsWith('/categories')) return r.fulfill({ json: { ok: true, data: reply.cats, page: { next_cursor: null } } });
-    const second = u.searchParams.get('cursor') === 'p2';
-    const half = Math.ceil(reply.links.length / 2);
-    return r.fulfill({ json: { ok: true, data: second ? reply.links.slice(half) : reply.links.slice(0, half), page: { next_cursor: second || half >= reply.links.length ? null : 'p2' } } });
-  });
-  await pg.goto('/zh/', { waitUntil: 'domcontentloaded' });
-  const t = pg.locator('#curio .home-find-t');
-  await expect(t).toHaveText(['九', '七', 'c.example.org', '三']);
-  await expect(pg.locator('#curio .home-find-c')).toHaveText(['工具', '阅读', '阅读', '工具']);
-  expect(await pg.locator('#curio a.home-find').evaluateAll((els) => els.map((a) => a.getAttribute('href')))).toEqual(['/curio/zh/#c/1', '/curio/zh/#c/2', '/curio/zh/#c/2', '/curio/zh/#c/1']);
-  const row = await pg.locator('#curio .home-finds').evaluate((ul) => ({ cols: getComputedStyle(ul).gridTemplateColumns.split(' ').length, sw: document.scrollingElement.scrollWidth, vw: innerWidth }));
-  expect(row.cols).toBe(2);
-  expect(row.sw).toBeLessThanOrEqual(row.vw);
-  reply = { cats: [cats[0]], links: links.filter((l) => l.category_id === '1') };
-  await pg.reload();
-  await expect(t).toHaveText(['九', '三']);
-  reply = null;
-  await pg.reload();
-  await expect(t).toHaveText(['—', '—', '—', '—']);
-});
-
-/* [05] 游戏（仿 [03] 音乐）：取 /games/api/games（A4 games：信封、跟着 cursor 拉完；测试构建要先设 window.__sgxGamesApi），id 从新到旧取 4 个（不分状态）；
-   有封面画 /games/api/games/<id>/cover，第二行是状态，链接 = 游戏页直达 ?game=<id>；只有 2 个时多的占位删掉；接口失败保持「—」 */
-test('home [05] games: latest games from /games/api/games (envelope, all pages) fill the row; fewer drop slots; API failure keeps —', async ({ page: pg }) => {
-  await pinLang(pg, 'zh');
-  await pg.addInitScript(() => { window.__sgxGamesApi = true; });
-  const games = [
-    { id: '1', title: 'Zelda', status: 'done', cover: true },
-    { id: '8', title: 'Hades II', status: 'playing', cover: true },
-    { id: '4', title: 'Balatro', status: 'shelved', cover: false },
-    { id: '6', title: 'Celeste', status: 'want', cover: false },
-    { id: '2', title: 'Tunic', status: 'done', cover: false },
-  ];
-  /* 两页：前 3 个一页、后面一页（跟着 cursor 拉完） */
-  let reply = games;
-  await blockExternalRequests(pg);
-  await pg.route(/\/games\/api\/games(\?|$)/, (r) => {
-    if (!reply) return r.fulfill({ status: 500, json: { ok: false, error: { code: 'common.internal' } } });
-    const c = new URL(r.request().url()).searchParams.get('cursor');
-    const from = c ? 3 : 0;
-    return r.fulfill({ json: { ok: true, data: reply.slice(from, from + 3), page: { next_cursor: !c && reply.length > 3 ? 'p2' : null } } });
-  });
-  await pg.route(/\/games\/api\/games\/\d+\/cover/, (r) => r.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>' }));
-  await pg.goto('/zh/', { waitUntil: 'domcontentloaded' });
-  const t = pg.locator('#games .home-alb-t');
-  await expect(t).toHaveText(['Hades II', 'Celeste', 'Balatro', 'Tunic']);
-  await expect(pg.locator('#games .home-alb-a')).toHaveText(['在玩', '想玩', '搁置', '通关']);
-  /* 状态分颜色（Gray 2026-11-23）：data-st 给 CSS 上色（想玩蓝 / 在玩绿 / 通关橙 / 搁置灰） */
-  expect(await pg.locator('#games .home-alb-a').evaluateAll((els) => els.map((e) => e.getAttribute('data-st')))).toEqual(['playing', 'want', 'shelved', 'done']);
-  await expect(pg.locator('#games [data-gm-wait]')).toBeHidden();
-  expect(await pg.locator('#games a.home-alb').evaluateAll((els) => els.map((a) => a.getAttribute('href')))).toEqual(['/games/zh/?game=8', '/games/zh/?game=6', '/games/zh/?game=4', '/games/zh/?game=2']);
-  await expect(pg.locator('#games .home-alb img')).toHaveCount(1);
-  await expect(pg.locator('#games .home-alb').first().locator('img')).toHaveAttribute('src', '/games/api/games/8/cover');
-  reply = games.slice(0, 2);
-  await pg.reload();
-  await expect(t).toHaveText(['Hades II', 'Zelda']);
-  reply = null;
-  await pg.reload();
-  await expect(pg.locator('#games [data-gm-wait]')).toBeHidden();
-  await expect(t).toHaveText(['—', '—', '—', '—']);
-});
-
-/* [06] 书库（仿 [05] 游戏）：取 /book/api/books?limit=4（信封；测试构建要先设 window.__sgxBookApi），按添加时间从新到旧取 4 本；
-   有封面画 /book/api/books/<id>/cover（带 ?v=updated_at），第二行是作者，链接 = 阅读器 ?id=<id>；只有 2 本时多的占位删掉；接口失败保持「—」 */
-test('home [06] book: latest books from /book/api/books (envelope) fill the row; fewer drop slots; API failure keeps —', async ({ page: pg }) => {
-  await pinLang(pg, 'zh');
-  await pg.addInitScript(() => { window.__sgxBookApi = true; });
-  const books = [
-    { id: 'b1', title: 'Old', author: 'A', cover_key: null, created_at: '1970-01-01T00:00:00.100Z', updated_at: '1970-01-01T00:00:00.100Z' },
-    { id: 'b5', title: '三体', author: '刘慈欣', cover_key: 'book/covers/k5.webp', created_at: '1970-01-01T00:00:00.500Z', updated_at: '1970-01-01T00:00:00.600Z' },
-    { id: 'b4', title: 'Dune', author: 'Frank Herbert', cover_key: null, created_at: '1970-01-01T00:00:00.400Z', updated_at: '1970-01-01T00:00:00.400Z' },
-    { id: 'b3', title: 'Solaris', author: 'Stanisław Lem', cover_key: null, created_at: '1970-01-01T00:00:00.300Z', updated_at: '1970-01-01T00:00:00.300Z' },
-    { id: 'b2', title: 'Ubik', author: 'Philip K. Dick', cover_key: null, created_at: '1970-01-01T00:00:00.200Z', updated_at: '1970-01-01T00:00:00.200Z' },
-  ];
-  const env = (list) => ({ ok: true, data: list, page: { next_cursor: null } });
-  let reply = env(books);
-  await blockExternalRequests(pg);
-  await pg.route(/\/book\/api\/books(\?|$)/, (r) => r.fulfill(reply ? { json: reply } : { status: 503, json: { ok: false, error: { code: 'common.unavailable' } } }));
-  await pg.route(/\/book\/api\/books\/[^/]+\/cover/, (r) => r.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>' }));
-  await pg.goto('/zh/', { waitUntil: 'domcontentloaded' });
-  const t = pg.locator('#book .home-alb-t');
-  await expect(t).toHaveText(['三体', 'Dune', 'Solaris', 'Ubik']);
-  await expect(pg.locator('#book .home-alb-a')).toHaveText(['刘慈欣', 'Frank Herbert', 'Stanisław Lem', 'Philip K. Dick']);
-  await expect(pg.locator('#book [data-bk-wait]')).toBeHidden();
-  expect(await pg.locator('#book a.home-alb').evaluateAll((els) => els.map((a) => a.getAttribute('href')))).toEqual(['/book/zh/read/?id=b5', '/book/zh/read/?id=b4', '/book/zh/read/?id=b3', '/book/zh/read/?id=b2']);
-  await expect(pg.locator('#book .home-alb img')).toHaveCount(1);
-  await expect(pg.locator('#book .home-alb').first().locator('img')).toHaveAttribute('src', '/book/api/books/b5/cover?v=1970-01-01T00%3A00%3A00.600Z');
-  reply = env(books.slice(0, 2));
-  await pg.reload();
-  await expect(t).toHaveText(['三体', 'Old']);
-  reply = null;
-  await pg.reload();
-  await expect(pg.locator('#book [data-bk-wait]')).toBeHidden();
-  await expect(t).toHaveText(['—', '—', '—', '—']);
-});
-
-/* [04] 奇趣收藏卡（4 张）：手机布局两栏，桌面布局四栏、同一行顶边对齐（奇趣重组 PR 2 前是三张目录卡：手机一栏 / 桌面三栏） */
-for (const [w, h, cols] of [[412, 900, 2], [1100, 900, 4], [1366, 768, 4]]) {
-  test(`home finds: ${w}px wide → ${cols} columns`, async ({ page: pg }) => {
-    await pg.setViewportSize({ width: w, height: h });
-    await pinLang(pg, 'zh');
-    await gotoSettings(pg, '/zh/');
-    for (const [sel, n, max] of [['#curio .home-finds', 4, 4]]) {
-      const c = Math.min(cols, max);
-      const info = await pg.locator(sel).evaluate((ul) => ({
-        cols: getComputedStyle(ul).gridTemplateColumns.split(' ').length,
-        tops: [...ul.children].map((li) => Math.round(li.getBoundingClientRect().top)),
-        n: ul.children.length,
-      }));
-      expect(info.n, sel).toBe(n);
-      expect(info.cols, sel).toBe(c);
-      expect(new Set(info.tops.slice(0, c)).size, sel + ' 第一行同一高度').toBe(1);
-    }
-  });
-}
 
 test.describe('home (dex)', () => {
   test.use({ viewport: { width: 1366, height: 768 } });
@@ -276,20 +83,17 @@ test.describe('home (dex)', () => {
   });
 });
 
-test('home (en): title Home, six sections (blog · daymark · music · curio · games · book), no wild section', async ({ page: pg }) => {
+test('home (en): title Home, no content sections (cleared 2026-12-13), no wild section', async ({ page: pg }) => {
   await pinLang(pg, 'en');
   await gotoSettings(pg, '/');
   await expect(pg).toHaveTitle('Home | Styrigx');
   await expect(pg.locator('.sgx-tb-tab')).toHaveCount(0);
   await expect(pg.locator('.sgx-tb-title')).toHaveText('Home');
   await expect(pg.locator('#space-entries')).toHaveCount(0);
-  await expect(pg.locator('.home-sec .home-sec-k')).toHaveText(['[01] // BLOG', '[02] // DAYMARK', '[03] // MUSIC', '[04] // CURIO', '[05] // GAMES', '[06] // BOOK']);
-  await expect(pg.locator('#music .home-sec-more')).toHaveAttribute('href', '/music/');
-  await expect(pg.locator('#games .home-sec-more')).toHaveAttribute('href', '/games/');
-  await expect(pg.locator('#book .home-sec-more')).toHaveAttribute('href', '/book/');
+  await expect(pg.locator('#home-hero #about')).toHaveCount(1);
+  await expect(pg.locator('.home-sec, .home-sec-k, #w-daymark, .home-finds, .home-albs')).toHaveCount(0);
   await expect(pg.locator('#wild, .home-mini')).toHaveCount(0);
-  await expect(pg.locator('#curio .home-sec-more')).toHaveAttribute('href', '/curio/');
-  expect(await pg.locator('#curio a.home-find').evaluateAll((els) => els.map((a) => a.getAttribute('href')))).toEqual(['/curio/', '/curio/', '/curio/', '/curio/']);
+  await expect(pg.locator('a[href^="/games/"]')).toHaveCount(0);
   await expect(pg.locator('a[href="/display/"]')).toHaveCount(0);
 });
 
@@ -557,8 +361,8 @@ test('B2-2 store and its apps are gone; main-site bookmarks are gone too', async
   for (const sel of ['[data-dock="store"]', '[data-navpage="store"]', 'a[href="/store/"]', 'a[href="/ai/"]', 'a[href="/books/"]', 'a[href="/goodlock/"]', '#np-widget', '#books', '[data-appid]']) {
     await expect(pg.locator(sel), sel).toHaveCount(0);
   }
-  /* 旧主站音乐应用（#music 小部件 / /music/ 应用页）早删了；2026-11-21 起 #music 是主页 [03] 音乐一节、/music/ 是第四个子站（不是应用） */
-  await expect(pg.locator('#music.home-sec')).toHaveCount(1);
+  /* 旧主站音乐应用（#music 小部件 / /music/ 应用页）早删了；/music/ 是第四个子站（不是应用）；主页 [03] 音乐一节 2026-12-13 随内容区块整块清 */
+  await expect(pg.locator('#music.home-sec')).toHaveCount(0);
   await expect(pg.locator('#music [data-appid], #np-widget')).toHaveCount(0);
   /* 2026-10-19：Dock 已全部删除 */
   for (const sel of ['#mobile-dock', '#dex-dock', '#dex-drawer']) await expect(pg.locator(sel), sel).toHaveCount(0);
