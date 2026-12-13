@@ -27,3 +27,27 @@ test('合并 PR3：带编码 / 反斜杠 / 多斜杠的路径不直通（交给�
   assert.equal(isMainStaticPassthrough(u('/js/sgx/chunk-2GU7LU6A.js')), true);
   assert.equal(isMainStaticPassthrough(u('/css/main.css', 'other.example')), false);
 });
+
+test('2026-12-14：fromOrigin 生产回源带 cache: no-store、redirect: manual（删掉的页面不再从子请求缓存回旧 HTML）', async () => {
+  const { fromOrigin } = await import('../../../space/workers/janus/src/router.js');
+  const orig = globalThis.fetch;
+  let seen;
+  globalThis.fetch = async (r) => { seen = r; return new Response('', { status: 404 }); };
+  try {
+    const res = await fromOrigin(new Request('https://styrigx.com/games/zh/'), {});
+    assert.equal(res.status, 404);
+    assert.equal(seen.cache, 'no-store');
+    assert.equal(seen.redirect, 'manual');
+    assert.equal(seen.url, 'https://styrigx.com/games/zh/');
+  } finally {
+    globalThis.fetch = orig;
+  }
+});
+
+test('2026-12-14：fromOrigin 有 env.ASSETS 时照旧直读，不改请求', async () => {
+  const { fromOrigin } = await import('../../../space/workers/janus/src/router.js');
+  let seen;
+  const req = new Request('https://x.styrigx-space.pages.dev/');
+  await fromOrigin(req, { ASSETS: { fetch: async (r) => { seen = r; return new Response('ok'); } } });
+  assert.equal(seen, req);
+});
