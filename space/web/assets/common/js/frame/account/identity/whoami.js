@@ -14,9 +14,24 @@ function ask() {
   return postJSON(IDENTITY_API, { action: 'whoami' }).then(function (r) { return r && r.j && r.j.ok ? r.j : undefined; }, function () { return undefined; });
 }
 
-/** 当前 v6 身份：user（对象）/ null（访客）/ undefined（没问到，网络错） @returns {Promise<any>} */
+/**
+ * 正在路上的那一问（身份与权限变量是同一个回答）：首帧盾牌 / 提示符问 whoami、顶栏问 switches 时合成一个请求，
+ * 不为同一件事发两次（问到了之后再问身份照旧发新的）。
+ * @type {{p: Promise<any>, done: boolean}|null}
+ */
+let cur = null;
+/** 发一问并记下 @returns {Promise<any>} */
+function askNew() {
+  const c = { p: /** @type {Promise<any>} */ (Promise.resolve()), done: false };
+  c.p = ask().then(function (j) { c.done = true; return j; });
+  cur = c;
+  return c.p;
+}
+
+/** 当前 v6 身份：user（对象）/ null（访客）/ undefined（没问到，网络错）。有一问正在路上就跟它合用 @returns {Promise<any>} */
 export function whoami() {
-  return ask().then(function (j) { return j ? (j.user || null) : undefined; });
+  const p = cur && !cur.done ? cur.p : askNew();
+  return p.then(function (j) { return j ? (j.user || null) : undefined; });
 }
 
 /** 权限变量的全部名字（v6.5 权限设计稿 第 32 条，同账号 Worker access/switch-defs.js SWITCHES；单测核对两边一致） */
@@ -40,15 +55,13 @@ export function switchesOf(j) {
   return out;
 }
 
-/** @type {Promise<Record<string, boolean>|undefined>|null} */
-let swOnce = null;
-
 /**
  * 当前调用者能用哪些权限变量（POST /api/identity whoami 的 switches；D3：顶栏入口、AI、状态、余响 / 顶栏的今日一句读这里）。
- * 一页只问一次（各处共用同一个 Promise）；fresh = true（su / exit / lock 之后身份变了）重问。网络错 → undefined。
+ * 一页只问一次（各处共用最近那一问的回答，含 whoami() 发的那一问）；fresh = true（su / exit / lock 之后身份变了）重问——
+ * 有一问正在路上就跟它合用。网络错 → undefined。
  * @param {boolean} [fresh] @returns {Promise<Record<string, boolean>|undefined>}
  */
 export function switches(fresh) {
-  if (!swOnce || fresh) swOnce = ask().then(switchesOf);
-  return swOnce;
+  const p = cur && (!cur.done || !fresh) ? cur.p : askNew();
+  return p.then(switchesOf);
 }

@@ -173,12 +173,13 @@ export function mountAdmin(ctx) {
   /** 命令的动作 @type {any} */
   const act = {
     cd: function (/** @type {string} */ dir) {
-      const sec = dir === '~' ? doc.getElementById('home-hero') : doc.querySelector('[data-term-dir="' + dir + '"]');
+      /* 主页上 cd ~ 滚回首屏；主页内容区块（data-term-dir 落点）已删，其余目录一律跳站 */
+      const sec = dir === '~' ? doc.getElementById('home-hero') : null;
       if (sec) {
         const scroll = function () { try { sec.scrollIntoView({ behavior: reducedM() ? 'auto' : 'smooth', block: 'start' }); } catch (e) {} };
         if (termSheet && termSheet.isOpen()) termSheet.close(scroll);
         else scroll();
-        return { kind: 'scroll', label: dir === '~' ? '' : sec.getAttribute('data-term-label') || dir };
+        return { kind: 'scroll', label: '' };
       }
       const href = hrefOf(dir === '~' ? 'home' : dir, '/');
       return { kind: 'nav', href: href, go: function () { closeAll(function () { navigate(href); }); } };

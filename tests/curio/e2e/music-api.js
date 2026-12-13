@@ -1,6 +1,6 @@
 // 音乐接口的 e2e 假后端（API 契约 A4 music，SGX-API-001 §3 / §4 / §6；路由表 space/workers/atlas/src/music/routes.js）。
 // 一个 route 接住 /music/api/*，按「方法 + 路由表路径」分发：
-//   GET /me {use, manage}；GET /albums、/artists 分页信封（字符串 id，没有歌手 artist_id = null；能管的曲目另带 size / type / has_lyrics）；
+//   GET /me {manage, music.playlist, music.artists, music.listen}（v6.5.5 第 37 条；o.use = false → music.listen 关，o.vars 逐项覆盖）；GET /albums、/artists 分页信封（字符串 id，没有歌手 artist_id = null；能管的曲目另带 size / type / has_lyrics）；
 //   GET /albums/:id/cover、/artists/:id/avatar 回图（不套信封）；POST /albums/:id/play → {expires_at, ttl_ms, tracks}；GET / HEAD /tracks/:id/audio 回音频；
 //   其余写接口交给 o.write(rec, req)：rec = { op: '方法 路由表路径', id: 路径里的 :id（数字）, ...body 或 query }。
 // 假数据照旧用数字 id（spec 里好写），出接口时才转字符串；曲目的 lrc（布尔）出接口是 has_lyrics。
@@ -43,7 +43,7 @@ const fail = (status, code, detail) => ({ status, json: { ok: false, error: { co
  * @param {import('@playwright/test').Page|import('@playwright/test').BrowserContext} target
  * @param {{
  *   db: () => {albums: any[], artists?: any[]},
- *   manage?: boolean | (() => boolean), use?: boolean,
+ *   manage?: boolean | (() => boolean), use?: boolean, vars?: Record<string, boolean>,
  *   write?: (rec: any, req: import('@playwright/test').Request) => any,
  *   play?: (id: number, rec: any) => any,
  *   lrc?: (trackId: number) => string,
@@ -63,7 +63,7 @@ async function routeMusic(target, o) {
     const method = req.method();
     if (!m) return route.fulfill(fail(401, 'common.unauthorized'));
     const { pattern, id } = m;
-    if (method === 'GET' && pattern === '/me') return route.fulfill({ json: { ok: true, data: { use: o.use !== false, manage: manage() } } });
+    if (method === 'GET' && pattern === '/me') return route.fulfill({ json: { ok: true, data: { manage: manage(), 'music.playlist': true, 'music.artists': true, 'music.listen': o.use !== false, ...(o.vars || {}) } } });
     if (method === 'GET' && (pattern === '/albums' || pattern === '/artists')) {
       const what = pattern.slice(1);
       if (o.list) { const r = await o.list(what); if (r) return route.fulfill(r.raw || fail(r.status, r.code, r.detail)); }

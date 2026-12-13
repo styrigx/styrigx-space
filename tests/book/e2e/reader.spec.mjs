@@ -1,5 +1,5 @@
 // 阅读器 /book/read/?id=：小 EPUB（foliate-js）和小 PDF（pdf.js，worker 在 /book/vendor/pdfjs/）都能打开、翻页；
-// 有 book-use 时进度 PUT 到 /book/api/books/<id>/progress（真的 atlas 书库代码，进度落进内存库），访客只记在本地。
+// 有 book-manage 时（v6.5.5 D4：进度路由档 = book-manage；use 组已删）进度 PUT 到 /book/api/books/<id>/progress（真的 atlas 书库代码，进度落进内存库），访客只记在本地。
 import { test, expect } from '@playwright/test';
 import { backend, routeBook, seedBook } from './_harness.mjs';
 import { tinyEpub, tinyPdf } from './_fixtures.mjs';
@@ -33,8 +33,8 @@ test('EPUB：访客打开公开书，书名进上栏和标签页；正文是 fol
   await expect(page.locator('#bo-rd-back')).toHaveAttribute('href', '/book/');
 });
 
-test('PDF：两页，页码框 / 共 2 页；canvas 画出来；→ 到第 2 页；book-use 读私密书，进度 {location: 页码, percent} 写进库', async ({ page }) => {
-  const be = backend('reader');
+test('PDF：两页，页码框 / 共 2 页；canvas 画出来；→ 到第 2 页；book-manage 读私密书，进度 {location: 页码, percent} 写进库', async ({ page }) => {
+  const be = backend('keeper');
   const b = await seedBook(be, 2, { title: 'Tiny PDF', format: 'pdf', bytes: tinyPdf(), visibility: 'private', cover: false });
   await routeBook(page, be);
   await page.goto('/book/zh/read/?id=' + b.id);
@@ -50,8 +50,8 @@ test('PDF：两页，页码框 / 共 2 页；canvas 画出来；→ 到第 2 页
   await expect(page.locator('#bo-rd-back')).toHaveAttribute('href', '/book/zh/');
 });
 
-test('再打开时从上次的位置接着读（接口进度比本地新）', async ({ page }) => {
-  const be = backend('reader');
+test('再打开时从上次的位置接着读（book-manage；接口进度比本地新）', async ({ page }) => {
+  const be = backend('keeper');
   const b = await seedBook(be, 3, { title: 'Tiny PDF', format: 'pdf', bytes: tinyPdf(), cover: false });
   be.db.raw.prepare('INSERT INTO book_progress (book_id, location, percent, updated_at) VALUES (?, ?, ?, ?)').run(b.id, '2', 100, Date.now());
   await routeBook(page, be);

@@ -2,6 +2,7 @@
  * 盾牌（浏览页）+ 管理页终端里的身份命令（前后台分离设计稿 v1.4 §十一第 11 条，Gray 2026-12-11 16:59–17:12）。
  * - 浏览页盾牌 = 普通链接，去主站 /admin/（中文 /zh/admin/），不开窗、不开终端；只显示三档徽章（访客 guest / 站长 webmaster / root），不分流。
  * - 三档身份只在页面标记 data-sgx-lock-session=valid 时问一次轻量 whoami；没标记、locked、whoami 失败、普通 / 临时会话一律访客。
+ *   v6.5.5：顶栏按 whoami 的 switches 藏入口，locked 也问一次（同一个请求，身份与变量合用）；没标记不问。
  *   旧四档的 user 图形（.sgx-sh-u）删了。
  * - 管理页（/zh/admin/）：>_ 打开终端；已登录提示符 styrigx@space:~$；man 列 lock / passkey / device，不列 share；
  *   lock：POST /api/identity lock → 回访客；lock passwd / passkey / --all 落到用法行。头像角标 站长 $、root #。
@@ -63,11 +64,12 @@ test.describe('浏览页盾牌（三档徽章、普通链接）', () => {
     await expect(sh(page)).toHaveAttribute('href', '/admin/');
   });
 
-  test('标记 locked（访客、救援会话）：访客徽章，不发 whoami', async ({ page }) => {
+  test('标记 locked（访客、救援会话）：访客徽章（盾牌不用 whoami 的身份）；只为权限变量问一次 whoami（v6.5.5 第 35 条：访客也要按变量藏入口）', async ({ page }) => {
     const { asks } = await go(page, { user: A.V6_USER('root'), mark: 'locked' });
     await expect(sh(page)).toHaveAttribute('data-sgx-tier', 'guest');
     await page.waitForTimeout(300);
-    expect(asks.length).toBe(0);
+    expect(asks.length).toBe(1);
+    await expect(sh(page)).toHaveAttribute('data-sgx-tier', 'guest');
   });
 
   for (const [who, tier] of [['styrigx', 'webmaster'], ['root', 'root'], ['alice', 'guest']]) {

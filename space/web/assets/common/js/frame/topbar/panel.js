@@ -207,10 +207,16 @@ export function mountTopbar(o) {
   const aiDlg = /** @type {HTMLDialogElement|null} */ (doc.getElementById('sgx-ai'));
   const navigate = o.navigate || function (/** @type {string} */ u) { location.href = u; };
   const replace = o.replace || function (/** @type {string} */ u) { location.replace(u); };
-  /* 权限变量（v6.5.5 第 35、37 条）：只在页面经过网关（有登录标记）时问账号身份端点；没标记（本地 / 测试构建）= 不问、入口不动 */
-  const gated = /^(valid|locked)$/.test(doc.documentElement.getAttribute('data-sgx-lock-session') || '');
+  /* 权限变量（v6.5.5 第 35、37 条）：只在页面经过网关（有登录标记）时问账号身份端点；没标记（本地 / 测试构建）= 不问、入口不动。
+     管理页锁着（有登录卡 #sgx-login、标记 locked）：顶栏只有站标与语言、没有可藏的入口，也不问（没有 sgx-id 不问 whoami，登录后整页重载）。
+     每次现读标记：同一页里登录 / 救援后发 sgx:session live 时按新标记再问。 */
+  const gated = function () {
+    const mark = doc.documentElement.getAttribute('data-sgx-lock-session') || '';
+    if (mark === 'locked' && doc.getElementById('sgx-login')) return false;
+    return mark === 'valid' || mark === 'locked';
+  };
   /** @type {(fresh?: boolean) => Promise<Record<string, boolean>|undefined>} */
-  const sw = function (fresh) { return gated && o.switches ? o.switches(fresh) : Promise.resolve(undefined); };
+  const sw = function (fresh) { return gated() && o.switches ? o.switches(fresh) : Promise.resolve(undefined); };
   sw().then(function (v) { applyEntries(doc, v); });
   window.addEventListener('sgx:session', function (/** @type {any} */ e) {
     if (e && e.detail && e.detail.live) sw(true).then(function (v) { applyEntries(doc, v); });

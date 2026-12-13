@@ -26,7 +26,7 @@ const QUOTES = [
 ];
 const COLS = [{ id: 'cccccccccc01', name: '晨读', intro: '早上读一遍', created_at: '2026-10-01T00:00:00.000Z', quote_ids: ['aaaaaaaaaaa3', 'aaaaaaaaaaa1', 'aaaaaaaaaaa2'] }];
 
-/* signedIn = true：GET /api/me 回 {manage: true}（webmaster：读接口回全部、每条带 use）；false：{manage: false}（访客，只有对外可见的、没有 use 字段）。
+/* signedIn = true：GET /api/me 回 {manage: true, daymark.* 四个权限变量}（v6.5.5 第 37 条；四个变量都按默认开）（webmaster：读接口回全部、每条带 use）；false：{manage: false}（访客，只有对外可见的、没有 use 字段）。
    接口一律信封（API 契约 A4 daymark）：list 回 {ok, data:[…], page:{next_cursor:null}}，写回 {ok, data}。 */
 async function mock(page, signedIn) {
   const manage = signedIn === true;
@@ -41,7 +41,7 @@ async function mock(page, signedIn) {
   /* D-3 a′：可写会话按 root 模拟（whoami 回 root），root 档操作不走领票；非 whoami 的身份请求放行给别的路由。 */
   await page.route('**/api/identity', (r) => { const b = r.request().postData() || ''; return (manage) && b.includes('"whoami"') ? r.fulfill({ json: { ok: true, data: { user: { root: true } } } }) : r.fallback(); });
   const idOf = (url) => decodeURIComponent(new URL(url).pathname.split('/').pop());
-  await page.route('**/daymark/api/me', (r) => r.fulfill({ json: { ok: true, data: { manage } } }));
+  await page.route('**/daymark/api/me', (r) => r.fulfill({ json: { ok: true, data: { manage, 'daymark.list': true, 'daymark.collections': true, 'daymark.days': true, 'daymark.today': true } } }));
   await page.route('**/api/today**', (r) => r.fulfill({ json: { ok: true, data: { picked_on: '2026-10-20', quote: { ...QUOTES[0] } } } }));
   await page.route('**/api/collections**', async (r) => {
     const req = r.request();

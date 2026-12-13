@@ -51,14 +51,14 @@ const ALBUMS = [
   ] },
 ];
 
-/** page 也可以传 context（弹出的播放器窗口也要吃到假后端时）。who：owner（进站 + 账号 + music-manage）· entered（进站，没写权限）· visitor（没进站：签令牌 401）。假后端 music-api.js 只认 A4 music 的资源路径（旧 /music/api/music* 回 401，页面还在调旧地址就会挂） */
+/** page 也可以传 context（弹出的播放器窗口也要吃到假后端时）。who：owner（进站 + 账号 + music-manage）· entered（进站，没写权限，music.listen 开）· visitor（没进站：music.listen 关，签令牌 401）· expired（music.listen 开，但会话已没：签令牌 401）。假后端 music-api.js 只认 A4 music 的资源路径（旧 /music/api/music* 回 401，页面还在调旧地址就会挂） */
 async function mockMusic(page, who) {
   const can = who === 'owner';
   await base(page, can);
   const calls = [];
   let albums = JSON.parse(JSON.stringify(ALBUMS));
   await routeMusic(page, {
-    db: () => ({ albums, artists: [] }), manage: can,
+    db: () => ({ albums, artists: [] }), manage: can, use: who !== 'visitor',
     write: (rec, req) => {
       if (!can) return { status: 403, code: 'common.forbidden' };
       if (rec.op === 'POST /albums/:id/tracks' || rec.op === 'PUT /albums/:id/cover') {
@@ -77,7 +77,7 @@ async function mockMusic(page, who) {
       return { data: { id: String(rec.id) } };
     },
     play: (id) => {
-      if (who === 'visitor') { calls.push({ play401: true }); return { status: 401, code: 'common.unauthorized' }; }
+      if (who === 'visitor' || who === 'expired') { calls.push({ play401: true }); return { status: 401, code: 'common.unauthorized' }; }
       calls.push({ play: id });
     },
     lrc: (tid) => (tid === 11 ? '[00:00.00]第一句\n[00:01.00]第二句\n[00:02.00]第三句' : ''),
@@ -92,29 +92,29 @@ async function mockMusic(page, who) {
   return calls;
 }
 
-test('音乐（访客，没进站）：奇趣没有 music/ 入口（奇趣重组 PR 2 起整个 tab 行都没了）；歌单 / 封面照常；只看模式——播放键是锁；点播放 / 曲目不签令牌、不开播放器，只提示「登录后可用」（浏览页不挂终端）；没有上传 / 删除；页面没有播放条', async ({ page }) => {
+test('音乐（访客，music.listen 关，v6.5.5 D5）：奇趣没有 music/ 入口；歌单 / 封面照常；没有「播放整张」键、没有锁标、没有「登录后可用」；点曲目什么都不做（不签令牌、不开播放器、不出提示，浏览页不挂终端）；没有上传 / 删除；页面没有播放条', async ({ page }) => {
   const calls = await mockMusic(page, 'visitor');
   await asVisitor(page);
   await page.goto('/curio/zh/');
   await expect(page.locator('#cu-tabs [data-ctab], #cu-tabs a[href*="/music/"]')).toHaveCount(0);
   await page.goto('/music/zh/');
-  await expect(page.locator('html')).toHaveClass(/mu-view-only/);
+  await expect(page.locator('html')).toHaveClass(/mu-no-listen/);
+  await expect(page.locator('html')).not.toHaveClass(/mu-view-only/);
   await expect(page.locator('.mu-cover')).toHaveCount(2);
   await expect(page.locator('#mu-tracks .mu-track-title')).toHaveText(['All I Want', 'My Old Man']);
   await expect(page.locator('#mu-upload')).toBeHidden();
   await expect(page.locator('.mu-album-acts, #mu-album-del')).toHaveCount(0);
   await expect(page.locator('#mu-player, #mu-audio, #mu-lyrics, audio')).toHaveCount(0);
-  await expect(page.locator('#mu-play-all .mu-ic-lock')).toBeVisible();
-  await expect(page.locator('#mu-play-all')).toHaveAttribute('aria-label', '登录后可用');
+  await expect(page.locator('#mu-play-all')).toBeHidden();
+  await expect(page.locator('.mu-ic-lock')).toHaveCount(0);
   let popups = 0;
   page.context().on('page', () => { popups++; });
   await page.locator('#mu-tracks .mu-track').first().click();
-  await expect(page.locator('#bk-toast')).toHaveText('登录后可用');
-  /* aria-disabled="true"：Playwright 当它不可点，直接派发点击（真人点得到，页面接住只提示） */
+  /* 隐藏的「播放整张」被派发点击也不动 */
   await page.locator('#mu-play-all').dispatchEvent('click');
-  await expect(page.locator('#bk-toast')).toHaveText('登录后可用');
+  await page.waitForTimeout(300);
+  await expect(page.getByText('登录后可用')).toHaveCount(0);
   await expect(page.locator('#sgx-term')).toHaveCount(0);
-  /* 只看模式点播放是同步的（不握手、不开窗）：窗口数按 CDP 当场数（不等 page 事件） */
   expect(await openPages(page)).toBe(1);
   expect(popups).toBe(0);
   expect(new URL(page.url()).pathname).toBe('/music/zh/');
@@ -320,8 +320,8 @@ test('播放器：随机模式下次打开还在；?album= 停在那张的第一
   await expect(page.locator('#mp-album')).toHaveText('范特西');
 });
 
-test('播放器（会话已没 / 没登录，签令牌 401）：提示「登录后可用」，不静默卡住；没有「登录」按钮、不开终端', async ({ page }) => {
-  const calls = await mockMusic(page, 'visitor');
+test('播放器（能听，但会话已没，签令牌 401）：提示「登录后可用」，不静默卡住；没有「登录」按钮、不开终端', async ({ page }) => {
+  const calls = await mockMusic(page, 'expired');
   await page.goto('/music/zh/player/');
   await expect(page.locator('#mp-app')).toBeVisible();
   await page.locator('#mp-toggle').click();

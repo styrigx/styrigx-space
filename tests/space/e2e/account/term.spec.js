@@ -115,7 +115,7 @@ test.describe('账号卡片 #sgx-acct（S9：只展示，点一行 = 终端预�
     for (const l of ['sudo root', 'sudo root reset']) {
       await inp.fill(l);
       await inp.press('Enter');
-      await expect(t.locator('[data-term-out] > *').last()).toContainText('sudo useradd');
+      await expect(t.locator('[data-term-out] > *').last()).toContainText('sudo usermod');
       await expect(t.locator('[data-term-form]')).toHaveAttribute('data-mode', 'cmd');
     }
     await expect(page.locator('#sgx-acct')).toBeHidden();
