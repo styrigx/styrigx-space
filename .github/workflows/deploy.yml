@@ -1687,9 +1687,10 @@ jobs:
           check "https://styrigx.com/daymark/api/quotes" 200 || ok=1
           check "https://styrigx.com/daymark/api/today" 200 || ok=1
           check "https://styrigx.com/daymark/api/no-such-endpoint" 401 || ok=1
-          # A4 music：资源路径（歌单公开；取音频要进站）；旧 /music/api/music* 删掉、不留别名——表外路径（401）
+          # A4 music：资源路径（歌单 music.playlist 默认开；取音频见下）；旧 /music/api/music* 删掉、不留别名——表外路径（401）
           check "https://styrigx.com/music/api/albums" 200 || ok=1
-          check "https://styrigx.com/music/api/tracks/1/audio?t=smoke" 401 || ok=1
+          # 取音频（v6.5.5 第 31 条）：switch 档，变量 music.listen 默认关 → 访客 404（同不存在，不回 401）
+          check "https://styrigx.com/music/api/tracks/1/audio?t=smoke" 404 || ok=1
           check "https://styrigx.com/music/api/music" 401 || ok=1
           check "https://styrigx.com/music/api/links" 401 || ok=1
           # 游戏 2026-12-13 删了：/games/api/* 不再挂在本 Worker 上（没有 X-Atlas-Runtime，也不是 200）；
@@ -1829,8 +1830,8 @@ jobs:
           check '/api/search?q=a' 401 || ok=1
           # v5 S4 关键词搜索：公开，没会话也 200（只回公开页面元数据；索引读不了也是 200 degraded）
           check '/api/find?q=muse' 200 || ok=1
-          # 站点监测：没会话 401
-          check /api/status 401 || ok=1
+          # 站点监测（v6.5.5 第 31 条）：switch 档，变量 status.summary 默认关 → 访客 404（同不存在，不回 401）
+          check /api/status 404 || ok=1
           # 聊天（P4-2 退役，同上）：没会话 401
           check /api/chat 401 || ok=1
           # 未登录访问不存在的接口：middleware 先拦（默认拒绝），返回 401 而不是 404，这是预期。
