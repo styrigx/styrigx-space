@@ -307,7 +307,7 @@ export function alertForAudit(env, a, now = Date.now()) {
   if (words[0] === 'passkey' && (words[1] === 'add' || words[1] === 'rm')) {
     return notify(env, { kind: 'passkey', fields: { user, target: words[1] === 'add' ? '新增一把' : '删除一把', ipPrefix: ip } }, now);
   }
-  if (words[0] === 'useradd' || words[0] === 'userdel' || words[0] === 'usermod') {
+  if (words[0] === 'usermod') { /* useradd / userdel 随普通用户删除（v6.5.5 第 38 条） */
     return notify(env, { kind: 'user-change', fields: { user, target: command, ipPrefix: ip } }, now);
   }
   return Promise.resolve({ ok: true, sent: false, reason: 'skip' });
