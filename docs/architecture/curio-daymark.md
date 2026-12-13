@@ -9,7 +9,7 @@
 
 ## 1. 范围
 
-两个带数据的子站：页面在 `space/web/` 的 Hugo 站里，数据接口同在一个 Worker `styrigx-atlas`。两站结构相同，本文合并描述，差异分列；书库见 3.6、3.7。音乐（`/music/`）、游戏（`/games/`）两个子站的接口与档见 SGX-SPEC-004 和 `space/workers/atlas/README.md`。
+两个带数据的子站：页面在 `space/web/` 的 Hugo 站里，数据接口同在一个 Worker `styrigx-atlas`。两站结构相同，本文合并描述，差异分列；书库见 3.6、3.7。音乐子站（`/music/`）的接口与档见 SGX-SPEC-004 和 `space/workers/atlas/README.md`。
 
 | | 奇趣 | 日刻 |
 |---|---|---|
@@ -23,9 +23,9 @@
 
 | 位置 | 奇趣 | 日刻 |
 |---|---|---|
-| 内容 | `content/curio/`：首页 `_index`（发现）+ `404`（中文 `<名>.zh.md`）；游戏、音乐是独立子站 `/games/`、`/music/`（`content/games/`、`content/music/`） | `content/daymark/`：首页 |
+| 内容 | `content/curio/`：首页 `_index`（发现）+ `404`（中文 `<名>.zh.md`）；音乐是独立子站 `/music/`（`content/music/`） | `content/daymark/`：首页 |
 | 模板 | `layouts/curio/`（`baseof`、`section`、`notfound`、`section.curiositemap.xml`）+ `layouts/partials/curio/` | `layouts/daymark/` + `layouts/partials/daymark/` |
-| 脚本 | `assets/curio/js/`：`curio.js`（发现）、`curio-list.js`（游戏脚本在 `assets/games/js/`，音乐在 `assets/music/js/`） | `assets/daymark/js/daymark.js`（余响 · 拾录 · 百味三栏、记一句、日期条） |
+| 脚本 | `assets/curio/js/`：`curio.js`（发现）、`curio-list.js`（音乐脚本在 `assets/music/js/`） | `assets/daymark/js/daymark.js`（余响 · 拾录 · 百味三栏、记一句、日期条） |
 | 继承主站外观 | `assets/curio/js/sgx/`（`ui-inherit-run.js`、`topbar-host.js`） | `assets/daymark/js/sgx/` |
 | 字符串表 | `data/curio/i18n/` | `data/daymark/i18n/` |
 
@@ -71,7 +71,7 @@
 
 数据：D1 绑定 `D1_BOOKS`（库 `styrigx-atlas`，表 `book_items`、`book_progress`、`book_upload_sessions`，迁移 `0003_book`）；R2 绑定 `R2_BOOKS`（桶 `styrigx-atlas`，书文件 `book/files/<uuid>.epub|pdf`、封面 `book/covers/<uuid>.webp`）。书库不进全站搜索索引，没有每小时任务。测试：`tests/workers/atlas/book.test.mjs`（路由表、信封、权限两档、私密 404、读接口与分页、进度、管理）、`book-upload.test.mjs`（分片上传、续传、会话、补封面）。
 
-3.7 书库页面：子站 `https://styrigx.com/book/`，中文 `/book/zh/`，和其他子站同一个 Hugo 站、同一套共享外壳（顶栏、页脚、调色板、`lang-boot.js`、`ui-cookie-read.js`）；导航面板里是 06 书库。
+3.7 书库页面：子站 `https://styrigx.com/book/`，中文 `/book/zh/`，和其他子站同一个 Hugo 站、同一套共享外壳（顶栏、页脚、调色板、`lang-boot.js`、`ui-cookie-read.js`）；导航面板里是 05 书库。
 
 | 位置 | 书库 |
 |---|---|

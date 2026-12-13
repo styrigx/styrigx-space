@@ -13,11 +13,11 @@
 
 ## 2. 模型
 
-2.1 主站（`/`）相当于操作系统的桌面与系统设置；子站 `/blog/`、`/curio/`、`/daymark/`、`/music/`、`/games/`、`/book/` 相当于其中的应用（`space/workers/janus/src/gate.js` `SUBSITES`）。页面与静态文件对所有人公开、内容相同；要身份的只有部件与接口，按组授权。
+2.1 主站（`/`）相当于操作系统的桌面与系统设置；子站 `/blog/`、`/curio/`、`/daymark/`、`/music/`、`/book/` 相当于其中的应用（`space/workers/janus/src/gate.js` `SUBSITES`）。页面与静态文件对所有人公开、内容相同；要身份的只有部件与接口，按组授权。
 
 2.2 **一个签发者**。身份只由账号 Worker `styrigx-account` 签发与管理：用户（`root` uid 0；站长 `styrigx` uid 1000；普通用户 uid 1001 起）、组、密码、通行密钥、会话与身份栈（su / sudo / exit / idle / lock）、救援会话（`space/workers/account/README.md`「职责」）。站点核心 `styrigx-janus` 不签发身份、不读账号库，只经服务绑定 `ACCOUNT_VERIFIER` 调 `admit()` 问「这个会话能不能走这条路由」。
 
-2.3 **权限 = 组**。每条路由一档：`public` / `user`（任一已登录身份；表里已不用，随各站搬迁删）/ 组名 / `root`；对自己会话、凭据的操作按「本人」（`selfActions`，档仍 `public`，不是档）；webmaster 只指站长这个身份，不是档（v6.5 权限设计稿 v6.5.4 第 26、28 条）；未列入一律拒（fail closed）。档登记在 `space/workers/account/src/access/route-access.js` `ROUTE_ACCESS`，判断全站只有一处：`space/workers/account/src/access/groups.js` `permits()`。组：特殊组 `wheel`、`sudoers`、`console`（控制台 / Admin Panel：只是进 /admin 的资格，/admin 按它拦）；产品组 `<产品>-use`（用这个产品、看它的私密行）与 `<产品>-manage`（管它的内容，包含 use），产品为 music、curio、daymark、status、ai、games、book，另有 `site-manage`（站点设置）；status 只有 use 组。
+2.3 **权限 = 组**。每条路由一档：`public` / `user`（任一已登录身份；表里已不用，随各站搬迁删）/ 组名 / `root`；对自己会话、凭据的操作按「本人」（`selfActions`，档仍 `public`，不是档）；webmaster 只指站长这个身份，不是档（v6.5 权限设计稿 v6.5.4 第 26、28 条）；未列入一律拒（fail closed）。档登记在 `space/workers/account/src/access/route-access.js` `ROUTE_ACCESS`，判断全站只有一处：`space/workers/account/src/access/groups.js` `permits()`。组：特殊组 `wheel`、`sudoers`、`console`（控制台 / Admin Panel：只是进 /admin 的资格，/admin 按它拦）；产品组 `<产品>-use`（用这个产品、看它的私密行）与 `<产品>-manage`（管它的内容，包含 use），产品为 music、curio、daymark、status、ai、book，另有 `site-manage`（站点设置）；status 只有 use 组。
 
 2.4 **唯一状态源**。是否已登录，只由账号 Worker 签发的会话 cookie `sgx-session`（不透明随机令牌，HttpOnly、Secure、SameSite=Lax、Path=/；库里存令牌的 SHA-256，`space/workers/account/src/identity/stack.js`）决定。前端看到的只有两样显示用的东西：站点核心注入的 `<html data-sgx-lock-session="valid|locked">`，和随会话写的非 HttpOnly 标记 `sgx-id=1`；服务端从不读 `sgx-id`。任何页面 MUST NOT 用 sessionStorage、localStorage、前端内存或标签页状态另做判断（`space/scripts/check/check-layers.mjs` 规则 7–9）。
 
@@ -28,7 +28,7 @@
 | Platform | 整个网站（UI 加 Core），平台名暂用 Space | — |
 | UI | 只分两层：Framework 在下，Product UI 在上 | Pages 项目 `styrigx-space` |
 | Framework | 框架通用层：外壳（顶栏、终端、AI 窗）、通用部件、通用设计，以及首页（`/`）与状态页 | `space/web` 的 `common/` 与根模板 |
-| Product UI | 各产品的界面：blog、curio、daymark、music、games、book | `space/web` 的 `<产品>/` |
+| Product UI | 各产品的界面：blog、curio、daymark、music、book | `space/web` 的 `<产品>/` |
 | Core | 一个统一的层，就是全部 Worker；每个 Worker 是其中平级的独立模块，Core 内部不再分层 | `space/workers/<名字>/` |
 | Service | UI 与 Core 协作提供的东西（如账号服务 = account 的 API + 账号页面 + 终端账号命令），不是一层 | — |
 | 存储 | D1、R2、KV、Vectorize、Secrets Store，在 Core 之下，各模块经 bindings 访问 | — |
@@ -57,7 +57,7 @@ styrigx-janus（路由 styrigx.com/*，space/workers/janus/src/handler.js）
   ├─ 第一步：剥掉全部入站 x-styrigx-* / x-sgx-* 头
   ├─ 静态资源（/css/ /js/ /fonts/ /fav/ /images/、子站静态后缀）→ 原样回源 Pages
   ├─ POST /api/csp-report → 只记日志，204
-  ├─ 子站页面 /blog/ /curio/ /daymark/ /music/ /games/ /book/ → handleSubsite ┐
+  ├─ 子站页面 /blog/ /curio/ /daymark/ /music/ /book/ → handleSubsite ┐
   ├─ 主站页面 → onRequest                                                 ├─ 同一个放行函数 admit（gate.js）
   │     页面：公开，注入 data-sgx-lock-session、private no-store → 回源 Pages ┘
   └─ /api/*
@@ -71,7 +71,7 @@ styrigx-janus（路由 styrigx.com/*，space/workers/janus/src/handler.js）
              /api/status → STATUS → styrigx-status GET /summary
              /api/geo、/api/audits → 本 Worker
 
-styrigx.com/<产品>/api/*（curio daymark music games book）
+styrigx.com/<产品>/api/*（curio daymark music book）
   → styrigx-atlas；门经服务绑定 JANUS（JanusVerifier.admit）→ 站点核心 → ACCOUNT_VERIFIER.admit
 proxy.styrigx.com → styrigx-proxy（自定义域名，不经站点核心）
 ```
@@ -90,7 +90,7 @@ proxy.styrigx.com → styrigx-proxy（自定义域名，不经站点核心）
 | `styrigx-account` | 裁决 | 全站唯一身份签发者：用户、组、密码 / 通行密钥、会话与身份栈、救援、身份审计；设备会话、头像、个人资料、设置云同步；代理订阅管理转发；邮件提醒 | 服务绑定 `ACCOUNT`（`AccountService`）、`ACCOUNT_VERIFIER`（`AccountVerifier`）；`JOB_ACCOUNT`（`AccountJanitor`）、`ALERT`（`AccountAlert`） |
 | `styrigx-ai` | 领域 | 站内对话：召回（奇趣只读查询 + 今日一句 + Vectorize 语义 + 关键词）+ 模型流式回答；关键词搜索；语义索引同步 | 服务绑定 `AI_SERVICE`（janus、status）、`JOB_AI`（status） |
 | `styrigx-status` | 领域 | 站点监测（每分钟）、Cloudflare 用量与额度、每小时任务（`JOB_ATLAS`、`JOB_AI`）、每日任务（`JOB_ACCOUNT` 删到期满 30 天的用户）、故障与任务失败交给 `ALERT` 发邮件 | 服务绑定 `STATUS`；Cron `* * * * *`、`41 * * * *` |
-| `styrigx-atlas` | 领域 | 内容接口：奇趣、音乐、游戏、日刻、书库的 `/<产品>/api/*`；全站搜索索引重建 | 路由 `styrigx.com/{curio,daymark,music,games,book}/api/*`；命名入口 `CurioReader` / `DaymarkReader`（ai）、`HourlyJob`（status） |
+| `styrigx-atlas` | 领域 | 内容接口：奇趣、音乐、日刻、书库的 `/<产品>/api/*`；全站搜索索引重建 | 路由 `styrigx.com/{curio,daymark,music,book}/api/*`；命名入口 `CurioReader` / `DaymarkReader`（ai）、`HourlyJob`（status） |
 | `styrigx-proxy` | 领域 | 规则集加速反代 + 代理订阅（`/s/<令牌>/<来源名>`，age 加密；管理只经命名入口 `ProxyAdmin`） | 自定义域名 `proxy.styrigx.com`；account 的 `PROXY` |
 
 资源名与 Secret 名见 SGX-OPS-002；每个 Worker 的细节见 `space/workers/<名字>/README.md`。

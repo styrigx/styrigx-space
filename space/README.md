@@ -11,7 +11,7 @@
 ```
 Platform（Space，整站）
 ├─ UI：space/web/（Hugo 站，Pages 项目 styrigx-space）
-│  ├─ Product UI   各产品的界面：blog、curio、daymark、music、games、book
+│  ├─ Product UI   各产品的界面：blog、curio、daymark、music、book
 │  └─ Framework    框架通用层：外壳、通用部件、通用设计、首页、状态页
 └─ Core：space/workers/（Cloudflare Workers，平级的独立模块）
 ```

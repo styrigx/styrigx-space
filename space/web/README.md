@@ -13,7 +13,7 @@
 - Framework 是 Product UI 的基础依赖；Core 的接口可被 Framework 或 Product UI 调用，Product UI 可以不调 Core。
 - 目录表达归属（组件是什么），不表达依赖（它为谁服务）。
 - Framework 包括：顶栏、终端、AI 窗、调色板、鉴权、共用播放器，以及首页（`/`）和状态页。归 Product UI 的是某个具体产品的界面；首页是整站门面与外壳宿主，状态页是平台运维面，都是平台自有页面，所以归 Framework（Gray 2026-12-02，ADR-0008 2.4）。
-- Product UI 六个：`blog`、`curio`、`daymark`、`music`、`games`、`book`。书库（`/book/`、`/book/zh/`，接口 `/book/api/*`）样式不用 Tailwind，只 `@import` 共享外壳的 `tokens.css` / `frame.css`（space-tasks 2026-11-28 书库设计稿，#525–#528）。
+- Product UI 五个：`blog`、`curio`、`daymark`、`music`、`book`。书库（`/book/`、`/book/zh/`，接口 `/book/api/*`）样式不用 Tailwind，只 `@import` 共享外壳的 `tokens.css` / `frame.css`（space-tasks 2026-11-28 书库设计稿，#525–#528）。
 
 ## 目录结构
 
@@ -24,16 +24,16 @@ space/web/                      唯一的 Hugo 站
 ├─ README.md
 ├─ assets/
 │  ├─ common/                   Framework：css/（入口 CSS 与外壳样式 frame.css、tokens.css、input.css、tw-input.css）、js/（见下表）
-│  ├─ blog/ curio/ daymark/ music/ games/ book/   各产品的 css/、js/（书库阅读器第三方库在 static/book/vendor/，由 ../scripts/gen/sync-book-vendor.mjs 同步）
+│  ├─ blog/ curio/ daymark/ music/ book/   各产品的 css/、js/（书库阅读器第三方库在 static/book/vendor/，由 ../scripts/gen/sync-book-vendor.mjs 同步）
 │  └─ jsconfig.json             横跨 assets/ 的 JS 路径配置（例外，见「约定」）
 ├─ layouts/
 │  ├─ _default/                 默认模板
-│  ├─ partials/                 common/（Framework）与 blog/ curio/ daymark/ music/ games/
+│  ├─ partials/                 common/（Framework）与 blog/ curio/ daymark/ music/
 │  ├─ common/                   Framework 的页面模板（共用播放器页 player.html）
-│  ├─ blog/ curio/ daymark/ music/ games/ book/   各产品页面模板
+│  ├─ blog/ curio/ daymark/ music/ book/   各产品页面模板
 │  └─ index.html 404.html alias.html …            根模板（归 Framework）
 ├─ content/                     按产品分
-├─ data/                        common/（Framework 数据：i18n、frame/i18n、调色板、功能开关、站点、导航、版本号）与 curio/ daymark/ music/ games/ book/
+├─ data/                        common/（Framework 数据：i18n、frame/i18n、调色板、功能开关、站点、导航、版本号）与 curio/ daymark/ music/ book/
 ├─ i18n/ static/ archetypes/ hugo.yaml
 └─ wrangler.toml                Pages 配置
 ```
@@ -99,7 +99,6 @@ space/web/                      唯一的 Hugo 站
 | `assets/jsconfig.json` | 26（落点） | 横跨整个 `assets/` 的 JS 路径配置：`baseUrl` 为 `.`（即 `assets/` 本身），覆盖 Framework 的 `common/js/` 和 curio、daymark、blog 的 `js/`；放进任一层都会断掉其它层的路径解析 | 2026-11-13 #450 |
 | `layouts/music/section.html` → `partials/curio/icon.html` | 24（产品互引） | 音乐页用奇趣的图标 partial；页头、确认框用音乐自己的。删除条件：图标 partial 挪进 common 后删 | 2026-11-21 music 第 3 步 |
 | `layouts/music/baseof.html` → `curio/css/main.css`、`curio/js/sgx/topbar-host.js`、`curio/js/sgx/ui-inherit-run.js` | 24（产品互引） | 外框照奇趣写：借奇趣的样式表（cu- / bk- / it- 部件）和奇趣打好的共享外壳入口（里面全是 common 的代码）。删除条件：奇趣样式与外壳入口挪进 common 后删 | 2026-11-21 music 第 3 步 |
-| `layouts/games/baseof.html` → `curio/css/main.css`、`curio/js/sgx/topbar-host.js`、`curio/js/sgx/ui-inherit-run.js` | 24（产品互引） | 游戏页的外框照音乐页写，借同样三样：奇趣的样式表（页头、卡片、编辑弹层、裁剪这些 cu- / bk- / it- 部件）和奇趣打好的共享外壳入口。游戏页自己的确认框、提示条、条目页路由在 `assets/games/js/games-ui.js`，不加载 `curio.js`。删除条件：`curio.js` / 奇趣样式挪进 common 后删 | 2026-11-22 奇趣重组 PR 2 |
 
 ## 检查
 

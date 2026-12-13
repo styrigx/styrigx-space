@@ -75,3 +75,13 @@ STYRIGX_DEFAULT_GROUPS = GROUPS
 4. 拷一份测试模板（`tests/workers/atlas/curio-v6-cutover.test.mjs`、`daymark-v6-cutover.test.mjs` 末尾的「组权限 v1.1 模板」）：访客看不到私密行；只有 use 的看得到私密行、`canManage` 为 false、写接口 403；有 manage 的都行。
 
 路径注记（2026-12-03）：稿四（PR #557）把 `workers/` 整体搬进 `space/workers/`，上文 `workers/account/…`、`workers/atlas/…` 现为 `space/workers/account/…`、`space/workers/atlas/…`；`tests/workers/` 原位未动。上文保留当时的写法。
+
+## 附录（2026-12-13）：games 产品删除
+
+> docs/decisions 只追加不改写，上文原文不动，本附录记录变化。
+
+A.1 游戏（games）作为整个产品删除（Gray 2026-12-13，`chore/delete-games`）：子站 `/games/`、atlas 的 `/games/api/*`、`games` 表一并删，不再有「游戏」这个产品。
+
+A.2 `games-use`、`games-manage` 两个组从组表（`space/workers/account/src/access/groups.js`）去掉；文首注里「运行中的 use 组」读作 `curio-use`、`daymark-use`、`book-use`，不再有 `games-use`。
+
+A.3 两组的成员行（生产上只有 uid 1000 的 `games-manage` 一行）不在删产品的 PR 里删，由 v6.5.5 账号迁移 `0015` 删除。

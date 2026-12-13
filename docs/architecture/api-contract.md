@@ -152,7 +152,7 @@
 | A1 | janus：信封、`errors.js`、`common.*`；网关路径对齐词表（`/api/space-audit` 改 `/api/audits`，`find`、`geo`、`status` 保留）；janus README 路由列与 `check-readme.mjs` 规则（§10.3） | #561 |
 | A2 | account：信封、错误码、`new_password`；devices 拆成 `/api/devices`，proxy 管理拆成 `/proxy/api/<资源>`；`POST /api/prefs` 改 `PUT`；RPC 改名 `listAudits`、`createAudits`、`admitSudoTickets`（`AccountVerifier`、`JanusVerifier`）；秒改毫秒核实无需迁移（`0005` 那两处已乘 1000，所写的 `account_grant` 表已由 `0011` 删除） | 已完成（#563，merge commit 129906d） |
 | A3 | ai：信封、`errors.js`（`common.*` + `ai.*`）、SSE 的 `event: error` 发错误对象；`/api/ai` 拆成 `GET /api/models`、`POST /api/answers`；`/api/find` 结果套信封；模型列表 `canChoose` 改 `can_choose` | #565 |
-| A4 | atlas，按产品五个 PR（book → curio → daymark → music → games）：路径、信封、错误码、分页、时间输出。atlas 一份登记表 `src/errors.js`、信封与分页等公用件在 `src/common/`（`http.js`、`page.js`、`time.js`、`route-path.js`），五个产品共用 | book 已完成（#571，merge commit f5724a8）；curio 已完成（#572，merge commit 26aeb3d）；daymark 已完成（#573，merge commit fef25c0）；music 已完成（#574，merge commit fe9c71b）；games 已完成（#576，merge commit 544a780） |
+| A4 | atlas，按产品五个 PR（book → curio → daymark → music → games）：路径、信封、错误码、分页、时间输出。atlas 一份登记表 `src/errors.js`、信封与分页等公用件在 `src/common/`（`http.js`、`page.js`、`time.js`、`route-path.js`），五个产品共用 | book 已完成（#571，merge commit f5724a8）；curio 已完成（#572，merge commit 26aeb3d）；daymark 已完成（#573，merge commit fef25c0）；music 已完成（#574，merge commit fe9c71b）；games 已完成（#576，merge commit 544a780）；games 已随游戏产品删除（2026-12-13），atlas 现为四个产品 |
 | A5 | proxy：`/s/` 出错回信封（规则集路径保持纯文本）；`ProxyAdmin` 方法改名（动作 + 资源，资源词取终端 `sub`：sources、nodes、maps、token、key、fp），A2 的 `/proxy/api/` 路径同步改；ProxyAdmin 回登记码（`errors.js`），account 原样转，删 `proxy.rejected` | 已完成（#577，merge commit 235acd5） |
 | A6 | status：`/summary` 套信封（资源词 `summary`，单例；只回 `common.*`），网关 `/api/status` 把上游信封与状态码原样转；status 调的 RPC 改名 `AccountJanitor.deleteExpiredUsers`、`AccountAlert.notifySummary`，登记动作 `ping`（不带资源词） | 已完成（#578，merge commit 6587e3c） |
 | A7 | 两个检查脚本改为拦截；删 `tests/workers/janus/error-codes.test.mjs`（其中 `json`、`clientIp` 两条并入 `envelope.test.mjs`）；模块内部结果的失败字段 `error` 改名 `reason`，`error` 只留给出去的错误码；atlas 入口兜底改信封（`common.not_found`、`common.internal`）；`CurioReader.query` 改名 `listAlbums`；词表 §1.5 单例、§5 终端命令表 | 已完成（#579，merge commit 81818be） |
@@ -165,6 +165,6 @@
 | U2 | 奇趣：cats、links 加 `use`，删 `private` | 未开始 |
 | U3 | 音乐：music_albums、music_tracks 加 `use`；歌手对访客的显示规则 | 未开始 |
 | U4 | 书库：book_items 加 `use`，删 `visibility` | 未开始 |
-| U5 | 游戏：games 加 `use`，删 `private` | 未开始 |
+| U5 | 游戏：games 加 `use`，删 `private` | 取消（2026-12-13 删游戏产品） |
 | U6 | blog：接入方式单独定 | 未开始 |
 | U7 | 收尾：删 use 用户档、路由表 user 行、`/me` 多余字段；ADR-0007 归档，ADR-0010 取代 ADR-0007 §2.1、§2.4 自此生效 | 未开始 |

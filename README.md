@@ -6,7 +6,7 @@
 
 **A Personal Digital Space**
 
-Sloan Gray（styrigx）的个人数字空间：一个终端风格的个人网站，带博客、奇趣、日刻、音乐、游戏、书库六个子站和一个服务状态页。
+Sloan Gray（styrigx）的个人数字空间：一个终端风格的个人网站，带博客、奇趣、日刻、音乐、书库五个子站和一个服务状态页。
 
 [styrigx.com](https://styrigx.com/zh/) · [博客](https://styrigx.com/blog/zh/) · [GitHub @styrigx](https://github.com/styrigx) · [X @styrigx](https://x.com/styrigx)
 
@@ -37,10 +37,10 @@ Sloan Gray（styrigx）的个人数字空间：一个终端风格的个人网站
 
 ## 简介
 
-本仓库是 [styrigx.com](https://styrigx.com) 的全部源码：一个 Hugo 站点（主站 + 六个子站）加上一组 Cloudflare Worker。
+本仓库是 [styrigx.com](https://styrigx.com) 的全部源码：一个 Hugo 站点（主站 + 五个子站）加上一组 Cloudflare Worker。
 
 - **终端风格**：首页、账号、AI 窗都用「提示符 + 命令 + 输出」的形式交互，弹窗一律居中；任意页 `Ctrl K` 打开全站唯一的终端。
-- **一个站，一次构建**：主站和 `/blog/`、`/curio/`、`/daymark/`、`/music/`、`/games/`、`/book/` 是同一个 Hugo 站、同一个 Cloudflare Pages 项目，共用同一套外壳（顶栏、导航面板、快捷面板、终端、AI 窗）。
+- **一个站，一次构建**：主站和 `/blog/`、`/curio/`、`/daymark/`、`/music/`、`/book/` 是同一个 Hugo 站、同一个 Cloudflare Pages 项目，共用同一套外壳（顶栏、导航面板、快捷面板、终端、AI 窗）。
 - **页面公开，账号管权限**：所有页面对访客公开；私密内容、听歌、AI、状态监控与写操作按账号和组授权。身份只由账号 Worker 签发（root / 普通用户，权限 = 组），在终端里 `su <用户>` 用密码或通行密钥（passkey）登录（[ADR-0006](docs/decisions/ADR-0006-identity-v6.md)、[ADR-0007](docs/decisions/ADR-0007-groups-use-manage.md)）。
 - **中英双语**：英文为默认语言（`/`），中文在 `/zh/`；25 套调色板可选。
 
@@ -57,13 +57,12 @@ Sloan Gray（styrigx）的个人数字空间：一个终端风格的个人网站
 
 | 站点 | 地址 | 内容 |
 |---|---|---|
-| 主页 | [`/zh/`](https://styrigx.com/zh/)（英文 `/`） | hero（`$ whoami`、名字、打字轮播的标语、个人签名）+ 内嵌终端；下面按站各一节：博客、日刻、音乐、奇趣、游戏、书库 |
+| 主页 | [`/zh/`](https://styrigx.com/zh/)（英文 `/`） | hero（`$ whoami`、名字、打字轮播的标语、个人签名）+ about 卡（neofetch 风格） |
 | 状态 | `/zh/status/`（英文 `/status/`） | 只读终端窗：服务状态、可用率、额度与用量；监控数据给 `status-use` 组 |
 | 博客 | [`/blog/zh/`](https://styrigx.com/blog/zh/)（英文 `/blog/`） | 文章、专题树形目录、标签、RSS |
 | 奇趣 | `/curio/zh/`（英文 `/curio/`） | 发现：收藏的站点与物件 |
 | 日刻 | `/daymark/zh/`（英文 `/daymark/`） | 句子收藏与「今日一句」 |
 | 音乐 | `/music/zh/`（英文 `/music/`） | 专辑收藏，弹出播放器里听；听歌给 `music-use` 组 |
-| 游戏 | `/games/zh/`（英文 `/games/`） | 玩过、在玩、想玩 |
 | 书库 | `/book/zh/`（英文 `/book/`） | 书架上的书，浏览器里直接读（EPUB / PDF） |
 
 各站共用的外壳：
@@ -88,14 +87,13 @@ Sloan Gray（styrigx）的个人数字空间：一个终端风格的个人网站
 
 ```
 浏览器 ──► styrigx.com/*             styrigx-janus   页面关口（问账号 Worker 验 v6 会话）、主站接口、转发
-                                        ├─ Pages  styrigx-space（主站 + 六个子站的静态文件）
+                                        ├─ Pages  styrigx-space（主站 + 五个子站的静态文件）
                                         ├─ 服务绑定 → styrigx-account   身份签发、用户与组、凭据、个人数据（无公开路由）
                                         ├─ 服务绑定 → styrigx-ai        站内 AI 对话与关键词搜索
                                         └─ 服务绑定 → styrigx-status    监测、用量、定时任务
        ──► styrigx.com/curio/api/*    ┐
        ──► styrigx.com/daymark/api/*  │
        ──► styrigx.com/music/api/*    ├ styrigx-atlas   内容接口（门回问站点核心）
-       ──► styrigx.com/games/api/*    │
        ──► styrigx.com/book/api/*     ┘
        ──► proxy.styrigx.com          styrigx-proxy        规则集加速反代、代理订阅
 ```
@@ -126,7 +124,7 @@ git clone https://github.com/styrigx/styrigx-space.git
 cd styrigx-space
 npm ci
 npm run build:css
-hugo server -s space/web     # http://localhost:1313 ，主站与六个子站一起
+hugo server -s space/web     # http://localhost:1313 ，主站与五个子站一起
 ```
 
 本地不经站点核心，页面按访客态显示；登录、AI、听歌这些要身份的部件在本地用不了。
@@ -172,7 +170,7 @@ GitHub Actions（[`deploy.yml`](.github/workflows/deploy.yml)）：
 | [系统总览](docs/architecture/overview.md) | 请求路径、Worker 分工、分层规则 |
 | [主站](docs/architecture/space.md) · [博客](docs/architecture/blog.md) · [奇趣与日刻](docs/architecture/curio-daymark.md) | 各站页面与代码位置 |
 | [v6 路由盘点](docs/architecture/v6-route-inventory.md) | 每条路由要哪一档（public / user / 组 / root） |
-| [内容接口 atlas](space/workers/atlas/README.md) | 奇趣、日刻、音乐、游戏、书库五个产品的接口 |
+| [内容接口 atlas](space/workers/atlas/README.md) | 奇趣、日刻、音乐、书库四个产品的接口 |
 | [终端风格 UI 系统](docs/architecture/ui-system.md) · [调色板](docs/architecture/palette.md) | 界面规则 |
 | [CI 与部署](docs/guides/operations/deploy.md) | 检查作业、部署顺序、回滚 |
 | [PR 与提交](docs/guides/contributing/pr-and-commits.md) · [写博客](docs/guides/contributing/blog-writing.md) | 贡献约定 |

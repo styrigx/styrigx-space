@@ -14,17 +14,16 @@
 | 术语 | 英文 / 代码名 | 定义 |
 |---|---|---|
 | 主站 | space，`styrigx.com/`、`/zh/` | 首页与状态页所在的站点；也是全部子站的外壳提供者 |
-| 子站 | subsite：`/blog/`、`/curio/`、`/daymark/`、`/music/`、`/games/`、`/book/` | 和主站同一个 Hugo 站、同一次构建、同一个 Pages 项目，按路径前缀区分（`space/workers/janus/src/gate.js` `SUBSITES`） |
+| 子站 | subsite：`/blog/`、`/curio/`、`/daymark/`、`/music/`、`/book/` | 和主站同一个 Hugo 站、同一次构建、同一个 Pages 项目，按路径前缀区分（`space/workers/janus/src/gate.js` `SUBSITES`） |
 | 博客 | blog | 子站，文章与专题 |
 | 奇趣 | curio | 子站：发现（收藏） |
 | 日刻 | daymark | 子站：句子收藏与「今日一句」 |
 | 音乐 | music | 子站：歌单与播放器 |
-| 游戏 | games | 子站：游戏收藏 |
 | 书库 | book | 子站：书架、阅读器、上传 |
 | 状态页 | status，`/status/` | 主站的服务状态页 |
 | 外壳 | shell | 主站与各子站共用的顶栏、导航面板、快捷面板、终端、AI 窗、盾牌与账号卡片；源码在 `space/web/assets/common/js/frame/`（`topbar/`、`term/`、`ai/`、`account/` 等组）与 `layouts/partials/common/frame/` |
 | 站点核心 | `styrigx-janus`（`space/workers/janus/`） | 挂在 `styrigx.com/*` 的 Worker：页面关口与会话标记、访问表、接口路由与转发；不签发身份，身份判断问账号 Worker |
-| 接口 Worker | `styrigx-atlas`（`space/workers/atlas/`） | 奇趣、日刻、音乐、游戏、书库的数据接口，挂 `styrigx.com/<产品>/api/*` 五条路由 |
+| 接口 Worker | `styrigx-atlas`（`space/workers/atlas/`） | 奇趣、日刻、音乐、书库的数据接口，挂 `styrigx.com/<产品>/api/*` 四条路由 |
 | 账号 Worker | `styrigx-account`（`space/workers/account/`） | 全站唯一的身份签发者；没有公开路由，只经站点核心的服务绑定进入 |
 | 合站 | — | 主站和全部子站在一个仓库、一个 Hugo 站（见 ADR-0001） |
 
@@ -85,6 +84,6 @@
 | 调用形态 | GUI / CLI / API | Core 的三种客户端，彼此对等、互不调用（ADR-0009）：GUI 是页面；CLI 是在终端里敲的命令；API 是机器直接调接口，凭证是 token |
 | 信封 | envelope | 所有 JSON 响应的同一个外形：成功 `{ ok: true, data, page? }`，失败 `{ ok: false, error: { code, detail? } }`（SGX-API-001 §4） |
 | 错误码 | error code | `<ns>.<snake_case>`，ns 是域或 `common`；一码一状态；各模块登记在 `src/errors.js` |
-| 域 | domain | 词表的第一级：account、janus、ai、proxy、status 与 atlas 的五个产品；也是错误码的命名空间（SGX-API-002） |
+| 域 | domain | 词表的第一级：account、janus、ai、proxy、status 与 atlas 的四个产品；也是错误码的命名空间（SGX-API-002） |
 | 资源 | resource | 域下的复数名词，路径、RPC、事件、CLI 里写成同一个词（SGX-API-002） |
 | 保留命令族 | reserved commands | 沿用 Linux 名字的身份命令（su、sudo、passwd 等），不照「资源 + 动作」文法，语义以 ADR-0006 为准（SGX-API-002 第 5 节） |
