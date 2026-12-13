@@ -152,6 +152,24 @@ export function isRetiredEnPath(pathname) {
   return retiredEnSitePrefix(pathname) !== null;
 }
 
+/* 删掉的产品（删产品后的路由收尾，不是墓碑兼容；Gray 2026-12-14 01:45）：
+   旧地址一律 404（不 410、不 301），由网关在回源前直接判，不回源取旧地址。
+   起因：/games/ 删掉后（2026-12-13）新产物里已没有 games，但 Cloudflare 回源链路上某层清不到的旧 HTML 副本
+   （zone Custom Purge、Purge Everything、janus 回源 cache: no-store 都清不掉，Age 累加到 8 万秒以上）把 /games/zh/ 回成 200，
+   部署冒烟因此回滚四次。以后删页面同法：把一级路径段加进这张表，单测 tests/workers/janus/removed-products.test.mjs 照着补。
+   按 normPath 归一后比第一段：/games、/games/…、/GAMES/、/%67ames/、//games/ 都算；/gamesx/、/zh/games/ 不算。 */
+export const REMOVED_PRODUCTS = Object.freeze(['games']);
+
+/**
+ * 是不是删掉的产品路径（主站第一段命中 REMOVED_PRODUCTS）。
+ * @param {string} pathname
+ * @returns {boolean}
+ */
+export function isRemovedProductPath(pathname) {
+  const seg = normPath(pathname).split('/')[1];
+  return REMOVED_PRODUCTS.indexOf(seg) !== -1;
+}
+
 /** 回源取 404 页用的地址（站内）：产物里必然没有（Pages 对不存在的路径回最近的 404.html，状态 404）。子站在前面加站前缀，取的是该站自己的 404 */
 export const NOT_FOUND_PROBE_PATH = '/__sgx-not-found__/';
 
@@ -323,6 +341,9 @@ async function handleRequest(context) {
      这里一律换成回源取一个必然不存在的地址（Pages 回最近的 404.html），状态码强制 404、no-store。 */
   const enPrefix = retiredEnSitePrefix(pathname);
   if (enPrefix !== null) return notFoundPage(request, next, enPrefix, await pageStateOf(env, request));
+
+  /* 删掉的产品（/games、/games/…）：网关回源前直接 404，取主站自己的 404 页（见 REMOVED_PRODUCTS） */
+  if (isRemovedProductPath(pathname)) return notFoundPage(request, next, '', await pageStateOf(env, request));
 
   return admit(request, next, env, context.data);
 }
