@@ -39,11 +39,11 @@
 
 | 奇趣 `/curio/api/*` | 档 |
 |---|---|
-| `me` | GET 公开：`{use, manage}`（按 action `private` / `manage` 问） |
-| `categories`、`links` | GET 公开（分页）：访客只有公开条目（没有可见收藏的分类也不给），`curio-use` 看私密行；POST、`PATCH` / `DELETE …/<id>`、`POST …/reorder`：`curio-manage` + 同源 |
-| `links/<id>/icon` | GET 公开：私密收藏的图标只给 `curio-use`，看不到 = 404 |
+| `me` | GET 公开：`{manage, curio.links, curio.icon}`（v6.5.5 第 37 条） |
+| `categories`、`links` | GET 变量 `curio.links`（分页）：前后台分离 U2 起按 `use` 开关——访客只有对外可见的（收藏自己 `use` 开且分类 `use` 开；分类 `use` 开且有对外可见的收藏），不带 `use`；`curio-manage` 成员拿全部、带 `use`，`private, no-store`，两种都 `Vary: Cookie`；POST、`PATCH` / `DELETE …/<id>`、`POST …/reorder`：`curio-manage` + 同源（`PATCH {use}` 是开关，新建默认关） |
+| `links/<id>/icon` | GET 变量 `curio.icon`：对外不可见的收藏的图标只给 `curio-manage`，看不到 = 404 |
 | `previews` | POST：`curio-manage` + 同源（添加收藏时抓标题 / 图标） |
-| `links/export`、`links/import` | `root`（导出全部收藏含私密、批量导入书签）；站长用页面预填的 `sudo` 行领一次性票（`JanusVerifier.admitSudoTickets`） |
+| `links/export`、`links/import` | `root`（导出全部收藏含未公开的、批量导入书签，导入默认未公开、`?use=1` 导入为公开）；站长在 /admin/curio/ 就地验通行密钥领一次性票（GUI 单次票，v6.5.5 第 17 条；`JanusVerifier.admitSudoTickets` 核销） |
 
 | 日刻 `/daymark/api/*` | 档 |
 |---|---|

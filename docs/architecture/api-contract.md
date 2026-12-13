@@ -162,7 +162,7 @@
 | 批次 | 范围 | 状态 |
 |---|---|---|
 | U1 | 日刻（试点）：quotes、collections 加 `use`，删 `visibility`；读接口按登录状态过滤、缓存规则；浏览页写控件搬 /admin；/admin 骨架与入口 | 已完成（#581，4d97aec9） |
-| U2 | 奇趣：cats、links 加 `use`，删 `private` | 未开始 |
+| U2 | 奇趣：cats、links 加 `use`，删 `private`；读接口按登录状态过滤、缓存规则；浏览页写控件搬 /admin；/admin/curio（分类 / 收藏）；导入导出搬进 /admin 并接 GUI 通行密钥单次票（v6.5.5 第 17 条，日刻删专题同一个共用件）；导入参数 `?private=0` 改 `?use=1` | 进行中（PR 待回填） |
 | U3 | 音乐：music_albums、music_tracks 加 `use`；歌手对访客的显示规则 | 未开始 |
 | U4 | 书库：book_items 加 `use`，删 `visibility` | 未开始 |
 | U5 | 游戏：games 加 `use`，删 `private` | 取消（2026-12-13 删游戏产品） |
