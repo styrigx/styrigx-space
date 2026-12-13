@@ -79,11 +79,11 @@ test('读（前后台分离 v1.1 §四）：关掉的句子与 /api/me 的 manag
   const view = async (v6) => (await (await call(b, '/daymark/api/quotes', { v6 })).json()).data;
   const me = async (v6) => (await (await call(b, '/daymark/api/me', { v6 })).json()).data;
   for (const who of ['styrigx', 'root']) {
-    assert.deepEqual(await me(who), { manage: true }, who);
+    assert.deepEqual(await me(who), { manage: true, 'daymark.list': true, 'daymark.collections': true, 'daymark.days': true, 'daymark.today': true }, who);
     assert.equal((await view(who)).length, 2, who);
   }
   for (const who of ['alice', 'temp', 'viewer', undefined]) {
-    assert.deepEqual(await me(who), { manage: false }, String(who));
+    assert.deepEqual(await me(who), { manage: false, 'daymark.list': true, 'daymark.collections': true, 'daymark.days': true, 'daymark.today': true }, String(who));
     assert.deepEqual((await view(who)).map((x) => x.text), ['公开'], String(who));
   }
   /* 设为今日（daymark-manage） */
@@ -91,7 +91,7 @@ test('读（前后台分离 v1.1 §四）：关掉的句子与 /api/me 的 manag
   assert.notEqual((await call(b, '/daymark/api/today', { v6: 'styrigx', method: 'PUT', body: { quote_id: 'x' } })).status, 403);
 });
 
-test('日刻（前后台分离 v1.1）：访客 / alice / viewer（只有 daymark-use）都看不到关掉的句子、写 403；keeper（只有 daymark-manage）、styrigx、root 看全部、能写', async () => {
+test('日刻（前后台分离 v1.1；v6.5.5 删 use 组）：访客 / alice / viewer 都看不到关掉的句子、写 403；keeper（只有 daymark-manage）、styrigx、root 看全部、能写', async () => {
   const b = bench();
   await call(b, '/daymark/api/quotes', { v6: 'styrigx', method: 'POST', body: { text: '私密一句', use: false } });
   const pub = await (await call(b, '/daymark/api/quotes', { v6: 'styrigx', method: 'POST', body: { text: '公开一句', use: true } })).json();
@@ -108,7 +108,7 @@ test('日刻（前后台分离 v1.1）：访客 / alice / viewer（只有 daymar
   for (const who of [undefined, 'alice', 'temp', 'viewer']) {
     const { q, c, m } = await look(who);
     assert.deepEqual(q.map((x) => x.text), ['公开一句'], String(who) + ' 看不到私密句子');
-    assert.deepEqual(m, { manage: false }, String(who));
+    assert.deepEqual(m, { manage: false, 'daymark.list': true, 'daymark.collections': true, 'daymark.days': true, 'daymark.today': true }, String(who));
     assert.equal(c.length, 0, String(who) + ' 只含关掉句子的专题不给');
   }
   for (const [p, method, body] of [['/daymark/api/quotes', 'POST', { text: 'v' }], ['/daymark/api/quotes/' + pub.data.id, 'PATCH', { trans: 'x' }], ['/daymark/api/quotes/' + pub.data.id, 'DELETE'],
@@ -120,7 +120,7 @@ test('日刻（前后台分离 v1.1）：访客 / alice / viewer（只有 daymar
   for (const who of ['keeper', 'styrigx', 'root']) {
     const { q, m } = await look(who);
     assert.equal(q.length >= 2, true, who);
-    assert.deepEqual(m, { manage: true }, who);
+    assert.deepEqual(m, { manage: true, 'daymark.list': true, 'daymark.collections': true, 'daymark.days': true, 'daymark.today': true }, who);
     assert.equal((await call(b, '/daymark/api/quotes', { v6: who, method: 'POST', body: { text: 'w-' + who } })).status, 201, who + ' 写');
   }
 });

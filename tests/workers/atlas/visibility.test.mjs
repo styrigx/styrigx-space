@@ -75,23 +75,28 @@ test('privateNotFound：公开条目不问；私密且看不到 → 产品自己
 test('两份 _auth.js 的 readAccess 已删，公开读接口都只调 common/visibility.js；atlas 不写组名', () => {
   for (const p of ['curio/api/_auth.js', 'daymark/api/_auth.js']) assert.doesNotMatch(readFileSync(SRC + p, 'utf8'), /readAccess/, p);
   /* curio/api/items.js、movies.js 奇趣重组 PR 3 删了 */
-  for (const p of ['curio/api/me.js', 'music/api/me.js', 'music/api/albums.js']) {
+  for (const p of ['music/api/albums.js']) {
     assert.match(readFileSync(SRC + p, 'utf8'), /import \{[^}]*\bvisibility\b[^}]*\} from '\.\.\/\.\.\/common\/visibility\.js'/, p);
   }
-  for (const p of ['daymark/api/me.js', 'daymark/api/quotes.js', 'daymark/api/collections.js']) {
+  /* v6.5.5 第 37 条：各产品 /me = {manage（canManage）, <本产品变量>（common/switch.js switchesOf）} */
+  for (const p of ['curio/api/me.js', 'music/api/me.js', 'book/api/me.js', 'daymark/api/me.js']) {
+    const src = readFileSync(SRC + p, 'utf8');
+    assert.match(src, /import \{ canManage \} from '\.\.\/\.\.\/common\/visibility\.js'/, p);
+    assert.match(src, /import \{ switchesOf, PRODUCT_SWITCHES \} from '\.\.\/\.\.\/common\/switch\.js'/, p);
+  }
+  for (const p of ['daymark/api/quotes.js', 'daymark/api/collections.js']) {
     assert.match(readFileSync(SRC + p, 'utf8'), /import \{ canManage \} from '\.\.\/\.\.\/common\/visibility\.js'/, p);
   }
   for (const p of ['curio/api/links/[id]/icon.js']) assert.match(readFileSync(SRC + p, 'utf8'), /privateNotFound/, p);
   /* 奇趣：列表按 canSeePrivate 过滤（API 契约 A4 curio） */
   for (const p of ['curio/api/categories.js', 'curio/api/links.js']) assert.match(readFileSync(SRC + p, 'utf8'), /import \{[^}]*\bcanSeePrivate\b[^}]*\} from '\.\.\/\.\.\/common\/visibility\.js'/, p);
-  /* 书库：列表按 canSeePrivate 过滤，文件 / 封面看不到 = 404（privateNotFound，书库传自己的信封 404）；me 按 visibility 回两档 */
+  /* 书库：列表按 canSeePrivate 过滤，文件 / 封面看不到 = 404（privateNotFound，书库传自己的信封 404） */
   assert.match(readFileSync(SRC + 'book/api/books.js', 'utf8'), /import \{[^}]*\bcanSeePrivate\b[^}]*\} from '\.\.\/\.\.\/common\/visibility\.js'/);
-  assert.match(readFileSync(SRC + 'book/api/me.js', 'utf8'), /import \{[^}]*\bvisibility\b[^}]*\} from '\.\.\/\.\.\/common\/visibility\.js'/);
   for (const p of ['book/api/books/[id]/file.js', 'book/api/books/[id]/cover.js']) assert.match(readFileSync(SRC + p, 'utf8'), /privateNotFound\(context, isPrivateBook\(row\), notFound\)/, p);
   /* 组名只在账号 Worker（permits 唯一判断）；atlas 代码（去掉注释）不出现任何组名 */
   const strip = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
   const G = /'(?:[a-z]+-(?:use|manage)|wheel|sudoers|listen|curio-write|daymark-write)'/;
-  for (const p of ['common/visibility.js', 'curio/api/_auth.js', 'daymark/api/_auth.js', 'curio/app.js', 'daymark/index.js', 'curio/routes.js', 'daymark/routes.js', 'music/routes.js', 'music/api/_store.js', 'music/api/albums.js', 'music/api/me.js', 'curio/api/me.js', 'curio/api/links.js', 'curio/api/categories.js', 'book/app.js', 'book/routes.js', 'book/api/_lib.js', 'book/api/books.js', 'book/api/me.js']) {
+  for (const p of ['common/visibility.js', 'curio/api/_auth.js', 'daymark/api/_auth.js', 'curio/app.js', 'daymark/index.js', 'curio/routes.js', 'daymark/routes.js', 'music/routes.js', 'music/api/_store.js', 'music/api/albums.js', 'music/api/me.js', 'curio/api/me.js', 'curio/api/links.js', 'curio/api/categories.js', 'book/app.js', 'book/routes.js', 'book/api/_lib.js', 'book/api/books.js', 'book/api/me.js', 'common/switch.js', 'daymark/api/me.js']) {
     assert.doesNotMatch(strip(readFileSync(SRC + p, 'utf8')), G, p);
   }
 });

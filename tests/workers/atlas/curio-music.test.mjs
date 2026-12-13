@@ -67,7 +67,7 @@ function makeEnv() {
   const db = makeD1();
   return { db, r2p: makeR2(), r2m: makeR2(), kv: { puts: 0, async put() { this.puts++; }, async get() { return null; } } };
 }
-function call(e, p, { who = null, method = 'GET', body, origin = ORIGIN, type, headers = {}, length } = {}) {
+function call(e, p, { who = null, method = 'GET', body, origin = ORIGIN, type, headers = {}, length, switches } = {}) {
   const h = { Cookie: 'sgx-session=x', ...headers };
   if (origin) h.Origin = origin;
   if (body !== undefined) h['Content-Type'] = type || 'application/json';
@@ -75,7 +75,7 @@ function call(e, p, { who = null, method = 'GET', body, origin = ORIGIN, type, h
   if (length !== undefined) h['Content-Length'] = String(length);
   else if (b instanceof Uint8Array) h['Content-Length'] = String(b.length);
   const waits = [];
-  const env = { JANUS: whoAuth(who), D1_FINDS: e.db, D1_MUSIC: e.db, R2_PHOTOS: e.r2p, R2_MUSIC: e.r2m, KV_SEARCH_INDEX: e.kv };
+  const env = { JANUS: whoAuth(who, { switches }), D1_FINDS: e.db, D1_MUSIC: e.db, R2_PHOTOS: e.r2p, R2_MUSIC: e.r2m, KV_SEARCH_INDEX: e.kv };
   return worker.fetch(new Request(ORIGIN + p, { method, headers: h, body: b }), env, { waitUntil(x) { waits.push(x); } }).then((r) => { r.waits = waits; return r; });
 }
 const WEBP = new Uint8Array([0x52, 0x49, 0x46, 0x46, 0x10, 0, 0, 0, 0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38, 0x20]);
@@ -105,7 +105,7 @@ async function artistsOf(e, who = null) {
 
 /* ================= 音乐：权限 ================= */
 
-test('音乐三层（v5 S3）：歌单 / 封面公开且不带音频地址；听要 music-use 组；上传 / 管理要 music-manage；写非同源 403；A4 music 信封', async () => {
+test('音乐三层（v5 S3 → v6.5.5）：歌单 / 封面公开且不带音频地址；听看变量 music.listen（默认关：只有 music-manage）；上传 / 管理要 music-manage；写非同源 403；A4 music 信封', async () => {
   const e = makeEnv();
   /* 管理：没有身份 401 common.unauthorized、档不够 403 common.forbidden、非同源 403 common.origin_denied */
   const manage = [
@@ -143,9 +143,9 @@ test('音乐三层（v5 S3）：歌单 / 封面公开且不带音频地址；听
     assert.doesNotMatch(text, /\/audio|music\/|"src"|"key"|r2_key|token|"url"|canManage/, '歌单里没有音频地址 / R2 key / 令牌，也没有 canManage');
     /* 歌手表另一条路径（M4：名字、有没有头像、简介、风格；没有 R2 key） */
     assert.deepEqual(await (await call(e, '/music/api/artists', { who })).json(), { ok: true, data: [{ id: muse, name: 'Muse', avatar: false, bio: '', style: '' }], page: { next_cursor: null } });
-    assert.deepEqual((await (await call(e, '/music/api/me', { who })).json()).data, { use: who === 'noscope', manage: false }, String(who));
+    assert.deepEqual((await (await call(e, '/music/api/me', { who })).json()).data, { manage: false, 'music.playlist': true, 'music.artists': true, 'music.listen': false }, String(who));
   }
-  assert.deepEqual((await (await call(e, '/music/api/me', { who: 'owner' })).json()).data, { use: true, manage: true });
+  assert.deepEqual((await (await call(e, '/music/api/me', { who: 'owner' })).json()).data, { manage: true, 'music.playlist': true, 'music.artists': true, 'music.listen': true });
   const own = await albumsOf(e, 'owner');
   assert.deepEqual(Object.keys(own[0].tracks[0]).sort(), ['artist', 'artist_id', 'duration', 'has_lyrics', 'id', 'no', 'size', 'title', 'type']);
   assert.equal(own[0].tracks[0].has_lyrics, true);
@@ -153,25 +153,42 @@ test('音乐三层（v5 S3）：歌单 / 封面公开且不带音频地址；听
   const cv = await call(e, `/music/api/albums/${id}/cover`);
   assert.equal(cv.status, 200);
   assert.equal(cv.headers.get('Content-Type'), 'image/webp');
-  /* 听：访客签不了令牌、取不了音频；没有 music-use 组 403；有 music-use（alice）、站长都能听；非同源 403 */
-  assert.equal((await call(e, `/music/api/albums/${id}/play`, { method: 'POST' })).status, 401);
-  assert.equal((await call(e, `/music/api/albums/${id}/play`, { who: 'lock', method: 'POST' })).status, 403);
-  assert.equal((await call(e, `/music/api/albums/${id}/play`, { who: 'noscope', method: 'POST', origin: 'https://evil.com' })).status, 403);
-  for (const who of ['noscope', 'styrigx']) {
-    const play = await (await call(e, `/music/api/albums/${id}/play`, { who, method: 'POST' })).json();
-    assert.equal(play.ok, true, who);
+  /* 听（v6.5.5 第 32 条 music.listen，默认关）：访客、不在组的都 404（从不出锁卡）；music-manage 成员（站长）能听，响应 no-store；非同源 403 */
+  for (const who of [null, 'lock', 'noscope']) {
+    const r = await call(e, `/music/api/albums/${id}/play`, { who, method: 'POST' });
+    assert.equal(r.status, 404, String(who));
+    assert.equal(await codeOf(r), 'common.not_found');
+  }
+  assert.equal((await call(e, `/music/api/albums/${id}/play`, { who: 'styrigx', method: 'POST', origin: 'https://evil.com' })).status, 403);
+  {
+    const res = await call(e, `/music/api/albums/${id}/play`, { who: 'styrigx', method: 'POST' });
+    assert.equal(res.headers.get('Cache-Control'), 'private, no-store', '变量关时成员的响应 no-store（第 34 条 (a)）');
+    const play = await res.json();
+    assert.equal(play.ok, true);
     const src = play.data.tracks[0].src;
     assert.match(src, new RegExp(`^/music/api/tracks/${tid}/audio\\?t=[A-Za-z0-9_-]{43}$`));
-    const r = await call(e, src, { who, origin: null });
-    assert.equal(r.status, 200, who);
+    const r = await call(e, src, { who: 'styrigx', origin: null });
+    assert.equal(r.status, 200);
     assert.equal(r.headers.get('Cache-Control'), 'private, no-store');
     assert.equal(r.headers.get('CDN-Cache-Control'), 'no-store');
-    /* 拿着有效令牌，但没有 v6 身份（lock / exit 之后）→ 401（信封），不给音频 */
+    /* 拿着有效令牌，但没有 v6 身份（lock / exit 之后）→ 404（变量关：访客当不存在），不给音频 */
     const gone = await call(e, src, { origin: null });
-    assert.equal(gone.status, 401, who);
+    assert.equal(gone.status, 404);
     assert.equal(gone.headers.get('Content-Type'), 'application/json; charset=utf-8');
-    assert.equal(await codeOf(gone), 'common.unauthorized');
-    assert.equal((await call(e, src, { origin: null, method: 'HEAD' })).status, 401);
+    assert.equal(await codeOf(gone), 'common.not_found');
+    assert.equal((await call(e, src, { origin: null, method: 'HEAD' })).status, 404);
+  }
+  /* music.listen 开：访客也能签令牌、取音频（令牌就是凭证）；父 music.playlist 关时 listen 跟着关（子 && 父） */
+  {
+    const play = await (await call(e, `/music/api/albums/${id}/play`, { method: 'POST', switches: { 'music.listen': true } })).json();
+    assert.equal(play.ok, true);
+    const r = await call(e, play.data.tracks[0].src, { origin: null, switches: { 'music.listen': true } });
+    assert.equal(r.status, 200);
+    assert.equal((await call(e, `/music/api/albums/${id}/play`, { method: 'POST', switches: { 'music.listen': true, 'music.playlist': false } })).status, 404);
+    assert.equal((await call(e, '/music/api/albums', { switches: { 'music.playlist': false } })).status, 404, '歌单关：访客 404');
+    const m = await call(e, '/music/api/albums', { who: 'styrigx', switches: { 'music.playlist': false } });
+    assert.equal(m.status, 200, '歌单关：成员照常');
+    assert.equal(m.headers.get('Cache-Control'), 'private, no-store');
   }
   /* 精确匹配：路径后面多一段 / 换方法都不是公开的 */
   assert.equal((await call(e, '/music/api/albums/x/y')).status, 401);
@@ -272,9 +289,9 @@ test('播放短链：随机令牌（43 字符 base64url，存 D1）、整文件 
   const play2 = await (await call(e, `/music/api/albums/${id}/play`, { who: 'owner', method: 'POST' })).json();
   assert.notEqual(new URL(ORIGIN + play2.data.tracks[0].src).searchParams.get('t'), tok);
 
-  /* 播放要 music-use 组 + 令牌（<audio> 也带 sgx-session）；没有身份 401（守卫在 app.js，令牌之前） */
-  assert.equal((await call(e, src)).status, 401);
-  const full = await call(e, src, { who: 'noscope', origin: null });
+  /* 播放看变量 music.listen（默认关：只有 music-manage）+ 令牌（<audio> 也带 sgx-session）；访客 404（守卫在 app.js，令牌之前） */
+  assert.equal((await call(e, src)).status, 404);
+  const full = await call(e, src, { who: 'styrigx', origin: null });
   assert.equal(full.status, 200);
   assert.equal(full.headers.get('Accept-Ranges'), 'bytes');
   assert.equal(full.headers.get('Content-Length'), '1000');
@@ -282,31 +299,31 @@ test('播放短链：随机令牌（43 字符 base64url，存 D1）、整文件 
   assert.equal(full.headers.get('Content-Type'), 'audio/mpeg');
   assert.deepEqual(new Uint8Array(await full.arrayBuffer()), AUDIO);
   for (const [range, from, to] of [['bytes=0-99', 0, 99], ['bytes=900-', 900, 999], ['bytes=-10', 990, 999], ['bytes=500-5000', 500, 999]]) {
-    const r = await call(e, src, { who: 'noscope', origin: null, headers: { Range: range } });
+    const r = await call(e, src, { who: 'styrigx', origin: null, headers: { Range: range } });
     assert.equal(r.status, 206, range);
     assert.equal(r.headers.get('Content-Range'), `bytes ${from}-${to}/1000`, range);
     assert.equal(r.headers.get('Content-Length'), String(to - from + 1), range);
     assert.deepEqual(new Uint8Array(await r.arrayBuffer()), AUDIO.slice(from, to + 1), range);
   }
   for (const range of ['bytes=1000-', 'bytes=5-2', 'items=0-1', 'bytes=0-1,5-6']) {
-    const r = await call(e, src, { who: 'noscope', origin: null, headers: { Range: range } });
+    const r = await call(e, src, { who: 'styrigx', origin: null, headers: { Range: range } });
     assert.equal(r.status, 416, range);
     assert.equal(r.headers.get('Content-Range'), 'bytes */1000');
   }
-  const head = await call(e, src, { who: 'noscope', origin: null, method: 'HEAD', headers: { Range: 'bytes=0-9' } });
+  const head = await call(e, src, { who: 'styrigx', origin: null, method: 'HEAD', headers: { Range: 'bytes=0-9' } });
   assert.equal(head.status, 206);
   assert.equal(head.headers.get('Content-Length'), '10');
   /* 篡改：改一个字符 / 截短 / 别的专辑的曲目 → 403 token */
   const flip = tok.slice(0, -1) + (tok.endsWith('A') ? 'B' : 'A');
   for (const p of [src.replace(tok, flip), src.replace(tok, tok.slice(1)), src.replace('/tracks/' + t1 + '/', '/tracks/' + t2 + '/'), '/music/api/tracks/' + t1 + '/audio', src.replace('/tracks/' + t1 + '/', '/tracks/abc/')]) {
-    const r = await call(e, p, { who: 'noscope', origin: null });
+    const r = await call(e, p, { who: 'styrigx', origin: null });
     assert.equal(r.status, 403, p);
     assert.equal((await r.json()).error.code, 'music.token_invalid', p);
   }
   /* 过期：把令牌过期时间拨到过去 → 403；签新令牌时顺手删掉过期的 */
   e.db.raw.prepare('UPDATE music_tokens SET expires_at = ?1').run(Date.now() - 1);
-  assert.equal((await call(e, src, { who: 'noscope', origin: null })).status, 403);
-  assert.equal((await call(e, src, { who: 'noscope', origin: null, headers: { Range: 'bytes=0-1' } })).status, 403);
+  assert.equal((await call(e, src, { who: 'styrigx', origin: null })).status, 403);
+  assert.equal((await call(e, src, { who: 'styrigx', origin: null, headers: { Range: 'bytes=0-1' } })).status, 403);
   await call(e, `/music/api/albums/${other}/play`, { who: 'owner', method: 'POST' });
   assert.equal(e.db.raw.prepare('SELECT COUNT(*) AS n FROM music_tokens').get().n, 1);
   /* 纯函数 */
@@ -1375,7 +1392,7 @@ test('M4 权限走真路由表（A4 music）：改歌手 = music-manage；合并
 
 test('音乐路径 /music/api/*（A4 music 资源路径）：档照旧；播放地址在 /music 下；奇趣接口不能从 /music 前缀走；旧 /music/api/music* 删掉不留别名', async () => {
   const e = makeEnv();
-  /* 档：访客写 401、alice（只有 music-use）写 403、root 写 201 */
+  /* 档：访客写 401、alice（不在组）写 403、root 写 201 */
   assert.equal((await mu(e, 'POST', '/albums', { title: 'A' }, null)).status, 401);
   assert.equal((await mu(e, 'POST', '/albums', { title: 'A' }, 'noscope')).status, 403);
   const add = await mu(e, 'POST', '/albums', { title: 'Origin', artist: 'Muse', year: 2001 });
@@ -1387,14 +1404,14 @@ test('音乐路径 /music/api/*（A4 music 资源路径）：档照旧；播放�
   assert.equal((await albumsOf(e)).length, 1);
   assert.equal((await (await call(e, '/music/api/me', { who: 'styrigx' })).json()).data.manage, true, 'manage 按 music-manage 问');
   assert.equal((await call(e, `/music/api/albums/${id}/cover`)).status, 200);
-  /* 听：访客 401、没组 403；有 music-use 的签到的地址在 /music 前缀下 */
-  assert.equal((await call(e, `/music/api/albums/${id}/play`, { method: 'POST' })).status, 401);
-  assert.equal((await call(e, `/music/api/albums/${id}/play`, { who: 'lock', method: 'POST' })).status, 403);
-  const pn = (await (await call(e, `/music/api/albums/${id}/play`, { who: 'noscope', method: 'POST' })).json()).data;
+  /* 听（music.listen 默认关）：访客、没组都 404；music-manage 成员签到的地址在 /music 前缀下 */
+  assert.equal((await call(e, `/music/api/albums/${id}/play`, { method: 'POST' })).status, 404);
+  assert.equal((await call(e, `/music/api/albums/${id}/play`, { who: 'lock', method: 'POST' })).status, 404);
+  const pn = (await (await call(e, `/music/api/albums/${id}/play`, { who: 'styrigx', method: 'POST' })).json()).data;
   assert.match(pn.tracks[0].src, /^\/music\/api\/tracks\/\d+\/audio\?t=/);
-  const r = await call(e, pn.tracks[0].src, { who: 'noscope', origin: null });
+  const r = await call(e, pn.tracks[0].src, { who: 'styrigx', origin: null });
   assert.equal(r.status, 200);
-  assert.equal((await call(e, pn.tracks[0].src, { origin: null })).status, 401, '没有身份不给音频');
+  assert.equal((await call(e, pn.tracks[0].src, { origin: null })).status, 404, '没有身份不给音频（变量关 = 当不存在）');
   /* 奇趣接口、旧音乐路径都不能从 /music 前缀走：账号路由表里没有这些路径 → 谁来都 401 */
   for (const p of ['/music/api/items', '/music/api/links', '/music/api/export', '/music/api/nope', '/music/api/music', '/music/api/music-cover?album=' + id,
     '/music/api/music-stream?t=x&id=1', '/music/api/music-play', '/music/api/music-upload?album=' + id + '&kind=cover']) {

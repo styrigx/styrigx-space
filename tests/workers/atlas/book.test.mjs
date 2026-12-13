@@ -56,12 +56,12 @@ test('路由表与 src/book/api 接口文件一一对应；访问表快照（pro
   assert.deepEqual(BR.ROUTE_ACCESS.map((r) => r.method + ' ' + r.path + ' → ' + r.access), [
     'GET /api/status → public',
     'GET /api/me → public',
-    'GET /api/books → public',
+    'GET /api/books → switch',
     'GET /api/books/count → entry',
     'PATCH /api/books/:id → entry',
     'DELETE /api/books/:id → entry',
-    'GET /api/books/:id/file → public',
-    'GET /api/books/:id/cover → public',
+    'GET /api/books/:id/file → switch',
+    'GET /api/books/:id/cover → switch',
     'GET /api/books/:id/progress → entry',
     'PUT /api/books/:id/progress → entry',
     'POST /api/covers → entry',
@@ -80,7 +80,8 @@ test('路由表与 src/book/api 接口文件一一对应；访问表快照（pro
     assert.ok(acc, '账号路由表有 ' + r.method + ' /book' + r.path);
     assert.equal(acc.path, '/book' + r.path, '两张表的参数名一致');
     assert.equal(acc.product, 'book');
-    assert.equal(acc.level === 'public' ? 'public' : 'entry', r.access, '两张表的档对得上：' + r.path);
+    assert.equal(acc.switch ? 'switch' : acc.level === 'public' ? 'public' : 'entry', r.access, '两张表的档对得上：' + r.path);
+    assert.equal(acc.switch, r.switch, '两张表的变量对得上：' + r.path);
   }
   /* 表里每个模块的方法都登记了（不在表里的方法 = entry，fail closed） */
   for (const [p, mod] of BR.API_ROUTES) {
@@ -122,19 +123,20 @@ test('状态：公开；R2_BOOKS 绑了 → storage_enabled true，没绑 → fa
   assert.deepEqual(await dataOf(await call('/book/api/status', { db: e.db })), { storage_enabled: false });
 });
 
-test('me：公开；按 private / manage 两档回 {use, manage}；访客两样 false（200，不是 401）', async () => {
+test('me（v6.5.5 第 37 条）：公开；回 {manage, book.catalog, book.cover, book.read}，变量 = 当前调用者能不能用；旧形状 {use, manage} 不留', async () => {
   const e = bookEnv();
-  const me = async (who) => dataOf(await call('/book/api/me', { ...e, who }));
-  assert.deepEqual(await me(null), { use: false, manage: false });
-  assert.deepEqual(await me('alice'), { use: false, manage: false });
-  assert.deepEqual(await me('temp'), { use: false, manage: false });
-  assert.deepEqual(await me('reader'), { use: true, manage: false });
-  assert.deepEqual(await me('keeper'), { use: true, manage: true }, 'manage 包含 use');
-  assert.deepEqual(await me('styrigx'), { use: true, manage: true });
-  assert.deepEqual(await me('root'), { use: true, manage: true });
+  const me = async (who, switches) => dataOf(await call('/book/api/me', { ...e, who, switches }));
+  const on = { manage: false, 'book.catalog': true, 'book.cover': true, 'book.read': true };
+  assert.deepEqual(await me(null), on, '默认三个变量都开：访客都能用');
+  for (const who of ['alice', 'temp', 'reader']) assert.deepEqual(await me(who), on, who + '：旧组名 book-use 不认');
+  for (const who of ['keeper', 'styrigx', 'root']) assert.deepEqual(await me(who), { ...on, manage: true }, who);
+  const off = { 'book.catalog': false };
+  assert.deepEqual(await me(null, off), { manage: false, 'book.catalog': false, 'book.cover': false, 'book.read': false }, '父关：子跟着关（子 && 父）');
+  assert.deepEqual(await me('keeper', off), { manage: true, 'book.catalog': true, 'book.cover': true, 'book.read': true }, '成员恒为 true');
+  assert.deepEqual(await me(null, { 'book.read': false }), { manage: false, 'book.catalog': true, 'book.cover': true, 'book.read': false });
 });
 
-test('权限：进度要 book-use，计数 / 改 / 删要 book-manage（没有身份 401 common.unauthorized，档不够 403 common.forbidden）；manage 包含 use', async () => {
+test('权限：进度要 book-manage（D4），计数 / 改 / 删要 book-manage（没有身份 401 common.unauthorized，档不够 403 common.forbidden）；旧组名 book-use 不认', async () => {
   const e = bookEnv();
   const st = async (p, method, who) => {
     const r = await call(p, { ...e, method, who, body: method === 'PATCH' || method === 'PUT' ? { title: 'x' } : undefined });
@@ -142,12 +144,12 @@ test('权限：进度要 book-use，计数 / 改 / 删要 book-manage（没有�
   };
   for (const [p, m] of [['/book/api/books/x/progress', 'GET']]) {
     assert.deepEqual(await st(p, m, null), [401, 'common.unauthorized'], p + ' 访客');
-    for (const who of ['temp', 'alice']) assert.deepEqual(await st(p, m, who), [403, 'common.forbidden'], p + ' ' + who);
-    for (const who of ['reader', 'keeper', 'styrigx', 'root']) assert.equal((await st(p, m, who))[0], 200, p + ' ' + who);
+    for (const who of ['temp', 'alice', 'reader']) assert.deepEqual(await st(p, m, who), [403, 'common.forbidden'], p + ' ' + who);
+    for (const who of ['keeper', 'styrigx', 'root']) assert.equal((await st(p, m, who))[0], 200, p + ' ' + who);
   }
   for (const [p, m] of [['/book/api/books/count', 'GET'], ['/book/api/books/x', 'DELETE'], ['/book/api/books/x', 'PATCH']]) {
     assert.deepEqual(await st(p, m, null), [401, 'common.unauthorized'], p + ' 访客');
-    for (const who of ['temp', 'alice', 'reader']) assert.deepEqual(await st(p, m, who), [403, 'common.forbidden'], m + ' ' + p + ' ' + who + '：book-use 管不了');
+    for (const who of ['temp', 'alice', 'reader']) assert.deepEqual(await st(p, m, who), [403, 'common.forbidden'], m + ' ' + p + ' ' + who + '：不是 book-manage 成员管不了');
   }
   for (const who of ['keeper', 'styrigx', 'root']) assert.equal((await st('/book/api/books/count', 'GET', who))[0], 200, who);
   for (const who of ['keeper', 'styrigx', 'root']) assert.deepEqual(await st('/book/api/books/' + UUID(9), 'DELETE', who), [404, 'common.not_found'], who + '：过了门，书不存在');
@@ -160,14 +162,14 @@ test('私密 404：列表只给能看私密的；私密书的文件、封面看�
   const ids = async (who) => (await dataOf(await call('/book/api/books', { ...e, who }))).map((b) => b.id).sort();
   assert.deepEqual(await ids(null), [pub.id]);
   assert.deepEqual(await ids('alice'), [pub.id], '别的产品的组看不到书库的私密书');
-  assert.deepEqual(await ids('reader'), [pub.id, pri.id].sort());
-  assert.deepEqual(await ids('keeper'), [pub.id, pri.id].sort(), 'manage 包含 use');
+  assert.deepEqual(await ids('reader'), [pub.id], '旧组名 book-use 不认（v6.5.5 第 29 条）');
+  assert.deepEqual(await ids('keeper'), [pub.id, pri.id].sort(), '私密书只给 book-manage（第 30 条）');
 
   const missing = UUID(9);
   for (const sub of ['file', 'cover']) {
     const hiddenPath = '/book/api/books/' + pri.id + '/' + sub;
     const missingPath = '/book/api/books/' + missing + '/' + sub;
-    for (const who of [null, 'temp', 'alice']) {
+    for (const who of [null, 'temp', 'alice', 'reader']) {
       const a = await call(hiddenPath, { ...e, who });
       const b = await call(missingPath, { ...e, who });
       assert.equal(a.status, 404, hiddenPath + ' ' + who);
@@ -178,8 +180,8 @@ test('私密 404：列表只给能看私密的；私密书的文件、封面看�
       assert.equal(a.headers.get('Content-Type'), b.headers.get('Content-Type'));
       assert.equal(a.headers.get('Cache-Control'), b.headers.get('Cache-Control'));
     }
-    const ok = await call(hiddenPath, { ...e, who: 'reader' });
-    assert.equal(ok.status, 200, hiddenPath + ' reader');
+    const ok = await call(hiddenPath, { ...e, who: 'keeper' });
+    assert.equal(ok.status, 200, hiddenPath + ' keeper');
     assert.equal(ok.headers.get('Cache-Control'), 'private, no-store', '私密书的内容不进共享缓存');
     assert.equal(ok.headers.get('Access-Control-Allow-Origin'), null, '不带 CORS');
   }
@@ -198,16 +200,18 @@ test('私密 404：列表只给能看私密的；私密书的文件、封面看�
   assert.equal((await call('/book/api/books/' + notInShelf.id + '/cover', { ...e })).status, 200, '不在书单上的书照样有封面（书单限制取消）');
 });
 
-test('私密判断只在私密条目上问 v6：公开书的文件 / 封面不问网关', async () => {
+test('私密判断只在私密条目上问 v6：公开书的文件 / 封面只问一次变量（switch 守卫），不问 private', async () => {
   const e = bookEnv();
   const pub = await seedBook(e, 1);
   const calls = [];
   await call('/book/api/books/' + pub.id + '/file', { ...e, calls });
   await call('/book/api/books/' + pub.id + '/cover', { ...e, calls });
-  assert.equal(calls.length, 0);
+  assert.deepEqual(calls.map((c) => c.path + ' ' + JSON.stringify(c.opts)), ['/book/api/books/' + pub.id + '/file {"switch":true}', '/book/api/books/' + pub.id + '/cover {"switch":true}'],
+    '变量路由：每个请求问一次路由档（带 switch），公开条目不问 private');
+  calls.length = 0;
   const pri = await seedBook(e, 2, { visibility: 'private' });
-  await call('/book/api/books/' + pri.id + '/file', { ...e, calls, who: 'reader' });
-  assert.deepEqual(calls.map((c) => c.path + ' ' + c.opts.action), ['/book/api/books/' + pri.id + '/file private'], '私密条目只问一次 private');
+  await call('/book/api/books/' + pri.id + '/file', { ...e, calls, who: 'keeper' });
+  assert.deepEqual(calls.map((c) => c.path + ' ' + (c.opts.action || 'switch')), ['/book/api/books/' + pri.id + '/file switch', '/book/api/books/' + pri.id + '/file private'], '私密条目另问一次 private');
 });
 
 test('文件 Range：bytes=a-b → 206；bytes=-n → 尾部；越界 416 book.range_not_satisfiable（信封 + Content-Range）；没有 Range → 200 整个文件', async () => {
@@ -237,7 +241,7 @@ test('书目：新的在前；id 字符串、时间 ISO；能看私密的带进�
   const a = await seedBook(e, 1);
   const b = await seedBook(e, 2, { visibility: 'private' });
   e.db.raw.prepare('INSERT INTO book_progress (book_id, location, percent, updated_at) VALUES (?, ?, ?, ?)').run(a.id, 'epubcfi(/6/2)', 42.5, 5000);
-  const r = await call('/book/api/books', { ...e, who: 'reader' });
+  const r = await call('/book/api/books', { ...e, who: 'keeper' });
   const j = await r.json();
   assert.equal(j.ok, true);
   assert.deepEqual(j.page, { next_cursor: null }, '一页装下 → next_cursor null；不给 total');
@@ -271,7 +275,7 @@ test('书目分页：limit（默认 50、上限 200）+ cursor（不透明，排
     q = '?limit=2&cursor=' + j.page.next_cursor;
   }
   assert.deepEqual(seen, [UUID(7), UUID(6), UUID(5), UUID(3), UUID(2), UUID(1)], '访客：先过滤私密再分页，不重不漏');
-  const all = (await page('', 'reader')).data.map((x) => x.id);
+  const all = (await page('', 'keeper')).data.map((x) => x.id);
   assert.deepEqual(all, [UUID(7), UUID(6), UUID(5), UUID(4), UUID(3), UUID(2), UUID(1)]);
   for (const bad of ['?limit=0', '?limit=201', '?limit=x', '?cursor=***', '?cursor=' + Buffer.from('"x"').toString('base64url'), '?cursor=' + Buffer.from('[1]').toString('base64url')]) {
     const r = await call('/book/api/books' + bad, { ...e });
@@ -292,12 +296,12 @@ test('计数：book-manage → {count, bytes}（含私密书）', async () => {
   assert.deepEqual(d, { count: 2, bytes: sizes });
 });
 
-test('阅读进度：book-use 读写；percent 钳到 0–100；书不存在 404；写要同源；没有记录回 data null；时间 ISO', async () => {
+test('阅读进度：book-manage 读写（D4）；percent 钳到 0–100；书不存在 404；写要同源；没有记录回 data null；时间 ISO', async () => {
   const e = bookEnv();
   const b = await seedBook(e, 1, { visibility: 'private' });
   const url = '/book/api/books/' + b.id + '/progress';
-  assert.deepEqual(await (await call(url, { ...e, who: 'reader' })).json(), { ok: true, data: null });
-  const put = (body, o = {}) => call(url, { ...e, who: 'reader', method: 'PUT', body, ...o });
+  assert.deepEqual(await (await call(url, { ...e, who: 'keeper' })).json(), { ok: true, data: null });
+  const put = (body, o = {}) => call(url, { ...e, who: 'keeper', method: 'PUT', body, ...o });
   let r = await put({ location: 'loc', percent: 150 });
   assert.equal(r.status, 200);
   const j = await dataOf(r);
@@ -307,17 +311,18 @@ test('阅读进度：book-use 读写；percent 钳到 0–100；书不存在 404
   assert.match(j.updated_at, ISO_RE);
   r = await put({ location: 'loc2', percent: -5 });
   assert.equal((await dataOf(r)).percent, 0, '负数钳到 0');
-  const g = await dataOf(await call(url, { ...e, who: 'reader' }));
+  const g = await dataOf(await call(url, { ...e, who: 'keeper' }));
   assert.equal(g.location, 'loc2');
   assert.equal(g.percent, 0);
   assert.match(g.updated_at, ISO_RE);
-  r = await call('/book/api/books/' + UUID(9) + '/progress', { ...e, who: 'reader', method: 'PUT', body: { percent: 1 } });
+  r = await call('/book/api/books/' + UUID(9) + '/progress', { ...e, who: 'keeper', method: 'PUT', body: { percent: 1 } });
   assert.equal(await codeOf(r), 'common.not_found');
   assert.equal(await codeOf(await put('{bad')), 'common.bad_json');
   r = await put({ percent: 1 }, { origin: 'https://evil.example' });
   assert.equal(await codeOf(r), 'common.origin_denied');
   assert.equal((await put({ percent: 1 }, { origin: null })).status, 403, '没有 Origin 也拒');
   assert.equal(await codeOf(await put({ percent: 1 }, { who: 'alice' })), 'common.forbidden');
+  assert.equal(await codeOf(await put({ percent: 1 }, { who: 'reader' })), 'common.forbidden', '旧组名 book-use 不认');
 });
 
 test('管理：改信息 / 可见性 / 书单 / 封面（回改后的书目）；校验 400 common.bad_params + detail.field；删一本连 R2 文件、封面、进度；写要同源', async () => {

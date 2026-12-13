@@ -3,8 +3,8 @@
  * 判断经网关 JanusVerifier.admit 问账号 Worker（这里的替身 ../_v6admit.mjs 用真的 ROUTE_ACCESS + permits）：
  * - 每条新接上的路由：v6 身份在对的档放行、访客 / 档不够被拒（401 / 403 forbidden）
  * - export / import = root（styrigx 也被拒，要 su root）；root 的这些操作经 createAudits 留痕
- * - 公开读的私密行与 canManage（组权限 v1.1 §八：action private = curio-use、manage = curio-manage，两档分开问）
- * - 没带 sgx-session 不问 admit；网关出错 / 旧版本不认 action → 当没有 v6（fail closed）
+ * - 公开读的私密行与 canManage（v6.5.5 第 30 条：action private、manage 都 = curio-manage，两档仍分开问）；/me = {manage, <本产品变量>}（第 37 条）
+ * - 没带 sgx-session 不问 admit（变量路由除外：访客也问，v6.5.5 第 36 条）；网关出错 / 旧版本不认 action → 当没有 v6（fail closed）
  * 运行：node --test tests/workers/atlas/curio-v6-cutover.test.mjs
  */
 import { migratedDb } from './_atlas-d1.mjs';
@@ -106,7 +106,7 @@ test('导入 POST /curio/api/links/import = root（v6 的「每次重验」= su 
   assert.deepEqual(b.audits.map((a) => a.command), ['import curio bookmarks']);
 });
 
-test('音乐（A4 music）：删专辑 = root（结构删除，留痕 rm-bulk）；建 / 改 = music-manage；听歌 = music-use（alice 有、临时用户没有）', async () => {
+test('音乐（A4 music）：删专辑 = root（结构删除，留痕 rm-bulk）；建 / 改 = music-manage；听歌 = 变量 music.listen（默认关：只有 music-manage，别人 404）', async () => {
   const b = bench();
   const add = await j(await call(b, '/music/api/albums', { v6: 'styrigx', method: 'POST', body: { title: 'A' } }));
   assert.equal(add.status, 201, JSON.stringify(add.json));
@@ -118,15 +118,15 @@ test('音乐（A4 music）：删专辑 = root（结构删除，留痕 rm-bulk）
   assert.equal((await call(b, '/music/api/albums', { v6: 'alice', method: 'POST', body: { title: 'B' } })).status, 403);
   assert.equal((await del('root')).status, 200);
   assert.deepEqual(b.audits.map((a) => a.command), ['rm-bulk curio album ' + id]);
-  /* 听歌：music-use */
-  const play = (v6) => call(b, '/music/api/albums/1/play', { v6, method: 'POST' });
-  assert.notEqual((await play('alice')).status, 401);
-  assert.notEqual((await play('alice')).status, 403);
-  assert.equal((await play('temp')).status, 403);
+  /* 听歌：变量 music.listen 默认关——alice（旧组名 music-use 不认）、临时用户、访客都 404；styrigx（music-manage）过了门 */
+  const id2 = (await j(await call(b, '/music/api/albums', { v6: 'styrigx', method: 'POST', body: { title: 'C' } }))).json.data.id;
+  const play = (v6) => call(b, '/music/api/albums/' + id2 + '/play', { v6, method: 'POST' });
+  for (const who of ['alice', 'temp', undefined]) assert.equal((await play(who)).status, 404, String(who));
+  assert.equal((await play('styrigx')).status, 200);
   assert.equal((await call(b, '/music/api/albums/1/tracks', { v6: 'alice', method: 'POST', body: 'x' })).status, 403, '上传归 music-manage');
 });
 
-test('公开读：私密行按 action private（= curio-use）、me 的 manage 按 action manage（= curio-manage）——styrigx / root 看得到，alice / 访客只拿公开的', async () => {
+test('公开读：私密行按 action private、me 的 manage 按 action manage（都 = curio-manage，v6.5.5 第 30 条）——styrigx / root 看得到，alice / 访客只拿公开的', async () => {
   const b = bench();
   await call(b, '/curio/api/categories', { v6: 'styrigx', method: 'POST', body: { name: '私密', private: true } });
   await call(b, '/curio/api/categories', { v6: 'styrigx', method: 'POST', body: { name: '公开' } });
@@ -134,26 +134,29 @@ test('公开读：私密行按 action private（= curio-use）、me 的 manage �
   const cats = async (v6) => (await (await call(b, '/curio/api/categories', { v6 })).json()).data;
   const me = async (v6) => (await (await call(b, '/curio/api/me', { v6 })).json()).data;
   for (const who of ['styrigx', 'root']) {
-    assert.deepEqual(await me(who), { use: true, manage: true }, who);
+    assert.deepEqual(await me(who), { manage: true, 'curio.links': true, 'curio.icon': true }, who);
     assert.ok((await cats(who)).some((c) => JSON.stringify(c.name).includes('私密')), who);
   }
   for (const who of ['alice', 'temp', 'expired', undefined]) {
-    assert.deepEqual(await me(who), { use: false, manage: false }, String(who));
+    assert.deepEqual(await me(who), { manage: false, 'curio.links': true, 'curio.icon': true }, String(who));
     assert.ok(!(await cats(who)).some((c) => JSON.stringify(c.name).includes('私密')), String(who));
   }
-  assert.deepEqual((await (await call(b, '/music/api/me', { v6: 'styrigx' })).json()).data, { use: true, manage: true });
-  assert.deepEqual((await (await call(b, '/music/api/me', { v6: 'alice' })).json()).data, { use: true, manage: false });
-  /* 问的是 GET 路由的 action private 与 manage（公用 visibility，两档分开问） */
+  assert.deepEqual((await (await call(b, '/music/api/me', { v6: 'styrigx' })).json()).data, { manage: true, 'music.playlist': true, 'music.artists': true, 'music.listen': true });
+  assert.deepEqual((await (await call(b, '/music/api/me', { v6: 'alice' })).json()).data, { manage: false, 'music.playlist': true, 'music.artists': true, 'music.listen': false }, '旧组名 music-use 不认');
+  /* /me 只问 action manage（公用 canManage）；变量走 JanusVerifier.switches，不按路由问（v6.5.5 第 37 条） */
   const asked = b.calls.filter((c) => c.path === '/curio/api/me' && c.method === 'GET');
-  assert.ok(asked.length > 0 && asked.every((c) => c.opts && (c.opts.action === 'private' || c.opts.action === 'manage')));
-  assert.ok(asked.some((c) => c.opts.action === 'private') && asked.some((c) => c.opts.action === 'manage'));
+  assert.ok(asked.length > 0 && asked.every((c) => c.opts && c.opts.action === 'manage'));
+  /* 列表问 action private（私密行，= curio-manage） */
+  assert.ok(b.calls.some((c) => c.path === '/curio/api/categories' && c.method === 'GET' && c.opts && c.opts.action === 'private'));
 });
 
-test('没带 sgx-session 不问 admit；网关出错 / 回答里 action 对不上 → 当没有 v6（不抛错、不 500）', async () => {
+test('没带 sgx-session 不问 admit（变量路由只问一次路由档）；网关出错 / 回答里 action 对不上 → 当没有 v6（不抛错、不 500）', async () => {
   const b = bench();
   await call(b, '/curio/api/links');
   await call(b, '/curio/api/categories', { method: 'POST', body: { name: 'x' } });
-  assert.equal(b.calls.length, 0);
+  assert.deepEqual(b.calls.map((c) => c.method + ' ' + c.path + ' ' + JSON.stringify(c.opts)), ['GET /curio/api/links {"switch":true}'],
+    '访客的变量路由问一次路由档（v6.5.5 第 36 条），不问 private；写接口没 cookie 不问');
+  assert.equal(b.calls[0].cookie, '', '访客不带会话');
   const down = await call(b, '/curio/api/categories', { v6: 'styrigx', method: 'POST', body: { name: 'z' }, throws: true });
   assert.equal(down.status, 401);
   /* 旧版本账号 Worker：不认 action，回路由档（没有 action 字段）→ 不当 action 的结论 */
@@ -166,7 +169,7 @@ test('没带 sgx-session 不问 admit；网关出错 / 回答里 action 对不�
 
 /* ---------- 组权限 v1.1 §八「以后加一样东西，固定四步」第 4 步的测试模板：访客看不到私密行；只有 use 的看得到私密行、canManage 为 false、写接口 403；有 manage 的都行 ---------- */
 
-test('组权限 v1.1 模板 · 奇趣：访客 / alice 看不到私密行；viewer（只有 curio-use）看得到私密行、manage false、写 403；keeper（只有 curio-manage）、styrigx、root 都行', async () => {
+test('组权限模板（v6.5.5）· 奇趣：访客 / alice / viewer 看不到私密行、写 403；keeper（只有 curio-manage）、styrigx、root 都行', async () => {
   const b = bench();
   const sec = (await j(await call(b, '/curio/api/categories', { v6: 'styrigx', method: 'POST', body: { name: '私密', private: true } }))).json.data;
   const pub = (await j(await call(b, '/curio/api/categories', { v6: 'styrigx', method: 'POST', body: { name: '公开' } }))).json.data;
@@ -181,25 +184,25 @@ test('组权限 v1.1 模板 · 奇趣：访客 / alice 看不到私密行；view
     const v = await look(who);
     assert.equal(v.seesPrivate, false, String(who) + ' 看不到私密行');
     assert.ok(JSON.stringify(v.links).includes('公开收藏'), String(who) + ' 公开的照常');
-    assert.deepEqual(v.me, { use: false, manage: false }, String(who));
+    assert.deepEqual(v.me, { manage: false, 'curio.links': true, 'curio.icon': true }, String(who));
   }
   const viewer = await look('viewer');
-  assert.equal(viewer.seesPrivate, true, 'viewer（curio-use）看得到私密行（v1.1 §七 A）');
-  assert.deepEqual(viewer.me, { use: true, manage: false }, 'use 不给 manage');
+  assert.equal(viewer.seesPrivate, false, 'viewer：use 组删了，私密行只给 manage 成员（v6.5.5 第 29、30 条）');
+  assert.deepEqual(viewer.me, { manage: false, 'curio.links': true, 'curio.icon': true });
   const vw = await j(await call(b, '/curio/api/categories', { v6: 'viewer', method: 'POST', body: { name: 'v' } }));
   assert.equal(vw.status, 403, 'viewer 写');
   assert.equal(vw.json.error.code, 'common.forbidden');
   assert.equal((await call(b, '/curio/api/previews', { v6: 'viewer', method: 'POST', body: { url: 'javascript:1' } })).status, 403, 'viewer 抓预览（管理）403');
   for (const who of ['keeper', 'styrigx', 'root']) {
     const v = await look(who);
-    assert.equal(v.seesPrivate, true, who + ' 看得到私密行（manage 包含 use）');
-    assert.deepEqual(v.me, { use: true, manage: true }, who);
+    assert.equal(v.seesPrivate, true, who + ' 看得到私密行（manage 成员）');
+    assert.deepEqual(v.me, { manage: true, 'curio.links': true, 'curio.icon': true }, who);
     const w = await j(await call(b, '/curio/api/categories', { v6: who, method: 'POST', body: { name: 'w-' + who } }));
     assert.equal(w.status, 200, who + ' 写');
   }
 });
 
-test('组权限 v1.1 模板 · 音乐（A4 music 路径）：viewer（music-use）能听、manage false、上传 / 管理 403；keeper（music-manage）能管；curio-manage 管不了音乐', async () => {
+test('组权限模板（v6.5.5）· 音乐（A4 music 路径）：viewer 听不了（music.listen 关 → 404）、manage false、上传 / 管理 403；keeper（music-manage）能听能管；curio-manage 管不了音乐', async () => {
   const b = bench();
   const add = await j(await call(b, '/music/api/albums', { v6: 'styrigx', method: 'POST', body: { title: 'A' } }));
   assert.equal(add.status, 201, JSON.stringify(add.json));
@@ -211,11 +214,11 @@ test('组权限 v1.1 模板 · 音乐（A4 music 路径）：viewer（music-use�
     assert.equal(list.data[0].tracks.length, 0);
   }
   const play = (v6) => call(b, '/music/api/albums/' + add.json.data.id + '/play', { v6, method: 'POST' });
-  assert.notEqual((await play('viewer')).status, 403, 'viewer 能签播放令牌（music-use）');
+  assert.equal((await play('viewer')).status, 404, 'viewer 签不了播放令牌（music.listen 关，非成员 404）');
   assert.equal((await call(b, '/music/api/albums', { v6: 'viewer', method: 'POST', body: { title: 'B' } })).status, 403, 'viewer 管不了');
   assert.equal((await call(b, '/music/api/albums/1/tracks', { v6: 'viewer', method: 'POST', body: 'x' })).status, 403, 'viewer 传不了');
   assert.equal((await j(await call(b, '/music/api/me', { v6: 'keeper' }))).json.data.manage, true, 'keeper（music-manage）');
-  assert.notEqual((await play('keeper')).status, 403, 'music-manage 包含 music-use');
+  assert.equal((await play('keeper')).status, 200, 'music-manage 成员变量关也能听');
   const k = await j(await call(b, '/music/api/albums', { v6: 'keeper', method: 'POST', body: { title: 'K' } }));
   assert.equal(k.status, 201);
   assert.equal((await call(b, '/music/api/albums/' + k.json.data.id, { v6: 'keeper', method: 'DELETE' })).status, 403, '删专辑仍只属 root');
@@ -226,5 +229,6 @@ test('组权限 v1.1 模板 · 音乐（A4 music 路径）：viewer（music-use�
   assert.equal(AD.admitDecision(only, RA.levelOf('POST', '/curio/api/links'), {}), true);
   assert.equal(AD.admitDecision(only, RA.levelOf('POST', '/music/api/albums'), {}), false);
   assert.equal(AD.admitDecision(only, RA.levelOf('POST', '/music/api/albums/1/tracks'), {}), false);
-  assert.equal(AD.admitDecision(only, RA.levelOf('POST', '/music/api/albums/1/play'), {}), false);
+  assert.equal(AD.admitDecision(only, RA.levelOf('POST', '/music/api/albums/1/play'), { switch: { group: 'music-manage', on: false } }), false);
+  assert.equal(AD.admitDecision(only, RA.levelOf('POST', '/music/api/albums/1/play'), { switch: { group: 'music-manage', on: true } }), true, '变量开：谁都能听');
 });
