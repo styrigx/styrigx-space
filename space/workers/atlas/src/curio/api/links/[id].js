@@ -1,6 +1,6 @@
 // space/workers/atlas/src/curio/api/links/[id].js
 // curio-manage + 同源：
-// PATCH  /api/links/<id>  body {category_id?, url?, name?, desc?, icon?, private?}（至少一项，只改给了的；换分类排到新分类最后）→ data 改后的收藏；
+// PATCH  /api/links/<id>  body {category_id?, url?, name?, desc?, icon?, use?（布尔）}（至少一项，只改给了的；换分类排到新分类最后）→ data 改后的收藏（带 use）；
 //        不存在 404 common.not_found；网址和别的收藏重复 409 curio.duplicate_url。
 // DELETE /api/links/<id>  → data {id}；不存在 404。
 import { ok, fail, methodNotAllowed } from '../../../common/http.js';
@@ -23,7 +23,7 @@ export async function onRequestPatch(context) {
   const v = parseLink(body, true);
   if (v.error) return fail(v.error, v.detail);
   const r = await updateLink(context.env.D1_FINDS, p.id, v.value);
-  return failOf(r) || ok(linkOut(r.row));
+  return failOf(r) || ok(linkOut(r.row, true));
 }
 
 export async function onRequestDelete(context) {

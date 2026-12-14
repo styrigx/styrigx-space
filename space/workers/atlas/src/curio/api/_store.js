@@ -4,12 +4,14 @@
 // 对外的 id 是字符串、时间是 ISO（SGX-API-001 §6）；表里的整数主键不动。
 //
 // 表（D1 styrigx-atlas；表只由迁移建，现状表见 space/workers/atlas/README.md）：
-//   cats    分类：id、中英文名、是否私密、排序
-//   links   收藏：id、所属分类、网址、中英文名、中英文简介、图标网址、是否私密、排序、时间
+//   cats    分类：id、中英文名、use（是否公开）、排序
+//   links   收藏：id、所属分类、网址、中英文名、中英文简介、图标网址、use（是否公开）、排序、时间
 //   imports 导入记录：每次导入的原始文件存在 R2（imports/<时间>-<哈希>.html），这里记 key 和结果
 //
 // 中英文：名字 / 简介各两份；一种留空时前端显示另一种，所以只填一种也行。
-// 私密：分类或收藏任一私密，没有 curio-manage 就看不到这条（v6.5.5 第 30 条：私密行只认 manage 成员）。从浏览器导入的默认私密。
+// use 开关（前后台分离 v1.4 §三、§十二 U2 定案）：1 公开，0 未公开（私密行，只给 curio-manage 成员，v6.5.5 第 30 条）。分类是分组、收藏是条目；
+// 一条收藏只属于一个分类，所以对外可见 = 自己开 且 所属分类开（不需要 OR）；分类对外可见 = 自己开 且 里面至少一条对外可见的收藏（空分类不出）。
+// 新建（含从浏览器导入）不给 use = 关（v1.4 §三；§十二第 2、10 条）。
 
 import { isoOf } from '../../common/time.js';
 
@@ -76,38 +78,79 @@ function idList(v, max) {
   return ids;
 }
 
-const bool = (v) => (v === true || v === 1 ? 1 : 0);
 const bad = (field) => ({ error: 'common.bad_params', detail: { field } });
+
+/**
+ * use 开关（v1.4 §三）：只收布尔；不给（undefined）→ 关（0，新建默认关）。不是布尔 → null（调用方回 common.bad_params field use）。
+ * @param {unknown} v @returns {0|1|null}
+ */
+function useOf(v) {
+  if (v === undefined) return 0;
+  return typeof v === 'boolean' ? (v ? 1 : 0) : null;
+}
+
+/* ---------- 对外可见（前后台分离 v1.4 §三；列表、图标、搜索索引共用这两条，同日刻 _store.js visibleSql） ---------- */
+
+/** 收藏对外可见：自己 use 开，且所属分类 use 开。l / c = links / cats 在 SQL 里的别名 @param {string} l @param {string} c */
+export function visibleLinkSql(l, c) {
+  return `(${l}.use = 1 AND ${c}.use = 1)`;
+}
+
+/** 分类对外可见：自己 use 开，且至少一条对外可见的收藏（空分类不出，沿用原规则）。c = cats 的别名 @param {string} c */
+export function visibleCatSql(c) {
+  return `(${c}.use = 1 AND EXISTS (SELECT 1 FROM links vl WHERE vl.cat_id = ${c}.id AND vl.use = 1))`;
+}
+
+/** 一条收藏对外可见（JS 版，同 visibleLinkSql；cat 不在 = 不可见）。搜索索引用 @param {{use?: any}} r @param {{use?: any}|undefined} cat */
+export function linkVisible(r, cat) {
+  return !!(r && Number(r.use) === 1 && cat && Number(cat.use) === 1);
+}
+
+/** curio-manage 成员的读响应：不进共享缓存（同一路径按 Cookie 分两种状态，v1.4 §四；同日刻 FULL_HEADERS） */
+export const FULL_HEADERS = Object.freeze({ 'Cache-Control': 'private, no-store', Vary: 'Cookie' });
+/** 访客的读响应：同一路径，也标 Vary: Cookie */
+export const VISITOR_HEADERS = Object.freeze({ Vary: 'Cookie' });
 
 /* ---------- 对外形状 ---------- */
 
-export const CATEGORY_COLUMNS = 'id, name_zh, name_en, private, created_at';
-export const LINK_COLUMNS = 'id, cat_id, url, name_zh, name_en, desc_zh, desc_en, icon, private, created_at, updated_at';
+export const CATEGORY_COLUMNS = 'id, name_zh, name_en, use, created_at';
+export const LINK_COLUMNS = 'id, cat_id, url, name_zh, name_en, desc_zh, desc_en, icon, use, created_at, updated_at';
 
-/** cats 行 → 分类 {id, name:{zh,en}, private, created_at} */
-export function categoryOut(r) {
-  return { id: String(r.id), name: { zh: r.name_zh || '', en: r.name_en || '' }, private: !!r.private, created_at: isoOf(r.created_at) };
+/**
+ * cats 行 → 分类 {id, name:{zh,en}, created_at}；full（curio-manage 成员、写接口的回答）另带 use（布尔）。访客的响应里没有 use 这个键（v1.4 §四）。
+ * @param {any} r @param {boolean} [full]
+ */
+export function categoryOut(r, full = false) {
+  /** @type {Record<string, any>} */
+  const o = { id: String(r.id), name: { zh: r.name_zh || '', en: r.name_en || '' }, created_at: isoOf(r.created_at) };
+  if (full) o.use = Number(r.use) === 1;
+  return o;
 }
 
-/** links 行 → 收藏 {id, category_id, url, name, desc, icon, private, created_at, updated_at} */
-export function linkOut(r) {
-  return {
+/**
+ * links 行 → 收藏 {id, category_id, url, name, desc, icon, created_at, updated_at}；full 另带 use（同 categoryOut）。
+ * @param {any} r @param {boolean} [full]
+ */
+export function linkOut(r, full = false) {
+  /** @type {Record<string, any>} */
+  const o = {
     id: String(r.id),
     category_id: String(r.cat_id),
     url: r.url,
     name: { zh: r.name_zh || '', en: r.name_en || '' },
     desc: { zh: r.desc_zh || '', en: r.desc_en || '' },
     icon: r.icon || '',
-    private: !!r.private,
     created_at: isoOf(r.created_at),
     updated_at: isoOf(r.updated_at),
   };
+  if (full) o.use = Number(r.use) === 1;
+  return o;
 }
 
 /* ---------- 校验（body 不是对象 → common.bad_request；字段不对 → common.bad_params + detail.field） ---------- */
 
 /**
- * 分类 body：建 {name, private?}；改（partial）{name?, private?}，至少一项。
+ * 分类 body：建 {name, use?}（use 布尔，不给 = 关）；改（partial）{name?, use?}，至少一项。旧字段 private 不认（不留兼容，只带它 = 没有可改的 → common.bad_request）。
  * @param {any} b @param {boolean} partial
  */
 export function parseCategory(b, partial) {
@@ -118,13 +161,16 @@ export function parseCategory(b, partial) {
     out.name = cleanPair(b.name, LIMITS.name, true);
     if (!out.name) return bad('name');
   }
-  if (b.private !== undefined || !partial) out.private = bool(b.private);
+  if (b.use !== undefined || !partial) {
+    out.use = useOf(b.use);
+    if (out.use === null) return bad('use');
+  }
   if (partial && !Object.keys(out).length) return { error: 'common.bad_request' };
   return { value: out };
 }
 
 /**
- * 收藏 body：建 {category_id, url, name, desc?, icon?, private?}；改（partial）同名字段只改给了的，至少一项。
+ * 收藏 body：建 {category_id, url, name, desc?, icon?, use?}（use 布尔，不给 = 关）；改（partial）同名字段只改给了的，至少一项。旧字段 private 不认（同 parseCategory）。
  * @param {any} b @param {boolean} partial
  */
 export function parseLink(b, partial) {
@@ -136,7 +182,7 @@ export function parseLink(b, partial) {
   if (!partial || b.name !== undefined) { out.name = cleanPair(b.name, LIMITS.name, true); if (!out.name) return bad('name'); }
   if (!partial || b.desc !== undefined) out.desc = cleanPair(b.desc, LIMITS.desc, false);
   if (!partial || b.icon !== undefined) out.icon = cleanIcon(b.icon);
-  if (!partial || b.private !== undefined) out.private = bool(b.private);
+  if (!partial || b.use !== undefined) { out.use = useOf(b.use); if (out.use === null) return bad('use'); }
   if (partial && !Object.keys(out).length) return { error: 'common.bad_request' };
   return { value: out };
 }
@@ -158,39 +204,39 @@ export function parseReorder(b, withCategory) {
 /* ---------- 读 ---------- */
 
 /**
- * 分类一页（pos、id 升序；cursor = [pos, id]）。看不到私密的：私密分类、没有可见收藏的分类都不给（过滤在 SQL 里，页大小才准）。
- * @param {any} db @param {boolean} showPrivate @param {number} limit @param {Array<number>|undefined} after
+ * 分类一页（pos、id 升序；cursor = [pos, id]）。full（curio-manage 成员）= 全部、每个带 use；否则只给对外可见的分类（visibleCatSql；过滤在 SQL 里，页大小才准）。
+ * @param {any} db @param {boolean} full @param {number} limit @param {Array<number>|undefined} after
  */
-export async function listCategories(db, showPrivate, limit, after) {
+export async function listCategories(db, full, limit, after) {
   const where = [];
   const args = [];
-  if (!showPrivate) where.push('c.private = 0 AND EXISTS (SELECT 1 FROM links l WHERE l.cat_id = c.id AND l.private = 0)');
+  if (!full) where.push(visibleCatSql('c'));
   if (after) { where.push('(c.pos > ? OR (c.pos = ? AND c.id > ?))'); args.push(after[0], after[0], after[1]); }
   args.push(limit + 1);
-  const sql = 'SELECT c.id, c.name_zh, c.name_en, c.private, c.created_at, c.pos FROM cats c'
+  const sql = 'SELECT c.id, c.name_zh, c.name_en, c.use, c.created_at, c.pos FROM cats c'
     + (where.length ? ' WHERE ' + where.join(' AND ') : '') + ' ORDER BY c.pos, c.id LIMIT ?';
   const { results } = await db.prepare(sql).bind(...args).all();
-  return page(results || [], limit, (r) => [Number(r.pos), Number(r.id)], categoryOut);
+  return page(results || [], limit, (r) => [Number(r.pos), Number(r.id)], (r) => categoryOut(r, full));
 }
 
 /**
- * 收藏一页（按分类 id、pos、id 升序；cursor = [分类 id, pos, id]）。看不到私密的：私密收藏、私密分类里的收藏都不给。
- * @param {any} db @param {boolean} showPrivate @param {number} limit @param {Array<number>|undefined} after
+ * 收藏一页（按分类 id、pos、id 升序；cursor = [分类 id, pos, id]）。full（curio-manage 成员）= 全部、每条带 use；否则只给对外可见的（visibleLinkSql）。
+ * @param {any} db @param {boolean} full @param {number} limit @param {Array<number>|undefined} after
  */
-export async function listLinks(db, showPrivate, limit, after) {
+export async function listLinks(db, full, limit, after) {
   const where = [];
   const args = [];
-  if (!showPrivate) where.push('l.private = 0 AND c.private = 0');
+  if (!full) where.push(visibleLinkSql('l', 'c'));
   if (after) {
     where.push('(l.cat_id > ? OR (l.cat_id = ? AND (l.pos > ? OR (l.pos = ? AND l.id > ?))))');
     args.push(after[0], after[0], after[1], after[1], after[2]);
   }
   args.push(limit + 1);
-  const sql = 'SELECT l.id, l.cat_id, l.url, l.name_zh, l.name_en, l.desc_zh, l.desc_en, l.icon, l.private, l.created_at, l.updated_at, l.pos'
+  const sql = 'SELECT l.id, l.cat_id, l.url, l.name_zh, l.name_en, l.desc_zh, l.desc_en, l.icon, l.use, l.created_at, l.updated_at, l.pos'
     + ' FROM links l JOIN cats c ON c.id = l.cat_id' + (where.length ? ' WHERE ' + where.join(' AND ') : '')
     + ' ORDER BY l.cat_id, l.pos, l.id LIMIT ?';
   const { results } = await db.prepare(sql).bind(...args).all();
-  return page(results || [], limit, (r) => [Number(r.cat_id), Number(r.pos), Number(r.id)], linkOut);
+  return page(results || [], limit, (r) => [Number(r.cat_id), Number(r.pos), Number(r.id)], (r) => linkOut(r, full));
 }
 
 /** 多取一行判断还有没有下一页 → { items, next }（next = 最后一行的排序键，没有下一页 null） */
@@ -209,12 +255,12 @@ const getLink = (db, id) => one(db, 'SELECT ' + LINK_COLUMNS + ' FROM links WHER
 
 /* ---------- 写 ---------- */
 
-/** @param {any} db @param {{name:{zh:string,en:string}, private:number}} v @param {number} [now] */
+/** @param {any} db @param {{name:{zh:string,en:string}, use:number}} v @param {number} [now] */
 export async function createCategory(db, v, now = Date.now()) {
   const n = await one(db, 'SELECT COUNT(*) AS n, COALESCE(MAX(pos), -1) AS p FROM cats');
   if (n && n.n >= LIMITS.cats) return { error: 'curio.limit_reached', detail: { limit: LIMITS.cats } };
-  const r = await db.prepare('INSERT INTO cats (name_zh, name_en, private, pos, created_at) VALUES (?1, ?2, ?3, ?4, ?5)')
-    .bind(v.name.zh, v.name.en, v.private, (n ? n.p : -1) + 1, now).run();
+  const r = await db.prepare('INSERT INTO cats (name_zh, name_en, use, pos, created_at) VALUES (?1, ?2, ?3, ?4, ?5)')
+    .bind(v.name.zh, v.name.en, v.use, (n ? n.p : -1) + 1, now).run();
   return { row: await getCategory(db, r.meta.last_row_id) };
 }
 
@@ -224,7 +270,7 @@ export async function updateCategory(db, id, v) {
   const args = [];
   const add = (col, x) => { args.push(x); sets.push(col + ' = ?' + args.length); };
   if (v.name) { add('name_zh', v.name.zh); add('name_en', v.name.en); }
-  if (v.private !== undefined) add('private', v.private);
+  if (v.use !== undefined) add('use', v.use);
   args.push(id);
   const r = await db.prepare('UPDATE cats SET ' + sets.join(', ') + ' WHERE id = ?' + args.length).bind(...args).run();
   if (!(r.meta && r.meta.changes)) return { error: 'common.not_found' };
@@ -258,8 +304,8 @@ export async function createLink(db, v, now = Date.now()) {
   if (dup) return { error: 'curio.duplicate_url', detail: { id: String(dup.id) } };
   const p = await one(db, 'SELECT COALESCE(MAX(pos), -1) AS p FROM links WHERE cat_id = ?1', v.cat);
   const r = await db
-    .prepare('INSERT INTO links (cat_id, url, name_zh, name_en, desc_zh, desc_en, icon, private, pos, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10)')
-    .bind(v.cat, v.url, v.name.zh, v.name.en, v.desc.zh, v.desc.en, v.icon, v.private, (p ? p.p : -1) + 1, now)
+    .prepare('INSERT INTO links (cat_id, url, name_zh, name_en, desc_zh, desc_en, icon, use, pos, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10)')
+    .bind(v.cat, v.url, v.name.zh, v.name.en, v.desc.zh, v.desc.en, v.icon, v.use, (p ? p.p : -1) + 1, now)
     .run();
   return { row: await getLink(db, r.meta.last_row_id) };
 }
@@ -286,7 +332,7 @@ export async function updateLink(db, id, v, now = Date.now()) {
   if (v.name) { add('name_zh', v.name.zh); add('name_en', v.name.en); }
   if (v.desc) { add('desc_zh', v.desc.zh); add('desc_en', v.desc.en); }
   if (v.icon !== undefined) add('icon', v.icon);
-  if (v.private !== undefined) add('private', v.private);
+  if (v.use !== undefined) add('use', v.use);
   add('updated_at', now);
   args.push(id);
   await db.prepare('UPDATE links SET ' + sets.join(', ') + ' WHERE id = ?' + args.length).bind(...args).run();

@@ -16,8 +16,8 @@
  *   - 设备、电影：奇趣重组 PR 3（2026-11-23）整块删了，不再进索引（下一次重建起 site:curio 里就没有 device:* / movie:* 条目）
  *   - 游戏：2026-12-13 整个产品删了（chore(games)），不再进索引（下一次重建起 site:curio 里就没有 game:* 条目）
  *   - text 最多 2000 字，只参与匹配，搜索 Worker 不回给前端
- *   - private：账号未登录看不到的标 private:true，只给账号已登录的人搜到。规则同 _store.js 的 listCategories / listLinks：
- *     收藏是「分类或收藏任一私密」
+ *   - private：对外不可见的标 private:true（索引照旧收全部；/find 与 AI 召回的过滤分支不动，前后台分离 v1.4 §四）。
+ *     判定 = use 规则（v1.4 §三、§十二）：收藏自己 use 开、且所属分类 use 开才对外可见（_store.js linkVisible，同 visibleLinkSql）
  *
  * 什么时候写：
  *   - 每次改内容的写接口（奇趣的 categories、links 及其 reorder / import，音乐，见 CONTENT_ROUTES）成功后由 app.js 用 ctx.waitUntil 重建
@@ -26,6 +26,8 @@
  *     省下账号共享的 KV 写额度（免费版每天 1000 次）。写接口触发的重建照常写。
  * 出错只打日志，不抛给调用方，绝不影响接口本身。
  */
+
+import { linkVisible } from './api/_store.js';
 
 export const SITE = 'curio';
 export const KEY = 'site:' + SITE;
@@ -106,7 +108,7 @@ function finish(it, subtitle, parts, priv) {
  * @param {Record<string, any>} r @param {Record<string, any>|undefined} cat
  */
 export function linkItems(r, cat) {
-  const priv = !!r.private || !cat || !!cat.private;
+  const priv = !linkVisible(r, cat);
   const out = [];
   for (const lang of LANGS) {
     const title = clip(pick(r.name_zh, r.name_en, lang), TITLE_MAX);
@@ -144,8 +146,8 @@ export function albumItems(a, tracks) {
  */
 export async function buildIndex(db, now = Date.now()) {
   const [cats, links, albums, tracks] = await db.batch([
-    db.prepare('SELECT id, name_zh, name_en, private FROM cats ORDER BY pos, id'),
-    db.prepare('SELECT id, cat_id, url, name_zh, name_en, desc_zh, desc_en, private FROM links ORDER BY pos, id'),
+    db.prepare('SELECT id, name_zh, name_en, use FROM cats ORDER BY pos, id'),
+    db.prepare('SELECT id, cat_id, url, name_zh, name_en, desc_zh, desc_en, use FROM links ORDER BY pos, id'),
     db.prepare('SELECT id, title, artist, year, kind FROM music_albums ORDER BY pos, id'),
     db.prepare('SELECT album_id, no, title FROM music_tracks ORDER BY album_id, no, id'),
   ]);

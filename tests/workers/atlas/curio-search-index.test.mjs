@@ -1,6 +1,6 @@
 // 奇趣的全站搜索索引（space/workers/atlas/src/curio/search-index.js，2026-11-14 合并进 atlas，KV styrigx-search 的 site:curio）：
 // - 条目映射：收藏各出 zh + en 两条；标题、副标题（页签 · 分类）、text、url 深链（设备、电影、游戏都删了，不进索引）
-// - 私密：分类或收藏任一私密 → private:true；公开的不带 private
+// - 私密标记（前后台分离 U2，v1.4 §四）：对外不可见（收藏自己 use 关，或所属分类 use 关 / 不在）→ private:true；对外可见的不带 private
 // - 改内容的写接口（categories / links / import）成功后 ctx.waitUntil 重建并 put；读接口、失败的写、图标接口不重建；/games/api/* 已删（2026-12-13）
 // - Cron scheduled 重建；KV / D1 出错、绑定缺失都只打日志不抛，接口照常回答
 // SQL 用 node:sqlite 真跑（CI 用 Node 22）。运行：node --test tests/workers/atlas/curio-search-index.test.mjs
@@ -82,11 +82,11 @@ async function seeded() {
   const d1 = makeD1();
   await SI.buildIndex(d1); // 建表
   d1.raw.exec(`
-    INSERT INTO cats (id, name_zh, name_en, private, pos) VALUES (1, '工具', 'Tools', 0, 0), (2, '私藏', 'Secret', 1, 1);
-    INSERT INTO links (id, cat_id, url, name_zh, name_en, desc_zh, desc_en, private, pos) VALUES
-      (10, 1, 'https://a.example/', '好工具', '', '一个好用的工具', 'A handy tool', 0, 0),
-      (11, 1, 'https://b.example/', '', 'Only English', '', 'desc en', 1, 1),
-      (12, 2, 'https://c.example/', '藏起来', 'Hidden', '', '', 0, 0);
+    INSERT INTO cats (id, name_zh, name_en, use, pos) VALUES (1, '工具', 'Tools', 1, 0), (2, '私藏', 'Secret', 0, 1);
+    INSERT INTO links (id, cat_id, url, name_zh, name_en, desc_zh, desc_en, use, pos) VALUES
+      (10, 1, 'https://a.example/', '好工具', '', '一个好用的工具', 'A handy tool', 1, 0),
+      (11, 1, 'https://b.example/', '', 'Only English', '', 'desc en', 0, 1),
+      (12, 2, 'https://c.example/', '藏起来', 'Hidden', '', '', 1, 0);
   `);
   return d1;
 }
@@ -118,7 +118,7 @@ test('buildIndex：收藏各出 zh + en 两条，标题、副标题、text、深
   assert.equal(m.get('link:11').title, 'Only English');
 });
 
-test('私密：分类或收藏任一私密 → private:true；公开的不带 private', async () => {
+test('私密标记：收藏 use 关、或分类 use 关（被分组隐藏）→ private:true；都开的不带 private（判定换成 use 规则，标记与过滤分支不动，v1.4 §四）', async () => {
   const m = byId(await SI.buildIndex(await seeded()));
   for (const id of ['link:11', 'link:11:en', 'link:12', 'link:12:en']) {
     assert.equal(m.get(id).private, true, id);
@@ -132,7 +132,7 @@ test('私密：分类或收藏任一私密 → private:true；公开的不带 pr
 });
 
 test('截断：标题 ≤ 80 字、text ≤ 2000 字；没名字不出条目', () => {
-  const cat = { id: 1, name_zh: '工具', name_en: 'Tools', private: 0 };
+  const cat = { id: 1, name_zh: '工具', name_en: 'Tools', use: 1 };
   const [it] = SI.linkItems({ id: 3, cat_id: 1, url: 'https://x.example/', name_zh: '长'.repeat(200), name_en: '', desc_zh: 'x'.repeat(5000), desc_en: '' }, cat);
   assert.equal([...it.title].length, 80);
   assert.ok(it.title.endsWith('…'));

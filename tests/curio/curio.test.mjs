@@ -10,12 +10,12 @@ const require = createRequire(import.meta.url);
 const C = require('../../space/web/assets/curio/js/curio.js');
 
 const CATS = [
-  { id: 1, name: { zh: '开发', en: 'Dev' }, private: false, links: [
+  { id: 1, name: { zh: '开发', en: 'Dev' }, use: true, links: [
     { id: 11, url: 'https://github.com/', name: { zh: 'GitHub', en: '' }, desc: { zh: '代码托管', en: 'Code hosting' } },
     { id: 12, url: 'https://dash.cloudflare.com/', name: { zh: 'Cloudflare', en: '' }, desc: { zh: '域名与 Pages', en: '' } },
   ] },
-  { id: 2, name: { zh: '空的', en: '' }, private: true, links: [] },
-  { id: 3, name: { zh: '', en: 'Only EN' }, private: false, links: [
+  { id: 2, name: { zh: '空的', en: '' }, use: false, links: [] },
+  { id: 3, name: { zh: '', en: 'Only EN' }, use: true, links: [
     { id: 31, url: 'https://ip.sb/', name: { zh: 'IP.SB', en: '' }, desc: { zh: '', en: '' } },
   ] },
 ];
@@ -99,9 +99,11 @@ test('moveId：上移 / 下移，到头返回 null', () => {
 
 test('buildTree：分类、收藏两张列表拼成树；顺序照列表，对不上分类的收藏不挂', () => {
   const t = C.buildTree(
-    [{ id: '2', name: { zh: '乙', en: '' }, private: false, created_at: 'x' }, { id: '1', name: { zh: '甲', en: '' }, private: true }],
+    [{ id: '2', name: { zh: '乙', en: '' }, use: true, created_at: 'x' }, { id: '1', name: { zh: '甲', en: '' }, use: false }],
     [{ id: '11', category_id: '1' }, { id: '21', category_id: '2' }, { id: '12', category_id: '1' }, { id: '99', category_id: '9' }]);
-  assert.deepEqual(t.map((c) => [c.id, c.private, c.links.map((l) => l.id)]), [['2', false, ['21']], ['1', true, ['11', '12']]]);
+  /* U2：分类带 use（curio-manage 成员的列表才有；访客的没有这个键 → undefined），代替 private */
+  assert.deepEqual(t.map((c) => [c.id, c.use, c.links.map((l) => l.id)]), [['2', true, ['21']], ['1', false, ['11', '12']]]);
+  assert.equal('private' in t[0], false);
   assert.equal('created_at' in t[0], false);
   assert.deepEqual(C.buildTree(null, null), []);
 });

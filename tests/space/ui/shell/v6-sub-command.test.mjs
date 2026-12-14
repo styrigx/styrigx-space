@@ -180,11 +180,12 @@ test('旷野状态卡 403（已登录不在 status 组）留着凭据记录区�
   assert.doesNotMatch(css, /\.st-wrap\[data-state="locked"\] \.st-audit-wrap \{ display: none; \}/);
 });
 
-test('奇趣浏览页：「su 登录后可编辑」入口删了；写请求 401 降回访客「登录后可用」，403「当前身份无权限」（§十一第 11 条）；日刻浏览页不再有 su 入口', () => {
+test('奇趣浏览页：「su 登录后可编辑」入口删了（§十一第 11 条）；U2 起浏览页只看、没有写请求（401 降访客 / 403 无权限的写路径随写控件搬到 /admin，v1.4 §十二）；日刻浏览页不再有 su 入口', () => {
   const s = rd('space/web/assets/curio/js/curio.js');
   assert.doesNotMatch(s, /v6SignedIn|T\.signin|sgx-id=1|askSudo|sudoTicket/);
-  assert.match(s, /toast\(T\.locked\);/);
-  assert.match(s, /c === 'common\.forbidden' \? \(T\.noPermission \|\| T\.failed\)/);
+  /* U2：浏览页没有写请求，也就没有写请求的 401 / 403 分支；/admin 奇趣（admin.js）401 = 会话过期出登录卡，403 = 无权限句 */
+  assert.doesNotMatch(s, /method: *'(?:POST|PATCH|PUT|DELETE)'|W\.send\(|T\.locked|dropGuest/);
+  assert.match(rd('space/web/assets/curio/js/admin.js'), /c === 'common\.forbidden' && T\.noPermission/);
   const d = rd('space/web/assets/daymark/js/daymark.js');
   assert.doesNotMatch(d, /v6SignedIn|signinHint|T\.signin\b/);
 });

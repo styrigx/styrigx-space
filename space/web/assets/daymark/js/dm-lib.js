@@ -2,7 +2,7 @@
  *
  * 模板把它和页面脚本拼成一个文件（resources.Concat，lib 在前）：本文件挂 window.SgxDaymarkLib，页面脚本从那里取。
  * - 纯函数：文案表（readDict / makeTr）、标签块、作者 / 出处补全、署名、复制文本、/admin 列表的标题与状态、编辑页地址里的 id。
- * - 浏览器：web(G, opts) 给出接口请求（/daymark/api/*，信封 {ok, data, page?}）、转义、toast；管理页模式（opts.admin）另有 sudo 票与终端登录。
+ * - 浏览器：web(G, opts) 给出接口请求（/daymark/api/*，信封 {ok, data, page?}）、转义、toast；管理页模式（opts.admin）另有 GUI 通行密钥单次票（window.SgxSudoPass）。
  * 纯函数导出给 tests/daymark/daymark.test.mjs、tests/daymark/admin.test.mjs。
  */
 (function(){
@@ -201,15 +201,16 @@ function esc(s){
 
 /* ================= 浏览器 ================= */
 var API = '/daymark/api';
-/* D-3 a′「先验后发票」：root 档的操作（/admin 删整个专题）。当前身份是 root → 直接发；
-   否则在 window 上登记待办（键名同 common/js/frame/term/core/sudo-grant.js）并预填终端 sudo 行，回车验过自己的凭据后终端交回一次性票，
-   带 X-Sgx-Sudo 头只发一次真请求。没回车就一直等，下次点会顶掉这笔待办。只在管理页模式（浏览页不挂终端，设计稿 v1.4 §十一第 11 条）。 */
-var SUDO_GRANT_KEY = '__sgxSudoGrant', SUDO_HEADER = 'X-Sgx-Sudo';
+/* root 档的操作（/admin 删整个专题）走 GUI 通行密钥单次票（v6.5.5 第 17 条；前后台分离 v1.4 §十二第 8、9 条，Gray 2026-12-14 04:56）：
+   管理页顶栏（common/js/frame/topbar/admin.js）挂的 window.SgxSudoPass（common/js/frame/account/identity/sudo-pass.js，各站 /admin 共用）。
+   当前身份是 root → 票是空串、直接发；否则就地弹一次通行密钥，验过后领一次性票，带 X-Sgx-Sudo 头只发一次真请求。
+   只认通行密钥：取消 = 什么都不发；不给密码框、不唤终端（原来预填终端 sudo 行的做法 U2 起退役）。只在管理页模式（浏览页没有 root 写入口，v1.4 §十一第 11 条）。 */
+var SUDO_HEADER = 'X-Sgx-Sudo';
 
 /**
  * 接口请求与页面小件（G = window），按模式分（前后台分离设计稿 v1.4 §十一第 11 条）：
  * - opts.admin（/admin 日刻）：读写接口回 401 = 会话在页面上过期 → 发 sgx:expired（= common/js/auth/sudo.js EXPIRED_EVENT），
- *   管理页登录卡（account/login/card.js）切 locked、关终端、显示登录卡「会话已过期」（管理页 GUI 登录设计稿 v1.1 §五）；带 sudoTicket（删专题）。
+ *   管理页登录卡（account/login/card.js）切 locked、关终端、显示登录卡「会话已过期」（管理页 GUI 登录设计稿 v1.1 §五）；带 sudoTicket（删专题，GUI 单次票）。
  * - 浏览页（不传）：读接口公开不锁；写接口回 401 = 会话已没 → 页面标记降成 locked、发 window 'sgx:session' { ok: false, live: true }，
  *   顶栏三档身份当场降回访客（不弹终端、不发 sgx:sudo）；没有 sudoTicket。
  */
@@ -228,18 +229,20 @@ function web(G, opts){
   }
   /** 401 怎么办：管理页出登录卡（会话已过期），浏览页降回访客 */
   function onLocked(){ if (admin) expired(); else dropGuest(); }
-  function whoIsRoot(){
-    return G.fetch('/api/identity', { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: '{"action":"whoami"}' })
-      .then(function(r){ return r.json(); }).then(function(j){ return !!(j && j.ok && j.data && j.data.user && j.data.user.root); }, function(){ return false; }); /* A2 起是信封 data.user */
-  }
-  /** @returns {Promise<string>} 票（root 时空串） */
-  function sudoTicket(line, grant){
-    return whoIsRoot().then(function(root){
-      if (root) return '';
-      return new Promise(function(resolve){
-        G[SUDO_GRANT_KEY] = { line: line, grant: grant, done: resolve, at: Date.now() };
-        try { doc.dispatchEvent(new CustomEvent('sgx:sudo', { detail: { line: line } })); } catch (e) {}
-      });
+  /**
+   * GUI 通行密钥单次票（window.SgxSudoPass，见上）→ 票（root 时空串）。失败统一成 Error：
+   * 取消 → sgxCancelled（调用方只提示「已取消」，什么都不发）；设备没有通行密钥 → sgxUnavailable；没有身份 → 会话过期（sgxLocked，发 sgx:expired）；其余带 code。
+   * @param {{method: string, path: string}} grant @returns {Promise<string>}
+   */
+  function sudoTicket(grant){
+    var P = G.SgxSudoPass;
+    if (!P || typeof P.ticket !== 'function') return Promise.reject(Object.assign(new Error('unavailable'), { sgxUnavailable: true }));
+    return P.ticket(grant).then(function(t){ return typeof t === 'string' ? t : ''; }, function(e){
+      if (e && e.cancelled) throw Object.assign(new Error('cancelled'), { sgxCancelled: true });
+      if (e && e.unavailable) throw Object.assign(new Error('unavailable'), { sgxUnavailable: true });
+      if (e && e.code === 'common.unauthorized') { expired(); throw Object.assign(new Error('locked'), { sgxLocked: true }); }
+      var code = (e && typeof e.code === 'string' && e.code) || '';
+      throw Object.assign(new Error(code || 'failed'), { code: code, detail: null });
     });
   }
   /** 票 → 请求头 @param {string} t @param {Object} [h] */

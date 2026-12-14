@@ -1,6 +1,6 @@
 // space/workers/atlas/src/curio/api/categories/[id].js
 // curio-manage + 同源：
-// PATCH  /api/categories/<id>  body {name?, private?}（至少一项）→ data 改后的分类；不存在 404 common.not_found。
+// PATCH  /api/categories/<id>  body {name?, use?（布尔，开关 PATCH {"use": true|false}，v1.4 §四）}（至少一项）→ data 改后的分类（带 use）；不存在 404 common.not_found。
 // DELETE /api/categories/<id>  只删空分类 → data {id}；还有收藏 409 curio.category_not_empty（detail.links）；不存在 404。
 import { ok, fail, methodNotAllowed } from '../../../common/http.js';
 import { dbMissing, originDenied, readJson, idParam, failOf } from '../_rest.js';
@@ -22,7 +22,7 @@ export async function onRequestPatch(context) {
   const v = parseCategory(body, true);
   if (v.error) return fail(v.error, v.detail);
   const r = await updateCategory(context.env.D1_FINDS, p.id, v.value);
-  return failOf(r) || ok(categoryOut(r.row));
+  return failOf(r) || ok(categoryOut(r.row, true));
 }
 
 export async function onRequestDelete(context) {

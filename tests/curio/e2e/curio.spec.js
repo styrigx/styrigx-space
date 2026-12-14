@@ -2,9 +2,10 @@
 //   （#cu-tabs 只剩 grep 一行），/curio/finds/ 301 到首页，音乐是自己的子站 /music/（用例在 curio-music-*.spec.js）；
 //   奇趣重组 PR 3 删了设备 / 电影子页：/curio/devices/、/curio/movies/（含中文）直接 404、不跳，首页旧 hash #devices 也不再转跳。
 // - 顶栏：字标 · 页名胶囊（首页 = 奇趣）· 外观 · 盾牌 · >_ · 头像；页头没有分区 tab
-// - 账号没登录（manage=false）：命令链里没有「收藏 / 管理分类 / 导入 / 导出」，只有「su · su 登录后可编辑」打开顶栏终端预填 su （2c，v6 割接）；封面卡点开新标签页；图标取不到显示首字母
+// - 账号没登录（manage=false）：命令链里没有命令（「su · su 登录后可编辑」入口 #582 删了）；封面卡点开新标签页；图标取不到显示首字母
 // - 分类 chips 筛选 + hash；grep 行内过滤；排序；分页条；#c/<分类> 就地生效；左右滑切分区已删
-// - 能编辑（me 的 manage + use）：私密带锁；没有「su 登录后可编辑」；收藏 → 填网址自动补全 → 保存发 POST /api/links；长按卡片编辑、删除要确认；管理分类；导入发原文
+// - curio-manage 成员（me 的 manage）：浏览页只看（前后台分离 v1.4 §五、§十二 U2）——没有收藏 / 管理分类 / 编辑弹层、长按不进编辑、不发写请求；
+//   对外不可见的收藏（自己 use 关，或被分类隐藏）卡片标题后标「锁 + 未公开」，未公开分类的 chip 只放锁图标（§十二第 5 条）。写的用例在 admin.spec.js（/admin/curio/）
 // - 英文页
 const { test, expect } = require('@playwright/test');
 
@@ -15,38 +16,41 @@ test.use({ locale: 'zh-CN' });
 const chooseLang = (page, l) => page.evaluate((v) => { localStorage.setItem('sgx-lang', v); }, l);
 
 const CATS = [
-  { id: 1, name: { zh: '开发与云', en: 'Dev & Cloud' }, private: false, links: [
-    { id: 11, url: 'https://github.com/', name: { zh: 'GitHub', en: '' }, desc: { zh: '代码托管', en: 'Code hosting' }, icon: '', private: false },
-    { id: 12, url: 'https://dash.cloudflare.com/', name: { zh: 'Cloudflare', en: '' }, desc: { zh: '域名、CDN 与 Pages', en: '' }, icon: '', private: true },
+  { id: 1, name: { zh: '开发与云', en: 'Dev & Cloud' }, use: true, links: [
+    { id: 11, url: 'https://github.com/', name: { zh: 'GitHub', en: '' }, desc: { zh: '代码托管', en: 'Code hosting' }, icon: '', use: true },
+    { id: 12, url: 'https://dash.cloudflare.com/', name: { zh: 'Cloudflare', en: '' }, desc: { zh: '域名、CDN 与 Pages', en: '' }, icon: '', use: false },
   ] },
-  { id: 2, name: { zh: '网络检测', en: 'Network Tests' }, private: false, links: [
-    { id: 21, url: 'https://ip.sb/', name: { zh: 'IP.SB', en: '' }, desc: { zh: 'IPv4 / IPv6 地址查询', en: '' }, icon: '', private: false },
+  { id: 2, name: { zh: '网络检测', en: 'Network Tests' }, use: true, links: [
+    { id: 21, url: 'https://ip.sb/', name: { zh: 'IP.SB', en: '' }, desc: { zh: 'IPv4 / IPv6 地址查询', en: '' }, icon: '', use: true },
   ] },
-  { id: 3, name: { zh: '私房', en: '' }, private: true, links: [] },
+  { id: 3, name: { zh: '私房', en: '' }, use: false, links: [] },
+  /* 被分组隐藏：收藏自己开着，分类关着（v1.4 §三） */
+  { id: 4, name: { zh: '草稿', en: '' }, use: false, links: [
+    { id: 41, url: 'https://draft.example/', name: { zh: '草稿站', en: '' }, desc: { zh: '', en: '' }, icon: '', use: true },
+  ] },
 ];
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 
 /* 假后端（API 契约 A4 curio：信封；GET /api/me、/api/categories、/api/links，写按资源路径）。
    signedIn = true：me 回 manage true（有 curio-manage）；false：manage false（访客）。me 是 v6.5.5 第 37 条形状 {manage, curio.links, curio.icon}，
    两个权限变量默认开（迁移 0015 的默认值），vars 逐项覆盖（关 = 当前调用者不能用）。use 组已删（第 29 条），没有「只看私密不能写」这一档。
-   base：分类树（测试里好写），接口按服务端规则摊成两张列表：看不到私密的，私密分类、私密收藏都不给，没有可见收藏的分类也不给。
-   calls：写请求 {method, path, url, body, type}（path 去掉 /curio/api）。 */
+   base：分类树（测试里好写），接口按服务端规则摊成两张列表（前后台分离 U2）：不是成员只给对外可见的——收藏自己 use 开且分类 use 开，分类 use 开且有对外可见的收藏，
+   不带 use；成员拿全部、带 use。calls：写请求 {method, path, url, body, type}（path 去掉 /curio/api；浏览页不该有）。 */
 async function mock(page, signedIn, base = CATS, vars = {}) {
   const manage = signedIn === true;
   const show = manage;
   let cats = JSON.parse(JSON.stringify(base));
   const calls = [];
   const view = () => {
-    const vis = show ? cats : cats.filter((c) => !c.private).map((c) => ({ ...c, links: c.links.filter((l) => !l.private) })).filter((c) => c.links.length);
+    const vis = show ? cats : cats.filter((c) => c.use).map((c) => ({ ...c, links: c.links.filter((l) => l.use) })).filter((c) => c.links.length);
+    const strip = (o) => { if (!show) delete o.use; return o; };
     return {
-      categories: vis.map((c) => ({ id: String(c.id), name: c.name, private: !!c.private, created_at: null })),
-      links: vis.flatMap((c) => c.links.map((l) => ({ ...l, id: String(l.id), category_id: String(c.id) }))),
+      categories: vis.map((c) => strip({ id: String(c.id), name: c.name, use: !!c.use, created_at: null })),
+      links: vis.flatMap((c) => c.links.map((l) => strip({ ...l, id: String(l.id), category_id: String(c.id) }))),
     };
   };
   await page.route('**/avatar/**', (r) => r.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>' }));
   await page.route('**/api/lock-session-check', (r) => r.fulfill({ json: { ok: true } }));
-  /* D-3 a′：可写会话按 root 模拟（whoami 回 root），root 档操作不走领票；非 whoami 的身份请求放行给别的路由。 */
-  await page.route('**/api/identity', (r) => { const b = r.request().postData() || ''; return (manage) && b.includes('"whoami"') ? r.fulfill({ json: { ok: true, data: { user: { root: true } } } }) : r.fallback(); });
   await page.route(/\/curio\/api\//, async (r) => {
     const req = r.request();
     const u = new URL(req.url());
@@ -62,14 +66,6 @@ async function mock(page, signedIn, base = CATS, vars = {}) {
     let body = null;
     try { body = req.postDataJSON(); } catch (e) { body = req.postData(); }
     calls.push({ method: m, path: p, url: req.url(), body, type: req.headers()['content-type'] });
-    if (p === '/previews') return ok({ url: 'https://mdn.dev/', title: 'MDN Web Docs', desc: 'Web 开发文档', icon: '' });
-    if (m === 'POST' && p === '/links') {
-      cats.find((c) => String(c.id) === String(body.category_id)).links.push({ id: 99, url: body.url, name: body.name, desc: body.desc, icon: '', private: !!body.private });
-      return ok({ id: '99' });
-    }
-    const one = /^\/links\/(\d+)$/.exec(p);
-    if (m === 'DELETE' && one) { cats.forEach((c) => { c.links = c.links.filter((l) => String(l.id) !== one[1]); }); return ok({ id: one[1] }); }
-    if (m === 'POST' && p === '/categories') { cats.push({ id: 50, name: body.name, private: false, links: [] }); return ok({ id: '50', name: body.name, private: false, created_at: null }); }
     return ok({});
   });
   return calls;
@@ -83,7 +79,7 @@ test('权限变量（v6.5.5 第 34 条 (c)）：curio.links 关 → 不取分类
   await expect(page.locator('#cu-loading')).toBeHidden();
   await expect(page.locator('.cu-cc')).toHaveCount(0);
   expect(gets.filter((g) => / \/(categories|links)/.test(g))).toEqual([]);
-  for (const id of ['#cu-fab', '#menu-cats']) await expect(page.locator(id)).toBeHidden();
+  for (const id of ['#cu-fab', '#menu-cats']) await expect(page.locator(id)).toHaveCount(0);
 
   gets.length = 0;
   await page.unrouteAll({ behavior: 'ignoreErrors' });
@@ -111,8 +107,8 @@ test('账号未登录：首页就是发现（奇趣重组 PR 2：没有分区 ta
   await expect(page.locator('#cu-q')).toHaveCount(0);
   await expect(page.locator('#cu-chips [data-cat]')).toHaveText([/^全部\s*2$/, /^开发与云\s*1$/, /^网络检测\s*1$/]);
   await expect(page.locator('.cu-cc')).toHaveCount(2);
-  for (const id of ['#cu-fab', '#menu-cats']) await expect(page.locator(id)).toBeHidden();
-  await expect(page.locator('.cu-lock')).toHaveCount(0);
+  for (const id of ['#cu-fab', '#menu-cats']) await expect(page.locator(id)).toHaveCount(0);
+  await expect(page.locator('.cu-hidden-mark, .cu-chip-lock')).toHaveCount(0);
   /* 分页条：-- 2 / 2 --，排序默认「最近收藏」（新收的在前） */
   await expect(page.locator('[data-pg-count]')).toHaveText('-- 2 / 2 --');
   await expect(page.locator('[data-cu-sort]')).toHaveValue('recent');
@@ -210,7 +206,7 @@ test('分类 chips 筛选并写 hash，刷新还在；grep 行内过滤（Esc �
 });
 
 test('分页：先显示一页（手机 8 张），分页条滚进视口再加一页，左边「-- 已显示 / 共 --」', async ({ page }) => {
-  const many = [{ id: 1, name: { zh: '很多', en: '' }, private: false, links: Array.from({ length: 11 }, (_, i) => ({ id: 200 + i, url: `https://s${i}.example/`, name: { zh: '站' + i, en: '' }, desc: { zh: '', en: '' }, icon: '', private: false })) }];
+  const many = [{ id: 1, name: { zh: '很多', en: '' }, use: true, links: Array.from({ length: 11 }, (_, i) => ({ id: 200 + i, url: `https://s${i}.example/`, name: { zh: '站' + i, en: '' }, desc: { zh: '', en: '' }, icon: '', use: true })) }];
   await mock(page, false, many);
   await page.goto('/curio/zh/');
   await expect(page.locator('.cu-cc')).toHaveCount(11);
@@ -221,74 +217,56 @@ test('分页：先显示一页（手机 8 张），分页条滚进视口再加�
   await expect(page.locator('.cu-cc:visible')).toHaveCount(11);
 });
 
-test('账号已登录（可写）：私密带锁、空分类也在；收藏 → 自动填写 → 保存发 POST /api/links', async ({ page }) => {
+test('curio-manage 成员：浏览页只看（v1.4 §五、§十二 U2）——没有收藏 / 管理分类 / 编辑弹层 / 确认框；未公开与被分组隐藏的收藏标「锁 + 未公开」，未公开分类 chip 只放锁；长按 / E 不进编辑、不发写请求', async ({ page }) => {
   const calls = await mock(page, true);
   await page.goto('/curio/zh/');
-  for (const id of ['#cu-fab', '#menu-cats']) await expect(page.locator(id)).toBeVisible();
-  /* 浏览页 root 写入口删除（前后台分离设计稿 v1.4 §十一第 11 条）：没有导入 / 导出 */
-  await expect(page.locator('#menu-import, #menu-export, #imp-wrap, #imp-file')).toHaveCount(0);
-  await expect(page.locator('#cu-fab .sgx-cmd-k')).toHaveText('touch curio/ +');
-  await expect(page.locator('.cu-cc[data-id="12"] .cu-lock')).toHaveCount(1);
-  /* 空的私密分类也有 chip（账号已登录） */
-  await expect(page.locator('#cu-chips [data-cat]')).toHaveCount(4);
-  await page.locator('#cu-fab').click();
-  await expect(page.locator('#edit-wrap')).toHaveClass(/open/);
-  await expect(page.locator('#edit-title')).toHaveText('收藏');
-  await page.locator('#f-url').fill('mdn.dev');
-  await page.locator('#f-fill').click();
-  await expect(page.locator('#f-name')).toHaveValue('MDN Web Docs');
-  await expect(page.locator('#f-desc')).toHaveValue('Web 开发文档');
-  await expect(page.locator('#f-cats .cu-chip[aria-checked="true"]')).toHaveText('开发与云');
-  await page.locator('#f-cats .cu-chip[data-cat="2"]').click();
-  await page.locator('#edit-save').click();
-  await expect(page.locator('#edit-wrap')).not.toHaveClass(/open/);
-  const add = calls.find((c) => c.method === 'POST' && c.path === '/links');
-  expect(add.body).toMatchObject({ url: 'https://mdn.dev/', category_id: '2', name: { zh: 'MDN Web Docs', en: '' }, desc: { zh: 'Web 开发文档', en: '' }, private: false });
-  await expect(page.locator('#bk-toast')).toHaveText('已保存');
-});
-
-test('账号已登录（可写）：长按卡片编辑，删除要确认', async ({ page }) => {
-  const calls = await mock(page, true);
-  await page.goto('/curio/zh/');
+  await expect(page.locator('.cu-cc')).toHaveCount(4);
+  /* 写控件全部搬到 /admin/curio/：浏览页连 DOM 都没有 */
+  await expect(page.locator('#cu-fab, #menu-cats, #edit-wrap, #cats-wrap, #confirm-wrap, #menu-import, #menu-export, #imp-wrap, #imp-file')).toHaveCount(0);
+  await expect(page.locator('#cu-cmds .sgx-cmd')).toHaveCount(0);
+  /* 「未公开」标记（§十二第 5 条）：卡片标题后面锁 +「未公开」；自己关（12）、被分类隐藏（41）都标；公开的（11、21）不标 */
+  await expect(page.locator('.cu-cc[data-id="12"] .sgx-cc-t .cu-hidden-mark')).toHaveText('未公开');
+  await expect(page.locator('.cu-cc[data-id="12"] .cu-hidden-mark svg')).toHaveCount(1);
+  await expect(page.locator('.cu-cc[data-id="41"] .cu-hidden-mark')).toHaveText('未公开');
+  await expect(page.locator('.cu-cc[data-id="11"] .cu-hidden-mark, .cu-cc[data-id="21"] .cu-hidden-mark')).toHaveCount(0);
+  /* 标记跟在名字后面、同一行，字号小一档（v1.4 §五） */
+  const fs = await page.evaluate(() => {
+    const n = document.querySelector('.cu-cc[data-id="12"] .cu-name'), m = document.querySelector('.cu-cc[data-id="12"] .cu-hidden-mark');
+    return { name: parseFloat(getComputedStyle(n).fontSize), mark: parseFloat(getComputedStyle(m).fontSize), sameLine: Math.abs(n.getBoundingClientRect().top - m.getBoundingClientRect().top) < 12, after: n.compareDocumentPosition(m) & Node.DOCUMENT_POSITION_FOLLOWING };
+  });
+  expect(fs.mark).toBeLessThan(fs.name);
+  expect(fs.sameLine).toBe(true);
+  expect(fs.after).toBeTruthy();
+  /* chip：空分类也在（成员）；未公开的分类只放锁图标、不写字，aria-label「未公开」 */
+  await expect(page.locator('#cu-chips [data-cat]')).toHaveCount(5);
+  await expect(page.locator('#cu-chips [data-cat="3"] .cu-chip-lock')).toHaveAttribute('aria-label', '未公开');
+  await expect(page.locator('#cu-chips [data-cat="4"] .cu-chip-lock')).toHaveCount(1);
+  await expect(page.locator('#cu-chips [data-cat="1"] .cu-chip-lock')).toHaveCount(0);
+  await expect(page.locator('#cu-chips .cu-hidden-mark')).toHaveCount(0);
+  await expect(page.locator('#cu-chips [data-cat="3"]')).toHaveText(/^私房\s*0$/);
+  /* 长按卡片 / 键盘 E：不进编辑（编辑在 /admin/curio/links/<id>/） */
   const tile = page.locator('.cu-cc[data-id="21"]');
   const box = await tile.boundingBox();
   await page.mouse.move(box.x + 20, box.y + 20);
   await page.mouse.down();
-  /* 按住不放，等长按（≈550ms 计时器）真的触发、编辑窗打开，再松手 */
-  await expect(page.locator('#edit-wrap')).toHaveClass(/open/);
+  await page.waitForTimeout(800);
   await page.mouse.up();
-  await expect(page.locator('#edit-wrap')).toHaveClass(/open/);
-  await expect(page.locator('#f-url')).toHaveValue('https://ip.sb/');
-  await expect(page.locator('#f-move')).toBeVisible();
-  await page.locator('#edit-del').click();
-  await expect(page.locator('#confirm-wrap')).toHaveClass(/open/);
-  await page.locator('#confirm-ok').click();
-  await expect.poll(() => calls.some((c) => c.method === 'DELETE' && c.path === '/links/21')).toBe(true);
-  await expect(page.locator('.cu-cc[data-id="21"]')).toHaveCount(0);
+  await tile.focus();
+  await page.keyboard.press('e');
+  await expect(page.locator('#edit-wrap, .bk-overlay.open')).toHaveCount(0);
+  expect(calls).toEqual([]);
 });
 
-test('账号已登录（可写）：管理分类新建', async ({ page }) => {
-  const calls = await mock(page, true);
-  await page.goto('/curio/zh/');
-  await page.locator('#menu-cats').click();
-  await expect(page.locator('#cats-list .cu-catrow')).toHaveCount(3);
-  await expect(page.locator('#cats-list .cu-catrow[data-id="1"] [data-act="del"]')).toBeDisabled();
-  await expect(page.locator('#cats-list .cu-catrow[data-id="3"] [data-act="del"]')).toBeEnabled();
-  await page.locator('#cats-new').fill('读书');
-  await page.locator('#cats-add').click();
-  await expect(page.locator('#cats-list .cu-catrow')).toHaveCount(4);
-  expect(calls.find((c) => c.method === 'POST' && c.path === '/categories').body).toMatchObject({ name: { zh: '读书', en: '' } });
-  await page.locator('#cats-wrap [data-close="cats"]').first().click();
-});
-
-test('英文页：分类名、命令说明用英文（英文空时退回中文）；没有分区 tab（奇趣重组 PR 2）', async ({ page }) => {
+test('英文页：分类名、未公开标记用英文（英文空时退回中文）；没有分区 tab（奇趣重组 PR 2）', async ({ page }) => {
   await mock(page, true);
   await page.addInitScript(() => { try { localStorage.setItem('sgx-lang', 'en'); } catch (e) {} });
   await page.goto('/curio/');
   await expect(page.locator('.sgx-tb-title')).toHaveText('Curio');
   await expect(page.locator('#cu-tabs [data-ctab]')).toHaveCount(0);
-  await expect(page.locator('#cu-chips [data-cat]')).toHaveText([/^All/, /^Dev & Cloud/, /^Network Tests/, /^私房/]);
-  await expect(page.locator('#menu-cats i')).toHaveText('categories');
+  await expect(page.locator('#cu-chips [data-cat]')).toHaveText([/^All/, /^Dev & Cloud/, /^Network Tests/, /^私房/, /^草稿/]);
+  /* 「未公开」标记英文 Hidden（v1.4 §十一第 10 条同一套词） */
+  await expect(page.locator('.cu-cc[data-id="12"] .cu-hidden-mark')).toHaveText('Hidden');
+  await expect(page.locator('#cu-chips [data-cat="3"] .cu-chip-lock')).toHaveAttribute('aria-label', 'Hidden');
   await expect(page.locator('.cu-cc[data-id="11"]')).toHaveAttribute('title', /^Code hosting · /);
   await expect(page.locator('.cu-cc .cu-desc')).toHaveCount(0);
 });

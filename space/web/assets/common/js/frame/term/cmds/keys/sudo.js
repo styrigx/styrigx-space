@@ -20,7 +20,7 @@ export default {
   group: 'sudoers',
   /** @param {any} p @param {any} x @param {string} [line0] 原样的一行（sub 的来源名大小写敏感） */
   run: function (p, x, line0) {
-    /* D-3 a′：页面预填的这一行（奇趣导出 / 导入 / 删专辑、日刻删专题）→ 验自己的凭据、领一次性票交回页面（term/core/sudo-grant.js） */
+    /* D-3 a′：页面预填的这一行 → 验自己的凭据、领一次性票交回页面（term/core/sudo-grant.js；现在没有页面预填，/admin 改走 account/identity/sudo-pass.js） */
     const pend = takeSudoGrant(String(line0 || ''));
     if (pend) {
       const I = layer(x, /** @type {any} */ ('ident'));

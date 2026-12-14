@@ -87,11 +87,12 @@ function combos(product) {
 
 /* ---------- 种子：每个产品一条公开、一条私密 ---------- */
 async function seedCurio(e) {
-  const cat = await dataOf(await call(e, '/curio/api/categories', { who: 'owner', method: 'POST', body: { name: { zh: '公开分类', en: 'Pub' } } }));
-  const pcat = await dataOf(await call(e, '/curio/api/categories', { who: 'owner', method: 'POST', body: { name: { zh: '私密分类', en: 'Priv' }, private: true } }));
-  const pub = await dataOf(await call(e, '/curio/api/links', { who: 'owner', method: 'POST', body: { category_id: cat.id, url: 'https://pub.example', name: { zh: '公开', en: 'Pub' } } }));
-  const priv = await dataOf(await call(e, '/curio/api/links', { who: 'owner', method: 'POST', body: { category_id: cat.id, url: 'https://priv.example', name: { zh: '私密', en: 'Priv' }, private: true } }));
-  const inPriv = await dataOf(await call(e, '/curio/api/links', { who: 'owner', method: 'POST', body: { category_id: pcat.id, url: 'https://inpriv.example', name: { zh: '私密分类里', en: 'InPriv' } } }));
+  /* 前后台分离 U2：私密行 = use 关（新建不给 use 就是关），公开的显式 use: true；私密分类里的收藏自己开着（被分组隐藏） */
+  const cat = await dataOf(await call(e, '/curio/api/categories', { who: 'owner', method: 'POST', body: { name: { zh: '公开分类', en: 'Pub' }, use: true } }));
+  const pcat = await dataOf(await call(e, '/curio/api/categories', { who: 'owner', method: 'POST', body: { name: { zh: '私密分类', en: 'Priv' }, use: false } }));
+  const pub = await dataOf(await call(e, '/curio/api/links', { who: 'owner', method: 'POST', body: { category_id: cat.id, url: 'https://pub.example', name: { zh: '公开', en: 'Pub' }, use: true } }));
+  const priv = await dataOf(await call(e, '/curio/api/links', { who: 'owner', method: 'POST', body: { category_id: cat.id, url: 'https://priv.example', name: { zh: '私密', en: 'Priv' }, use: false } }));
+  const inPriv = await dataOf(await call(e, '/curio/api/links', { who: 'owner', method: 'POST', body: { category_id: pcat.id, url: 'https://inpriv.example', name: { zh: '私密分类里', en: 'InPriv' }, use: true } }));
   assert.ok(pub && priv && inPriv && cat && pcat, '奇趣种子建好');
   return { pub: String(pub.id), priv: [String(priv.id), String(inPriv.id)], pcat: String(pcat.id) };
 }
@@ -131,7 +132,8 @@ test('① 奇趣：curio.links × curio.icon 四种组合，访客要么 404、�
       const ids = d.map((x) => String(x.id));
       for (const id of s.priv) assert.ok(!ids.includes(id), '私密收藏不给访客：' + JSON.stringify(sw));
       if (p.includes('categories')) assert.ok(!ids.includes(s.pcat), '私密分类不给访客');
-      assert.ok(d.every((x) => x.private !== true), '访客的行没有 private=true');
+      assert.ok(d.every((x) => !('use' in x) && !('private' in x)), '访客的行不带 use（U2，v1.4 §四），也没有旧的 private');
+      if (p.includes('links')) assert.ok(ids.includes(s.pub), '公开收藏照给（种子不是全关）');
     }
     for (const id of s.priv) assert.equal((await call(e, '/curio/api/links/' + id + '/icon', { switches: sw })).status, 404, '私密图标 404：' + JSON.stringify(sw));
   }

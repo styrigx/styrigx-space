@@ -1,5 +1,5 @@
 // space/workers/atlas/src/curio/api/links/import.js
-// POST /api/links/import[?private=0]   body：浏览器导出的书签文件原文（.html，最多 8 MB，按 UTF-8 字节计）
+// POST /api/links/import[?use=1]   body：浏览器导出的书签文件原文（.html，最多 8 MB，按 UTF-8 字节计）
 //
 // v6 路由档 root（批量写入、原文进 R2；账号 Worker 路由表 sudoTicket）；必须同源（非同源 403 common.origin_denied）。
 // 没有 v6 身份 401 common.unauthorized；档不够 403 common.forbidden（app.js 守卫）。步骤：
@@ -9,7 +9,8 @@
 //   4. 一次性写入（json_each 批量插入，D1 免费版每次请求的查询数有上限，不能一条一条插）：
 //      新分类、收藏、imports 记录放在同一个 db.batch（一个事务）里，中途失败不会留下空分类
 //   5. imports 表记一笔
-// 默认导入成私密（浏览器书签里什么都有）；?private=0 导入成公开。新建的分类也跟着这个设置。
+// 默认导入成未公开（use 关；浏览器书签里什么都有，同「新建默认关」，前后台分离 v1.4 §三、§十二第 10 条）；?use=1 导入成公开（旧参数 ?private=0 不认）。新建的分类也跟着这个设置。
+// 前端：/admin/curio/ 收藏标签的「导入」，非 root 先领 GUI 通行密钥单次票（v6.5.5 第 17 条；common/js/frame/account/identity/sudo-pass.js）。
 // 只回计数：data {found, added, skipped, invalid, categories_added}（前端再拉列表）。
 // 400 curio.not_bookmarks（不是书签文件）/ curio.import_empty（一条网址都没有）；409 curio.limit_reached（超出上限，一条都不写）；
 // 413 common.too_large；503 curio.backup_failed（R2 不可用或存不进去）/ common.unavailable（没绑 D1）。
@@ -49,7 +50,7 @@ export async function onRequestPost(context) {
   if (!looksLikeBookmarks(raw)) return fail('curio.not_bookmarks');
   const parsed = parseBookmarks(raw);
   if (!parsed.items.length) return fail('curio.import_empty');
-  const priv = new URL(request.url).searchParams.get('private') === '0' ? 0 : 1;
+  const use = new URL(request.url).searchParams.get('use') === '1' ? 1 : 0;
   const now = Date.now();
 
   /* 1. 备份原文 */
@@ -103,15 +104,15 @@ export async function onRequestPost(context) {
     const cr = newCats.map((n, i) => ({ zh: n, en: n === UNSORTED.zh ? UNSORTED.en : '', p: catCount.p + 1 + i }));
     stmts.push(
       db
-        .prepare("INSERT INTO cats (name_zh, name_en, private, pos, created_at) SELECT json_extract(value, '$.zh'), json_extract(value, '$.en'), ?2, json_extract(value, '$.p'), ?3 FROM json_each(?1)")
-        .bind(JSON.stringify(cr), priv, now)
+        .prepare("INSERT INTO cats (name_zh, name_en, use, pos, created_at) SELECT json_extract(value, '$.zh'), json_extract(value, '$.en'), ?2, json_extract(value, '$.p'), ?3 FROM json_each(?1)")
+        .bind(JSON.stringify(cr), use, now)
     );
   }
   for (let i = 0; i < rows.length; i += CHUNK) {
     stmts.push(
       db
-        .prepare("INSERT INTO links (cat_id, url, name_zh, private, pos, created_at, updated_at) SELECT COALESCE(json_extract(value, '$.c'), (SELECT id FROM cats WHERE created_at = ?3 AND name_zh = json_extract(value, '$.k') ORDER BY id LIMIT 1)), json_extract(value, '$.u'), json_extract(value, '$.n'), ?2, json_extract(value, '$.p'), json_extract(value, '$.t'), ?3 FROM json_each(?1)")
-        .bind(JSON.stringify(rows.slice(i, i + CHUNK)), priv, now)
+        .prepare("INSERT INTO links (cat_id, url, name_zh, use, pos, created_at, updated_at) SELECT COALESCE(json_extract(value, '$.c'), (SELECT id FROM cats WHERE created_at = ?3 AND name_zh = json_extract(value, '$.k') ORDER BY id LIMIT 1)), json_extract(value, '$.u'), json_extract(value, '$.n'), ?2, json_extract(value, '$.p'), json_extract(value, '$.t'), ?3 FROM json_each(?1)")
+        .bind(JSON.stringify(rows.slice(i, i + CHUNK)), use, now)
     );
   }
   /* 5. 记录 */

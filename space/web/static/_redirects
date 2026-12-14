@@ -26,3 +26,7 @@
 /admin/daymark/collections/*  /admin/daymark/collections/new/  200
 /zh/admin/daymark/quotes/*  /zh/admin/daymark/quotes/new/  200
 /zh/admin/daymark/collections/*  /zh/admin/daymark/collections/new/  200
+/admin/curio/categories/*  /admin/curio/categories/new/  200
+/admin/curio/links/*  /admin/curio/links/new/  200
+/zh/admin/curio/categories/*  /zh/admin/curio/categories/new/  200
+/zh/admin/curio/links/*  /zh/admin/curio/links/new/  200

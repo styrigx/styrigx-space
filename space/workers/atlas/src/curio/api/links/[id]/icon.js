@@ -1,5 +1,5 @@
 // space/workers/atlas/src/curio/api/links/[id]/icon.js
-// GET /api/links/<id>/icon  —— 收藏的小图标（links/<id> 的单数子资源，同书库 books/<id>/cover），缓存在 R2（R2_PHOTOS）。公开；看不到私密的只能取公开收藏的图标。
+// GET /api/links/<id>/icon  —— 收藏的小图标（links/<id> 的单数子资源，同书库 books/<id>/cover），缓存在 R2（R2_PHOTOS）。公开；不是 curio-manage 成员的只能取对外可见收藏的图标（自己 use 开、且所属分类 use 开，前后台分离 v1.4 §三、§十二）。
 // 成功回图片、不套信封；出错回失败信封：坏 id 400 common.bad_params，收藏不存在 / 看不到 / 取不到图标 404 common.not_found，没绑 D1 / R2 503 common.unavailable。
 //
 // 缓存 key：收藏自己填了图标网址 → icons/u/<sha256(图标网址) 前 24 位>；没填 → icons/h/<域名>（同一个网站的收藏共用一份）。
@@ -7,11 +7,12 @@
 //   只抓公网地址（_preview.js 的 previewAllowed，每一跳都查），最多 3 次跳转，6 秒，最大 256 KB，只收图片。
 // 都抓不到 → 存一个「没有」的标记（7 天内不再抓），回 404 common.not_found，前端显示首字母方块。
 // 响应：200 图片，Cache-Control private, no-cache + ETag（R2 的 httpEtag）+ Vary: Cookie（_image.js）：
-//   浏览器每次用前都回来验会话，图标没变回 304（不重传）；会话失效 / 收藏改私密后本地副本不会再被直接拿出来用。
+//   浏览器每次用前都回来验会话，图标没变回 304（不重传）；会话失效 / 收藏关掉 use 后本地副本不会再被直接拿出来用。
 import { fail, methodNotAllowed } from '../../../../common/http.js';
 import { privateNotFound } from '../../../../common/visibility.js';
 import { isFrozen } from '../../../../common/freeze.js';
 import { idParam } from '../../_rest.js';
+import { linkVisible } from '../../_store.js';
 import { previewAllowed } from '../../_preview.js';
 import { etagMatches, imageResponse, notModified, r2Etag } from '../../_image.js';
 
@@ -93,12 +94,13 @@ export async function onRequestGet(context) {
   const r2 = env && env.R2_PHOTOS;
   if (!db || !r2) return fail('common.unavailable');
   const link = await db
-    .prepare('SELECT l.url, l.icon, l.private AS lp, c.private AS cp FROM links l LEFT JOIN cats c ON c.id = l.cat_id WHERE l.id = ?1')
+    .prepare('SELECT l.url, l.icon, l.use AS lu, c.use AS cu FROM links l LEFT JOIN cats c ON c.id = l.cat_id WHERE l.id = ?1')
     .bind(id)
     .first();
   if (!link) return notFound();
-  /* 私密收藏：问 v6（action private = curio-manage，只在这一行是私密的时候问）；看不到 = 404（公用 privateNotFound，组权限 v1.1 §八） */
-  const hidden = await privateNotFound(context, !!(link.lp || link.cp), notFound);
+  /* 对外不可见的收藏（自己 use 关，或所属分类 use 关 / 不在；同 _store.js linkVisible）：问 v6（action private = curio-manage，只在不可见时问）；
+     看不到 = 404（公用 privateNotFound，组权限 v1.1 §八） */
+  const hidden = await privateNotFound(context, !linkVisible({ use: link.lu }, link.cu == null ? undefined : { use: link.cu }), notFound);
   if (hidden) return hidden;
   const plan = await iconPlan(link);
   if (!plan.key) return notFound();

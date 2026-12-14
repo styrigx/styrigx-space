@@ -144,8 +144,8 @@ test('冻结：图标照常现抓现回，但不写 R2 缓存、不记 miss', as
   const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
   const run = async (freeze) => {
     const s = atlasEnv({ who: 'owner', freeze });
-    s.db.exec("INSERT INTO cats (name_zh, name_en, private, pos, created_at) VALUES ('x', 'x', 0, 0, 0)");
-    s.db.exec("INSERT INTO links (cat_id, url, name_zh, private, pos, created_at, updated_at) VALUES (1, 'https://site.example/a', 'A', 0, 0, 0, 0), (1, 'https://none.example/', 'N', 0, 0, 0, 0)");
+    s.db.exec("INSERT INTO cats (name_zh, name_en, use, pos, created_at) VALUES ('x', 'x', 1, 0, 0)");
+    s.db.exec("INSERT INTO links (cat_id, url, name_zh, use, pos, created_at, updated_at) VALUES (1, 'https://site.example/a', 'A', 1, 0, 0, 0), (1, 'https://none.example/', 'N', 1, 0, 0, 0)");
     const fetchImpl = async (url) => url === 'https://site.example/favicon.ico'
       ? new Response(PNG, { headers: { 'Content-Type': 'application/octet-stream' } })
       : new Response('nope', { status: 404 });

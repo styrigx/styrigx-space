@@ -43,7 +43,10 @@ test('顶栏（2026-11-04 P5-1，四站同一个）：共享外壳 frame/topbar.
   assert.equal(existsSync(path.join(REPO, 'space/web/assets/curio/js/sgx/share-host.js')), false);
   assert.equal(existsSync(path.join(REPO, 'space/web/assets/curio/js/topbar.js')), false);
   assert.equal(existsSync(path.join(REPO, 'space/web/layouts/partials/curio/shell-nav-href.html')), false);
-  assert.match(base, /resources\.Get "curio\/js\/sgx\/topbar-host\.js" \| js\.Build/);
+  /* 浏览页 topbar-host.js（不挂终端），/admin 奇趣页 admin-host.js（加终端、账号卡、GUI 通行密钥单次票；前后台分离 v1.4 §十一第 11 条、§十二，同日刻） */
+  assert.match(base, /resources\.Get \(cond \$isAdmin "curio\/js\/sgx\/admin-host\.js" "curio\/js\/sgx\/topbar-host\.js"\) \| js\.Build/);
+  assert.match(base, /"admin" \$isAdmin\n/);
+  assert.match(read('space/web/assets/curio/js/sgx/admin-host.js'), /from '\.\.\/\.\.\/\.\.\/common\/js\/frame\/topbar\/admin\.js'/);
   /* P4-3 PR-4b：快捷面板四站同一套（分享本页、立即锁定、布局都有），不再按站传 tiles */
   assert.doesNotMatch(base, /"tiles" /);
   const host = read('space/web/assets/curio/js/sgx/topbar-host.js');
@@ -134,25 +137,38 @@ test('首页（2026-11 对齐 PR-C2，设计稿 pg=curio）：就是「发现」
     for (const k of ['devices', 'movies', 'curioItemView']) assert.equal(t[k], undefined, l + ' ' + k);
     for (const k of ['curioItems', 'curioMovies']) assert.equal(t.js[k], undefined, l + ' js.' + k);
     assert.deepEqual(Object.keys(t.sort), ['recent', 'order', 'name'], l + ' sort');
-    for (const k of ['addDevice', 'addMovie']) assert.equal(t.cmd[k], undefined, l + ' cmd.' + k);
+    /* U2：页头命令链的文案节 cmd（收藏 / 管理分类）随写入口搬到 /admin 整节删了（前后台分离 v1.4 §十二），设备 / 电影那两条自然也没有 */
+    assert.equal(t.cmd, undefined, l + ' cmd');
   }
 });
 
-test('发现：分类 chips、封面卡网格、分页条（排序 最近收藏 / 我的顺序 / 名称）、页头命令链（收藏 / 管理分类；导入 / 导出随浏览页 root 写入口删了，§十一第 11 条）、编辑弹层、确认；没有「⋯」菜单和浮动按钮；加载 curio.js → curio-list.js', () => {
-  for (const id of ['cu-chips', 'cu-list', 'cu-empty', 'cu-fab', 'menu-cats',
-    'f-url', 'f-fill', 'f-name', 'f-name2', 'f-desc', 'f-desc2', 'f-cats', 'f-cat-name', 'f-icon', 'f-private', 'f-up', 'f-down', 'edit-del', 'edit-save',
-    'cats-list', 'cats-new']) {
+test('发现：分类 chips、封面卡网格、分页条（排序 最近收藏 / 我的顺序 / 名称）；写控件不在浏览页（前后台分离 v1.4 §五、§十二 U2：收藏 / 管理分类 / 编辑弹层 / 确认框搬到 /admin/curio/）；没有「⋯」菜单和浮动按钮；加载 cu-lib.js + curio.js → curio-list.js', () => {
+  for (const id of ['cu-chips', 'cu-list', 'cu-empty']) {
     assert.ok(hasId(finds, id), id);
   }
-  for (const id of ['menu-import', 'menu-export', 'imp-file', 'imp-private', 'imp-go', 'cu-signin']) assert.ok(!hasId(finds + parts, id), '删了：' + id);
-  assert.doesNotMatch(finds, /cu-menu-btn|menu-wrap|class="cu-fab/);
+  /* 浏览页只管看：收藏（cu-fab）、管理分类（menu-cats）、编辑浮层、管理分类浮层、确认框都搬到 /admin/curio/（layouts/curio/admin*.html） */
+  for (const id of ['cu-fab', 'menu-cats', 'edit-wrap', 'cats-wrap', 'confirm-wrap', 'edit-form', 'f-url', 'f-private', 'f-up', 'f-down', 'edit-del', 'edit-save', 'cats-list', 'cats-new',
+    'menu-import', 'menu-export', 'imp-file', 'imp-private', 'imp-go', 'cu-signin']) {
+    assert.ok(!hasId(finds, id), '浏览页没有：' + id);
+  }
+  assert.doesNotMatch(finds, /cu-menu-btn|menu-wrap|class="cu-fab|touch curio\/|mkdir|partial "curio\/common\.html"/);
+  /* /admin 奇趣：收藏编辑页 = 原编辑浮层的字段（「仅自己可见」换成 use 开关 f-use）；分类编辑页 = 中英文名、use、组内排序、删除；列表页 = 标签、开关、导入导出 */
+  const adminLink = page('admin-link'), adminCat = page('admin-category'), adminList = page('admin');
+  for (const id of ['f-url', 'f-fill', 'f-name', 'f-name2', 'f-desc', 'f-desc2', 'f-cats', 'f-cat-name', 'f-cat-add', 'f-icon', 'f-use', 'edit-del', 'edit-save']) {
+    assert.match(adminLink, new RegExp('id="' + id + '"'), 'admin-link ' + id);
+  }
+  assert.doesNotMatch(adminLink, /f-private|f-up|f-down|f-move/, '收藏排序只在分类编辑页（§十二第 7 条）');
+  for (const id of ['c-name-zh', 'c-name-en', 'f-use', 'c-links', 'edit-save', 'edit-del', 'edit-del-hint']) assert.match(adminCat, new RegExp('id="' + id + '"'), 'admin-category ' + id);
+  for (const id of ['adm-categories', 'adm-links', 'adm-chips', 'adm-import-open', 'adm-export', 'imp-file', 'imp-public', 'imp-go']) assert.match(adminList, new RegExp('id="' + id + '"'), 'admin ' + id);
+  for (const p of [adminLink, adminCat]) assert.match(p, /partial "curio\/common\.html"/);
   assert.match(parts, /id="confirm-ok"/);
   assert.match(parts, /id="bk-toast"/);
-  assert.match(findsMain, /\(dict "id" "cu-fab" "k" "touch curio\/ \+" "d" \$tr\.cmd\.addFind\)/);
+  assert.doesNotMatch(findsMain, /"cmds"/, '发现页不给命令链（容器 #cu-cmds 留着）');
   assert.match(findsMain, /"sorts" \(slice\s+\(dict "v" "recent" "label" \$tr\.sort\.recent\) \(dict "v" "order" "label" \$tr\.sort\.order\) \(dict "v" "name" "label" \$tr\.sort\.name\)/);
   assert.match(finds, /<section id="cu-pane-finds" class="cu-pane" aria-label="\{\{ \$tr\.finds\.finds \}\}">/);
   assert.deepEqual([strings('curio', 'en').finds.finds, strings('curio', 'zh').finds.finds], ['Finds', '发现']);
   assert.ok(finds.indexOf('js/curio.js') > 0 && finds.indexOf('js/curio.js') < finds.indexOf('js/curio-list.js'));
+  assert.match(index, /\(slice \(resources\.Get "curio\/js\/cu-lib\.js"\) \(resources\.Get "curio\/js\/curio\.js"\) \| resources\.Concat "curio\/js\/curio\.js"/, 'cu-lib.js 拼在 curio.js 前面');
   assert.doesNotMatch(finds, /curio-items|curio-tabs|dv-|gm-/);
   const list = part('list');
   assert.match(list, /<div id="\{\{ \$pre \}\}-list" class="sgx-cgrid cu-grid" data-cu-grid/);
@@ -239,7 +255,9 @@ test('弹出播放器页（音乐第二步 2b；2026-11 第 7 步进 Framework�
 test('收录按 R-23：公开页不带 noindex，只有 404 带（设备 / 电影子页奇趣重组 PR 3 删了）；外观和语言跟主站（ui-inherit-run 在样式前）', () => {
   assert.match(base, /\{\{ if \$is404 \}\}<meta name="robots" content="noindex">\n\{\{ end -\}\}/);
   assert.doesNotMatch(base, /eq \.Layout "movies"/, '电影页不再单独 noindex');
-  assert.equal((base.match(/<meta name="robots"/g) || []).length, 1, 'robots 只有这一处、带条件');
+  /* U2：/admin 奇趣页（门内页）另带 noindex,nofollow、不出 canonical / hreflang（同 /admin 日刻）；浏览页的公开页仍不带 noindex */
+  assert.equal((base.match(/<meta name="robots"/g) || []).length, 2, 'robots 两处、都带条件：/admin 页一处、404 一处');
+  assert.match(base, /\{\{ if \$isAdmin \}\}<meta name="robots" content="noindex,nofollow">\n\{\{ else if not \$is404 \}\}<link rel="canonical"/);
   assert.ok(base.indexOf('ui-inherit-run.js') < base.indexOf('css/main.css'));
   assert.doesNotMatch(base + index + finds + music, /daymark|日刻分区|dm-/);
   /* 站点地图只列首页（奇趣重组 PR 3 删掉的设备 / 电影子页不在里面） */

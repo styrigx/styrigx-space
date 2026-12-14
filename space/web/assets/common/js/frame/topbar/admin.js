@@ -1,6 +1,6 @@
 /**
  * @fileoverview 管理页顶栏（前后台分离设计稿 v1.4 §十一第 11 条：完整终端、命令表、>_、Ctrl / ⌘ K、NAVIGATE 的「$ terminal」、账号卡只在管理页）。
- * 只由管理页入口加载：主站 /admin/ 的 apps/entries/entry-space-admin.js、/admin 日刻页的 daymark/js/sgx/admin-host.js。
+ * 只由管理页入口加载：主站 /admin/ 的 apps/entries/entry-space-admin.js、/admin 日刻页的 daymark/js/sgx/admin-host.js、/admin 奇趣页的 curio/js/sgx/admin-host.js。
  * 浏览页的宿主（topbar/quick-panel.js、各子站 topbar-host.js、博客 topnav.ts）不 import 本文件，也就不带终端与账号代码。
  *
  * topbar/panel.js mountTopbar 挂好顶栏其余部分后调 mountAdmin(ctx)：
@@ -9,7 +9,8 @@
  * - 账号卡 #sgx-acct（头像，account/window.js；只展示，点一行 = 收起卡片、终端预填命令）；头像角标 站长 $、root #。
  * - 终端身份 who（term/core/who.js）是本页唯一的身份来源：它的回答同步给顶栏的三档身份（ctx.ident），不另发 whoami；
  *   v6 命令（su / exit / lock / 空闲弹回）之后页面标记就地切（switchPageSession），登录了顺手重取 NAVIGATE STATUS。
- * - sgx:sudo（auth/sudo.js SUDO_EVENT）：只剩 sudo 票（detail.line）这一路：打开终端、预填。
+ * - GUI 通行密钥单次票（account/identity/sudo-pass.js，v6.5.5 第 17 条，前后台分离 v1.4 §十二第 8 条）：挂 window.SgxSudoPass 给各站 /admin 页的 IIFE 脚本（日刻删专题、奇趣导入 / 导出）。
+ * - sgx:sudo（auth/sudo.js SUDO_EVENT）：只剩预填终端一行（detail.line）这一路：打开终端、预填。/admin 页的 root 操作已改走上面的单次票，现在没有页面发它。
  * - 登录卡（account/login/card.js，管理页 GUI 登录设计稿 v1.1）：未登录骨架（页面标记 locked）就是登录页；locked 时 >_、Ctrl / ⌘ K、NAVIGATE「$ terminal」不响应
  *   （救援形态例外，§六）；终端里 exit / lock 到没有身份、接口 401 会话过期：切 locked、关终端、显示登录卡（§五）。
  *   原来的「未登录骨架唤终端、预填 su 」随锁屏终端退役（§七）。
@@ -21,6 +22,7 @@ import { mountIdentityLayer } from '../account/identity/layer.js';
 import { whoami, switches } from '../account/identity/whoami.js';
 import { KEY_SPACE_PASSWORD } from '../../core/key-names.js';
 import { mountLoginCard } from '../account/login/card.js';
+import { installSudoPass } from '../account/identity/sudo-pass.js';
 import { mountKbGeometry, KB_GAP } from '../term/view/kb-geometry.js';
 import { SUDO_EVENT } from '../../auth/sudo.js';
 import { SESSION_EVENT } from '../../auth/guard.js';
@@ -71,6 +73,7 @@ function askToday(f) {
  */
 export function mountAdmin(ctx) {
   const doc = ctx.doc;
+  installSudoPass(doc.defaultView || (typeof window !== 'undefined' ? window : null));
   const sheets = ctx.sheets;
   const navigate = ctx.navigate;
   const navDlg = ctx.navDlg;

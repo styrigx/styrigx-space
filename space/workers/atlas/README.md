@@ -118,7 +118,7 @@
 
 ## 数据与迁移
 
-D1 `styrigx-atlas`；表只由迁移建，代码不建表。迁移账本在 `migrations/`（见 `migrations/README.md`）：`0001_curio.sql`、`0002_daymark.sql`、`0003_book.sql`、`0004_drop_legacy.sql`、`0005_daymark_use.sql`、`0006_drop_games.sql`（2026-12-13 删游戏产品：删 `games` 表和 `games_status` 索引），空库跑完正好是下表（`tests/workers/atlas/core.test.mjs` 核对）。
+D1 `styrigx-atlas`；表只由迁移建，代码不建表。迁移账本在 `migrations/`（见 `migrations/README.md`）：`0001_curio.sql`、`0002_daymark.sql`、`0003_book.sql`、`0004_drop_legacy.sql`、`0005_daymark_use.sql`、`0006_drop_games.sql`（2026-12-13 删游戏产品：删 `games` 表和 `games_status` 索引）、`0007_curio_use.sql`（前后台分离 U2：`cats`、`links` 加 `use`、删 `private`，初值 use = NOT private），空库跑完正好是下表（`tests/workers/atlas/core.test.mjs` 核对）。
 
 ### 现状表
 

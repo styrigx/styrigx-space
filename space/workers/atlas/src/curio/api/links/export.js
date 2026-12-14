@@ -1,7 +1,8 @@
 // space/workers/atlas/src/curio/api/links/export.js
 // GET /api/links/export[?lang=en]  —— 导出全部收藏为浏览器书签文件（Netscape HTML，Chrome / 三星浏览器都能导入）。成功回文件、不套信封。
-// v6 路由档 root（含私密；账号 Worker 路由表 sudoTicket，非 root 带一次性 sudo 票）；必须同站（_lib.js 的 isSameSite：直接点链接下载时浏览器只带 Sec-Fetch-Site）。
-// 非同站 403 common.origin_denied；没有 v6 身份 401 common.unauthorized，档不够 403 common.forbidden（app.js 守卫）；没绑 D1 503 common.unavailable。私密的也导出。
+// v6 路由档 root（含未公开的；账号 Worker 路由表 sudoTicket，非 root 带一次性 sudo 票）；必须同站（_lib.js 的 isSameSite：fetch 时浏览器带 Sec-Fetch-Site）。
+// 前端：/admin/curio/ 收藏标签的「导出」（v1.4 §十二第 10 条），非 root 先领 GUI 通行密钥单次票（v6.5.5 第 17 条），fetch 拿 blob 再触发下载（要带 X-Sgx-Sudo 头，不能用普通链接）。
+// 非同站 403 common.origin_denied；没有 v6 身份 401 common.unauthorized，档不够 403 common.forbidden（app.js 守卫）；没绑 D1 503 common.unavailable。未公开的也导出；文件里不带可见性（use）。
 import { fail, methodNotAllowed } from '../../../common/http.js';
 import { isSameSite } from '../_lib.js';
 import { createAuditsOp } from '../_auth.js';
@@ -33,7 +34,7 @@ export async function onRequestGet(context) {
   const lang = LANGS.includes(want) ? want : DEFAULT_LANG;
   const now = Date.now();
   const day = new Date(now + 8 * 3600e3).toISOString().slice(0, 10).replace(/-/g, '');
-  /* 割接：经 v6 放进来的 root 导出全部收藏（含私密）留痕 */
+  /* 割接：经 v6 放进来的 root 导出全部收藏（含未公开的）留痕 */
   await createAuditsOp(context, 'export curio bookmarks');
   return new Response(renderBookmarks(out, lang, now), {
     headers: {

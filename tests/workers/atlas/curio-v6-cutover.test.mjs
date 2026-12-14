@@ -3,7 +3,7 @@
  * 判断经网关 JanusVerifier.admit 问账号 Worker（这里的替身 ../_v6admit.mjs 用真的 ROUTE_ACCESS + permits）：
  * - 每条新接上的路由：v6 身份在对的档放行、访客 / 档不够被拒（401 / 403 forbidden）
  * - export / import = root（styrigx 也被拒，要 su root）；root 的这些操作经 createAudits 留痕
- * - 公开读的私密行与 canManage（v6.5.5 第 30 条：action private、manage 都 = curio-manage，两档仍分开问）；/me = {manage, <本产品变量>}（第 37 条）
+ * - 读（前后台分离 U2，v1.4 §四）：列表的未公开行与 /me 的 manage 都只按 action manage（= curio-manage）；图标对外不可见时问 action private（同 = curio-manage）；/me = {manage, <本产品变量>}（第 37 条）
  * - 没带 sgx-session 不问 admit（变量路由除外：访客也问，v6.5.5 第 36 条）；网关出错 / 旧版本不认 action → 当没有 v6（fail closed）
  * 运行：node --test tests/workers/atlas/curio-v6-cutover.test.mjs
  */
@@ -126,11 +126,11 @@ test('音乐（A4 music）：删专辑 = root（结构删除，留痕 rm-bulk）
   assert.equal((await call(b, '/music/api/albums/1/tracks', { v6: 'alice', method: 'POST', body: 'x' })).status, 403, '上传归 music-manage');
 });
 
-test('公开读：私密行按 action private、me 的 manage 按 action manage（都 = curio-manage，v6.5.5 第 30 条）——styrigx / root 看得到，alice / 访客只拿公开的', async () => {
+test('读（前后台分离 U2，v1.4 §四）：未公开的行与 /me 的 manage 都只按 action manage（= curio-manage）——styrigx / root 看得到，alice / 访客只拿对外可见的', async () => {
   const b = bench();
-  await call(b, '/curio/api/categories', { v6: 'styrigx', method: 'POST', body: { name: '私密', private: true } });
-  await call(b, '/curio/api/categories', { v6: 'styrigx', method: 'POST', body: { name: '公开' } });
-  await call(b, '/curio/api/links', { v6: 'styrigx', method: 'POST', body: { category_id: '2', url: 'https://pub.example/', name: 'P' } });
+  await call(b, '/curio/api/categories', { v6: 'styrigx', method: 'POST', body: { name: '私密', use: false } });
+  await call(b, '/curio/api/categories', { v6: 'styrigx', method: 'POST', body: { name: '公开', use: true } });
+  await call(b, '/curio/api/links', { v6: 'styrigx', method: 'POST', body: { category_id: '2', url: 'https://pub.example/', name: 'P', use: true } });
   const cats = async (v6) => (await (await call(b, '/curio/api/categories', { v6 })).json()).data;
   const me = async (v6) => (await (await call(b, '/curio/api/me', { v6 })).json()).data;
   for (const who of ['styrigx', 'root']) {
@@ -146,8 +146,9 @@ test('公开读：私密行按 action private、me 的 manage 按 action manage�
   /* /me 只问 action manage（公用 canManage）；变量走 JanusVerifier.switches，不按路由问（v6.5.5 第 37 条） */
   const asked = b.calls.filter((c) => c.path === '/curio/api/me' && c.method === 'GET');
   assert.ok(asked.length > 0 && asked.every((c) => c.opts && c.opts.action === 'manage'));
-  /* 列表问 action private（私密行，= curio-manage） */
-  assert.ok(b.calls.some((c) => c.path === '/curio/api/categories' && c.method === 'GET' && c.opts && c.opts.action === 'private'));
+  /* 列表问 action manage（U2 起读接口只分两种状态：curio-manage 成员拿全部，同日刻 U1），不再问 private */
+  assert.ok(b.calls.some((c) => c.path === '/curio/api/categories' && c.method === 'GET' && c.opts && c.opts.action === 'manage'));
+  assert.ok(!b.calls.some((c) => c.path === '/curio/api/categories' && c.method === 'GET' && c.opts && c.opts.action === 'private'));
 });
 
 test('没带 sgx-session 不问 admit（变量路由只问一次路由档）；网关出错 / 回答里 action 对不上 → 当没有 v6（不抛错、不 500）', async () => {
@@ -155,7 +156,7 @@ test('没带 sgx-session 不问 admit（变量路由只问一次路由档）；�
   await call(b, '/curio/api/links');
   await call(b, '/curio/api/categories', { method: 'POST', body: { name: 'x' } });
   assert.deepEqual(b.calls.map((c) => c.method + ' ' + c.path + ' ' + JSON.stringify(c.opts)), ['GET /curio/api/links {"switch":true}'],
-    '访客的变量路由问一次路由档（v6.5.5 第 36 条），不问 private；写接口没 cookie 不问');
+    '访客的变量路由问一次路由档（v6.5.5 第 36 条），不问 manage；写接口没 cookie 不问');
   assert.equal(b.calls[0].cookie, '', '访客不带会话');
   const down = await call(b, '/curio/api/categories', { v6: 'styrigx', method: 'POST', body: { name: 'z' }, throws: true });
   assert.equal(down.status, 401);
@@ -171,10 +172,10 @@ test('没带 sgx-session 不问 admit（变量路由只问一次路由档）；�
 
 test('组权限模板（v6.5.5）· 奇趣：访客 / alice / viewer 看不到私密行、写 403；keeper（只有 curio-manage）、styrigx、root 都行', async () => {
   const b = bench();
-  const sec = (await j(await call(b, '/curio/api/categories', { v6: 'styrigx', method: 'POST', body: { name: '私密', private: true } }))).json.data;
-  const pub = (await j(await call(b, '/curio/api/categories', { v6: 'styrigx', method: 'POST', body: { name: '公开' } }))).json.data;
-  assert.equal((await call(b, '/curio/api/links', { v6: 'styrigx', method: 'POST', body: { category_id: pub.id, url: 'https://pub.example/', name: '公开收藏' } })).status, 200);
-  assert.equal((await call(b, '/curio/api/links', { v6: 'styrigx', method: 'POST', body: { category_id: sec.id, url: 'https://sec.example/', name: '私密收藏' } })).status, 200);
+  const sec = (await j(await call(b, '/curio/api/categories', { v6: 'styrigx', method: 'POST', body: { name: '私密', use: false } }))).json.data;
+  const pub = (await j(await call(b, '/curio/api/categories', { v6: 'styrigx', method: 'POST', body: { name: '公开', use: true } }))).json.data;
+  assert.equal((await call(b, '/curio/api/links', { v6: 'styrigx', method: 'POST', body: { category_id: pub.id, url: 'https://pub.example/', name: '公开收藏', use: true } })).status, 200);
+  assert.equal((await call(b, '/curio/api/links', { v6: 'styrigx', method: 'POST', body: { category_id: sec.id, url: 'https://sec.example/', name: '私密收藏', use: true } })).status, 200);
   const look = async (who) => {
     const links = (await j(await call(b, '/curio/api/links', { v6: who }))).json.data;
     const me = (await j(await call(b, '/curio/api/me', { v6: who }))).json.data;
