@@ -7,8 +7,8 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | SGX-DOC-000 |
-| 版本 | 4.6 |
-| 日期 | 2026-12-10 |
+| 版本 | 4.7 |
+| 日期 | 2026-12-15 |
 | 状态 | 现行 |
 
 ## 职责
@@ -51,6 +51,7 @@
 | ADR-0008 | [`decisions/ADR-0008-layers-and-terms.md`](decisions/ADR-0008-layers-and-terms.md) | 决策 | 分层与术语：Platform 指整站，UI 分 Framework / Product UI，Core 是一个统一层，骨架留纪律、放形状 |
 | ADR-0009 | [`decisions/ADR-0009-api-contract.md`](decisions/ADR-0009-api-contract.md) | 决策 | API 契约：一张词表、统一信封、带命名空间的错误码，三种调用形态定名 GUI / CLI / API，身份命令保留 Linux 名字 |
 | ADR-0010 | [`decisions/ADR-0010-browse-admin-split.md`](decisions/ADR-0010-browse-admin-split.md) | 决策 | 前后台分离：浏览页只看、/admin 只改，内容可见性改为 use 开关（分组 OR），去掉临时用户；取代 ADR-0007 §2.1、§2.4 自 U7 起生效；本记录即 v6.5（v6.5.4），/admin 按 console 组拦见文末附录（2026-12-12，取代 §2.5「按 manage 拦」） |
+| ADR-0011 | [`decisions/ADR-0011-pages-asset-retention.md`](decisions/ADR-0011-pages-asset-retention.md) | 决策 | 删掉的页面仍回旧版：根因是 Pages 资产服务器的资产保留缓存（`assetPreservationCacheV2`，按机房、一周、zone 清缓存清不掉）；退役路径用网关 `REMOVED_PRODUCTS` 直接 404，不靠清缓存 |
 | SGX-DOC-001 | [`guides/glossary.md`](guides/glossary.md) | 参考 | 术语表 |
 | SGX-CON-001 | [`guides/contributing/pr-and-commits.md`](guides/contributing/pr-and-commits.md) | 规范 | 分支、提交、PR、合并 |
 | SGX-CON-002 | [`guides/contributing/blog-writing.md`](guides/contributing/blog-writing.md) | 规范 | 写博客 |
