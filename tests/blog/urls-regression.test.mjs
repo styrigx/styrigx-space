@@ -147,13 +147,13 @@ describe('网址回归（图志 /blog/ 下）', () => {
     assert.match(html, /nobody@space:~\$<\/span><span class="?sgx-envps-g sgx-envps-u"? translate="?no"?>styrigx<\/span><span class="?sgx-envps-g"? translate="?no"?>@space:~\$<\/span><span class="?sgx-envps-r"? translate="?no"?>root@space:~#<\/span><\/span> ls -lt blog\//, '页头命令');
     assert.match(html, /<h1 class="?sgx-ph-title"?>博客<\/h1>/, '中文 h1「博客」（可见）');
     assert.match(await (await fetch(base + '/blog/')).text(), /<h1 class="?sgx-ph-title"?>Blog<\/h1>/, '英文 h1「Blog」');
-    assert.match(html, /写下来的东西。共 18 篇 · 最近更新 <span class=\"?sgx-nw\"?>\d{4}-\d{2}-\d{2}<\/span>/, '日期整段不折行（2026-11-09 细节 6）');
+    assert.match(html, /写下来的东西。共 19 篇 · 最近更新 <span class=\"?sgx-nw\"?>\d{4}-\d{2}-\d{2}<\/span>/, '日期整段不折行（2026-11-09 细节 6）');
     const chips = [...html.matchAll(/class="?sgx-chip"?[^>]*data-chip="?([^" >]*)"?/g)].map((m) => m[1]);
     assert.equal(chips[0], '', '第一个 chip = 全部');
     assert.ok(chips.length >= 2 && chips.length <= 7, '全部 + 至多 6 个分类：' + chips.length);
-    assert.match(html, /aria-current="?true"?[^>]*>全部 <i>18<\/i>|data-chip=""? aria-current="?true"?>全部 <i>18<\/i>/, '全部 18 是当前项');
+    assert.match(html, /aria-current="?true"?[^>]*>全部 <i>19<\/i>|data-chip=""? aria-current="?true"?>全部 <i>19<\/i>/, '全部 19 是当前项');
     assert.match(html, /class="?sgx-chip sgx-chip--more"? href="?\/blog\/zh\/tree\/"?/, 'tree blog/ → 目录页');
-    assert.equal((html.match(/data-post[ >]/g) || []).length, 18, '18 篇都在页里（不跑脚本也能看全）');
+    assert.equal((html.match(/data-post[ >]/g) || []).length, 19, '19 篇都在页里（不跑脚本也能看全）');
     assert.match(html, /<h2 class="?sgx-yr"? data-year="?2026"?>2026<\/h2>/, '按年分组');
     assert.match(html, /class="?sgx-pl-rt"?>\d+ 分钟</, '阅读分钟（中文单位，2026-11-09 细节 9）');
     assert.match(html, /class="?sgx-pl-ex"?>/, '摘要');
@@ -176,7 +176,7 @@ describe('网址回归（图志 /blog/ 下）', () => {
     assert.match(html, /data-tree-view="?cat"? aria-pressed="?true"?/);
     assert.match(html, /data-tree-view="?year"? aria-pressed="?false"?/);
     assert.match(html, /data-tree-pane="?year"? hidden/, '年份视图默认收起');
-    const ser = html.match(/id="?series-[^" >]+"?[\s\S]*?(?=<p class="?sgx-tl"?><span class="?tp"? aria-hidden="?true"?>[├└]── <\/span><(?:a|span) class="?cb)/);
+    const ser = html.match(/id="?series-styrigx-鉴权体系规范的变迁"?[\s\S]*?(?=<p class="?sgx-tl"?><span class="?tp"? aria-hidden="?true"?>[├└]── <\/span><(?:a|span) class="?cb)/);
     assert.ok(ser, '系列目录');
     assert.match(ser[0], /styrigx 鉴权体系规范的变迁\//);
     const posts = [...ser[0].matchAll(/href="?\/blog\/zh\/post\/([^"/]+)\/"?/g)].map((m) => m[1]);
@@ -197,7 +197,7 @@ describe('网址回归（图志 /blog/ 下）', () => {
     assert.match(html, /class="?sgx-arch-m"?><span class="?sgx-arch-k"?>10 月<\/span>/, '月份行');
     assert.match(html, /<ul class="?sgx-tags2"?/);
     assert.match(html, /href="?\/blog\/zh\/\?tag=[^"]+"?><span class="?k"?>#/, '标签 → 首页筛选');
-    assert.match(html, /\d+ directories, 18 files/);
+    assert.match(html, /\d+ directories, 19 files/);
     assert.equal((await fetch(base + '/blog/tree/')).status, 200, '英文目录页');
   });
 
