@@ -1,6 +1,7 @@
-{{- /* 管理页 GUI 登录卡（管理页 GUI 登录设计稿 v1.1 §三、§四、§六；Komari 式，草稿第八节）。
-   网关守卫的管理页布局都 include（_default/admin.html、daymark/admin.html、daymark/admin-collection.html、daymark/admin-quote.html）；book/admin.html 不带（§三之二）。
-   不新建页面、不加路由、网关不改：网关给没登录的人回的 locked 骨架本身就是登录页——<html data-sgx-lock-session="locked"> 时 CSS 显示本卡、隐藏管理页正文（[data-sgx-admin-body]），
+{{- /* 管理页 GUI 登录卡（管理页 GUI 登录设计稿 v1.1 §三、§四、§六；Komari 式，草稿第八节；v1.2 §十二 独立登录页）。
+   include 它的布局：独立登录页 _default/admin-login.html（/admin/login/、/zh/admin/login/，v1.2 §十二 12.10），以及 7 个管理页布局
+   _default/admin.html、daymark/admin.html、daymark/admin-collection.html、daymark/admin-quote.html、curio/admin.html、curio/admin-link.html、curio/admin-category.html；book/admin.html 不带（§三之二）。
+   网关给没登录的人回 locked 页面：<html data-sgx-lock-session="locked"> 时 CSS 显示本卡、隐藏管理页正文（[data-sgx-admin-body]），
    顶栏只留站标与语言（frame.css「admin-login」段）。交互在 assets/common/js/frame/account/login/card.js（topbar/admin.js 挂）。
    四个形态（data-login-view，同一时刻只显示一张）：signin（用户名 + 密码 + 登录、或、Passkey、救援登录）· newpw（首登改密）· rescue（恢复钥匙）· rescued（救援会话卡）。
    不放头像、不预填用户名、不放注册 / 找回 / 第三方登录；只有文字站标（§十 第 7 条）。读屏：标签真关联、错误区 aria-live=polite；

@@ -1,0 +1,10 @@
+{{/* /admin/login/（中文 /zh/admin/login/；管理页 GUI 登录设计稿 v1.2 §十二 12.1 第 1 条、12.10）：管理页独立登录页，正文只有登录卡（partials/common/frame/admin-login.html）。
+   管理页顶栏（baseof 的 topbar 参数 admin），页面标记 locked 时顶栏只留站标与语言（frame.css「admin-login」段，同 §三）。入口 entry-space-admin.js 挂登录卡（topbar/admin.js）。
+   网关（janus gate.js adminPage）现在把本页当普通 /admin 页：没有身份（没 cookie / 过期 / 救援会话 / RPC 出错）回源、注入 locked，本页就是登录卡；
+   console 成员 / root 回源、注入 valid，登录卡不显示、页面只剩顶栏；有身份但不在 console 回 404。
+   noindex（见 baseof），不在 public-pages.yaml（不进站点地图）。 */}}
+{{ define "main" }}
+{{ .Scratch.Set "sgx-entry" "entry-space-admin.js" }}
+{{ $pageLang := partial "common/page-lang.html" . }}{{ $tr := partialCached "common/tr.html" $pageLang $pageLang }}
+{{ partial "common/frame/admin-login.html" (dict "tr" $tr.frame) }}
+{{ end }}
