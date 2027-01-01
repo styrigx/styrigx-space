@@ -147,10 +147,10 @@ test.describe('博客首页（对齐 PR-C，设计稿 pg=blog）：一页文章�
     await expect(page.locator('[data-pg-less]')).toHaveText('-- less (2/4) --');
   });
 
-  test('chips 就地筛选（R-08：分类 = tech / muse / devices / life，chips 按稿的顺序、空分类先藏（Gray 2026-11-15）→ 现在是「全部 / 技术 / Muse」）：点分类 → 只剩该分类的文章、chip 主题色当前项、地址 ?cat=；点「全部」回来；行里的 #分类 同样筛选', async ({ page }) => {
+  test('chips 就地筛选（R-08：分类 = tech / muse / devices / life，chips 按稿的顺序、空分类先藏（Gray 2026-11-15）→ 现在是「全部 / 技术 / 随想」）：点分类 → 只剩该分类的文章、chip 主题色当前项、地址 ?cat=；点「全部」回来；行里的 #分类 同样筛选', async ({ page }) => {
     await page.goto('/blog/zh/', { waitUntil: 'domcontentloaded' });
     await listReady(page);
-    await expect(page.locator('.blog-chips [data-chip]')).toHaveText([/^全部 \d+$/, /^技术 \d+$/, /^Muse \d+$/]);
+    await expect(page.locator('.blog-chips [data-chip]')).toHaveText([/^全部 \d+$/, /^技术 \d+$/, /^随想 \d+$/]);
     expect(await page.locator('.blog-chips [data-chip]:not([data-chip=""])').evaluateAll((els) => els.map((e) => e.getAttribute('data-chip')))).toEqual(['tech', 'muse']);
     /* 每个 chip 的篇数都 > 0 */
     for (const t of await page.locator('.blog-chips [data-chip] i').allTextContents()) expect(Number(t.trim())).toBeGreaterThan(0);
