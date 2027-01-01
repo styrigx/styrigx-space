@@ -3,10 +3,10 @@
  *
  * v6 P4（定稿 v5.3 §十三 P4 行）：锁屏凭证、进站会话、退出所有设备随后端删旧删除；留下「旧进站会话 cookie 不算会话」。
  * 管理页 GUI 登录设计稿 v1.1（§四第 2 条、§九第 6 条）：登录改走管理页 GUI 登录卡，锁屏终端（未登录骨架唤终端、终端里 su <用户>）退役——
- * - 旧 cookie 不算会话：管理页是 GUI 登录卡（真实网关注入 locked），终端打不开、页面上没有 nobody
+ * - 旧 cookie 不算会话：打开管理页被送到独立登录页（管理页 GUI 登录设计稿 v1.2 §十二 12.3），登录卡（locked），终端打不开、页面上没有 nobody
  * - Passkey 走 GUI 登录成功（v6.5.4 第 6–8 条，§5.3：不要用户名，由钥匙认人）：CDP 虚拟认证器里放一把测试通行密钥（私钥现生成），
  *   预览 D1 里给站长 styrigx 挂上它的公钥（JWK，同账号 Worker 注册后存的记录），GUI 不填用户名 → Passkey → su-challenge（可发现凭据）
- *   → navigator.credentials.get → su { cid, credential }（请求体没有 user）；真实网关放行 → 重载回原深链；钥匙的 signCount / lastUsedAt 回写、审计 su styrigx。
+ *   → navigator.credentials.get → su { cid, credential }（请求体没有 user）；重载登录页 → 送回 next 深链（v1.2 §十二 12.6）；钥匙的 signCount / lastUsedAt 回写、审计 su styrigx。
  *   跑完 lock、删掉这把通行密钥（站长行是这里补的才删）。
  * - root 的钥匙走公开登录被拒（v6.5.4 第 9 条）：同一句 bad_credentials、不签会话、登录卡不出专门提示；审计只记 `login-fail su`（不带用户名）；
  *   验签在先，root 钥匙的 signCount / lastUsedAt 照样回写（接受）。
@@ -19,6 +19,7 @@
 const crypto = require('node:crypto');
 const { test, expect } = require('@playwright/test');
 const h = require('../helpers/preview-helpers.cjs');
+const { adminRedirect, fulfillRedirect } = require('../helpers/admin-login.cjs');
 
 const { BASE, ORIGIN } = h;
 const WEBMASTER_UID = 1000;
@@ -77,9 +78,10 @@ async function auditsSince(t0) {
 }
 
 /**
- * 管理页标记替身：预览站（SGX_ENV=preview，真实预览与本地模拟器同样）网关跳过会话检查（janus gate.js NON_PROD_ENVS），
- * 不给管理页注入 data-sgx-lock-session——登录卡只在 locked 时显示。这里按网关 pageStateOf 的口径补上：
- * 用这次请求的 cookie 问真实账号 Worker whoami（同源 POST /api/identity），有身份注入 valid，否则 locked。网关与账号 Worker 行为不动。
+ * 管理页网关替身：预览站（SGX_ENV=preview，真实预览与本地模拟器同样）网关跳过会话检查（janus gate.js NON_PROD_ENVS），
+ * 不给管理页注入 data-sgx-lock-session、也不 302——登录卡只在 locked 时显示。这里按网关 adminPage 的口径补上（v1.2 §十二 12.3）：
+ * 用这次请求的 cookie 问真实账号 Worker whoami（同源 POST /api/identity），有（非救援）身份算 console 身份（预览里能登录的只有 styrigx / root，都在 console）。
+ * 302 与否、302 到哪用 helpers/admin-login.cjs adminRedirect（网关同一份 safeAdminNext），302 用 fulfillRedirect 的替身页；不跳的注入 valid / locked。网关与账号 Worker 行为不动。
  * @param {import('@playwright/test').Page} page
  */
 async function adminGate(page) {
@@ -96,6 +98,8 @@ async function adminGate(page) {
       const j = await r.json();
       signedIn = !!(j && j.ok && j.data && j.data.user && !j.data.user.rescue);
     } catch (e) {}
+    const to = await adminRedirect(new URL(route.request().url()), route.request().method(), signedIn);
+    if (to) return fulfillRedirect(route, to);
     const res = await route.fetch();
     const mark = signedIn ? 'valid' : 'locked';
     const html = (await res.text()).replace(/<html([^>]*)>/, (m, a) => '<html' + a.replace(/\sdata-sgx-lock-session="[^"]*"/, '') + ' data-sgx-lock-session="' + mark + '">');
@@ -106,7 +110,7 @@ async function adminGate(page) {
 test.describe('会话边界与 GUI 登录 e2e（预览站）', () => {
   h.requirePreview(test);
 
-  test('旧进站会话 cookie（sgx-space-session=1）不算会话：接口 401；管理页是 GUI 登录卡，终端打不开，页面无 nobody', async ({ page }) => {
+  test('旧进站会话 cookie（sgx-space-session=1）不算会话：接口 401；管理页送到登录页（GUI 登录卡），终端打不开，页面无 nobody', async ({ page }) => {
     await page.context().addCookies([
       { name: 'sgx-space-session', value: '1', url: ORIGIN + '/', httpOnly: true, secure: ORIGIN.startsWith('https:'), sameSite: 'Lax' },
     ]);
@@ -114,6 +118,7 @@ test.describe('会话边界与 GUI 登录 e2e（预览站）', () => {
     expect(pr.status).toBe(401);
     await adminGate(page);
     await page.goto(BASE + '/zh/admin/', { waitUntil: 'domcontentloaded' });
+    await expect(page).toHaveURL((u) => u.pathname.endsWith('/zh/admin/login/') && u.search === '?next=%2Fzh%2Fadmin%2F', { timeout: 15000 });
     await expect(page.locator('html')).toHaveAttribute('data-sgx-lock-session', 'locked');
     await expect(page.locator('#sgx-login')).toBeVisible({ timeout: 15000 });
     await expect(page.locator('html')).toHaveAttribute('data-sgx-login', 'signin');
@@ -123,7 +128,7 @@ test.describe('会话边界与 GUI 登录 e2e（预览站）', () => {
     expect(await page.evaluate(() => document.body.innerText)).not.toMatch(/nobody/);
   });
 
-  test('Passkey 走 GUI 登录：不填用户名 → Passkey → 真实 su（请求体没有 user，钥匙认人）→ 重载回原深链；signCount / lastUsedAt 回写；终端 styrigx@space:~$', async ({ page }) => {
+  test('Passkey 走 GUI 登录：深链送到登录页 ?next= → 不填用户名 → Passkey → 真实 su（请求体没有 user，钥匙认人）→ 重载、送回原深链；signCount / lastUsedAt 回写；终端 styrigx@space:~$', async ({ page }) => {
     h.requireCf(test);
     test.setTimeout(h.KV_TEST_TIMEOUT);
     const t0 = Date.now();
@@ -139,14 +144,15 @@ test.describe('会话边界与 GUI 登录 e2e（预览站）', () => {
       });
       const url = BASE + '/zh/admin/daymark/';
       await page.goto(url, { waitUntil: 'domcontentloaded' });
+      await expect(page).toHaveURL((u) => u.pathname.endsWith('/zh/admin/login/') && u.search === '?next=%2Fzh%2Fadmin%2Fdaymark%2F', { timeout: 15000 });
       await expect(page.locator('#sgx-login')).toBeVisible({ timeout: 15000 });
       await expect(page.locator('#sgx-login-user')).toHaveValue('');
       const reloaded = page.waitForEvent('load', { timeout: 60000 });
       await page.locator('#sgx-login [data-login-passkey]').click();
       await reloaded;
-      await expect(page).toHaveURL(url);
+      await expect(page).toHaveURL(url, { timeout: 15000 });
       await expect(page.locator('html')).toHaveAttribute('data-sgx-lock-session', 'valid', { timeout: 15000 });
-      await expect(page.locator('#sgx-login')).toBeHidden();
+      await expect(page.locator('#sgx-login')).toHaveCount(0);
       expect(suBodies.length).toBe(1);
       expect(Object.prototype.hasOwnProperty.call(suBodies[0], 'user'), 'su 请求体不带 user（v6.5.4 第 6 条）').toBe(false);
       expect(suBodies[0].credential && suBodies[0].credential.response.userHandle, '可发现凭据的断言带 userHandle（第 7 条）').toBeTruthy();

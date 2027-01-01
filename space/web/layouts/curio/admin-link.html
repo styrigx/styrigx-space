@@ -5,8 +5,7 @@
    网址 +「自动填写」（POST /api/previews）、名字、英文名和英文简介、简介、分类（可当场新建，新分类同样默认关）、自定义图标；
    「仅自己可见」换成 use 开关（新建默认关，第 2 条）。收藏的排序不在这里（第 7 条：只在分类编辑页）。
    一张静态页（本页 = new/），带 id 的地址由 static/_redirects 200 改写过来。保存后回列表（收藏标签），toast 已保存；删除（manage）用确认框。 */}}
-{{ partial "common/frame/admin-login.html" (dict "tr" $tr.frame) }}
-<main id="cu-admin" data-sgx-admin-body class="cu-wrap cu-adm cu-adm-edit" data-cu-admin="link" data-cu-base="{{ $lp }}">
+<main id="cu-admin" class="cu-wrap cu-adm cu-adm-edit" data-cu-admin="link" data-cu-base="{{ $lp }}">
   <header class="sgx-ph cu-adm-head"><h1 id="edit-title" class="sgx-ph-title"></h1></header>
   <p id="adm-note" class="cu-note">{{ $tr.finds.loading }}</p>
   <div id="adm-body" hidden>

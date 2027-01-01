@@ -7,7 +7,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -20,7 +20,7 @@ test('管理页（topbar/admin.js）不再有 GUEST_LINE：sgx:sudo 只接带 li
   assert.doesNotMatch(js, /GUEST_LINE|'su '/, '锁屏终端退役：不预填 su ');
   assert.match(js, /if \(!want \|\| !termAllowed\(\)\) return;\s*showTerm\(function \(\) \{ if \(view\) view\.prefill\(want\); \}\);/, 'sgx:sudo 不带 line → 不理');
   assert.match(js, /login = mountLoginCard\(\{/);
-  assert.doesNotMatch(rd('space/web/assets/common/js/frame/apps/admin-gate.js'), /askSudo|sgx:sudo|SUDO_EVENT/, '未登录骨架不再唤终端');
+  assert.equal(existsSync(path.join(REPO, 'space/web/assets/common/js/frame/apps/admin-gate.js')), false, '未登录骨架的锁（admin-gate.js）已删：没登录由网关 302 到登录页（管理页 GUI 登录设计稿 v1.2 §十二 12.11）');
   assert.doesNotMatch(rd('space/web/assets/daymark/js/dm-lib.js'), /askSudo|new CustomEvent\('sgx:sudo'\)\)/, '日刻管理页 401 不再唤终端（改发 sgx:expired）');
   assert.equal([...js.matchAll(/\bSUDO_LINE\b/g)].length, 0, 'SUDO_LINE 删了');
   const tp = rd('space/web/assets/common/js/frame/topbar/panel.js');

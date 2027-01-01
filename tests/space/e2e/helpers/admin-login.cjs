@@ -1,13 +1,21 @@
 /**
- * 管理页 GUI 登录 e2e 小工具（管理页 GUI 登录设计稿 v1.1；login 套件 SGX_TEST_SUITE=login，生产构建）。
+ * 管理页 GUI 登录 e2e 小工具（管理页 GUI 登录设计稿 v1.1；v1.2 §十二 独立登录页；login 套件 SGX_TEST_SUITE=login，生产构建）。
  * 取代锁屏终端时代的 lock-term.cjs（未登录骨架唤终端、预填 su ，随锁屏终端退役，§七）。
  *
- * 本地静态服务器没有网关：gateway() 用 page.route 替网关给管理页 HTML 注入页面标记——
- * state.signedIn 为真（GUI 登录成功、替身 su 回 ok 时置上）注入 valid，否则 locked（= 网关给没登录 / 过期 / 救援会话回的骨架）。
+ * 本地静态服务器没有网关：gateway() 用 page.route 照网关 adminPage 回答管理页的文档请求（v1.2 §十二 12.3、12.12）——
+ * state.signedIn 为真（GUI 登录成功、替身 su 回 ok 时置上；exit / lock 到没有身份时清掉）：登录页 302 到 safeAdminNext(next)，其余注入 valid；
+ * 否则（没登录 / 过期 / 救援会话）：登录页注入 locked，其余 /admin 页 302 到同语言登录页 ?next=<原 pathname + 查询串>。
+ * safeAdminNext / adminLoginPath 动态 import 网关同一份（space/workers/janus/src/lib/admin-next.js），两边不分叉。不在 /admin 下的路径照旧只注入标记。
  * identity() 是 POST /api/identity 的替身：whoami 按 state 回身份；su / rescue / exit / lock 等按 handlers 回（旧形状写，这里套信封）。
  * 登录卡 DOM：#sgx-login（[data-login-view] 四个形态，<html data-sgx-login>）；终端 DOM 同 account-term.cjs（#sgx-term）。
  */
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
 const { expect } = require('@playwright/test');
+
+const REPO = path.resolve(__dirname, '../../../..');
+/** 网关的登录地址与 next 校验（同一份代码） @type {Promise<any>} */
+const adminNext = import(pathToFileURL(path.join(REPO, 'space/workers/janus/src/lib/admin-next.js')).href);
 
 const SEL = Object.freeze({
   card: '#sgx-login',
@@ -51,12 +59,40 @@ function envelope(j) {
 }
 
 /**
- * 网关替身：这些路径的 HTML 按 state 注入 valid / locked。
+ * 网关 adminPage（12.3）对一个文档请求要不要 302、302 到哪（替身用；身份只分「有 console 身份」与「没有身份」，有身份不在 console 的 404 在网关单测）。
+ * @param {URL} u @param {string} method @param {boolean} signedIn 有 console 身份 @returns {Promise<string>} 站内目标；'' = 不跳
+ */
+async function adminRedirect(u, method, signedIn) {
+  const N = await adminNext;
+  if (method !== 'GET' && method !== 'HEAD') return '';
+  if (!/^\/(?:zh\/)?admin(?:\/|$)/.test(u.pathname)) return '';
+  const zh = /^\/zh(?:\/|$)/.test(u.pathname);
+  const login = /^\/(?:zh\/)?admin\/login\/?$/.test(u.pathname);
+  if (signedIn && login) return N.safeAdminNext(u.searchParams.get('next'), zh);
+  if (!signedIn && !login) return N.adminLoginPath(zh) + '?next=' + encodeURIComponent(u.pathname + u.search);
+  return '';
+}
+
+/**
+ * 替身版的 302。网关回 302；替身不能照抄：Playwright 不拦 route.fulfill 出来的 3xx 的后续请求（实测：跟跳到的登录页不再经过 route，拿不到标记），
+ * 所以回一张只做 location.replace(目标 + 原片段) 的小页——同样替换当前历史记录、不多一条，后续导航照常经过 route。
+ * 片段：真 302 由浏览器把原 URL 的片段带过去（12.6），这里手工接上 location.hash，只保证替身行为一致，不验浏览器本身（留给真机清单）。
+ * @param {import('@playwright/test').Route} route @param {string} to
+ */
+function fulfillRedirect(route, to) {
+  return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', headers: { 'cache-control': 'private, no-store', 'x-sgx-test-gateway': '302 ' + to }, body: '<!DOCTYPE html><meta charset="utf-8"><script>location.replace(' + JSON.stringify(to) + ' + location.hash)</script>' });
+}
+
+/**
+ * 网关替身：这些路径的文档请求照 adminPage（12.3）回答——/admin 下按 state 302 或注入 valid / locked，别的路径只注入标记。
  * @param {import('@playwright/test').Page} page @param {RegExp} paths @param {{ signedIn?: boolean }} [state]
  */
 async function gateway(page, paths, state = {}) {
   await page.route((u) => paths.test(u.pathname), async (route) => {
-    if (route.request().resourceType() !== 'document') return route.fallback();
+    const req = route.request();
+    if (req.resourceType() !== 'document') return route.fallback();
+    const to = await adminRedirect(new URL(req.url()), req.method(), !!state.signedIn);
+    if (to) return fulfillRedirect(route, to);
     const res = await route.fetch();
     const mark = state.signedIn ? 'valid' : 'locked';
     const html = (await res.text()).replace(/<html([^>]*)>/, (m, a) => '<html' + a.replace(/\sdata-sgx-lock-session="[^"]*"/, '') + ' data-sgx-lock-session="' + mark + '">');
@@ -94,11 +130,12 @@ async function identity(page, state, handlers = {}) {
 }
 
 /**
- * 管理页的登录卡（页面标记 locked）：打开 url，等登录卡出来。
+ * 登录卡（页面标记 locked）：打开 url（没登录时 /admin 页被替身 302 到登录页），等登录卡出来。
  * @param {import('@playwright/test').Page} page @param {string} url
  */
 async function gotoLogin(page, url) {
   await page.goto(url, { waitUntil: 'domcontentloaded' });
+  await expect(page).toHaveURL((u) => /^\/(?:zh\/)?admin\/login\/$/.test(u.pathname), { timeout: 15000 });
   await expect(page.locator(SEL.card)).toBeVisible({ timeout: 15000 });
   await expect(page.locator('html')).toHaveAttribute('data-sgx-login', 'signin');
 }
@@ -116,4 +153,4 @@ async function termMode(page, mode, timeout = 8000) {
   await expect(page.locator(SEL.form)).toHaveAttribute('data-mode', mode, { timeout });
 }
 
-module.exports = { SEL, STYRIGX, ROOT_VIA, RESCUE, json, envelope, gateway, identity, gotoLogin, termCmd, termMode };
+module.exports = { SEL, STYRIGX, ROOT_VIA, RESCUE, json, envelope, gateway, adminRedirect, fulfillRedirect, identity, gotoLogin, termCmd, termMode };

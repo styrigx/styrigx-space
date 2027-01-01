@@ -216,7 +216,7 @@ test('baseline-ai-panel-open', async ({ page: pg }) => {
 /* ===== 账号（S9，Gray 2026-11-11：头像点开的账号卡片 #sgx-acct 只展示，账号的操作都在终端 #sgx-term 里；前后台分离设计稿 v1.4 §十一第 11 条起两者只在管理页 /admin/）=====
  * 手机 412×915 / 桌面 1920×1080 × 中英 × 深浅 × 六个状态：guest（卡片：未登录）/ home（卡片：root 已登录）——卡片；
  * pw-error（styrigx 敲 su root 密码输错一次）/ keys（passkey，一把通行密钥）/ devices（device，两个 v6 会话）/ reset（救援会话 root 的终端，whoami；
- *   恢复钥匙输入在 GUI 登录卡，终端 rescue 命令随锁屏终端退役：管理页 GUI 登录设计稿 v1.1 §七，登录卡基线在 login/admin-login.spec.js）——终端。
+ *   恢复钥匙输入在 GUI 登录卡（v1.2 §十二 起只在独立登录页 /admin/login/），终端 rescue 命令随锁屏终端退役：管理页 GUI 登录设计稿 v1.1 §七，登录卡基线在 login/admin-login.spec.js）——终端。
  * 应用授权（卡片「应用授权」行与 grants 状态）随应用授权整套删除（定稿 v5.3 §十二）。
  * v6 P4（定稿 v5.2 §十三 P4）起身份只看 POST /api/identity whoami（替身 helpers/account-term.cjs），旧 /api/lock-session-check、GET /api/account、sudo root 删了。
  * 截图名 <视口>-acct-<状态>-<语言>-<主题>（照旧；SHOTS 关着，只跑布局 / 行为断言）。行为细节见 account/*.spec.js。 */

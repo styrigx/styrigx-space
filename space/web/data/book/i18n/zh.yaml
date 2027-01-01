@@ -62,6 +62,7 @@ read:
 admin:
   needManage: 没有上传权限
   needManageSub: 上传要 book-manage 组。用有这个组的账号登录后再来。
+  signIn: 去登录
   closed: 上传暂未开放
   closedSub: 书库存储还没接上，稍后再来。
   addBooks: 上传新书

@@ -13,7 +13,8 @@
  *   「仅自己可见」换成 use 开关（新建默认关）；保存后回列表（收藏标签）；删除（manage）用确认框。
  * 带 id 的编辑页地址由 static/_redirects 200 改写到同一张静态页（new/），id 从 location.pathname 取（cu-lib adminRoute）。
  * 单次票（导入 / 导出）：cu-lib web().sudoTicket → window.SgxSudoPass（common/js/frame/account/identity/sudo-pass.js，管理页顶栏 topbar/admin.js 挂）；取消什么都不发，只提示「已取消」。
- * 没登录：网关回骨架、页面标记 <html data-sgx-lock-session="locked">——不取任何数据；骨架就是登录页，GUI 登录成功页面标记变成 valid 后重载当前 URL（深链保留）。
+ * 没登录：网关把人 302 到独立登录页 /admin/login/?next=…（管理页 GUI 登录设计稿 v1.2 §十二 12.3），登录后网关再 302 回本页；本页不带登录卡、不等登录后重载。
+ * 页面上会话过期（接口 401）：cu-lib 管理页模式发 sgx:expired，管理页顶栏（topbar/admin.js）跳登录页 +「会话已过期」（12.5）。
  * 测试构建（<html data-sgx-test-no-api>）不取数据，e2e 要测时先设 window.__sgxCurioApi = true。
  */
 (function(){
@@ -57,12 +58,7 @@ function failText(e){
 }
 function haptic(){ W.haptic(); }
 
-/* ---------- 锁：没登录不取数据（登录卡在骨架上），登录后重载 ---------- */
-function locked(){ return doc.documentElement.getAttribute('data-sgx-lock-session') === 'locked'; }
-function waitUnlock(){
-  var mo = new MutationObserver(function(){ if (doc.documentElement.getAttribute('data-sgx-lock-session') === 'valid') { mo.disconnect(); G.location.reload(); } });
-  mo.observe(doc.documentElement, { attributes: true, attributeFilter: ['data-sgx-lock-session'] });
-}
+/* ---------- 没登录不会到这里：网关把没登录的人 302 到登录页（管理页 GUI 登录设计稿 v1.2 §十二 12.3）；页面上会话过期由 web() 管理页模式发 sgx:expired ---------- */
 function noApi(){ return doc.documentElement.hasAttribute('data-sgx-test-no-api') && !G.__sgxCurioApi; }
 
 /* ---------- 弹层（确认框；同浏览页原来的 ask） ---------- */
@@ -246,7 +242,6 @@ function listPage(){
       render();
     });
   }
-  if (locked()) { waitUnlock(); return; }
   if (noApi()) return;
   load().catch(function(e){ if (!(e && e.sgxLocked)) failLoad(); });
 }
@@ -316,7 +311,6 @@ function categoryPage(route){
     });
   });
 
-  if (locked()) { waitUnlock(); return; }
   if (noApi()) return;
   var load = route.id ? Promise.all([W.getAll('/categories'), W.getAll('/links')]) : Promise.resolve([[], []]);
   load.then(function(res){
@@ -428,7 +422,6 @@ function linkPage(route){
     });
   });
 
-  if (locked()) { waitUnlock(); return; }
   if (noApi()) return;
   Promise.all([W.getAll('/categories'), route.id ? W.getAll('/links') : Promise.resolve([])]).then(function(res){
     categories = res[0];

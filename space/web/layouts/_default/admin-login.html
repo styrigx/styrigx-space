@@ -1,7 +1,8 @@
 {{/* /admin/login/（中文 /zh/admin/login/；管理页 GUI 登录设计稿 v1.2 §十二 12.1 第 1 条、12.10）：管理页独立登录页，正文只有登录卡（partials/common/frame/admin-login.html）。
    管理页顶栏（baseof 的 topbar 参数 admin），页面标记 locked 时顶栏只留站标与语言（frame.css「admin-login」段，同 §三）。入口 entry-space-admin.js 挂登录卡（topbar/admin.js）。
-   网关（janus gate.js adminPage）现在把本页当普通 /admin 页：没有身份（没 cookie / 过期 / 救援会话 / RPC 出错）回源、注入 locked，本页就是登录卡；
-   console 成员 / root 回源、注入 valid，登录卡不显示、页面只剩顶栏；有身份但不在 console 回 404。
+   网关（janus gate.js adminPage，12.3）：没有身份（没 cookie / 过期 / 救援会话 / RPC 出错）回源、注入 locked，本页就是登录卡（其余 /admin 页对他们 302 到这里，带 ?next=）；
+   console 成员 / root 打开本页 → 302 到合格的 next（safeAdminNext，12.4），否则同语言 /admin/；有身份但不在 console 回 404、不带 Location。
+   登录成功重载当前 URL（12.6），由网关按 next 跳走；前端不解析 next。
    noindex（见 baseof），不在 public-pages.yaml（不进站点地图）。 */}}
 {{ define "main" }}
 {{ .Scratch.Set "sgx-entry" "entry-space-admin.js" }}

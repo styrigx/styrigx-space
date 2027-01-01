@@ -11,9 +11,11 @@
  *   v6 命令（su / exit / lock / 空闲弹回）之后页面标记就地切（switchPageSession），登录了顺手重取 NAVIGATE STATUS。
  * - GUI 通行密钥单次票（account/identity/sudo-pass.js，v6.5.5 第 17 条，前后台分离 v1.4 §十二第 8 条）：挂 window.SgxSudoPass 给各站 /admin 页的 IIFE 脚本（日刻删专题、奇趣导入 / 导出）。
  * - sgx:sudo（auth/sudo.js SUDO_EVENT）：只剩预填终端一行（detail.line）这一路：打开终端、预填。/admin 页的 root 操作已改走上面的单次票，现在没有页面发它。
- * - 登录卡（account/login/card.js，管理页 GUI 登录设计稿 v1.1）：未登录骨架（页面标记 locked）就是登录页；locked 时 >_、Ctrl / ⌘ K、NAVIGATE「$ terminal」不响应
- *   （救援形态例外，§六）；终端里 exit / lock 到没有身份、接口 401 会话过期：切 locked、关终端、显示登录卡（§五）。
- *   原来的「未登录骨架唤终端、预填 su 」随锁屏终端退役（§七）。
+ * - 登录卡（account/login/card.js，管理页 GUI 登录设计稿 v1.1）只在独立登录页 /admin/login/（v1.2 §十二）：locked 时 >_、Ctrl / ⌘ K、NAVIGATE「$ terminal」不响应
+ *   （救援形态例外，§六）；登录页上身份变化原地换形态（rescued ↔ signin）。
+ * - 管理页（不是登录页）身份没了：终端里 exit 到底 / lock、接口 401（sgx:expired）、身份层发现会话没了 → 关终端，过期时写 sessionStorage 一次性标记，
+ *   再 location.replace(同语言登录页?next=<本页 pathname + search>)（§十二 12.5、12.11、12.14 第 3、4 条）；没有网关标记的页面（本地 / 测试构建）不跳。
+ *   原来的「就地显示登录卡」随 7 个管理页布局删掉登录卡一起取消；「未登录骨架唤终端、预填 su 」随锁屏终端退役（§七）。
  */
 import * as T from '../term/terminal.js';
 import { mountAccountWindow } from '../account/window.js';
@@ -21,10 +23,10 @@ import { mountAccountLayer } from '../account/cmd/layer.js';
 import { mountIdentityLayer } from '../account/identity/layer.js';
 import { whoami, switches } from '../account/identity/whoami.js';
 import { KEY_SPACE_PASSWORD } from '../../core/key-names.js';
-import { mountLoginCard } from '../account/login/card.js';
+import { mountLoginCard, loginHref, markExpired } from '../account/login/card.js';
 import { installSudoPass } from '../account/identity/sudo-pass.js';
 import { mountKbGeometry, KB_GAP } from '../term/view/kb-geometry.js';
-import { SUDO_EVENT } from '../../auth/sudo.js';
+import { SUDO_EVENT, EXPIRED_EVENT } from '../../auth/sudo.js';
 import { SESSION_EVENT } from '../../auth/guard.js';
 
 /** 键盘打开时终端下沿离键盘上沿的距离（与 AI 窗口同一个值，§十一第 11 条 Gray 17:09；定义在 term/view/kb-geometry.js） */
@@ -140,7 +142,7 @@ export function mountAdmin(ctx) {
 
   /** 打开终端、输入行预填一条命令（账号卡片的行） @type {(cmd: string) => void} */
   let termPrefill = function () {};
-  /* 头像角标：root「#」、站长「$」（同提示符末字）；其余不加。未登录骨架头像无角标 */
+  /* 头像角标：root「#」、站长「$」（同提示符末字）；其余不加。没有身份（登录页）头像无角标 */
   const paintAv = function () {
     if (!acctBtn) return;
     const u = who.v6();
@@ -292,13 +294,12 @@ export function mountAdmin(ctx) {
     if (!want || !termAllowed()) return;
     showTerm(function () { if (view) view.prefill(want); });
   });
-  /* 登录卡（GUI 登录设计稿 v1.1）：只在网关守卫的管理页布局里有 #sgx-login */
+  /* 登录卡（GUI 登录设计稿 v1.1）：只在独立登录页 /admin/login/ 有 #sgx-login（v1.2 §十二 12.11） */
   login = mountLoginCard({
     doc: doc,
     who: who,
     openTerm: function () { showTerm(); },
     closeTerm: closeTerm,
-    setLocked: function () { switchPageSession(doc, 'locked'); },
     reload: ctx.reload,
     setLang: function (/** @type {string} */ code) { return P && typeof P.setLang === 'function' ? P.setLang(code) || '' : ''; },
     navigate: ctx.replace,
@@ -321,12 +322,37 @@ export function mountAdmin(ctx) {
     if (termSheet.isShown()) termSheet.close();
     else showTerm();
   });
+  /** 页面经过网关（有 valid / locked 标记）：本地 / 测试构建没有标记，身份没了也不跳 */
+  const marked = function () { const v = doc.documentElement.getAttribute('data-sgx-lock-session'); return v === 'valid' || v === 'locked'; };
+  /**
+   * 管理页（不是登录页）身份没了 → 去同语言登录页、带 next（§十二 12.5、12.14 第 3 条）；过期时先写一次性标记（12.14 第 4 条，不进 URL）
+   * @param {boolean} expired
+   */
+  const toLogin = function (expired) {
+    const w = doc.defaultView || window;
+    if (expired) { try { markExpired(w.sessionStorage); } catch (e) {} }
+    const href = loginHref(w.location.pathname, w.location.search);
+    closeTerm(function () { ctx.replace(href); });
+  };
+  /* 管理页接口 401（daymark/js/dm-lib.js、curio/js/cu-lib.js 管理页模式发 sgx:expired）：本地身份清掉，跳登录页 +「会话已过期」 */
+  if (!login) {
+    doc.addEventListener(EXPIRED_EVENT, function () {
+      if (typeof who.drop === 'function') who.drop();
+      if (marked()) toLogin(true);
+    });
+  }
   /* 2c：v6 命令（su / exit / lock / 空闲弹回）与 GUI 登录之后页面标记就地切；登录了顺手重取 NAVIGATE STATUS（之前 401 是灰的）。
-     切到 locked（exit / lock 到没有身份、401 会话过期）：关终端、显示登录卡（GUI 登录设计稿 §五）；救援会话（也算 locked）由登录卡自己换救援形态 */
+     管理页上切到 locked（exit 到底 / lock、身份层说会话没了）：跳登录页（toLogin，why = 'expired' 时带一次性提示）。
+     登录页上：救援会话（也算 locked）由登录卡自己换救援形态；救援里 exit / 到期原地回登录卡 */
   who.onV6(function (/** @type {'valid'|'locked'} */ st, /** @type {string|undefined} */ why) {
+    if (!login) {
+      if (st === 'locked' && marked()) { toLogin(why === 'expired'); return; }
+      if (switchPageSession(doc, st) && st === 'valid' && ctx.status) ctx.status();
+      return;
+    }
     const moved = switchPageSession(doc, st);
     if (moved && st === 'valid' && ctx.status) ctx.status();
-    if (st !== 'locked' || !login) return;
+    if (st !== 'locked') return;
     const u = who.v6();
     if (u && u.rescue === true) return;
     if (moved || why === 'expired' || login.view() === 'rescued') login.lock(why === 'expired');

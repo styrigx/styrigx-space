@@ -9,8 +9,8 @@
  * - collection：/admin/daymark/collections/<id>/（new = 新建）。名称、简介、use；专题里的句子上移 / 下移（PATCH /api/collections/:id {quote_ids: 全量}，失败回弹 + toast；没有句子不出）；保存后回列表（专题标签）；
  *   删除整个专题 = root + GUI 通行密钥单次票（dm-lib sudoTicket → window.SgxSudoPass，v6.5.5 第 17 条、v1.4 §十二第 8 条；取消什么都不发，只提示「已取消」）。
  * 带 id 的编辑页地址由 static/_redirects 200 改写到同一张静态页（new/），id 从 location.pathname 取（dm-lib adminRoute）。
- * 没登录：网关回骨架、页面标记 <html data-sgx-lock-session="locked">——不取任何数据；骨架就是登录页（登录卡 partials/common/frame/admin-login.html，
- * 管理页 GUI 登录设计稿 v1.1 §三），GUI 登录成功页面标记变成 valid 后重载当前 URL（深链保留）。原来的唤锁屏终端（sgx:sudo 预填 su ）随锁屏终端退役（§七）。
+ * 没登录：网关把人 302 到独立登录页 /admin/login/?next=…（管理页 GUI 登录设计稿 v1.2 §十二 12.3），登录后网关再 302 回本页；本页不带登录卡、不等登录后重载。
+ * 页面上会话过期（接口 401）：dm-lib 管理页模式发 sgx:expired，管理页顶栏（topbar/admin.js）跳登录页 +「会话已过期」（12.5）。原来的唤锁屏终端随锁屏终端退役（§七）。
  * 测试构建（<html data-sgx-test-no-api>）不取数据，e2e 要测时先设 window.__sgxDaymarkApi = true。
  */
 (function(){
@@ -49,12 +49,7 @@ function failText(e){
 }
 function haptic(){ W.haptic(); }
 
-/* ---------- 锁：没登录不取数据（登录卡在骨架上），登录后重载 ---------- */
-function locked(){ return doc.documentElement.getAttribute('data-sgx-lock-session') === 'locked'; }
-function waitUnlock(){
-  var mo = new MutationObserver(function(){ if (doc.documentElement.getAttribute('data-sgx-lock-session') === 'valid') { mo.disconnect(); G.location.reload(); } });
-  mo.observe(doc.documentElement, { attributes: true, attributeFilter: ['data-sgx-lock-session'] });
-}
+/* ---------- 没登录不会到这里：网关把没登录的人 302 到登录页（管理页 GUI 登录设计稿 v1.2 §十二 12.3）；页面上会话过期由 web() 管理页模式发 sgx:expired ---------- */
 function noApi(){ return doc.documentElement.hasAttribute('data-sgx-test-no-api') && !G.__sgxDaymarkApi; }
 
 /* ---------- 弹层（确认框；同浏览页原来的 ask） ---------- */
@@ -157,7 +152,6 @@ function listPage(){
       if (!err.sgxLocked) toast(failText(err));
     });
   });
-  if (locked()) { waitUnlock(); return; }
   if (noApi()) return;
   Promise.all([W.getAll('/quotes'), W.getAll('/collections')]).then(function(res){
     quotes = res[0]; collections = res[1];
@@ -354,7 +348,6 @@ function quotePage(route){
     });
   });
 
-  if (locked()) { waitUnlock(); return; }
   if (noApi()) return;
   Promise.all([W.getAll('/quotes'), W.getAll('/collections')]).then(function(res){
     quotes = res[0]; collections = res[1];
@@ -437,7 +430,6 @@ function collectionPage(route){
     });
   });
 
-  if (locked()) { waitUnlock(); return; }
   if (noApi()) return;
   var load = route.id ? Promise.all([W.getAll('/collections'), W.getAll('/quotes')]) : Promise.resolve([[], []]);
   load.then(function(res){

@@ -211,8 +211,8 @@ var SUDO_HEADER = 'X-Sgx-Sudo';
 
 /**
  * 接口请求与页面小件（G = window），按模式分：
- * - opts.admin（/admin 奇趣）：读写接口回 401 = 会话在页面上过期 → 发 sgx:expired（= common/js/auth/sudo.js EXPIRED_EVENT），管理页登录卡切 locked、显示「会话已过期」
- *   （管理页 GUI 登录设计稿 v1.1 §五）；另有 send（写）、sudoTicket（单次票）、importFile、exportFile。
+ * - opts.admin（/admin 奇趣）：读写接口回 401 = 会话在页面上过期 → 发 sgx:expired（= common/js/auth/sudo.js EXPIRED_EVENT），管理页顶栏跳同语言登录页 ?next=、
+ *   登录页显示「会话已过期」（管理页 GUI 登录设计稿 v1.2 §十二 12.5）；另有 send（写）、sudoTicket（单次票）、importFile、exportFile。
  * - 浏览页（不传）：只有读（getJSON / getAll）与 toast；读接口公开，401 照普通错误。
  */
 function web(G, opts){
