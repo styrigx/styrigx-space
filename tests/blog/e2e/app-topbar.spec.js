@@ -105,29 +105,29 @@ test.describe('博客首页（对齐 PR-C，设计稿 pg=blog）：一页文章�
   async function listReady(page) {
     await expect(page.locator('[data-blog-list]')).toHaveAttribute('data-ready', 'true');
   }
-  /* 2026-11-09 加了四篇后中文 8 篇（2026-11-10 代理订阅一文后 9 篇，2026-11-12 调色板 v4 一文后 10 篇，同日鉴权系列补齐后 17 篇，同日小白命令手册后 18 篇），每页 6：首页本身就是三页（6 + 6 + 6），分页用例不再改 data-page-size */
-  test('页头 ls -lt blog/ · 博客_ · 一行说明；chips 全部 18（当前）+ 分类 + 虚线 tree blog/ →；页名胶囊 = 站名；没有分区入口 / 面板', async ({ page }) => {
+  /* 中文 19 篇，每页 6：首页本身就是四页（6 + 6 + 6 + 1），分页用例不改 data-page-size */
+  test('页头 ls -lt blog/ · 博客_ · 一行说明；chips 全部 19（当前）+ 分类 + 虚线 tree blog/ →；页名胶囊 = 站名；没有分区入口 / 面板', async ({ page }) => {
     await page.goto('/blog/zh/', { waitUntil: 'domcontentloaded' });
     await listReady(page);
     await expect(page.locator('.sgx-ph-cmd')).toHaveText('nobody@space:~$ ls -lt blog/', { useInnerText: true });
     await expect(page.locator('h1.sgx-ph-title')).toHaveText('博客');
-    await expect(page.locator('.sgx-ph-desc')).toContainText('共 18 篇');
+    await expect(page.locator('.sgx-ph-desc')).toContainText('共 19 篇');
     await expect(page.locator('.blog-chips [data-chip=""]').first()).toHaveAttribute('aria-current', 'true');
-    await expect(page.locator('.blog-chips [data-chip=""]').first()).toHaveText('全部 18');
+    await expect(page.locator('.blog-chips [data-chip=""]').first()).toHaveText('全部 19');
     await expect(page.locator('.sgx-chip--more')).toHaveAttribute('href', '/blog/zh/tree/');
     await expect(page.locator('.sgx-tb-pill .sgx-tb-title')).toHaveText('博客');
     await expect(page.locator('#blog-entries, [data-sgx-panes], [data-sgx-segs]')).toHaveCount(0);
   });
 
-  test('分页：每页 data-page-size 篇（6），-- less (1/3) --；点页码 / → 翻页，地址 ?page=2，刷新停在原页；返回回第 1 页', async ({ page }) => {
+  test('分页：每页 data-page-size 篇（6），-- less (1/4) --；点页码 / → 翻页，地址 ?page=2，刷新停在原页；返回回第 1 页', async ({ page }) => {
     await page.goto('/blog/zh/', { waitUntil: 'domcontentloaded' });
     await listReady(page);
     await expect(rows(page)).toHaveCount(6);
-    await expect(page.locator('[data-pg-less]')).toHaveText('-- less (1/3) --');
+    await expect(page.locator('[data-pg-less]')).toHaveText('-- less (1/4) --');
     await page.locator('.sgx-pg-next').click();
     await expect(page).toHaveURL(/\/blog\/zh\/\?page=2$/);
     await expect(rows(page)).toHaveCount(6);
-    await expect(page.locator('[data-pg-less]')).toHaveText('-- less (2/3) --');
+    await expect(page.locator('[data-pg-less]')).toHaveText('-- less (2/4) --');
     await expect(page.locator('[data-pg-nums] a[aria-current="page"]')).toHaveText('2');
     await page.reload({ waitUntil: 'domcontentloaded' });
     await listReady(page);
@@ -144,13 +144,13 @@ test.describe('博客首页（对齐 PR-C，设计稿 pg=blog）：一页文章�
     await page.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : null));
     await page.keyboard.press('Space');
     await expect(page).toHaveURL(/\?page=2$/);
-    await expect(page.locator('[data-pg-less]')).toHaveText('-- less (2/3) --');
+    await expect(page.locator('[data-pg-less]')).toHaveText('-- less (2/4) --');
   });
 
-  test('chips 就地筛选（R-08：分类 = tech / muse / devices / life，chips 按稿的顺序、空分类先藏（Gray 2026-11-15）→ 现在是「全部 / 技术 / Muse」）：点分类 → 只剩该分类的文章、chip 主题色当前项、地址 ?cat=；点「全部」回来；行里的 #分类 同样筛选', async ({ page }) => {
+  test('chips 就地筛选（R-08：分类 = tech / muse / devices / life，chips 按稿的顺序、空分类先藏（Gray 2026-11-15）→ 现在是「全部 / 技术 / 随想」）：点分类 → 只剩该分类的文章、chip 主题色当前项、地址 ?cat=；点「全部」回来；行里的 #分类 同样筛选', async ({ page }) => {
     await page.goto('/blog/zh/', { waitUntil: 'domcontentloaded' });
     await listReady(page);
-    await expect(page.locator('.blog-chips [data-chip]')).toHaveText([/^全部 \d+$/, /^技术 \d+$/, /^Muse \d+$/]);
+    await expect(page.locator('.blog-chips [data-chip]')).toHaveText([/^全部 \d+$/, /^技术 \d+$/, /^随想 \d+$/]);
     expect(await page.locator('.blog-chips [data-chip]:not([data-chip=""])').evaluateAll((els) => els.map((e) => e.getAttribute('data-chip')))).toEqual(['tech', 'muse']);
     /* 每个 chip 的篇数都 > 0 */
     for (const t of await page.locator('.blog-chips [data-chip] i').allTextContents()) expect(Number(t.trim())).toBeGreaterThan(0);
@@ -200,15 +200,15 @@ test.describe('博客首页（对齐 PR-C，设计稿 pg=blog）：一页文章�
     await expect(page).toHaveURL(/\/blog\/zh\/\?tag=github$/);
     await page.goto('/blog/zh/#topics/series/styrigx-ui-鉴权规范', { waitUntil: 'domcontentloaded' });
     await expect(page).toHaveURL(/\/blog\/zh\/tree\/#series-/);
-    await expect(page.locator('[data-series]')).toHaveCount(1);
+    await expect(page.locator('[data-series]')).toHaveCount(2);
   });
 
-  test('英文：Blog · All 17（英文 17 篇）', async ({ page }) => {
+  test('英文：Blog · All 18（英文 18 篇）', async ({ page }) => {
     await preferLang(page, 'en');
     await page.goto('/blog/', { waitUntil: 'domcontentloaded' });
     await listReady(page);
     await expect(page.locator('h1.sgx-ph-title')).toHaveText('Blog');
-    await expect(page.locator('.blog-chips [data-chip=""]').first()).toHaveText('All 17');
+    await expect(page.locator('.blog-chips [data-chip=""]').first()).toHaveText('All 18');
     await expect(page.locator('.sgx-tb-pill .sgx-tb-title')).toHaveText('Blog');
   });
 });
@@ -434,7 +434,7 @@ test.describe('文章页：页名 + 进度细线 + 抽屉目录', () => {
     await expect(page.locator('.blog-nx a[rel="prev"]')).toContainText('cd ../prev');
     await meta.click();
     await expect(page).toHaveURL(/\/blog\/zh\/tree\/#series-/);
-    await expect(page.locator('[data-series]')).toHaveCount(1);
+    await expect(page.locator('[data-series]')).toHaveCount(2);
   });
 
   test('文章页文末（对齐 PR-C）：两张 cd ../prev · cd ../next 卡；分享一行（X · 复制链接 · 问 Gray AI）手机在两卡下面，复制链接写剪贴板，问 Gray AI 打开 AI 窗', async ({ page, context }) => {
