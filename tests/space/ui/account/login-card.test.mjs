@@ -1,11 +1,12 @@
 /**
- * 管理页 GUI 登录卡（管理页 GUI 登录设计稿 v1.1 §三、§四、§六、§七、§八）：纯函数与源码约定。交互在 e2e（tests/space/e2e/lock/admin-login*.spec.js）。
+ * 管理页 GUI 登录卡（管理页 GUI 登录设计稿 v1.1 §三、§四、§六、§七、§八；v1.2 §十二）：纯函数与源码约定。交互在 e2e（tests/space/e2e/login/admin-login*.spec.js）。
  * - 错误映射：凭据错（含钥匙错）一句不分原因；限速有 retry_after_ms 才写秒数；其余一律「暂时登录不了」（§四第 1 条、§一第 6 条）
  * - 救援倒计时 mm:ss；有 sgx-id 标记 cookie 才探测 whoami（§六）
  * - 只走现有 POST /api/identity 的 su / su-challenge / rescue / exit / whoami（不新增接口、签发者、会话类型，§四）
  * - Passkey 不要用户名（v6.5.4 第 6–8 条）；救援卡文案与白名单一致（v6.5.4 第 19a 条）
  * - 文案：login 节中英键一致，英文表 = card.js LOGIN_EN（英文底同步，§八）
- * - partial 只给网关守卫的管理页布局 include，book/admin.html 不带（§三、§三之二）
+ * - partial 只给独立登录页与网关守卫的管理页布局 include，book/admin.html 不带（§三、§三之二；v1.2 §十二 12.10）
+ * - 独立登录页 /admin/login/：布局、noindex、管理页顶栏；语言切换带查询串；「会话已过期」sessionStorage 一次性标记（v1.2 §十二 12.5、12.11）
  * 运行：node --test tests/space/ui/account/login-card.test.mjs
  */
 import { test } from 'node:test';
@@ -14,7 +15,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import yaml from 'js-yaml';
-import { errorText, mmss, hasIdMarker, LOGIN_EN, VIEWS, KB_GAP } from '../../../../space/web/assets/common/js/frame/account/login/card.js';
+import { errorText, mmss, hasIdMarker, LOGIN_EN, VIEWS, KB_GAP, withSearch, takeExpiredFlag, EXPIRED_FLAG } from '../../../../space/web/assets/common/js/frame/account/login/card.js';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
 const rd = (p) => readFileSync(path.join(REPO, p), 'utf8');
@@ -87,8 +88,9 @@ test('Passkey 不要用户名（v6.5.4 第 6–8 条，§5.3）：su 只带 pass
   assert.equal(en.login.rescueOnly, 'Only resets the webmaster’s password (passwd styrigx) and root’s passkeys');
 });
 
-test('partial（§三、§三之二）：网关守卫的四个管理页布局 include，book/admin.html 不带；表单 autocomplete 与 Tab 顺序', () => {
-  for (const f of ['_default/admin.html', 'daymark/admin.html', 'daymark/admin-collection.html', 'daymark/admin-quote.html']) {
+test('partial（§三、§三之二；v1.2 §十二 12.10）：独立登录页与网关守卫的 7 个管理页布局 include，book/admin.html 不带；表单 autocomplete 与 Tab 顺序', () => {
+  assert.match(rd('space/web/layouts/_default/admin-login.html'), /partial "common\/frame\/admin-login\.html"/, '独立登录页');
+  for (const f of ['_default/admin.html', 'daymark/admin.html', 'daymark/admin-collection.html', 'daymark/admin-quote.html', 'curio/admin.html', 'curio/admin-link.html', 'curio/admin-category.html']) {
     const h = rd('space/web/layouts/' + f);
     assert.match(h, /partial "common\/frame\/admin-login\.html"/, f);
     assert.match(h, /data-sgx-admin-body/, f + ' 正文在 locked 时隐藏');
@@ -126,4 +128,51 @@ test('partial（登录卡宽屏横卡设计稿 v1.1 §四）：同一份 DOM，�
   assert.match(css, /@media \(min-width: 1024px\) and \(orientation: landscape\) and \(min-height: 560px\) \{\n  \.sgx-login-card \{[^}]*grid-template-columns: 1fr 2fr;[^}]*max-width: clamp\(720px, 62vw, 800px\); min-height: 360px;/,
     '只按视口：宽 ≥1024 且横屏且高 ≥560 才横卡；1fr 2fr；clamp(720px, 62vw, 800px)；最小 360');
   assert.doesNotMatch(css.slice(css.indexOf('.sgx-login-mark { display: none; }'), css.indexOf('/* @frame:end terminal */')), /data-sgx-layout/, '横卡不看 data-sgx-layout 开关');
+});
+
+test('独立登录页（v1.2 §十二 12.10）：content 两份配对、布局只放登录卡、noindex、管理页顶栏；_redirects 不加条目', () => {
+  assert.match(rd('space/web/content/admin-login.md'), /^layout: admin-login$/m);
+  assert.match(rd('space/web/content/admin-login.md'), /^url: \/admin\/login\/$/m);
+  assert.match(rd('space/web/content/zh/admin-login.md'), /^layout: admin-login$/m);
+  assert.match(rd('space/web/content/zh/admin-login.md'), /^url: \/zh\/admin\/login\/$/m);
+  const l = rd('space/web/layouts/_default/admin-login.html');
+  assert.match(l, /partial "common\/frame\/admin-login\.html"/);
+  assert.match(l, /"sgx-entry" "entry-space-admin\.js"/);
+  assert.doesNotMatch(l, /data-sgx-admin-body/, '登录页没有管理页正文');
+  const b = rd('space/web/layouts/_default/baseof.html');
+  assert.match(b, /\(eq \.Layout "admin-login"\) \}\}<meta name="robots" content="noindex,nofollow">/, 'noindex');
+  assert.match(b, /"admin" \(or \(eq \.Layout "admin"\) \(eq \.Layout "admin-login"\)\)/, '管理页顶栏');
+  assert.doesNotMatch(rd('space/web/static/_redirects'), /\/admin\/login/);
+  assert.doesNotMatch(rd('space/web/data/common/public-pages.yaml'), /admin/);
+});
+
+test('语言切换带查询串（v1.2 §十二 12.11、12.14 第 7 条）：next 原样接在另一种语言的同一页后面，不改前缀', () => {
+  assert.equal(withSearch('/zh/admin/login/', '?next=%2Fadmin%2Fdaymark%2F'), '/zh/admin/login/?next=%2Fadmin%2Fdaymark%2F');
+  assert.equal(withSearch('https://styrigx.com/admin/login/', '?next=%2Fzh%2Fadmin%2F'), 'https://styrigx.com/admin/login/?next=%2Fzh%2Fadmin%2F');
+  assert.equal(withSearch('/admin/login/#x', '?next=%2Fadmin%2F'), '/admin/login/?next=%2Fadmin%2F#x');
+  assert.equal(withSearch('/admin/login/', ''), '/admin/login/');
+  assert.equal(withSearch('/admin/login/', '?'), '/admin/login/');
+  assert.equal(withSearch('/admin/login/?a=1', '?next=%2Fadmin%2F'), '/admin/login/?a=1', '已有查询串不叠');
+  assert.equal(withSearch('', '?next=x'), '');
+  const js = rd('space/web/assets/common/js/frame/account/login/card.js');
+  assert.match(js, /querySelectorAll\('#site-nav \.sgx-tb-lang, a\[data-sgx-lang-set\]'\)/, '顶栏与页脚的换语言链接都接');
+});
+
+test('「会话已过期」一次性标记（v1.2 §十二 12.5、12.14 第 4 条）：sessionStorage、读到即清、不进 URL；键名不触 check-layers 规则 9', () => {
+  const mem = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), m }; };
+  const st = mem();
+  assert.equal(takeExpiredFlag(st), false);
+  st.setItem(EXPIRED_FLAG, '1');
+  assert.equal(takeExpiredFlag(st), true);
+  assert.equal(st.getItem(EXPIRED_FLAG), null, '读到即清');
+  assert.equal(takeExpiredFlag(st), false, '第二次（刷新）没有');
+  st.setItem(EXPIRED_FLAG, 'yes');
+  assert.equal(takeExpiredFlag(st), false, '只认 1');
+  assert.equal(takeExpiredFlag(null), false);
+  assert.equal(takeExpiredFlag(/** @type {any} */ ({ getItem: () => { throw new Error('denied'); } })), false, '存储不可用 = 没有');
+  assert.equal(EXPIRED_FLAG, 'sgx-login-expired');
+  assert.doesNotMatch(EXPIRED_FLAG, /unlock|sgx-lock|session/i, 'check-layers 规则 9 的键名');
+  const js = rd('space/web/assets/common/js/frame/account/login/card.js');
+  assert.match(js, /if \(locked\(\) && expEl && takeExpiredFlag\(sessionStore\(\)\)\) expEl\.hidden = false;/, 'locked 首帧读');
+  assert.doesNotMatch(js, /[?&]expired=/, '不进 URL');
 });

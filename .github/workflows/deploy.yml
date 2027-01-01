@@ -1163,6 +1163,7 @@ jobs:
         # - /curio/、/daymark/ 图片路径：不得拿到图片（网关直通回源 → _worker.js 404）
         # - 三站 .xml（博客全文 RSS、站点地图）：200 xml、worker（公开）
         # - styrigx-space.pages.dev/blog/：301 到 https://styrigx.com/blog/（或同 /about/ 一样被 Access 拦在登录页）
+        # - 管理页独立登录页 /admin/login/、/zh/admin/login/（管理页 GUI 登录设计稿 v1.2 §十二 12.12）：访客 200 text/html、worker、locked、noindex
         run: |
           set -u
           ok=0
@@ -1205,6 +1206,11 @@ jobs:
           for p in /blog/rss.xml /blog/zh/rss.xml /blog/sitemap-index.xml /curio/sitemap.xml /daymark/sitemap.xml; do feed "$p" || ok=1; done
           # 状态页（2026-11-12 旷野删除）：/status/、/zh/status/ 是页面；旧 /wild/、/zh/wild/ 是 _redirects 的 301 到状态页
           for p in /status/ /zh/status/; do visitor "$p" || ok=1; done
+          for p in /admin/login/ /zh/admin/login/; do
+            if visitor "$p"; then
+              grep -Eq '<meta name="?robots"? content="?noindex' "$RUNNER_TEMP/v.html" || { echo "::error::styrigx.com$p has no noindex"; ok=1; }
+            else ok=1; fi
+          done
           for pair in "/wild/ /status/" "/zh/wild/ /zh/status/"; do
             set -- $pair; pass=1
             for i in 1 2 3 4 5 6; do
