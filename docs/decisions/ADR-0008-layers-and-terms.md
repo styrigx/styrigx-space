@@ -72,3 +72,20 @@ API 是内核；规则由后端裁决；终端、GUI、API token 三种调用形
 路径注记（2026-12-03）：命名稿二批次 2b（PR #556）把接入 Worker `space-core` 改名 `janus`（Worker `styrigx-janus`，`SpaceVerifier` / `SPACE` 改为 `JanusVerifier` / `JANUS`），即 3.2 所说的「后续命名设计稿」；稿四（PR #557）把 `workers/` 整体搬进 `space/workers/`。上文的 `workers/`、`space-core` 现为 `space/workers/`、`janus`。上文保留当时的写法。
 
 术语注记（2026-12-03）：ADR-0009（API 契约）把三种调用形态定名为 GUI / CLI / API。上文 2.1 的「终端、GUI、API token」现为「GUI、CLI、API」：在终端里敲命令的形态叫 CLI，「终端」留作那个窗口（UI 组件）的名字；API 形态的凭证是 token。上文保留当时的写法。
+
+## 附录（2027-01-02）：调用形态地位对等，功能按入口分工、最小交叉
+
+> docs/decisions 只追加不改写，上文原文不动，本附录补充 §2.1「彼此对等」的读法和 GUI / CLI 的分工原则。决策者 Sloan Gray（Gray 2027-01-02 05:19，对话中定）。
+
+A.1 **「彼此对等」指地位对等**：§2.1 的终端、GUI、API token（按上文术语注记，即 CLI、GUI、API）都是 API 的客户端，地位相同、互不调用；不要求功能对等，不要求每项能力在每种形态里都有。
+
+A.2 **分工原则**：每项能力按最合适的入口只做一处，GUI 与 CLI 交叉最小化，功能实现取最优解；不为「两边都有」而补做另一边。
+
+A.3 **纪律**：壳（GUI 页面、CLI 命令）里不放逻辑，也不做权限判断；规则与判断只在 API（Core）里。权限判断全站只有一处：account 的 `access/groups.js` 里的 `permits()`（`space/workers/account/src/access/groups.js`，文件头注释「判断只在这里」）。
+
+A.4 **现成例子**（都是已有的决定，本附录只把它们归到 A.2 之下）：
+- root 只走终端：不给 su root 做 UI；终端 su root + sudo，UI 只接 sudo 单次票（ADR-0010 §2.5、§4 与附录 A.4；#580、#591）。
+- 后台内容编辑只走 /admin GUI：前后台分离，浏览页只管看、/admin 只管改，浏览页的写控件搬到 /admin（ADR-0010 §2.1、§3.1；#580）；CLI 命令表里没有内容编辑命令（SGX-API-002 第 5 节）。
+- 浏览页不挂终端：终端只在管理页 `/admin/`（SGX-API-002 第 5 节「终端只在管理页 `/admin/`；浏览页不挂终端」，Gray 2026-12-10 定；顶栏实现 #582）；v6.5.5 起仍是这样（ADR-0010 附录 C.2；#598）。
+
+A.5 **不变**：§2.1–2.7 原文照旧，§3、§4 与文末两条注记也不动。本附录不改代码、检查或接口。
