@@ -1846,6 +1846,26 @@ jobs:
           check / 200 || ok=1
           # P4-3 PR-4c：英文在根、中文 /zh/
           check /zh/ 200 || ok=1
+          # 管理页（管理页 GUI 登录设计稿 v1.2 §十二 12.3、12.9、12.12）：访客打开 /admin/… 由网关 302 到同语言登录页 ?next=<原路径>；
+          # 302 之前不回源，不依赖本次的新 Pages（登录页 PR-A #610 起已在线）。Location 只写站内路径（也接受带 https://styrigx.com 的写法），
+          # Cache-Control 含 no-store，由网关回答（x-sgx-runtime: worker）。不加破缓存参数：参数会进 next
+          redir() { # 路径 期望 Location（站内）
+            for i in 1 2 3 4 5 6; do
+              hdr=$(curl -sS -o /dev/null -D - -w 'HTTP_CODE:%{http_code}\n' "https://styrigx.com$1" | tr -d '\r' || true)
+              code=$(printf '%s' "$hdr" | sed -n 's/^HTTP_CODE://p')
+              rt=$(printf '%s' "$hdr" | awk -F': ' 'tolower($1)=="x-sgx-runtime"{print $2}')
+              loc=$(printf '%s' "$hdr" | awk -F': ' 'tolower($1)=="location"{print $2}')
+              cc=$(printf '%s' "$hdr" | awk -F': ' 'tolower($1)=="cache-control"{print $2}')
+              echo "$1 -> $code ${loc:-none} cache-control=${cc:-none} runtime=${rt:-none} (try $i)"
+              case "$loc" in "$2"|"https://styrigx.com$2") l=0 ;; *) l=1 ;; esac
+              case "$cc" in *no-store*) c=0 ;; *) c=1 ;; esac
+              if [ "$code" = "302" ] && [ $l = 0 ] && [ $c = 0 ] && [ "$rt" = "worker" ]; then return 0; fi
+              sleep 5
+            done
+            echo "::error::$1 expected 302 to $2 (no-store, worker)"; return 1
+          }
+          redir /admin/ '/admin/login/?next=%2Fadmin%2F' || ok=1
+          redir /zh/admin/daymark/ '/zh/admin/login/?next=%2Fzh%2Fadmin%2Fdaymark%2F' || ok=1
           # /status/、/wild/ 看的是 Pages 的页面和 _redirects；Pages（build-and-deploy）在本 job 之后才部署，这里查会拿到上一版 → 挪到 build-and-deploy 的 smoke（2026-11-12 #419 部署因此回滚）
           check /about/ 301 || ok=1
           check /zh/about/ 301 || ok=1
