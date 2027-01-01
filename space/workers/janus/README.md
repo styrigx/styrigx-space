@@ -1,7 +1,7 @@
 # space/workers/janus/：站点核心 Worker styrigx-janus
 
 > 范围：本 Worker 现在的职责、入口、路由、绑定、数据与部署；系统分层见 `docs/architecture/overview.md`，骨架见 `../README.md`。
-> 依据：`wrangler.toml`；`src/index.js`、`src/handler.js`、`src/gate.js`、`src/router.js`、`src/rpc/janus-verifier.js`、`src/d1-state.js`、`src/http/audits.js`、`src/lib/http.js`、`src/errors.js`；deploy.yml 的 deploy-janus。
+> 依据：`wrangler.toml`；`src/index.js`、`src/handler.js`、`src/gate.js`、`src/lib/admin-next.js`、`src/router.js`、`src/rpc/janus-verifier.js`、`src/d1-state.js`、`src/http/audits.js`、`src/lib/http.js`、`src/errors.js`；deploy.yml 的 deploy-janus。
 > 对账：2026-12-12（v6.5 权限设计稿 v6.5.4，`feat/perm-console-groups`）
 
 ## 职责
@@ -41,6 +41,18 @@
 | pattern | 做什么 |
 |---|---|
 | `styrigx.com/*` | 整站一条通配。更具体的 `styrigx.com/<子站>/api/*` 归 styrigx-atlas（`../atlas/wrangler.toml`）。部署后 `space/scripts/check/verify-core-routes.mjs` 只读核对正好一条、归本 Worker |
+
+/admin 守卫（`src/gate.js` `adminPage`；管理页页面不进账号路由表，守卫只在这里）。管理页 = `isAdminPath`：按 `normPath` 归一后第一段是 `admin`，或 `zh/admin`；登录页 = `isAdminLoginPath`：`/admin/login(/)`、`/zh/admin/login(/)`。旧 `/en/admin/…` 先被 `retiredEnSitePrefix` 截成 404，不进守卫。身份用两问：ADMIN_PROBE `GET /api/console`（`console` 组或 root，v6.5.4 第 5、5b 条），不过再问 PAGE_PROBE（有没有非救援身份）。
+
+| 身份 | 管理页（登录页以外） | 登录页 |
+|---|---|---|
+| `console` 组 / root | 回源，注入 `valid` | 302 → `safeAdminNext(next)`，不合格回同语言 `/admin/` |
+| 有身份、不在 `console` | 404 页，不带 `Location` | 404 页，不带 `Location` |
+| 没有身份（没 cookie / 过期 / 坏令牌 / 救援会话 / 账号 Worker 出错） | GET、HEAD：302 → 同语言登录页 `?next=<原 pathname + 查询串>`，不回源；其他方法回源、注入 `locked` | 回源，注入 `locked` |
+
+- 302 由网关自己回：`Location` 只写站内路径，`Cache-Control: private, no-store`，安全头同主站其他响应（`applyMainSiteHeaders`）。
+- `next` 只在这里校验（`src/lib/admin-next.js` `safeAdminNext`，`gate.js` 转出）：可打印 ASCII、≤ 2048 字符、不含 `\` 与 `#`、不以 `//` 开头；路径整串匹配 `^/(?:zh/)?admin(?:/[A-Za-z0-9._~-]+)*/?$`，没有 `.` / `..` 段，不是登录页本身；查询串原样。前端不解析 `next`。
+- 依据：space-tasks「管理页GUI登录设计稿」§十二（v1.2）12.3、12.4、12.8、12.9；单测 `tests/workers/janus/admin-gate.test.mjs`、`admin-next.test.mjs`。
 
 本 Worker 自己的接口（`API_ROUTES`）。档位取自账号 Worker 访问表 `ROUTE_ACCESS` 里 `worker: 'janus'` 的行，资源词登记在 `docs/architecture/api-vocabulary.md`；`space/scripts/check/check-readme.mjs` 核对本表与 `ROUTE_ACCESS` 一致（SGX-API-001 §10.3）。
 

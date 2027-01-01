@@ -1,18 +1,19 @@
 /**
- * 管理页 GUI 登录（管理页 GUI 登录设计稿 v1.1 §九；login 套件 SGX_TEST_SUITE=login，生产构建、锁屏启用）。
- * 网关替身注入 locked（没登录 / 过期 / 救援会话），后端都是 page.route 替身（helpers/admin-login.cjs）。取代锁屏终端时代的 visual/lock.spec.js（§七）。
- *  1 未登录 /zh/admin/、/admin/：登录卡在，顶栏只有站标与语言；>_、Ctrl K 无反应；页面无 nobody；没有 sgx-id 不问 whoami
- *  2 用户名密码登录成功 → 重载回原 URL（含 /zh/admin/daymark/ 深链），终端 styrigx@space:~$，su root 到 #
+ * 管理页 GUI 登录（管理页 GUI 登录设计稿 v1.1 §九；v1.2 §十二 独立登录页 12.12；login 套件 SGX_TEST_SUITE=login，生产构建、锁屏启用）。
+ * 网关替身照 adminPage 回答（helpers/admin-login.cjs gateway()）：没登录 / 过期 / 救援会话时 /admin 页被送到同语言登录页 ?next=、登录页注入 locked；
+ * 登录后登录页送到 next（网关同一份 safeAdminNext）。后端都是 page.route 替身。取代锁屏终端时代的 visual/lock.spec.js（§七）。
+ *  1 未登录 /zh/admin/、/admin/：落到登录页 ?next=%2Fzh%2Fadmin%2F；登录卡在，顶栏只有站标与语言；>_、Ctrl K 无反应；页面无 nobody；没有 sgx-id 不问 whoami；语言切换 next 不变
+ *  2 用户名密码登录成功 → 重载登录页、网关送回 next（/zh/admin/daymark/ 深链），返回键不回登录页；终端 styrigx@space:~$，su root 到 #
  *  3 错密码一句不分原因（清空密码、焦点回密码框）；限速文案；网络失败文案不同
  *  4 首登改密：must_change_password → 设新密码 → 成功进入
  *  5 autocomplete；程序化填充（触发 input）后登录按钮点亮
  *  6 Passkey：不要用户名（v6.5.4 第 6–8 条，§5.3），填了也不发；失败同一句、无专门提示（第 9 条）；不支持 WebAuthn 时小字提示（真实断言见 passkey 套件）
  *  7 救援：钥匙 → 救援形态、倒计时、终端自动打开、passwd styrigx 可走、非白名单被拒；刷新仍是救援形态（whoami 探测）；结束救援回登录卡
- *  8 会话过期：valid 页面接口 401 → 登录卡 + 「会话已过期」
- *  9 exit / lock 到无身份 → 终端关、登录卡出现
- *  独立登录页 /admin/login/（v1.2 §十二 PR-A，网关还没改）：访客看到登录卡、语言切换带 ?next=、「会话已过期」sessionStorage 一次性标记、救援形态、登录后重载得 valid
- *  另：浏览页访客不挂终端、不画登录卡；管理页 sgx:sudo 带 line（sudo 票）照旧预填；登录卡基线截图（手机 / 桌面（横卡）/ 宽屏 1440 横卡 / 救援形态）
- * （10 已登录非 webmaster → 404 是网关的事：tests/workers/janus/admin-gate.test.mjs 现有用例；11 三画幅在 admin-login-mobile.spec.js；宽屏横卡在 admin-login-wide.spec.js）
+ *  8 会话过期：valid 管理页接口 401 → 跳登录页 ?next= + 一次性「会话已过期」，刷新后提示消失；再登录回原页
+ *  9 exit / lock 到无身份 → 终端关、跳登录页并带 next（不带过期提示）
+ *  独立登录页 /admin/login/（v1.2 §十二）：语言切换带 ?next=、「会话已过期」sessionStorage 一次性标记、救援形态；已登录打开登录页 → next；篡改的 next 落 /admin/；片段跟跳（替身层面）
+ *  另：浏览页访客不挂终端、不画登录卡；管理页 sgx:sudo 带 line（sudo 票）照旧预填；登录卡基线截图（手机 / 桌面（横卡）/ 宽屏 1440 横卡 / 救援形态，v1.2 起拍的是登录页）
+ * （已登录非 console → 404、无 Location 是网关的事：tests/workers/janus/admin-gate.test.mjs；三画幅在 admin-login-mobile.spec.js；宽屏横卡在 admin-login-wide.spec.js）
  */
 const { test } = require('@playwright/test');
 const { blockExternalRequests, freezeTime, expect } = require('../helpers/helpers');
@@ -30,7 +31,7 @@ test.describe('管理页 GUI 登录（§九 1–9）', () => {
     await blockExternalRequests(page);
   });
 
-  test('1 未登录：登录卡在、正文隐藏；顶栏只有站标与语言；>_、Ctrl K、sgx:sudo 无反应；页面无 nobody；没有 sgx-id 不问 whoami', async ({ page }) => {
+  test('1 未登录：/zh/admin/ 落到登录页 ?next=；登录卡在、没有管理页正文；顶栏只有站标与语言；>_、Ctrl K、sgx:sudo 无反应；页面无 nobody；没有 sgx-id 不问 whoami', async ({ page }) => {
     await page.addInitScript(() => { try { if (!localStorage.getItem('sgx-lang')) localStorage.setItem('sgx-lang', 'zh'); } catch (e) {} });
     const st = await gateway(page, ADMIN);
     const calls = await identity(page, st);
@@ -38,7 +39,7 @@ test.describe('管理页 GUI 登录（§九 1–9）', () => {
       await expect(page.locator(SEL.card)).toBeVisible({ timeout: 15000 });
       await expect(page.locator('html')).toHaveAttribute('data-sgx-lock-session', 'locked');
       await expect(page.locator('html')).toHaveAttribute('data-sgx-login', 'signin');
-      await expect(page.locator('.admin-wrap')).toBeHidden();
+      await expect(page.locator('.admin-wrap')).toHaveCount(0);
       await expect(page.locator('#site-nav .sgx-tb-logo')).toBeVisible();
       await expect(page.locator('#site-nav .sgx-tb-lang')).toBeVisible();
       for (const s of ['.sgx-tb-grid', '.sgx-tb-term', '.sgx-tb-ask', '.sgx-tb-av', '.sgx-tb-sep']) await expect(page.locator('#site-nav ' + s)).toBeHidden();
@@ -51,22 +52,26 @@ test.describe('管理页 GUI 登录（§九 1–9）', () => {
       expect(await page.evaluate(() => document.body.innerText)).not.toMatch(/nobody/);
     };
     await gotoLogin(page, '/zh/admin/');
+    await expect(page).toHaveURL((u) => u.pathname === '/zh/admin/login/' && u.search === '?next=%2Fzh%2Fadmin%2F');
     await expect(page.locator('#sgx-login-h-signin')).toHaveText('登录');
     await expect(page.locator('#sgx-login .sgx-login-sub').first()).toHaveText('登录到 Styrigx 管理页。');
     await check();
-    /* 语言切换去英文同一页（先存偏好，不被首帧语言跳转弹回） */
+    /* 语言切换去英文登录页（先存偏好，不被首帧语言跳转弹回）；next 原样不换前缀（12.14 第 7 条） */
     await page.locator('#site-nav .sgx-tb-lang').click();
-    await expect(page).toHaveURL(/\/admin\/$/);
+    await expect(page).toHaveURL((u) => u.pathname === '/admin/login/' && u.search === '?next=%2Fzh%2Fadmin%2F');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await expect(page.locator('#sgx-login-h-signin')).toHaveText('Sign in');
     await expect(page.locator('#sgx-login .sgx-login-sub').first()).toHaveText('Sign in to the Styrigx admin.');
     await check();
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await expect(page).toHaveURL(/\/admin\/$/);
+    await expect(page).toHaveURL((u) => u.pathname === '/admin/login/' && u.search === '?next=%2Fzh%2Fadmin%2F');
+    /* 英文管理页同样落到英文登录页 */
+    await gotoLogin(page, '/admin/');
+    await expect(page).toHaveURL((u) => u.pathname === '/admin/login/' && u.search === '?next=%2Fadmin%2F');
     expect(calls.filter((b) => b.action === 'whoami')).toEqual([]);
   });
 
-  test('2 用户名密码登录 → 重载回原 URL（日刻深链）；终端 styrigx@space:~$，su root 到 root@space:~#', async ({ page }) => {
+  test('2 用户名密码登录 → 重载登录页、网关送回 next（日刻深链），返回键不回登录页；终端 styrigx@space:~$，su root 到 root@space:~#', async ({ page }) => {
     await zh(page);
     await daymarkApi(page);
     const st = await gateway(page, ADMIN);
@@ -75,8 +80,11 @@ test.describe('管理页 GUI 登录（§九 1–9）', () => {
       'su-challenge': [200, { ok: true, cid: 'c1', challenge: 'dGVzdA', rpId: 'localhost', allowCredentials: [] }],
     });
     const url = '/zh/admin/daymark/quotes/new/';
+    /* 先在一个浏览页，好验返回键 */
+    await page.goto('/zh/status/', { waitUntil: 'domcontentloaded' });
     await gotoLogin(page, url);
-    await expect(page.locator('#dm-admin')).toBeHidden();
+    await expect(page).toHaveURL((u) => u.pathname === '/zh/admin/login/' && u.search === '?next=' + encodeURIComponent(url));
+    await expect(page.locator('#dm-admin')).toHaveCount(0);
     await expect(page.locator(SEL.go)).toBeDisabled();
     await page.locator(SEL.user).fill('styrigx');
     await page.locator(SEL.pw).fill('right-pass');
@@ -95,6 +103,12 @@ test.describe('管理页 GUI 登录（§九 1–9）', () => {
     await expect(page.locator(SEL.card)).toBeHidden();
     await expect(page.locator('#dm-admin')).toBeVisible();
     expect(calls.find((b) => b.action === 'su')).toEqual({ action: 'su', user: 'styrigx', password: 'right-pass' });
+    /* 重载 + 网关跳转替换当前历史记录：返回键回到进来之前的浏览页，不回登录页（12.6） */
+    await page.goBack({ waitUntil: 'domcontentloaded' });
+    await expect(page).toHaveURL((u) => u.pathname === '/zh/status/');
+    await page.goForward({ waitUntil: 'domcontentloaded' });
+    await expect(page).toHaveURL((u) => u.pathname === url);
+    await expect(page.locator('html')).toHaveAttribute('data-sgx-lock-session', 'valid');
     await page.keyboard.press('Control+k');
     await expect(page.locator(SEL.dlg)).toHaveAttribute('open', '');
     await expect(page.locator(SEL.ps)).toHaveText('styrigx@space:~$', { timeout: 10000 });
@@ -318,17 +332,23 @@ test.describe('管理页 GUI 登录（§九 1–9）', () => {
     await expect(page.locator(SEL.dlg)).not.toHaveAttribute('open', '');
   });
 
-  test('8 会话在页面上过期：valid 的日刻管理页接口 401 → 切 locked、登录卡 +「会话已过期」；再登录重载回原页', async ({ page }) => {
+  test('8 会话在页面上过期：valid 的日刻管理页接口 401 → 跳登录页 ?next= +「会话已过期」（sessionStorage 一次性，不进 URL），刷新后提示消失；再登录回原页', async ({ page }) => {
     await zh(page);
-    await daymarkApi(page, 401);
     const st = await gateway(page, ADMIN, { signedIn: true, user: STYRIGX() });
+    /* 会话在服务端没了：接口 401，网关从此也看不到身份 */
+    await page.route('**/daymark/api/**', (r) => { st.signedIn = false; st.user = null; return r.fulfill(json({ ok: false, error: { code: 'common.unauthorized' } }, 401)); });
     await identity(page, st, { su: pwOk });
     await page.goto('/zh/admin/daymark/', { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('html')).toHaveAttribute('data-sgx-lock-session', 'locked', { timeout: 10000 });
+    await expect(page).toHaveURL((u) => u.pathname === '/zh/admin/login/' && u.search === '?next=%2Fzh%2Fadmin%2Fdaymark%2F', { timeout: 10000 });
+    await expect(page.locator('html')).toHaveAttribute('data-sgx-lock-session', 'locked');
     await expect(page.locator(SEL.card)).toBeVisible();
     await expect(page.locator(SEL.expired)).toBeVisible();
     await expect(page.locator(SEL.expired)).toHaveText('会话已过期，请重新登录');
-    await expect(page.locator('#dm-admin')).toBeHidden();
+    expect(page.url()).not.toMatch(/expired/);
+    expect(await page.evaluate(() => sessionStorage.getItem('sgx-login-expired'))).toBeNull();
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.locator(SEL.card)).toBeVisible({ timeout: 15000 });
+    await expect(page.locator(SEL.expired)).toBeHidden();
     await page.unroute('**/daymark/api/**');
     await daymarkApi(page);
     await page.locator(SEL.user).fill('styrigx');
@@ -341,7 +361,7 @@ test.describe('管理页 GUI 登录（§九 1–9）', () => {
     await expect(page.locator(SEL.expired)).toBeHidden();
   });
 
-  test('9 终端 lock / exit 到没有身份 → 终端关、登录卡出现（终端里不出现 nobody）', async ({ page }) => {
+  test('9 终端 lock / exit 到没有身份 → 跳同语言登录页并带 next（不出「会话已过期」；终端里不出现 nobody）', async ({ page }) => {
     await zh(page);
     await page.addInitScript(() => { try { document.cookie = 'sgx-id=1; Path=/'; } catch (e) {} });
     for (const cmd of ['lock', 'exit']) {
@@ -352,11 +372,12 @@ test.describe('管理页 GUI 登录（§九 1–9）', () => {
       await page.keyboard.press('Control+k');
       await expect(page.locator(SEL.ps)).toHaveText('styrigx@space:~$', { timeout: 10000 });
       await termCmd(page, cmd);
-      await expect(page.locator('html')).toHaveAttribute('data-sgx-lock-session', 'locked', { timeout: 8000 });
+      await expect(page).toHaveURL((u) => u.pathname === '/zh/admin/login/' && u.search === '?next=%2Fzh%2Fadmin%2F', { timeout: 8000 });
+      await expect(page.locator('html')).toHaveAttribute('data-sgx-lock-session', 'locked');
       await expect(page.locator(SEL.dlg)).not.toHaveAttribute('open', '');
       await expect(page.locator(SEL.card)).toBeVisible();
       await expect(page.locator(SEL.expired)).toBeHidden();
-      await expect(page.locator('.admin-wrap')).toBeHidden();
+      await expect(page.locator('.admin-wrap')).toHaveCount(0);
       expect(await page.evaluate(() => document.body.innerText)).not.toMatch(/nobody/);
       await page.unrouteAll({ behavior: 'ignoreErrors' });
       await blockExternalRequests(page);
@@ -364,8 +385,8 @@ test.describe('管理页 GUI 登录（§九 1–9）', () => {
   });
 });
 
-/* 独立登录页 /admin/login/（管理页 GUI 登录设计稿 v1.2 §十二 12.10 PR-A：只加页面与前端；网关还把它当普通 /admin 页——没有身份注入 locked、console 注入 valid、不 302） */
-test.describe('独立登录页 /admin/login/（v1.2 §十二 PR-A）', () => {
+/* 独立登录页 /admin/login/（管理页 GUI 登录设计稿 v1.2 §十二；网关替身照 12.3：没有身份注入 locked，console 身份 302 到 safeAdminNext(next)） */
+test.describe('独立登录页 /admin/login/（v1.2 §十二）', () => {
   const NEXT = '?next=%2Fzh%2Fadmin%2Fdaymark%2F';
   test.beforeEach(async ({ page }) => {
     await blockExternalRequests(page);
@@ -421,21 +442,50 @@ test.describe('独立登录页 /admin/login/（v1.2 §十二 PR-A）', () => {
     await expect(page.locator(SEL.left)).toBeVisible();
   });
 
-  test('网关切换前（PR-A）：登录页上登录成功 → 重载，网关注入 valid，登录卡收起、管理页顶栏完整；地址不变（302 到 next 在 PR-B）', async ({ page }) => {
+  test('已登录（console）打开登录页 → 网关送到 next；没有 next → 同语言 /admin/', async ({ page }) => {
     await zh(page);
+    await daymarkApi(page);
+    const st = await gateway(page, ADMIN, { signedIn: true, user: STYRIGX() });
+    await identity(page, st);
+    await page.goto('/zh/admin/login/' + NEXT, { waitUntil: 'domcontentloaded' });
+    await expect(page).toHaveURL((u) => u.pathname === '/zh/admin/daymark/' && !u.search);
+    await expect(page.locator('html')).toHaveAttribute('data-sgx-lock-session', 'valid');
+    await expect(page.locator(SEL.card)).toHaveCount(0);
+    await page.goto('/zh/admin/login/', { waitUntil: 'domcontentloaded' });
+    await expect(page).toHaveURL((u) => u.pathname === '/zh/admin/' && !u.search);
+  });
+
+  test('篡改的 next（外站 / 协议相对 / 编码绕法 / /admin 以外）：登录以后落同语言 /admin/（网关同一份 safeAdminNext）', async ({ page }) => {
+    await zh(page);
+    /* 中文偏好下只用中文登录页（英文页首帧会按偏好跳回中文）：不合格一律回 /zh/admin/ */
+    for (const bad of ['https%3A%2F%2Fevil.example%2F', '%2F%2Fevil.example%2F', '%2Fadmin%2F..%2Fblog%2F', '%2Fadmin%2F%252e%252e%2F', '%2Fblog%2F', '%2Fzh%2Fadmin%2Flogin%2F']) {
+      const login = '/zh/admin/login/';
+      const home = '/zh/admin/';
+      const st = await gateway(page, ADMIN);
+      await identity(page, st, { su: pwOk });
+      await gotoLogin(page, login + '?next=' + bad);
+      await page.locator(SEL.user).fill('styrigx');
+      await page.locator(SEL.pw).fill('right-pass');
+      await page.locator(SEL.go).click();
+      await expect(page).toHaveURL((u) => u.origin === new URL(page.url()).origin && u.pathname === home && !u.search, { timeout: 10000 });
+      await expect(page.locator('html')).toHaveAttribute('data-sgx-lock-session', 'valid');
+      await page.unrouteAll({ behavior: 'ignoreErrors' });
+      await blockExternalRequests(page);
+    }
+  });
+
+  test('片段跟跳（12.6 推断项，替身层面）：/zh/admin/daymark/#collections → 登录页带着片段 → 登录以后回到 #collections', async ({ page }) => {
+    await zh(page);
+    await daymarkApi(page);
     const st = await gateway(page, ADMIN);
     await identity(page, st, { su: pwOk });
-    await gotoLogin(page, '/zh/admin/login/' + NEXT);
+    await gotoLogin(page, '/zh/admin/daymark/#collections');
+    await expect(page).toHaveURL((u) => u.pathname === '/zh/admin/login/' && u.search === NEXT && u.hash === '#collections');
     await page.locator(SEL.user).fill('styrigx');
     await page.locator(SEL.pw).fill('right-pass');
-    const reloaded = page.waitForEvent('load');
     await page.locator(SEL.go).click();
-    await reloaded;
+    await expect(page).toHaveURL((u) => u.pathname === '/zh/admin/daymark/' && u.hash === '#collections', { timeout: 10000 });
     await expect(page.locator('html')).toHaveAttribute('data-sgx-lock-session', 'valid');
-    await expect(page.locator(SEL.card)).toBeHidden();
-    await expect(page.locator('#site-nav .sgx-tb-av')).toBeVisible();
-    await expect(page.locator('#site-nav .sgx-tb-grid')).toBeVisible();
-    expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe('/zh/admin/login/' + NEXT);
   });
 });
 
@@ -472,7 +522,8 @@ test.describe('管理页 sudo 票与浏览页访客', () => {
   });
 });
 
-/* 基线（§九「基线」：登录卡手机 / 桌面各一张、救援形态一张；宽屏横卡设计稿 v1.1 §六 起桌面是横卡、另加宽屏 1440 一张；由 update-snapshots.yml 机器人拍）。CI「Login baseline screenshot」那一步按名字跑这几条 */
+/* 基线（§九「基线」：登录卡手机 / 桌面各一张、救援形态一张；宽屏横卡设计稿 v1.1 §六 起桌面是横卡、另加宽屏 1440 一张；由 update-snapshots.yml 机器人拍）。CI「Login baseline screenshot」那一步按名字跑这几条。
+   v1.2 §十二 起 goto 管理页会被网关替身送到登录页，拍的是登录页（12.12「基线截图用例改 goto 登录页」） */
 test.describe('登录卡基线', () => {
   const shot = async (page, name, vp, touch) => {
     await page.setViewportSize(vp);
@@ -494,7 +545,7 @@ test.describe('登录卡基线', () => {
     await page.setViewportSize({ width: 412, height: 915 });
     const st = await gateway(page, ADMIN);
     await identity(page, st);
-    await gotoLogin(page, '/zh/admin/');
+    await gotoLogin(page, '/zh/admin/login/');
     await shot(page, 'login-phone.png', { width: 412, height: 915 });
   });
 
@@ -504,7 +555,7 @@ test.describe('登录卡基线', () => {
     const st = await gateway(page, ADMIN);
     await identity(page, st);
     await page.setViewportSize({ width: 1280, height: 800 });
-    await gotoLogin(page, '/admin/');
+    await gotoLogin(page, '/admin/login/');
     await shot(page, 'login-desktop.png', { width: 1280, height: 800 });
   });
 
@@ -513,7 +564,7 @@ test.describe('登录卡基线', () => {
     const st = await gateway(page, ADMIN);
     await identity(page, st);
     await page.setViewportSize({ width: 1440, height: 900 });
-    await gotoLogin(page, '/zh/admin/');
+    await gotoLogin(page, '/zh/admin/login/');
     await shot(page, 'login-wide-1440.png', { width: 1440, height: 900 });
   });
 
@@ -523,7 +574,7 @@ test.describe('登录卡基线', () => {
     let t0 = 0;
     /* 页面时间冻住了（freezeTime）：到期时间按页面的「现在」算，倒计时稳定在 15:00 */
     await identity(page, st, { rescue: () => [200, { ok: true, user: Object.assign(RESCUE(), { layerExpiresAt: t0 + 15 * 60 * 1000 }) }] });
-    await gotoLogin(page, '/zh/admin/');
+    await gotoLogin(page, '/zh/admin/login/');
     t0 = await page.evaluate(() => Date.now());
     await page.locator(SEL.toRescue).click();
     await page.locator(SEL.key).fill('k');

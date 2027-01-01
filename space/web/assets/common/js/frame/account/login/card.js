@@ -1,7 +1,7 @@
 /**
  * @fileoverview 管理页 GUI 登录卡（管理页 GUI 登录设计稿 v1.1：§三 页面、§四 三条登录路、§五 退出与过期、§六 救援落点；v1.2 §十二 独立登录页 /admin/login/）。
  *
- * 标记在 layouts/partials/common/frame/admin-login.html（独立登录页 _default/admin-login.html 与 7 个管理页布局 include）；显示由 CSS 按 <html data-sgx-lock-session="locked"> 切，
+ * 标记在 layouts/partials/common/frame/admin-login.html（只有独立登录页 _default/admin-login.html include，v1.2 §十二 12.11）；显示由 CSS 按 <html data-sgx-lock-session="locked"> 切，
  * 本文件只管交互。四个形态（<html data-sgx-login>）：
  * - signin：用户名 + 密码（真 <form>，autocomplete username / current-password）、Passkey（不要用户名，钥匙认人，v6.5.4 第 6–8 条）、救援入口；
  * - 救援会话卡文案 rescueOnly 与救援白名单一致：只能重置站长密码（passwd styrigx）和 root 的通行密钥（v6.5.4 第 19a 条；白名单不收窄，第 19 条）；
@@ -11,8 +11,9 @@
  * 全部走现有 POST /api/identity（su / su-challenge / rescue / exit / whoami，account/identity/api.js）：不新增签发者、会话类型、接口；
  * 审计、限速、同源校验都是现有路径自带的。登录失败不说错在哪（§一第 6 条）。
  *
- * 登录成功 = 终端身份 who.setV6(user)：宿主 topbar/admin.js 订阅 onV6 就地切页面标记 valid，apps/admin-gate.js（日刻页 daymark/js/admin.js）随之重载当前 URL
- * （深链保留，§十 第 3 条）；会话在页面上过期后的重新登录（首帧不是 locked，没有那两处的重载监听）由这里重载。
+ * 登录成功 = 终端身份 who.setV6(user)，然后重载当前 URL（/admin/login/?next=…，§十二 12.6）：网关这时看到 console 身份，按 safeAdminNext 302 到 next；
+ * 前端不解析 next（网关唯一一份校验，12.4）。救援形态不重载（§六）。
+ * 管理页（不是登录页）身份没了（exit 到底 / lock / 接口 401）由宿主 topbar/admin.js 跳来登录页：loginHref 拼地址、过期时 markExpired 写一次性标记（12.5、12.11）。
  *
  * 语言切换（§十二 12.11）：顶栏与页脚的换语言链接 href 接上当前查询串（登录页的 ?next= 原样带过去，不换语言前缀，12.14 第 7 条）。
  * 「会话已过期」一次性标记（§十二 12.5、12.14 第 4 条）：sessionStorage EXPIRED_FLAG = '1'，不进 URL；locked 页面首帧读到就显示卡顶那行淡字并清掉。
@@ -22,7 +23,6 @@ import { post, passkeyProof } from '../identity/api.js';
 import { whoami } from '../identity/whoami.js';
 import { frameSection } from '../../term/core/strings.js';
 import { mountKbGeometry, KB_GAP } from '../../term/view/kb-geometry.js';
-import { EXPIRED_EVENT } from '../../../auth/sudo.js';
 
 /** 英文底（源文本）；页面上以 #sgx-i18n-frame 的 login 节为准（同 term/terminal.js TERM_EN） */
 export const LOGIN_EN = Object.freeze({
@@ -78,6 +78,26 @@ export function takeExpiredFlag(store) {
     store.removeItem(EXPIRED_FLAG);
     return true;
   } catch (e) { return false; }
+}
+
+/**
+ * 写「会话已过期」一次性标记（只在过期时写，§十二 12.5、12.14 第 4 条；存储不可用就不写，登录页当普通登录）。纯函数，单测用。
+ * @param {Storage|null|undefined} store
+ */
+export function markExpired(store) {
+  try { if (store) store.setItem(EXPIRED_FLAG, '1'); } catch (e) {}
+}
+
+/**
+ * 管理页 → 同语言登录页 ?next=<pathname + search>（§十二 12.5：前端拼 next 只用自己的 location.pathname + location.search，不碰任何外来输入；
+ * next 不换语言前缀，12.14 第 7 条；校验只在网关，12.4）。纯函数，单测用。
+ * @param {string} pathname @param {string} search location.search（'' 或 '?…'）@returns {string}
+ */
+export function loginHref(pathname, search) {
+  const p = String(pathname || '/');
+  /* 语言前缀照本页：/zh/… → /zh/admin/login/，其余 → /admin/login/（同 lang-path 的前缀规则，只有中文带前缀） */
+  const prefix = /^\/zh(?:\/|$)/.test(p) ? '/zh' : '';
+  return prefix + '/admin/login/?next=' + encodeURIComponent(p + (search || ''));
 }
 
 /**
@@ -137,7 +157,6 @@ export function hasIdMarker(doc) {
  *   who: any,
  *   openTerm: () => void,
  *   closeTerm: (after?: () => void) => void,
- *   setLocked: () => void,
  *   reload?: () => void,
  *   setLang?: (code: string) => string,
  *   navigate?: (url: string) => void,
@@ -155,8 +174,6 @@ export function mountLoginCard(o) {
   const reload = o.reload || function () { location.reload(); };
   const S = /** @type {Record<string, string>} */ (Object.assign({}, LOGIN_EN, frameSection(doc, 'login')));
   const locked = function () { return de.getAttribute('data-sgx-lock-session') === 'locked'; };
-  /* 首帧就是 locked：登录成功后由 apps/admin-gate.js / daymark admin.js 的监听重载；首帧是 valid（会话在页面上过期）就由这里重载 */
-  const lockedAtBoot = locked();
   const fine = function () { try { return window.matchMedia('(pointer: fine)').matches; } catch (e) { return false; } };
 
   /** @param {string} sel @returns {any} */
@@ -234,10 +251,10 @@ export function mountLoginCard(o) {
     paintGo();
   }
 
-  /** 登录成功：同步终端身份（topbar/admin.js 就地切页面标记 valid → 重载）；首帧不是 locked 的页面由这里重载 @param {any} u */
+  /** 登录成功：同步终端身份，再重载当前 URL（登录页 ?next=…；网关 302 到 next，§十二 12.6） @param {any} u */
   function signedIn(u) {
     if (who && typeof who.setV6 === 'function') who.setV6(u);
-    if (!lockedAtBoot) reload();
+    reload();
   }
 
   /* ---------- 用户名密码（§四第 1 条） ---------- */
@@ -410,20 +427,14 @@ export function mountLoginCard(o) {
   if (who && typeof who.on === 'function') who.on(sync);
 
   /**
-   * 页面从 valid 切到 locked（终端 exit / lock 到没有身份、接口 401 会话过期）：关终端、显示登录卡（§五）
-   * @param {boolean} [expired] 会话过期（卡顶一行淡字）
+   * 登录页上身份没了（救援里 exit、救援会话在服务端结束）：关终端、原地回登录卡（§十二 12.5「原地回 signin 形态」）
+   * @param {boolean} [expired] 服务端说会话没了（卡顶一行淡字）
    */
   function lock(expired) {
     if (expired && expEl) expEl.hidden = false;
     o.closeTerm();
     toSignin(fine());
   }
-  /* 管理页接口 401（daymark/js/dm-lib.js 管理页模式发 sgx:expired）：切 locked、关终端、登录卡 + 「会话已过期」 */
-  doc.addEventListener(EXPIRED_EVENT, function () {
-    if (who && typeof who.drop === 'function') who.drop();
-    o.setLocked();
-    lock(true);
-  });
 
   /* ---------- 触屏软键盘（终端触屏附加键设计稿 v1.2 §十一之二第 1 条：与终端窗口同一条键盘几何，term/view/kb-geometry.js） ----------
      聚焦起锁住页面滚动（浏览器不去「滚到焦点」）；键盘弹起后卡片固定在视口里、下沿停在 min(键盘上沿, 可视区底) − KB_GAP，
@@ -471,7 +482,7 @@ export function mountLoginCard(o) {
   return {
     /** 现在的形态 */
     view: function () { return cur; },
-    /** 页面切到 locked 之后（宿主在 onV6 里调） @param {boolean} [expired] */
+    /** 登录页上身份没了之后（宿主在 onV6 里调） @param {boolean} [expired] */
     lock: lock,
     /** 现在是不是救援形态（>_ / Ctrl K 只在这时可用） */
     rescue: function () { return cur === 'rescued' && locked(); },

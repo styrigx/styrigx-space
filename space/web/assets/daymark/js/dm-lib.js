@@ -210,14 +210,14 @@ var SUDO_HEADER = 'X-Sgx-Sudo';
 /**
  * 接口请求与页面小件（G = window），按模式分（前后台分离设计稿 v1.4 §十一第 11 条）：
  * - opts.admin（/admin 日刻）：读写接口回 401 = 会话在页面上过期 → 发 sgx:expired（= common/js/auth/sudo.js EXPIRED_EVENT），
- *   管理页登录卡（account/login/card.js）切 locked、关终端、显示登录卡「会话已过期」（管理页 GUI 登录设计稿 v1.1 §五）；带 sudoTicket（删专题，GUI 单次票）。
+ *   管理页顶栏（common/js/frame/topbar/admin.js）关终端、写一次性过期标记、跳同语言登录页 ?next=（管理页 GUI 登录设计稿 v1.2 §十二 12.5）；带 sudoTicket（删专题，GUI 单次票）。
  * - 浏览页（不传）：读接口公开不锁；写接口回 401 = 会话已没 → 页面标记降成 locked、发 window 'sgx:session' { ok: false, live: true }，
  *   顶栏三档身份当场降回访客（不弹终端、不发 sgx:sudo）；没有 sudoTicket。
  */
 function web(G, opts){
   var admin = !!(opts && opts.admin);
   var doc = G.document;
-  /** 管理页：会话过期（登录卡接 sgx:expired：切 locked、关终端、显示登录卡；= common/js/auth/sudo.js EXPIRED_EVENT） */
+  /** 管理页：会话过期（管理页顶栏接 sgx:expired：跳登录页 +「会话已过期」；= common/js/auth/sudo.js EXPIRED_EVENT） */
   function expired(){ try { doc.dispatchEvent(new CustomEvent('sgx:expired')); } catch (e) {} }
   /** 浏览页：会话已没，降回访客（同 topbar/panel.js mountIdent 接的 sgx:session） */
   function dropGuest(){

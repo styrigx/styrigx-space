@@ -1113,8 +1113,8 @@ html:not([data-sgx-account-session="out"]) .sgx-envps-g, html:not([data-sgx-acco
 /* 一行输出式的加载提示（Gray 2026-11-09 细节 3）：「› fetching daymark…」，同锁屏「› booting space…」的写法；› 是装饰 */
 .sgx-wait { margin: 0; font-family: var(--sgx-font-mono); font-size: 12px; line-height: 1.7; color: var(--sgx-text-tertiary); }
 .sgx-wait[hidden] { display: none; }
-/* 管理页 GUI 登录卡（管理页 GUI 登录设计稿 v1.1 §三、§六；标记 partials/common/frame/admin-login.html，交互 account/login/card.js）。
-   只在页面标记 locked（网关给没登录的人回的骨架）时显示；同时隐藏管理页正文 [data-sgx-admin-body]，顶栏只留站标与语言（四格 / >_ / AI / 头像 / 分隔隐藏；
+/* 管理页 GUI 登录卡（管理页 GUI 登录设计稿 v1.1 §三、§六；v1.2 §十二 起只在独立登录页 /admin/login/；标记 partials/common/frame/admin-login.html，交互 account/login/card.js）。
+   只在页面标记 locked（网关给没有身份的人回的登录页）时显示，顶栏只留站标与语言（四格 / >_ / AI / 头像 / 分隔隐藏；
    救援形态 data-sgx-login="rescued" 时 >_ 回来，§六）。约 400px 定宽居中，手机留页边距；调色板 token 同 NAVIGATE 卡片（--sgx-surface / --sgx-term-line），不写死颜色。 */
 .sgx-login { display: none; }
 #site-nav .sgx-tb-lang { display: none; }
@@ -1122,12 +1122,9 @@ html:not([data-sgx-account-session="out"]) .sgx-envps-g, html:not([data-sgx-acco
 /* 卡片在顶栏与页脚之间按内容高、竖直居中、略偏上（同 Komari；手机 / 平板 / 桌面同一条：终端触屏附加键设计稿 v1.2 §十一之二第 2 条，
    平板与桌面 #586 跟上）：区块撑满正文那一截、自己是横排 flex，align-items: center（默认 stretch 会把卡片拉成区块全高）；
    下边距（48px）比上边距大，视觉中心落在可视区中线上方。
-   /admin/ 的卡片在 <main> 里：locked 时 <main> 换成竖排 flex，让区块能撑满。日刻管理页的区块不在 <main> 里，是 <body>（竖排 flex）里
-   flex:1 的那一块，<main> 才有正文顶部偏移，所以它自己让出顶栏 */
+   登录页的卡片在 <main> 里：locked 时 <main> 换成竖排 flex，让区块能撑满 */
 :root[data-sgx-lock-session="locked"] main:has(> .sgx-login) { display: flex; flex-direction: column; }
-:root[data-sgx-lock-session="locked"] :is(main, body) > .sgx-login { flex: 1 0 auto; align-items: center; }
-:root[data-sgx-lock-session="locked"] body > .sgx-login { padding-top: calc(var(--sgx-content-top, 88px) + 16px); }
-:root[data-sgx-lock-session="locked"] [data-sgx-admin-body] { display: none !important; }
+:root[data-sgx-lock-session="locked"] main > .sgx-login { flex: 1 0 auto; align-items: center; }
 :root[data-sgx-lock-session="locked"] #site-nav[data-sgx-admin] :is(.sgx-tb-grid, .sgx-tb-ask, .sgx-tb-av, .sgx-tb-sep) { display: none; }
 :root[data-sgx-lock-session="locked"]:not([data-sgx-login="rescued"]) #site-nav[data-sgx-admin] .sgx-tb-term { display: none; }
 :root[data-sgx-lock-session="locked"] #site-nav[data-sgx-admin] .sgx-tb-lang { display: inline-flex; width: auto; min-width: var(--sgx-tb-icw); padding: 0 10px;

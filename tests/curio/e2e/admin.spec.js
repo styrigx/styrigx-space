@@ -5,9 +5,10 @@
 // - 分类编辑页：中英文名 · use（新建默认关，第 2 条）；组内收藏上移 / 下移（第 7 条，links/reorder {category_id, ids}）；还有收藏时删除不可点（第 4 条：只删空分类）
 // - 收藏编辑页：原编辑浮层整页 + use（新建默认关）；当场新建分类；删除要确认
 // - 导入 / 导出（第 8–10 条）：root 直接发（不领票）；非 root 的 sudoers 弹一次通行密钥领单次票，带 X-Sgx-Sudo 只发一次；取消什么都不发；导入默认未公开，勾「导入为公开」才 ?use=1
-// - 没登录（网关注入 locked）：不取数据，骨架就是登录卡
+// - 没登录：网关替身（tests/space/e2e/helpers/admin-login.cjs gateway()，照 janus adminPage）把人送到同语言登录页 ?next=，不取数据、不开终端（管理页 GUI 登录设计稿 v1.2 §十二 12.14 第 8 条）
 // 测试构建（data-sgx-test-no-api）里 admin.js 默认不取数据：先设 window.__sgxCurioApi = true。
 const { test, expect } = require('@playwright/test');
+const { gateway } = require('../../space/e2e/helpers/admin-login.cjs');
 
 test.use({ locale: 'zh-CN' });
 
@@ -266,17 +267,17 @@ test('导出（非 root）取消通行密钥：toast「已取消」，sudo-grant
   expect(calls).toEqual([]);
 });
 
-test('没登录（网关注入 locked）：不取数据，骨架就是 GUI 登录卡；不开终端', async ({ page }) => {
+test('没登录（网关替身照 adminPage）：被送到同语言登录页 ?next=%2Fzh%2Fadmin%2Fcurio%2F，登录卡在；管理页不取数据、不开终端（管理页 GUI 登录设计稿 v1.2 §十二 12.14 第 8 条）', async ({ page }) => {
   let got = 0;
   await page.addInitScript(() => { window.__sgxCurioApi = true; });
   await page.route('**/curio/api/**', (r) => { got++; return r.fulfill({ json: { ok: true, data: [] } }); });
-  await page.route(/\/zh\/admin\/curio\/$/, async (r) => {
-    const res = await r.fetch();
-    r.fulfill({ response: res, body: (await res.text()).replace('<html ', '<html data-sgx-lock-session="locked" ') });
-  });
+  await gateway(page, /^\/(?:zh\/)?admin\//);
   await page.goto('/zh/admin/curio/');
+  await expect(page).toHaveURL((u) => u.pathname === '/zh/admin/login/' && u.search === '?next=%2Fzh%2Fadmin%2Fcurio%2F');
+  await expect(page.locator('html')).toHaveAttribute('data-sgx-lock-session', 'locked');
   await expect(page.locator('#sgx-login')).toBeVisible();
-  await expect(page.locator('#cu-admin')).toBeHidden();
+  await expect(page.locator('#sgx-login-user')).toHaveAttribute('autocomplete', 'username');
+  await expect(page.locator('#cu-admin')).toHaveCount(0);
   await expect(page.locator('#sgx-term')).not.toHaveAttribute('open', '');
   expect(got).toBe(0);
 });

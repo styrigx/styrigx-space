@@ -2,8 +2,8 @@
  * 三站锁屏 / 解锁 / 回跳的端到端回归（真实网关 + 线上路由规则 + 真实域名 + 虚拟认证器）。
  * 测试台见 edge-harness.cjs。每条对应一次真实的用户报告（2026-10-21，三星浏览器录屏）：
  * v5 S3（整站放开）：页面对没进站的人也照常给（网关只注入 data-sgx-lock-session="locked"，不 302 锁屏）；
- *  锁屏界面删了；前后台分离设计稿 v1.4 §十一第 11 条起终端只在管理页（旧 ?entry / ?lock 删了）；管理页 GUI 登录设计稿 v1.1 起没登录的管理页骨架就是 GUI 登录卡
- *  （锁屏终端退役，§七）。下面「锁屏出现」= 登录卡出现过（<html data-sgx-login> + #sgx-login 可见），「锁屏不出现」= 一次都没出现。
+ *  锁屏界面删了；前后台分离设计稿 v1.4 §十一第 11 条起终端只在管理页（旧 ?entry / ?lock 删了）；管理页 GUI 登录设计稿 v1.1 起没登录看到的是 GUI 登录卡
+ *  （锁屏终端退役，§七；v1.2 §十二 起管理页对没登录的人 302 到独立登录页 /admin/login/，不再是骨架）。下面「锁屏出现」= 登录卡出现过（<html data-sgx-login> + #sgx-login 可见），「锁屏不出现」= 一次都没出现。
  *
  *  R1 直接打开 blog / daymark → 主站锁屏（带 return）→ 通行密钥 / 分享链接（v5 S1 起取代临时钥匙）都进不去、回不到子站
  *  R2 主站解锁后刷新又出现锁屏
@@ -203,8 +203,10 @@ test('R3b 标记还在、服务端会话没了（别处删了会话行、标记�
 
 test('R7 账号 Worker（账号拆分 PR3 起没有公开路由）：头像 / 名片 / 云同步经网关转发到 styrigx-account（数字健康 v6 P4 删除），页面和其他接口仍走网关', async ({ page, context }) => {
   edge.log.length = 0;
-  /* 锁着（管理页没登录 = 网关回骨架、标记 locked，骨架就是 GUI 登录卡；管理页 GUI 登录设计稿 v1.1 §三）：头像照常出来（公开），网关转发、由账号 Worker 回（X-SGX-Runtime 保留 account） */
+  /* 锁着（管理页没登录 = 真实网关 302 到独立登录页 ?next=，登录页标记 locked、就是 GUI 登录卡；管理页 GUI 登录设计稿 v1.2 §十二 12.3）：
+     头像照常出来（公开），网关转发、由账号 Worker 回（X-SGX-Runtime 保留 account） */
   await page.goto(MAIN + '/zh/admin/');
+  await expect(page).toHaveURL(MAIN + '/zh/admin/login/?next=%2Fzh%2Fadmin%2F');
   await openMethods(page);
   const av = await page.evaluate(() => fetch('/avatar/96.webp', { cache: 'no-store' }).then((r) => [r.status, r.headers.get('x-sgx-runtime'), r.headers.get('etag')]));
   expect(av).toEqual([200, 'account', '"d-96"']);

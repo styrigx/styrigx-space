@@ -5,8 +5,7 @@
    这个分类里的收藏：标题同列表（linkTitle），上移 / 下移（第 7 条：收藏排序只在这里），点了立刻 POST /api/links/reorder {category_id, ids: 全量}，失败回弹并 toast；没有收藏（含新建）不出这一块。
    一张静态页（本页 = new/），带 id 的地址由 static/_redirects 200 改写过来。保存后回列表（分类标签），toast 已保存。
    删除（第 4 条）：curio-manage、只能删空分类（服务端非空回 409 curio.category_not_empty）；分类里还有收藏时删除键不可点，旁边写「分类清空后才能删除」。用确认框。 */}}
-{{ partial "common/frame/admin-login.html" (dict "tr" $tr.frame) }}
-<main id="cu-admin" data-sgx-admin-body class="cu-wrap cu-adm cu-adm-edit" data-cu-admin="category" data-cu-base="{{ $lp }}">
+<main id="cu-admin" class="cu-wrap cu-adm cu-adm-edit" data-cu-admin="category" data-cu-base="{{ $lp }}">
   <header class="sgx-ph cu-adm-head"><h1 id="edit-title" class="sgx-ph-title"></h1></header>
   <p id="adm-note" class="cu-note">{{ $tr.finds.loading }}</p>
   <div id="adm-body" hidden>

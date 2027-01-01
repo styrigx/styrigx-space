@@ -1,7 +1,7 @@
 /**
  * 安全响应头（PR D，workers #3 / #4 / web-templates P2 CSP）：
  * - security-headers.js：强制 CSP 里没有任何 script / style / default 指令；Report-Only 带上所有内联脚本哈希；HSTS 不带 includeSubDomains / preload
- * - 网关：锁屏首页、内页 302、www / 别的域名 301、pages.dev 301、门内页、?return= 302、/api/* 401 / 403、500 都带全套头
+ * - 网关：锁屏首页、内页 302、/admin 未登录 302 到登录页、www / 别的域名 301、pages.dev 301、门内页、?return= 302、/api/* 401 / 403、500 都带全套头
  *   子站经网关的响应只有 HSTS（不套主站 CSP）；原样回源的静态资源不改
  * - 书库阅读器 /book/read/、/book/zh/read/（设计稿 space-tasks「2026-12-01 书库阅读器 CSP 设计稿」）：强制 CSP 含 script-src（self + 全部哈希，
  *   不含 blob: / unsafe-*）、自己的 Report-Only；网关和 _headers 两处给出的值逐字相同
@@ -243,6 +243,20 @@ test('网关·未登录内页 → 200 页面（v5 S3 不 302），带全套安�
     const api = await worker.fetch(new Request('https://styrigx.com/api/audits'), baseEnv(), CTX);
     assert.equal(api.status, 401);
     assertMainHeaders(api, 'entry 401');
+  });
+});
+
+test('网关·/admin 302（管理页 GUI 登录设计稿 v1.2 §十二 12.9、12.12）：未登录 /admin/ 302 到登录页，带全套主站安全头、private, no-store', async () => {
+  await withOrigin(PAGE, async (calls) => {
+    for (const [p, loc] of [['/admin/', '/admin/login/?next=%2Fadmin%2F'], ['/zh/admin/daymark/', '/zh/admin/login/?next=%2Fzh%2Fadmin%2Fdaymark%2F']]) {
+      const res = await worker.fetch(new Request('https://styrigx.com' + p), baseEnv(), CTX);
+      assert.equal(res.status, 302, p);
+      assert.equal(res.headers.get('Location'), loc, p);
+      assert.equal(res.headers.get('Cache-Control'), 'private, no-store', p);
+      assert.equal(res.headers.get('X-SGX-Runtime'), 'worker', p);
+      assertMainHeaders(res, p);
+    }
+    assert.equal(calls.length, 0, '302 之前不回源');
   });
 });
 
