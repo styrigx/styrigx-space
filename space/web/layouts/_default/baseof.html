@@ -40,7 +40,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://styrigx.com/og.png">
 {{/* 私密页（安全、锁屏凭证、账号区、设置子页、聊天）不被搜索引擎收录 */}}
-{{ if or (eq .Layout "status") (eq .Layout "chat") (eq .Layout "admin") }}<meta name="robots" content="noindex,nofollow">{{ else if eq .Layout "player" }}{{/* 2026-11 第 7 步：共用播放器原来在奇趣 baseof 下（奇趣整站 noindex），进 Platform 后照旧 */}}<meta name="robots" content="noindex">{{ end }}
+{{ if or (eq .Layout "status") (eq .Layout "chat") (eq .Layout "admin") (eq .Layout "admin-login") }}<meta name="robots" content="noindex,nofollow">{{ else if eq .Layout "player" }}{{/* 2026-11 第 7 步：共用播放器原来在奇趣 baseof 下（奇趣整站 noindex），进 Platform 后照旧 */}}<meta name="robots" content="noindex">{{ end }}
 <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 @font-face{font-family:'Inter';font-style:normal;font-weight:400 800;font-display:optional;src:url('/fonts/inter-latin.woff2') format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;}
@@ -195,7 +195,7 @@ __sgxLayoutWatch(__applyLayout);
   "nick" hugo.Data.common.profile.nickname
   "email" hugo.Data.common.profile.email
   "pal" $tbPal
-  "admin" (eq .Layout "admin")
+  "admin" (or (eq .Layout "admin") (eq .Layout "admin-login"))
 ) }}
 
 

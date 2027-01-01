@@ -1,7 +1,7 @@
 /**
- * @fileoverview 管理页 GUI 登录卡（管理页 GUI 登录设计稿 v1.1：§三 页面、§四 三条登录路、§五 退出与过期、§六 救援落点）。
+ * @fileoverview 管理页 GUI 登录卡（管理页 GUI 登录设计稿 v1.1：§三 页面、§四 三条登录路、§五 退出与过期、§六 救援落点；v1.2 §十二 独立登录页 /admin/login/）。
  *
- * 标记在 layouts/partials/common/frame/admin-login.html（网关守卫的管理页布局都 include）；显示由 CSS 按 <html data-sgx-lock-session="locked"> 切，
+ * 标记在 layouts/partials/common/frame/admin-login.html（独立登录页 _default/admin-login.html 与 7 个管理页布局 include）；显示由 CSS 按 <html data-sgx-lock-session="locked"> 切，
  * 本文件只管交互。四个形态（<html data-sgx-login>）：
  * - signin：用户名 + 密码（真 <form>，autocomplete username / current-password）、Passkey（不要用户名，钥匙认人，v6.5.4 第 6–8 条）、救援入口；
  * - 救援会话卡文案 rescueOnly 与救援白名单一致：只能重置站长密码（passwd styrigx）和 root 的通行密钥（v6.5.4 第 19a 条；白名单不收窄，第 19 条）；
@@ -14,6 +14,8 @@
  * 登录成功 = 终端身份 who.setV6(user)：宿主 topbar/admin.js 订阅 onV6 就地切页面标记 valid，apps/admin-gate.js（日刻页 daymark/js/admin.js）随之重载当前 URL
  * （深链保留，§十 第 3 条）；会话在页面上过期后的重新登录（首帧不是 locked，没有那两处的重载监听）由这里重载。
  *
+ * 语言切换（§十二 12.11）：顶栏与页脚的换语言链接 href 接上当前查询串（登录页的 ?next= 原样带过去，不换语言前缀，12.14 第 7 条）。
+ * 「会话已过期」一次性标记（§十二 12.5、12.14 第 4 条）：sessionStorage EXPIRED_FLAG = '1'，不进 URL；locked 页面首帧读到就显示卡顶那行淡字并清掉。
  * 只 import auth/、core/、term/core/、term/view/kb-geometry.js（与终端同一条键盘几何）与本组（account/）。文案在外壳字符串表 login 节（frame/i18n），英文底 LOGIN_EN。
  */
 import { post, passkeyProof } from '../identity/api.js';
@@ -63,6 +65,33 @@ export const LOGIN_EN = Object.freeze({
 /** 软键盘弹起时卡片下沿离键盘上沿的距离（同终端，定义在 term/view/kb-geometry.js） */
 export { KB_GAP };
 
+/** 「会话已过期」一次性标记的 sessionStorage 键（§十二 12.5、12.14 第 4 条）：值 '1'；locked 页面首帧读到即清（takeExpiredFlag） */
+export const EXPIRED_FLAG = 'sgx-login-expired';
+
+/**
+ * 读并清掉「会话已过期」一次性标记（读不到 / 存储不可用 = 没有）。纯函数，单测用。
+ * @param {Storage|null|undefined} store @returns {boolean}
+ */
+export function takeExpiredFlag(store) {
+  try {
+    if (!store || store.getItem(EXPIRED_FLAG) !== '1') return false;
+    store.removeItem(EXPIRED_FLAG);
+    return true;
+  } catch (e) { return false; }
+}
+
+/**
+ * 换语言链接接上当前查询串（§十二 12.11；next 原样，12.14 第 7 条）：href 已有查询串或当前没有查询串就原样回。纯函数，单测用。
+ * @param {string} href @param {string} search location.search（'' 或 '?…'）@returns {string}
+ */
+export function withSearch(href, search) {
+  if (!href || !search || search === '?' || search.charAt(0) !== '?') return href;
+  const hash = href.indexOf('#');
+  const base = hash < 0 ? href : href.slice(0, hash);
+  if (base.indexOf('?') >= 0) return href;
+  return base + search + (hash < 0 ? '' : href.slice(hash));
+}
+
 /** 登录卡的形态 */
 export const VIEWS = Object.freeze(['signin', 'newpw', 'rescue', 'rescued']);
 
@@ -89,6 +118,11 @@ export function mmss(ms) {
   const m = Math.floor(s / 60);
   const r = s % 60;
   return (m < 10 ? '0' : '') + m + ':' + (r < 10 ? '0' : '') + r;
+}
+
+/** sessionStorage（不可用回 null） @returns {Storage|null} */
+function sessionStore() {
+  try { return window.sessionStorage; } catch (e) { return null; }
 }
 
 /** 页面上有没有 v6 登录标记 cookie sgx-id=1（非 HttpOnly、不含秘密；同 auth/guard.js hasV6Marker） @param {Document} doc */
@@ -347,7 +381,12 @@ export function mountLoginCard(o) {
     post('exit').then(done, done);
   });
 
-  /* ---------- 语言切换（locked 顶栏只留站标与语言，§三）：保存偏好再去另一种语言的同一页 ---------- */
+  /* ---------- 语言切换（locked 顶栏只留站标与语言，§三）：保存偏好再去另一种语言的同一页，查询串（登录页的 ?next=）跟着走（§十二 12.11） ---------- */
+  const search = (doc.defaultView && doc.defaultView.location && doc.defaultView.location.search) || '';
+  doc.querySelectorAll('#site-nav .sgx-tb-lang, a[data-sgx-lang-set]').forEach(function (a) {
+    const h = a.getAttribute('href');
+    if (h) a.setAttribute('href', withSearch(h, search));
+  });
   const langA = /** @type {HTMLAnchorElement|null} */ (doc.querySelector('#site-nav .sgx-tb-lang'));
   if (langA) langA.addEventListener('click', function (e) {
     const me = /** @type {MouseEvent} */ (e);
@@ -416,6 +455,8 @@ export function mountLoginCard(o) {
   paintGo();
   /* 首帧：精确指针自动聚焦用户名；触屏不聚焦、不弹键盘（§三） */
   show('signin', locked() && fine());
+  /* 「会话已过期」一次性标记（§十二 12.5）：locked 首帧读到就显示、清掉；刷新后不再显示 */
+  if (locked() && expEl && takeExpiredFlag(sessionStore())) expEl.hidden = false;
   if (locked() && hasIdMarker(doc)) {
     /* 有标记 cookie（浏览器里可能有会话）：问一次 whoami（public，在救援白名单）；是救援 → 救援形态（终端自动打开一次），否则留在登录卡。
        没有标记不问（不给每个访客多一次请求，§六、§十 第 5 条） */
