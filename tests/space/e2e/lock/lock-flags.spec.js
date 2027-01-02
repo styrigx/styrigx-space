@@ -1,8 +1,8 @@
 /**
- * 2.8.0：legacy-lock-screen 已彻底删除，只剩 lock-gate 一个开关。没有锁屏界面：管理页没登录的骨架（页面标记 locked）就是 GUI 登录卡
- * （管理页 GUI 登录设计稿 v1.1 §三；锁屏终端随之退役，§七）。
+ * 2.8.0：legacy-lock-screen 已彻底删除，只剩 lock-gate 一个开关。没有锁屏界面：没登录的人打开管理页被网关送到独立登录页（页面标记 locked），
+ * 登录页就是 GUI 登录卡（管理页 GUI 登录设计稿 v1.1 §三、v1.2 §十二 12.3；锁屏终端随之退役，§七）。
  * - SGX_TEST_FLAGS=gate-off  → 构建：LOCK_GATE=false（守卫不跑：不绑自动回锁）
- * - 默认构建（LOCK_GATE=true）→ /zh/admin/ 骨架显示登录卡，不开终端
+ * - 默认构建（LOCK_GATE=true）→ /zh/admin/ 落到 /zh/admin/login/ 显示登录卡，不开终端
  * CI 里各用一次对应构建来跑；其他构建下跳过。
  */
 const { test, expect } = require('@playwright/test');
@@ -12,12 +12,13 @@ const { SEL, gateway, identity, gotoLogin } = require('../helpers/admin-login.cj
 const flagsMode = process.env.SGX_TEST_FLAGS; // 'gate-off' | undefined
 
 test.describe('lock feature flag (lock-gate)', () => {
-  test('lock-gate on (default build): /zh/admin/ skeleton (locked) shows the GUI sign-in card, no terminal, no lock screen', async ({ page }) => {
+  test('lock-gate on (default build): /zh/admin/ lands on the sign-in page (locked) with the GUI sign-in card, no terminal, no lock screen', async ({ page }) => {
     test.skip(flagsMode === 'gate-off', '默认构建：LOCK_GATE=true');
 
-    const st = await gateway(page, /^\/zh\/admin\/$/);
+    const st = await gateway(page, /^\/zh\/admin\/(?:login\/)?$/);
     await identity(page, st);
     await gotoLogin(page, '/zh/admin/');
+    await expect(page).toHaveURL((u) => u.pathname === '/zh/admin/login/' && u.search === '?next=%2Fzh%2Fadmin%2F');
     await expect(page.locator(SEL.dlg)).not.toHaveAttribute('open', '');
     await expect(page.locator('#sgx-entry')).toHaveCount(0);
   });

@@ -53,6 +53,8 @@ test('访客：只看到公开书；详情只有「开始阅读」（链到阅�
 
   await page.goto('/book/admin/');
   await expect(page.locator('#bo-auth')).toBeVisible();
+  /* 管理页 GUI 登录设计稿 v1.2 §十二 12.14 第 6 条：#bo-auth 带去登录页的链接，不带 next */
+  await expect(page.locator('#bo-auth a[data-bo-login]')).toHaveAttribute('href', '/admin/login/');
   await expect(page.locator('#bo-up')).toBeHidden();
   await expect(page.locator('[data-bo-drop]')).toBeHidden();
   expect(be.log.some((l) => l.startsWith('GET /book/api/books/count 401'))).toBe(true);

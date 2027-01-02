@@ -28,7 +28,7 @@
   <nav class="sgx-chips blog-chips" aria-label="{{ i18n "categories" }}">
     <a class="sgx-chip" href="{{ .RelPermalink }}" data-chip="" aria-current="true">{{ i18n "chipAll" }} <i>{{ len $posts }}</i></a>
     {{- if eq $cf "categories" }}
-    {{- /* 分类 chips（R-08）：按稿的顺序（技术 / Muse / 设备 / 生活）；没有文章的分类先不出 chip（Gray 2026-11-15 14:01「空分类先藏」）。
+    {{- /* 分类 chips（R-08）：按稿的顺序（技术 / 随想 / 设备 / 生活）；没有文章的分类先不出 chip（Gray 2026-11-15 14:01「空分类先藏」）。
        ?cat= 指到空分类时不跳回全部：blog-list.js 找不到对应 chip → 显示「筛选：设备 · 0 篇 · 清除」（显示名来自 data-names 的四个 cat:） */}}
     {{- $cn := dict }}{{ range $cats }}{{ $cn = merge $cn (dict .slug .count) }}{{ end }}
     {{- range partial "blog/cats.html" . }}{{ $n := index $cn .slug | default 0 }}{{ if gt $n 0 }}

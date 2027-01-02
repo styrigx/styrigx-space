@@ -10,6 +10,9 @@
  */
 import { withNoStore, fail } from './lib/http.js';
 import { newSessionConclusion, newSessionSignedIn, newSessionAdmin, switchConclusion } from './admit/identity-admit.js';
+import { adminLoginPath, safeAdminNext } from './lib/admin-next.js';
+
+export { safeAdminNext };
 
 /* ================= HTML 会话标记（原 _kernel/html.js） ================= */
 
@@ -185,17 +188,46 @@ export function isAdminPath(pathname) {
 }
 
 /**
- * /admin 的前缀守卫（v1.2 §六，Gray 2026-12-10 16:46；v6.5.4 第 5 条起按 console 组）：页面不进账号路由表，守卫只在这里。
- * - 在 console 组或 root（ADMIN_PROBE = GET /api/console 放行，v6.5.4 第 5b 条）→ 回源，注入 valid
- * - 已登录但不在 console → 404 页（同「不存在」，不暴露 /admin 在不在）
- * - 没登录（含过期、救援会话）→ 回源拿骨架（静态页不带数据），注入 locked，由页面唤起锁屏 overlay
+ * 是不是管理页登录页（管理页 GUI 登录设计稿 v1.2 §十二 12.1 第 1 条、12.3）：按 normPath 归一后 ∈ /admin/login(/)、/zh/admin/login(/)。
+ * @param {string} pathname @returns {boolean}
+ */
+export function isAdminLoginPath(pathname) {
+  const p = normPath(pathname);
+  return p === '/admin/login' || p === '/admin/login/' || p === '/zh/admin/login' || p === '/zh/admin/login/';
+}
+
+/**
+ * 网关自己回的 302（v1.2 §十二 12.3、12.9）：Location 只写站内路径（以单个 / 开头，不拼主机名）；同一个 URL 对不同身份回不同的 Location，
+ * 所以 private, no-store。安全头由 handler.js 套 applyMainSiteHeaders（主站所有 301 / 302 都套）。
+ * @param {string} location @returns {Response}
+ */
+function seeOther(location) {
+  return new Response(null, { status: 302, headers: { 'Location': location, 'Cache-Control': 'private, no-store' } });
+}
+
+/**
+ * /admin 的前缀守卫（v1.2 §六，Gray 2026-12-10 16:46；v6.5.4 第 5 条起按 console 组；管理页 GUI 登录设计稿 v1.2 §十二 12.3 起未登录 302 到独立登录页）。
+ * 页面不进账号路由表，守卫只在这里：
+ * - 在 console 组或 root（ADMIN_PROBE = GET /api/console 放行，v6.5.4 第 5b 条）：登录页 → 302 到 safeAdminNext(next)（12.4，不合格回同语言 /admin/）；其余 → 回源，注入 valid
+ * - 已登录但不在 console：一律 404 页、不带 Location（同「不存在」，不暴露 /admin 在不在；登录页同样，12.3 之二）
+ * - 没有身份（没 cookie / 过期 / 坏令牌 / 救援会话 / RPC 出错，fail closed）：登录页 → 回源，注入 locked（救援会话由页面问 whoami 进 rescued 形态）；
+ *   其余 GET / HEAD → 302 到同语言登录页 ?next=<原 pathname + 查询串>（不回源，访客拿不到哪个 /admin 路径存在）；其他方法照旧回源、注入 locked
  * @param {Request} request @param {(req?: Request) => Promise<Response>} next @param {Record<string, any>} env
  */
 async function adminPage(request, next, env) {
-  if (await newSessionAdmin(env, request)) return injectSessionState(await next(), 'valid');
+  const url = new URL(request.url);
+  const zh = normPath(url.pathname).split('/')[1] === 'zh';
+  const login = isAdminLoginPath(url.pathname);
+  if (await newSessionAdmin(env, request)) {
+    return login ? seeOther(safeAdminNext(url.searchParams.get('next'), zh)) : injectSessionState(await next(), 'valid');
+  }
   const state = await pageStateOf(env, request);
   if (state === 'valid') return notFoundPage(request, next, '', state);
-  return injectSessionState(await next(), state);
+  if (login) return injectSessionState(await next(), 'locked');
+  if (request.method === 'GET' || request.method === 'HEAD') {
+    return seeOther(adminLoginPath(zh) + '?next=' + encodeURIComponent(url.pathname + url.search));
+  }
+  return injectSessionState(await next(), 'locked');
 }
 
 /**

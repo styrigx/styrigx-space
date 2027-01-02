@@ -64,6 +64,7 @@ read:
 admin:
   needManage: Not available
   needManageSub: Uploading needs the book-manage group. Sign in with an account that has it.
+  signIn: Sign in
   closed: Uploads not open yet
   closedSub: The library storage is not connected yet. Please check back later.
   addBooks: Add books

@@ -17,7 +17,7 @@
 
 2.2 同一分支推新提交时取消旧的 PR 运行；`main` 的生产部署 MUST NOT 被取消。
 
-2.2a `passkey-e2e` 的真实预览：PR 与 `main` 共用一个预览别名和一个预览库，MUST 进同一并发组 `passkey-e2e-preview` 串行排队（`cancel-in-progress: false`）。
+2.2a `passkey-e2e` 的真实预览：PR 与 `main` 共用一个预览别名和一个预览库，MUST 进同一并发组 `passkey-e2e-preview` 串行排队（`cancel-in-progress: false`）。走本地模拟器的运行（§6.1、§6.2）不碰共享预览，按 ref 分组。
 
 2.3 `GITHUB_TOKEN` 只读（`permissions: contents: read`）。Node 版本 `NODE_VERSION`、wrangler 版本 `WRANGLER_VERSION` 在工作流顶层各定义一次；Hugo 版本只在 `.github/actions/setup-hugo/action.yml` 定义。
 
@@ -27,12 +27,12 @@
 |---|---|
 | `unit` | 构建 CSS 后 `node --test`：Worker 单测、主站前端单测 |
 | `build` | 旧 secret 名检查；6 个 Worker（`space/workers/` 下每个目录一个）与 passkey 预览合并入口 `tests/space/e2e/helpers/preview-worker.js` 的 `wrangler deploy --dry-run` 打包检查；生成物 `--check`（gen-common、gen-palettes、sync-book-vendor、gen-ui-cookie-contract、gen-csp）；check-layers、check-readme、check-toml-reads、check-frontend；生产构建与产物检查；前端技术名词检查；搜索索引（`site:space`、`site:blog`）；子站单测；check-worker-routes；子站生成物同步；stylelint；产物上传给下游作业 |
-| `e2e-login` | 对生产构建跑：`SGX_TEST_SUITE=login`（`login/admin-login.spec.js`、`login/admin-login-mobile.spec.js`、`lock/lock-flags.spec.js`：管理页 GUI 登录卡——未登录骨架显示登录卡、用户名密码 / 首登改密 / Passkey 不支持提示 / 救援形态、会话过期与 `exit` 回登录卡、三画幅布局，含登录卡手机 / 桌面与救援形态基线截图；管理页 GUI 登录设计稿 v1.1 §九，原 `e2e-lock` 作业随锁屏终端退役改名）、`edge`（`edge-flow.spec.js`：真实站点核心 + 线上路由规则 + 虚拟认证器）；最后另构建 lock-gate 关闭的版本跑 `lock-flags.spec.js` |
+| `e2e-login` | 对生产构建跑：`SGX_TEST_SUITE=login`（`login/admin-login.spec.js`、`login/admin-login-mobile.spec.js`、`lock/lock-flags.spec.js`：管理页 GUI 登录卡——未登录跳独立登录页 `/admin/login/?next=`、用户名密码 / 首登改密 / Passkey 不支持提示 / 救援形态、登录后回 `next`、会话过期与 `exit` 跳登录页、三画幅布局，含登录卡手机 / 桌面与救援形态基线截图；管理页 GUI 登录设计稿 v1.1 §九、v1.2 §十二，原 `e2e-lock` 作业随锁屏终端退役改名）、`edge`（`edge-flow.spec.js`：真实站点核心 + 线上路由规则 + 虚拟认证器）；最后另构建 lock-gate 关闭的版本跑 `lock-flags.spec.js` |
 | `e2e-sites` | 子站 Playwright，matrix 四路并行：`blog`、`curio`（含音乐页用例）、`daymark`、`book` |
 | `visual` | 视觉回归，两片并行（`--shard=N/2`）；失败上传 `visual-diff-N` |
 | `lighthouse` | Lighthouse CI（`tests/config/lighthouserc.json`） |
 | `quality` | 汇总：needs 以上全部 |
-| `passkey-e2e` | 通行密钥端到端；PR 与 `main` 都跑测试空间 Styrigx-Test 的真实预览，仓库变量 `PASSKEY_E2E_MODE=emulator` 时改跑本地模拟器（§6.1）；改动只涉及文档 / 样式 / 基线 / 图片时跳过（§6） |
+| `passkey-e2e` | 通行密钥端到端；PR 与 `main` 都跑测试空间 Styrigx-Test 的真实预览，仓库变量 `PASSKEY_E2E_MODE=emulator` 时或 Dependabot 触发的 PR 改跑本地模拟器（§6.1、§6.2）；改动只涉及文档 / 样式 / 基线 / 图片时跳过（§6） |
 
 3.1 分支保护的必需检查是 `quality` 与 `passkey-e2e`，且要求分支与 `main` 同步（strict）。
 
@@ -74,6 +74,8 @@ quality + passkey-e2e
 - 图片（png / jpg / jpeg / webp / gif / avif / svg / ico）
 
 6.1 两种模式（仓库变量 `PASSKEY_E2E_MODE`）：缺省或 `real` 走真实预览；`emulator` 走本地模拟器（`tests/space/e2e/helpers/preview-emulator.cjs`）。模拟器 MUST 只由人手动切换；真实预览任何一步失败（含额度耗尽）MUST 让作业失败，MUST NOT 自动回退到模拟器。走模拟器时作业在 summary 与 warning 里写明「未测真实平台」。测试空间额度由 PR 与 `main` 共用，用完即红，由人决定等次日重置还是手动切模拟器。
+
+6.2 Dependabot 例外（#616）：Dependabot 触发的 PR 运行（`github.event_name == 'pull_request' && github.actor == 'dependabot[bot]'`，含对它的重跑）拿不到 Actions secrets，只有 Dependabot secrets，真实预览必然缺钥匙。这类运行 MUST 按事件与身份在开跑前固定走本地模拟器，MUST NOT 看 secret 是否存在或真实预览成败（不是回退），warning 与 summary 写明「未测真实平台」；`Require Cloudflare secrets` 只在真实预览路上检查，`main`、手动运行与人推的 PR（含推到 Dependabot 分支上的提交）缺 secret 照样失败。合入后 `main` 的 push 照跑真实预览，部署作业照旧等它。
 
 ## 7. 凭据
 

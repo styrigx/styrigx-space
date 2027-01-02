@@ -1,6 +1,7 @@
 {{ define "main" }}
 {{ $tr := partialCached "common/tr.html" (dict "lang" .Lang "ns" "book") (printf "book-%s" .Lang) }}
-{{/* 上传页 /book/admin/（assets/book/js/admin.js）：存储没接上 → #bo-closed；没有 book-manage → #bo-auth（页面上没有任何上传入口）；
+{{/* 上传页 /book/admin/（assets/book/js/admin.js）：存储没接上 → #bo-closed；没有 book-manage → #bo-auth（页面上没有任何上传入口；
+   带一个去管理页登录页 /admin/login/（同语言）的链接，不带 next——next 只收 /admin 下的路径，本页不进那套登录地址，管理页 GUI 登录设计稿 v1.2 §十二 12.7、12.14 第 6 条）；
    都行 → #bo-up：拖放 / 选择文件区 + 上传队列（upload-queue.js：本地解析、填信息、分片上传、断了续传）。书的管理（改信息、换封面、公开、删）在书架的详情弹层。 */}}
 <main id="bo-main" class="bo-main bo-admin" data-bo-vendor="{{ "book/vendor/" | relURL }}">
   {{ partial "common/frame/page-head.html" (dict "cmd" "put book/" "title" .Title "desc" .Description "path" .File.Path) }}
@@ -11,6 +12,8 @@
   <section id="bo-auth" class="bo-empty" hidden>
     <p class="bo-empty-h">{{ $tr.admin.needManage }}</p>
     <p class="bo-note">{{ $tr.admin.needManageSub }}</p>
+    {{- $login := partial "common/lang-path.html" (dict "path" "/admin/login/" "lang" .Lang) }}
+    <div class="sgx-cmds"><a class="sgx-cmd" href="{{ $login }}" data-bo-login><span class="sgx-cmd-k" translate="no">cd {{ $login }}</span><i>{{ $tr.admin.signIn }}</i></a></div>
   </section>
   <section id="bo-closed" class="bo-empty" hidden>
     <p class="bo-empty-h">{{ $tr.admin.closed }}</p>

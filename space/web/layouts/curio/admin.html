@@ -6,9 +6,8 @@
    - 收藏：按分类分组，顶部 chips 筛选，一次拉全（第 6 条）；标题 = 名字 · 域名（cu-lib linkTitle）；状态 公开 / 未公开 / 被分组隐藏，打开分组后生效（第 3 条：设计稿原文；被分组隐藏时只显示这一整句，开关照常可点）。
      收藏的排序只在分类编辑页（第 7 条）。命令条：新建、导入、导出（第 10 条：root + GUI 通行密钥单次票，导入默认未公开，勾「导入为公开」才发 ?use=1）。
    - 开关点了立刻 PATCH {"use": …}，失败回弹并 toast，不二次确认（同 U1）。各标签顶部「新建」→ categories/new/、links/new/（新建默认关，第 2 条）。
-   网关只放 console 组；没登录时页面是骨架（<html data-sgx-lock-session="locked">），骨架就是登录页（登录卡 partials/common/frame/admin-login.html）；admin.js 不取数据，GUI 登录后重载。 */}}
-{{ partial "common/frame/admin-login.html" (dict "tr" $tr.frame) }}
-<main id="cu-admin" data-sgx-admin-body class="cu-wrap cu-adm" data-cu-admin="list" data-cu-base="{{ $lp }}">
+   网关只放 console 组；没登录的人被 302 到独立登录页 /admin/login/?next=…（管理页 GUI 登录设计稿 v1.2 §十二 12.3），本页不带登录卡。 */}}
+<main id="cu-admin" class="cu-wrap cu-adm" data-cu-admin="list" data-cu-base="{{ $lp }}">
   <header class="sgx-ph cu-adm-head"><h1 class="sgx-ph-title">{{ $tr.site.name }}</h1></header>
   <nav class="sgx-ctab" aria-label="{{ $tr.site.name }}">
     <div class="sgx-ctab-tabs" role="tablist">

@@ -132,7 +132,7 @@ test('英文页没有中文：四站英文页的可见文字和读屏文字里�
    tree 的「blog/」「… 12 more」「4 directories, 36 files」、chip「tree blog/ →」；tree 分类目录名是标签名加「/」（如「Cloudflare/」） */
 /* 2026-11-09 四篇新文章：标签 Gemini、Workers AI 是技术名，放行 */
 /* 2026-11-10 代理订阅一文（#370）：标签 age（加密工具名，小写）、Mihomo（代理内核）、Workers（Cloudflare 产品名）是技术名，放行（v5 S8） */
-const ZH_ALLOW = /^(\d+ min|-- less \(\d+\/\d+\) --|blog\/|tree blog\/ →|… \d+ more|\d+ directories, \d+ files|#?(AI|Astro|Cloudflare|Ed25519|GitHub|Muse|Passkey|Hugo|Gemini|Workers AI|Workers|Mihomo|age|Tailwind CSS|Styrigx( UI( [0-9.]+)?)?|Gray AI)\/?|SGX [0-9.]+|[0-9.:\- x]+|https:\/\/|NAVIGATE|STATUS|MODE|PALETTE|lang|layout|share|lock|Auto|Mobile|DeX)$/;
+const ZH_ALLOW = /^(\d+ min|-- less \(\d+\/\d+\) --|blog\/|tree blog\/ →|… \d+ more|\d+ directories, \d+ files|#?(AI|Astro|Cloudflare|Ed25519|GitHub|Passkey|Hugo|Gemini|Workers AI|Workers|Mihomo|age|Tailwind CSS|Styrigx( UI( [0-9.]+)?)?|Gray AI)\/?|SGX [0-9.]+|[0-9.:\- x]+|https:\/\/|NAVIGATE|STATUS|MODE|PALETTE|lang|layout|share|lock|Auto|Mobile|DeX)$/;
 
 test('中文页没有漏翻：四站中文页的可见文字里没有成句的英文（白名单：Gray AI、Styrigx、技术名、个人信息节点）', { skip: !built && '没构建' }, () => {
   const bad = [];
@@ -322,9 +322,10 @@ test('全仓不再按语言二选一写文案（语言包化第二部分）：�
   /* 白名单（不是界面文案）：
      - space/workers/atlas/src/curio/api：收藏的名字 / 简介是内容，库里本来就是 name_zh / name_en 两列（导入导出照列取；导入的「未归类」分类名两列都写）
      - space/workers/atlas/src/daymark/search-index.js：按语言拼地址和索引 id（语言路由，不是文案）
+     - space/workers/janus/src/lib/admin-next.js：按语言拼管理页登录页与默认页地址（语言路由，不是文案；管理页 GUI 登录设计稿 v1.2 §十二 12.3、12.4）
      - space/workers/ai/src/model/prompt.js：AI 的系统提示词按语言各一份（提示词是给模型的，不是界面）
      - space/web/assets/common/js/ui/palette-scheme.js：调色板名 / 情绪描述（调色板数据，与 gen-palettes 同一份，另行整理） */
-  const ALLOW = /^(space\/workers\/atlas\/src\/curio\/api\/|space\/workers\/atlas\/src\/daymark\/search-index\.js$|space\/workers\/ai\/src\/model\/prompt\.js$|space\/web\/assets\/common\/js\/ui\/palette-scheme\.js$)/;
+  const ALLOW = /^(space\/workers\/atlas\/src\/curio\/api\/|space\/workers\/atlas\/src\/daymark\/search-index\.js$|space\/workers\/janus\/src\/lib\/admin-next\.js$|space\/workers\/ai\/src\/model\/prompt\.js$|space\/web\/assets\/common\/js\/ui\/palette-scheme\.js$)/;
   const SKIP = /^(tests\/|dist\/)|\/vendor\/|\/public\/|\/node_modules\//;
   const TERN = /(?<![\w.$])(?:en|isEn|isZh|zh|ctx\.en|opts\.en)\s*\?(?![.?])/;
   const ZHOBJ = /\{\s*zh\s*:/;

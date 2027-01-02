@@ -601,11 +601,14 @@ jobs:
     # 两条路由仓库变量 PASSKEY_E2E_MODE 决定，不按事件分（2026-11-28 PR 真实预览设计稿；job 名不变：passkey-e2e 是分支保护的必需检查）：
     # 定规一：缺省或 real 时 PR 与 main 一律走测试空间的真实预览，共用一个别名和一个库，必须串行排队（同一队、不取消）。
     # 定规二：模拟器只许人手动把变量改成 emulator 才走；真实预览任何一步失败都让 job 红，绝不自动回退到模拟器报绿。
-    # - emulator（手动）：本地模拟器 tests/space/e2e/helpers/preview-emulator.cjs——同一个组合入口 tests/space/e2e/helpers/preview-worker.js
+    # 例外（#616）：Dependabot 触发的 PR 运行（github.actor == 'dependabot[bot]'，含对它的重跑）拿不到 Actions secrets（GitHub 只给 Dependabot secrets，
+    #   日志「Secret source: Dependabot」），真实预览必然缺钥匙。这类运行按身份、在开跑前就固定走本地模拟器（不看 secret 有没有、不看真实预览成败，不是回退），
+    #   warning 与 summary 写明未测真实平台；合入后 main 的 push 照跑真实预览，部署照旧等它。人推的提交（含推到 Dependabot 分支上的）、main、手动运行不受影响，缺 secret 照样红。
+    # - emulator（手动，或 Dependabot PR）：本地模拟器 tests/space/e2e/helpers/preview-emulator.cjs——同一个组合入口 tests/space/e2e/helpers/preview-worker.js
     #   （网关 space/workers/janus/src/handler.js + 账号 Worker 命名入口的实现，账号拆分 PR3；SGX_ENV=preview），
     #   D1 是 node:sqlite 内存库（网关 2026-10-27 起不绑 KV）、Cloudflare D1 / KV REST 也由它在本机模拟；env.ASSETS 读本步骤构建的 space/web/public。
     #   不用任何 Cloudflare secret、不部署预览、不清预览 D1 / 不跑 D1 迁移。
-    # - real（缺省）：PR（同仓库分支）、push 到 main、workflow_dispatch 都走真实预览 passkey-e2e.styrigx-space-test.pages.dev + 预览 D1
+    # - real（缺省）：PR（同仓库分支，Dependabot 触发的除外）、push 到 main、workflow_dispatch 都走真实预览 passkey-e2e.styrigx-space-test.pages.dev + 预览 D1
     #   （下面带 env.PASSKEY_E2E_REAL == 'true' 的步骤）。main 的每次 push（只改文档 / 样式的除外）照跑，不复用 PR 运行的结果。
     # 两条路都只用每次运行在 runner 上现生成的测试凭证（进站凭证、账号根密钥、pepper；真实预览另加 Ed25519 钥匙对），绝不用生产 secret，也不存 GitHub Secrets。
     # 真实预览只用仓库级的 CLOUDFLARE_STYRIGX_TEST_ACCOUNT_ID（测试空间 Styrigx-Test）与 STYRIGX_TEST_CI_DEPLOY
@@ -621,12 +624,14 @@ jobs:
     permissions:
       contents: read
     env:
-      # 'true' = 真实预览（变量缺省或 real）；'false' = 本地模拟器（变量为 emulator，只许手动设）。步骤只认这一个值，不按事件分。
-      PASSKEY_E2E_REAL: ${{ vars.PASSKEY_E2E_MODE != 'emulator' }}
+      # 'true' = 真实预览（变量缺省或 real，且不是 Dependabot 触发的 PR）；'false' = 本地模拟器（变量为 emulator 只许手动设，或 Dependabot PR）。
+      # 步骤只认 PASSKEY_E2E_REAL 这一个值；PASSKEY_E2E_DEPENDABOT 只给 gate 写说明用。
+      PASSKEY_E2E_DEPENDABOT: ${{ github.event_name == 'pull_request' && github.actor == 'dependabot[bot]' }}
+      PASSKEY_E2E_REAL: ${{ vars.PASSKEY_E2E_MODE != 'emulator' && !(github.event_name == 'pull_request' && github.actor == 'dependabot[bot]') }}
     # 定规一：真实预览共用一个预览别名、一个预览 D1，PR 与 main / 手动运行全仓库同时只跑一个，同一队、排队不取消。
-    # 模拟器（手动切）不碰共享预览，按 ref 分组。同一 PR 的新提交仍由 workflow 级 concurrency 取消旧运行；真实预览每次开头清预览 D1、重跑迁移，被取消不留脏状态。
+    # 模拟器（手动切，或 Dependabot PR）不碰共享预览，按 ref 分组（Dependabot PR 也就不会在共享队里顶掉别人排队中的运行）。同一 PR 的新提交仍由 workflow 级 concurrency 取消旧运行；真实预览每次开头清预览 D1、重跑迁移，被取消不留脏状态。
     concurrency:
-      group: ${{ vars.PASSKEY_E2E_MODE == 'emulator' && format('passkey-e2e-emulator-{0}', github.ref) || 'passkey-e2e-preview' }}
+      group: ${{ (vars.PASSKEY_E2E_MODE == 'emulator' || (github.event_name == 'pull_request' && github.actor == 'dependabot[bot]')) && format('passkey-e2e-emulator-{0}', github.ref) || 'passkey-e2e-preview' }}
       cancel-in-progress: false
     # 配额：2026-10-27 起网关和这组用例都不再用 KV（免费计划 KV 写 / 删 / 列各 1000 次 / 天、全账号共用，以前一次运行要花 ~90 写 ~50 删）；
     # D1 按行计、额度大得多（tests/space/e2e/helpers/preview-emulator.cjs 的 /__kv/stats d1 一栏可量）。仍然：
@@ -723,6 +728,10 @@ jobs:
           EVENT: ${{ github.event_name }}
         run: |
           if [ "$DOCS_ONLY" = true ]; then echo "run=false" >> "$GITHUB_OUTPUT"; echo "skip: docs / content text / CSS / baselines only"
+          elif [ "$PASSKEY_E2E_DEPENDABOT" = true ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"; echo "run passkey-e2e on the local emulator (Dependabot PR: no Actions secrets)"
+            echo "::warning::passkey-e2e ran on the LOCAL EMULATOR (Dependabot PR, no Actions secrets): the real Cloudflare platform was NOT tested; main runs the real preview after merge"
+            echo "### passkey-e2e：本次为本地模拟器（Dependabot PR 拿不到 Actions secrets），未测真实平台；合入后 main 照跑真实预览" >> "$GITHUB_STEP_SUMMARY"
           elif [ "$PASSKEY_E2E_REAL" != true ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"; echo "run passkey-e2e on the local emulator (PASSKEY_E2E_MODE=emulator, set by hand)"
             echo "::warning::passkey-e2e ran on the LOCAL EMULATOR (PASSKEY_E2E_MODE=emulator): the real Cloudflare platform was NOT tested"
@@ -732,7 +741,7 @@ jobs:
       - name: Require Cloudflare secrets
         # 只检查仓库级的 Cloudflare 账号 id 和 Pages 部署 token；缺了直接红，不许 e2e 整组静默跳过还算通过。
         # 预览测试凭证不是 secret，下面「Generate preview test credentials」每次现生成。
-        # 模拟器（PASSKEY_E2E_MODE=emulator，手动切）不用 Cloudflare secret，不检查。
+        # 模拟器（PASSKEY_E2E_MODE=emulator 手动切，或 Dependabot PR）不用 Cloudflare secret，不检查；其余运行（main、手动、人推的 PR）缺了照样红。
         if: env.PASSKEY_E2E_REAL == 'true'
         env:
           HAS_ACCOUNT: ${{ secrets.CLOUDFLARE_STYRIGX_TEST_ACCOUNT_ID != '' }}
@@ -755,7 +764,7 @@ jobs:
 
       - name: Generate preview test credentials (CI only)
         if: steps.gate.outputs.run == 'true'
-        # 预览站的账号密码 pepper（账号 Worker SGX_ACCOUNT_PASSWORD_PEPPER）：每次运行新生成，只给这次的预览（真实预览或手动切的本地模拟器）用，
+        # 预览站的账号密码 pepper（账号 Worker SGX_ACCOUNT_PASSWORD_PEPPER）：每次运行新生成，只给这次的预览（真实预览或本地模拟器）用，
         # 和下面的 Ed25519 测试钥匙对一样不进仓库、不存 GitHub Secrets。32 字节随机数的 hex（64 个字符）。
         # v6 P4（定稿 v5.3 §十三）：网关的 SGX_SPACE_*（进站钥匙对、进站凭证、锁屏密码 pepper）与两把旧恢复钥匙删除，这里不再生成。
         # 先 ::add-mask:: 再写进 $GITHUB_ENV，后面各步骤的日志里都打码。
@@ -798,7 +807,7 @@ jobs:
         if: steps.gate.outputs.run == 'true'
         run: hugo --minify -s space/web
 
-      - name: Start local preview emulator (PASSKEY_E2E_MODE=emulator only, manual)
+      - name: Start local preview emulator (PASSKEY_E2E_MODE=emulator by hand, or Dependabot PR)
         if: steps.gate.outputs.run == 'true' && env.PASSKEY_E2E_REAL != 'true'
         # tests/space/e2e/helpers/preview-emulator.cjs：仓库里的组合入口（不打包，直接 import tests/space/e2e/helpers/preview-worker.js：网关 + 账号 Worker）+
         # node:sqlite 的 D1 + 本机的 Cloudflare D1 / KV REST；env.ASSETS 读上面构建的 space/web/public。Ed25519 钥匙对由它自己现生成。
@@ -819,7 +828,7 @@ jobs:
           echo "::error::preview emulator not ready after 60s"
           exit 1
 
-      - name: Run WebAuthn E2E on local emulator (SGX_TEST_SUITE=passkey, PASSKEY_E2E_MODE=emulator only, manual)
+      - name: Run WebAuthn E2E on local emulator (SGX_TEST_SUITE=passkey, PASSKEY_E2E_MODE=emulator by hand, or Dependabot PR)
         if: steps.gate.outputs.run == 'true' && env.PASSKEY_E2E_REAL != 'true'
         # 和真实预览同一组用例、同一个 playwright 配置；变量按 preview-emulator.cjs 文件头。
         # SGX_TEST_CF_API 把测试进程的 Cloudflare D1 REST 指到模拟器；CF token / account / D1 id 是占位值，不是 secret。
@@ -1163,6 +1172,7 @@ jobs:
         # - /curio/、/daymark/ 图片路径：不得拿到图片（网关直通回源 → _worker.js 404）
         # - 三站 .xml（博客全文 RSS、站点地图）：200 xml、worker（公开）
         # - styrigx-space.pages.dev/blog/：301 到 https://styrigx.com/blog/（或同 /about/ 一样被 Access 拦在登录页）
+        # - 管理页独立登录页 /admin/login/、/zh/admin/login/（管理页 GUI 登录设计稿 v1.2 §十二 12.12）：访客 200 text/html、worker、locked、noindex
         run: |
           set -u
           ok=0
@@ -1205,6 +1215,11 @@ jobs:
           for p in /blog/rss.xml /blog/zh/rss.xml /blog/sitemap-index.xml /curio/sitemap.xml /daymark/sitemap.xml; do feed "$p" || ok=1; done
           # 状态页（2026-11-12 旷野删除）：/status/、/zh/status/ 是页面；旧 /wild/、/zh/wild/ 是 _redirects 的 301 到状态页
           for p in /status/ /zh/status/; do visitor "$p" || ok=1; done
+          for p in /admin/login/ /zh/admin/login/; do
+            if visitor "$p"; then
+              grep -Eq '<meta name="?robots"? content="?noindex' "$RUNNER_TEMP/v.html" || { echo "::error::styrigx.com$p has no noindex"; ok=1; }
+            else ok=1; fi
+          done
           for pair in "/wild/ /status/" "/zh/wild/ /zh/status/"; do
             set -- $pair; pass=1
             for i in 1 2 3 4 5 6; do
@@ -1840,6 +1855,26 @@ jobs:
           check / 200 || ok=1
           # P4-3 PR-4c：英文在根、中文 /zh/
           check /zh/ 200 || ok=1
+          # 管理页（管理页 GUI 登录设计稿 v1.2 §十二 12.3、12.9、12.12）：访客打开 /admin/… 由网关 302 到同语言登录页 ?next=<原路径>；
+          # 302 之前不回源，不依赖本次的新 Pages（登录页 PR-A #610 起已在线）。Location 只写站内路径（也接受带 https://styrigx.com 的写法），
+          # Cache-Control 含 no-store，由网关回答（x-sgx-runtime: worker）。不加破缓存参数：参数会进 next
+          redir() { # 路径 期望 Location（站内）
+            for i in 1 2 3 4 5 6; do
+              hdr=$(curl -sS -o /dev/null -D - -w 'HTTP_CODE:%{http_code}\n' "https://styrigx.com$1" | tr -d '\r' || true)
+              code=$(printf '%s' "$hdr" | sed -n 's/^HTTP_CODE://p')
+              rt=$(printf '%s' "$hdr" | awk -F': ' 'tolower($1)=="x-sgx-runtime"{print $2}')
+              loc=$(printf '%s' "$hdr" | awk -F': ' 'tolower($1)=="location"{print $2}')
+              cc=$(printf '%s' "$hdr" | awk -F': ' 'tolower($1)=="cache-control"{print $2}')
+              echo "$1 -> $code ${loc:-none} cache-control=${cc:-none} runtime=${rt:-none} (try $i)"
+              case "$loc" in "$2"|"https://styrigx.com$2") l=0 ;; *) l=1 ;; esac
+              case "$cc" in *no-store*) c=0 ;; *) c=1 ;; esac
+              if [ "$code" = "302" ] && [ $l = 0 ] && [ $c = 0 ] && [ "$rt" = "worker" ]; then return 0; fi
+              sleep 5
+            done
+            echo "::error::$1 expected 302 to $2 (no-store, worker)"; return 1
+          }
+          redir /admin/ '/admin/login/?next=%2Fadmin%2F' || ok=1
+          redir /zh/admin/daymark/ '/zh/admin/login/?next=%2Fzh%2Fadmin%2Fdaymark%2F' || ok=1
           # /status/、/wild/ 看的是 Pages 的页面和 _redirects；Pages（build-and-deploy）在本 job 之后才部署，这里查会拿到上一版 → 挪到 build-and-deploy 的 smoke（2026-11-12 #419 部署因此回滚）
           check /about/ 301 || ok=1
           check /zh/about/ 301 || ok=1

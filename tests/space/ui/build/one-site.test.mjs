@@ -287,3 +287,26 @@ test('真实构建：书库（第五个子站）在 /book/、/book/zh/，阅读�
   const map = readFileSync(path.join(PUB, 'book', 'sitemap.xml'), 'utf8');
   assert.deepEqual([...map.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]), ['https://styrigx.com/book/', 'https://styrigx.com/book/zh/']);
 });
+
+test('真实构建：管理页独立登录页 /admin/login/、/zh/admin/login/（管理页 GUI 登录设计稿 v1.2 §十二 12.10、12.12）：noindex、管理页顶栏、正文是登录卡；管理页本身不带登录卡；不进站点地图；_redirects 不加条目', (t) => {
+  if (!existsSync(path.join(PUB, 'index.html'))) { t.skip('还没构建（先 npm run build）'); return; }
+  for (const [f, lang, h1] of [['admin/login/index.html', 'en', 'Sign in'], ['zh/admin/login/index.html', 'zh', '登录']]) {
+    assert.ok(existsSync(path.join(PUB, f)), f);
+    const html = readFileSync(path.join(PUB, f), 'utf8');
+    assert.match(html, /<meta name="?robots"? content="?noindex/, f + ' noindex');
+    assert.match(html, new RegExp('<html[^>]*\\slang="?' + lang), f + ' 语言');
+    assert.match(html, /id="?site-nav"?[^>]*\sdata-sgx-admin/, f + ' 管理页顶栏');
+    assert.match(html, /id="?sgx-login"?/, f + ' 登录卡');
+    assert.match(html, new RegExp('id="?sgx-login-h-signin"?[^>]*>' + h1 + '<'), f + ' 标题');
+    assert.doesNotMatch(html, /id="?(?:dm|cu)-admin"?|admin-wrap/, f + ' 没有管理页正文');
+  }
+  /* v1.2 §十二 12.11（PR-B）：管理页本身不再带登录卡（没登录由网关 302 到登录页） */
+  for (const f of ['admin/index.html', 'zh/admin/index.html', 'admin/daymark/index.html', 'zh/admin/daymark/quotes/new/index.html', 'admin/daymark/collections/new/index.html', 'zh/admin/curio/index.html', 'admin/curio/links/new/index.html', 'admin/curio/categories/new/index.html']) {
+    const html = readFileSync(path.join(PUB, f), 'utf8');
+    assert.doesNotMatch(html, /id="?sgx-login"?[\s>]/, f + ' 不带登录卡');
+    assert.doesNotMatch(html, /data-sgx-admin-body/, f);
+  }
+  assert.equal(existsSync(path.join(PUB, 'admin/zh/login')), false, '中文前缀是 /zh/admin/，不是 /admin/zh/');
+  assert.doesNotMatch(readFileSync(path.join(PUB, 'sitemap.xml'), 'utf8'), /admin/, '站点地图不列管理页');
+  assert.doesNotMatch(readFileSync(path.join(PUB, '_redirects'), 'utf8'), /\/admin\/login/, '_redirects 不碰登录页（未登录跳登录页只由网关做）');
+});

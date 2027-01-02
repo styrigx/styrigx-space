@@ -3,9 +3,10 @@
 // - 开关点了立刻 PATCH {use}，失败回弹 + toast；专题上移 / 下移 POST /api/collections/reorder（全量 ids）
 // - 句子编辑页（新建 quotes/new/；带 id 的地址线上由 _redirects 200 改写，这里用 route 把 new/ 的页面回给它）：原编辑浮层整页 + use；保存回列表 toast 已保存；删除要确认；设为今日 409 出文案
 // - 专题编辑页：名称 · 简介 · use；专题里的句子上移 / 下移（PATCH {quote_ids} 全量，失败回弹）；没有句子（含新建）不出；删整个专题走 root（whoami root → 不领票）
-// - 没登录（网关注入 data-sgx-lock-session="locked"）：不取数据，打开终端预填 su
+// - 没登录：网关替身（tests/space/e2e/helpers/admin-login.cjs gateway()，照 janus adminPage）把人送到同语言登录页 ?next=，不取数据、不开终端（管理页 GUI 登录设计稿 v1.2 §十二 12.14 第 8 条）
 // 测试构建（data-sgx-test-no-api）里 admin.js 默认不取数据：先设 window.__sgxDaymarkApi = true。
 const { test, expect } = require('@playwright/test');
+const { gateway } = require('../../space/e2e/helpers/admin-login.cjs');
 
 test.use({ locale: 'zh-CN' });
 
@@ -181,18 +182,17 @@ test('专题编辑页：专题里的句子按专题顺序列出（标题同列�
   await expect(page.locator('#c-quotes .dm-adm-title').first()).toHaveText('人生如逆旅，我亦是行人。——苏轼');
 });
 
-test('没登录（网关注入 locked）：不取数据，骨架就是 GUI 登录卡（管理页 GUI 登录设计稿 v1.1 §三）；不开终端', async ({ page }) => {
+test('没登录（网关替身照 adminPage）：被送到同语言登录页 ?next=%2Fzh%2Fadmin%2Fdaymark%2F，登录卡在；管理页不取数据、不开终端（管理页 GUI 登录设计稿 v1.2 §十二 12.14 第 8 条）', async ({ page }) => {
   let got = 0;
   await page.addInitScript(() => { window.__sgxDaymarkApi = true; });
   await page.route('**/daymark/api/**', (r) => { got++; return r.fulfill({ json: { ok: true, data: [] } }); });
-  await page.route(/\/zh\/admin\/daymark\/$/, async (r) => {
-    const res = await r.fetch();
-    r.fulfill({ response: res, body: (await res.text()).replace('<html ', '<html data-sgx-lock-session="locked" ') });
-  });
+  await gateway(page, /^\/(?:zh\/)?admin\//);
   await page.goto('/zh/admin/daymark/');
+  await expect(page).toHaveURL((u) => u.pathname === '/zh/admin/login/' && u.search === '?next=%2Fzh%2Fadmin%2Fdaymark%2F');
+  await expect(page.locator('html')).toHaveAttribute('data-sgx-lock-session', 'locked');
   await expect(page.locator('#sgx-login')).toBeVisible();
   await expect(page.locator('#sgx-login-user')).toHaveAttribute('autocomplete', 'username');
-  await expect(page.locator('#dm-admin')).toBeHidden();
+  await expect(page.locator('#dm-admin')).toHaveCount(0);
   await expect(page.locator('#sgx-term')).not.toHaveAttribute('open', '');
   expect(got).toBe(0);
 });

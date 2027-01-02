@@ -2,7 +2,7 @@
  * passkey-e2e 的预览状态：space/scripts/check/kv-budget.mjs（清预览 D1 只清干扰本次运行的表、每次运行估算）和 deploy.yml 里的接线。
  *
  * 2026-10-27 起网关认证状态全部在 D1 styrigx-auth-gateway(-preview)，不再绑定 KV：清预览只碰 D1，估算里 KV 操作全为 0。
- * PR 运行走本地模拟器（tests/space/e2e/helpers/preview-emulator.cjs），真实预览只在 main 的 push / 手动运行上跑。
+ * PR 与 main 都走测试空间的真实预览；本地模拟器（tests/space/e2e/helpers/preview-emulator.cjs）只在 PASSKEY_E2E_MODE=emulator（手动）或 Dependabot 触发的 PR 上跑（#616）。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -65,8 +65,10 @@ const REAL = "env.PASSKEY_E2E_REAL == 'true'";
 const EMU = "env.PASSKEY_E2E_REAL != 'true'";
 const GATE = "steps.gate.outputs.run == 'true'";
 const PREVIEW_RUN = 'Run WebAuthn E2E (SGX_TEST_SUITE=passkey)';
-const EMU_START = 'Start local preview emulator (PASSKEY_E2E_MODE=emulator only, manual)';
-const EMU_RUN = 'Run WebAuthn E2E on local emulator (SGX_TEST_SUITE=passkey, PASSKEY_E2E_MODE=emulator only, manual)';
+const EMU_START = 'Start local preview emulator (PASSKEY_E2E_MODE=emulator by hand, or Dependabot PR)';
+const EMU_RUN = 'Run WebAuthn E2E on local emulator (SGX_TEST_SUITE=passkey, PASSKEY_E2E_MODE=emulator by hand, or Dependabot PR)';
+/* Dependabot 触发的 PR 运行拿不到 Actions secrets（#616）：只按事件 + 身份认，不看 secret、不看结论 */
+const DEPENDABOT_PR = "github.event_name == 'pull_request' && github.actor == 'dependabot[bot]'";
 
 test('deploy.yml：没有 KV 预算闸、不清 KV；清预览 D1 用 kv-budget.mjs，只在真实预览路上、且在部署预览 / 跑用例之前', () => {
   const job = passkeyJob();
@@ -113,7 +115,7 @@ test('deploy.yml：只改文档 / 样式才跳过；不复用 PR 运行的结果
   assert.ok(job.steps.indexOf(prodGuard) > last);
 });
 
-test('deploy.yml：PR 与 main 都走测试空间的真实预览；模拟器只由 PASSKEY_E2E_MODE=emulator 手动切换，不自动回退', () => {
+test('deploy.yml：PR 与 main 都走测试空间的真实预览；模拟器只由 PASSKEY_E2E_MODE=emulator 手动切换或 Dependabot PR 触发，不自动回退', () => {
   const wf = yaml.load(readFileSync(path.join(REPO, '.github/workflows/deploy.yml'), 'utf8'));
   const job = wf.jobs['passkey-e2e'];
   /* 必需检查：job 名、触发条件、上游不变 */
@@ -133,10 +135,13 @@ test('deploy.yml：PR 与 main 都走测试空间的真实预览；模拟器只�
   };
   const pos = (name) => job.steps.indexOf(step(name));
 
-  /* 模式开关：只认仓库变量，缺省 = 真实预览；共享预览一队、不取消（定规一） */
-  assert.equal(job.env.PASSKEY_E2E_REAL, "${{ vars.PASSKEY_E2E_MODE != 'emulator' }}");
-  assert.equal(job.concurrency.group, "${{ vars.PASSKEY_E2E_MODE == 'emulator' && format('passkey-e2e-emulator-{0}', github.ref) || 'passkey-e2e-preview' }}");
-  assert.doesNotMatch(job.concurrency.group, /event_name/, 'PR 与 main 同一队，不按事件分');
+  /* 模式开关：仓库变量 + Dependabot PR 例外，缺省 = 真实预览；共享预览一队、不取消（定规一） */
+  assert.equal(job.env.PASSKEY_E2E_REAL, "${{ vars.PASSKEY_E2E_MODE != 'emulator' && !(" + DEPENDABOT_PR + ") }}");
+  assert.equal(job.env.PASSKEY_E2E_DEPENDABOT, '${{ ' + DEPENDABOT_PR + ' }}');
+  assert.equal(job.concurrency.group, "${{ (vars.PASSKEY_E2E_MODE == 'emulator' || (" + DEPENDABOT_PR + ")) && format('passkey-e2e-emulator-{0}', github.ref) || 'passkey-e2e-preview' }}");
+  /* 除了 Dependabot PR 例外，PR 与 main 同一队，不按事件分 */
+  assert.doesNotMatch(job.concurrency.group.replace(DEPENDABOT_PR, ''), /event_name|actor/, 'PR 与 main 同一队，不按事件分');
+  assert.doesNotMatch(job.env.PASSKEY_E2E_REAL.replace(DEPENDABOT_PR, ''), /event_name|actor|secrets/, '真实预览只认变量与 Dependabot 例外');
   assert.equal(job.concurrency['cancel-in-progress'], false);
   /* 真实预览那条路的步骤：按模式跑，不按事件（PR 也跑） */
   const guard = step('Guard - no private vars on Pages production');
@@ -165,6 +170,12 @@ test('deploy.yml：PR 与 main 都走测试空间的真实预览；模拟器只�
   const gate = job.steps.find((s) => s.id === 'gate');
   assert.match(gate.run, /PASSKEY_E2E_MODE=emulator/);
   assert.match(gate.run, /GITHUB_STEP_SUMMARY/, '走模拟器时 summary 写明未测真实平台');
+  /* Dependabot PR：gate 单独写 warning + summary；缺 secret 的检查仍挂在真实预览上（main、手动、人推的 PR 缺了照样红） */
+  assert.match(gate.run, /elif \[ "\$PASSKEY_E2E_DEPENDABOT" = true \]; then/);
+  assert.match(gate.run, /::warning::passkey-e2e ran on the LOCAL EMULATOR \(Dependabot PR/);
+  assert.match(gate.run, /Dependabot PR 拿不到 Actions secrets.*>> "\$GITHUB_STEP_SUMMARY"/);
+  assert.equal(step('Require Cloudflare secrets').if, REAL);
+  assert.match(step('Require Cloudflare secrets').run, /exit \$ok\s*$/);
   /* 真实预览的用例步骤：读 space/web/wrangler.toml 的预览地址，用测试空间 token */
   const pv = step(PREVIEW_RUN);
   assert.equal(pv.env.SGX_TEST_CF_TOKEN, '${{ secrets.STYRIGX_TEST_CI_DEPLOY }}');
