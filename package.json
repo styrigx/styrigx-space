@@ -20,7 +20,7 @@
   },
   "version": "3.0.0",
   "devDependencies": {
-    "@lhci/cli": "^0.16.1",
+    "@lhci/cli": "^0.18.0",
     "@playwright/test": "^1.64.0",
     "@tailwindcss/cli": "4.3.5",
     "foliate-js": "1.0.1",
