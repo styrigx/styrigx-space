@@ -25,7 +25,7 @@
     "@tailwindcss/cli": "4.3.5",
     "foliate-js": "1.0.1",
     "http-server": "^14.1.1",
-    "js-yaml": "^4.3.2",
+    "js-yaml": "^4.4.1",
     "pdfjs-dist": "6.4.299",
     "postcss": "^8.5.31",
     "postcss-scss": "^4.0.9",
