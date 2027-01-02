@@ -5,7 +5,7 @@
  *   v6.5.5：顶栏按 whoami 的 switches 藏入口，locked 也问一次（同一个请求，身份与变量合用）；没标记不问。
  *   旧四档的 user 图形（.sgx-sh-u）删了。
  * - 管理页（/zh/admin/）：>_ 打开终端；已登录提示符 styrigx@space:~$；man 列 lock / passkey / device，不列 share；
- *   lock：POST /api/identity lock → 回访客；lock passwd / passkey / --all 落到用法行。头像角标 站长 $、root #。
+ *   lock：POST /api/identity lock → 跳同语言登录页 ?next=（#614，管理页GUI登录设计稿 v1.2 §十二）；lock passwd / passkey / --all 落到用法行。头像角标 站长 $、root #。
  * 测试构建（锁屏禁用、没有网关）：/api/identity 用替身（helpers/account-term.cjs mockAccount），页面标记自己注入。
  */
 const { test } = require('@playwright/test');
@@ -136,15 +136,30 @@ test.describe('管理页终端里的身份命令（/zh/admin/）', () => {
     expect(names).not.toContain('share');
   });
 
-  test('lock：POST /api/identity lock → 回访客（nobody@space），不跳页', async ({ page }) => {
+  test('lock：POST /api/identity lock 一次 → 跳同语言登录页 /zh/admin/login/?next=/zh/admin/（不带「会话已过期」标记）', async ({ page }) => {
+    /* #614（管理页GUI登录设计稿 v1.2 §十二 12.5、12.11）起：有网关标记的管理页切到 locked → topbar/admin.js toLogin → location.replace(登录页?next=)；
+       mockAccount 默认给每页打 valid 标记，所以这里会跳。旧断言「回 nobody、不跳页」只是跳转前抢到了提示符（PR 上偶然过、main 上跳转先到就红）。
+       sgx-login-expired：登录页首帧会读掉这个一次性标记，落地后读 sessionStorage 证明不了「没写过」——盯 setItem（exposeFunction 跨导航有效）。 */
+    /** @type {string[]} */
+    const flagged = [];
+    await page.exposeFunction('__sgxExpiredSet', (/** @type {string} */ v) => { flagged.push(v); });
+    await page.addInitScript(() => {
+      const set = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (k, v) {
+        try { if (this === window.sessionStorage && k === 'sgx-login-expired') /** @type {any} */ (window).__sgxExpiredSet(String(v)); } catch (e) {}
+        return set.call(this, k, v);
+      };
+    });
     const calls = await A.mockAccount(page, { user: A.V6_USER('styrigx'), handlers: { 'identity/lock': [200, { ok: true, user: null }] } });
     await A.goPage(page);
     await A.openTerm(page);
     await expect(ps(page)).toHaveText('styrigx@space:~$');
     await type(page, 'lock');
-    await expect(ps(page)).toHaveText('nobody@space:~$');
+    await page.waitForURL((u) => u.pathname === '/zh/admin/login/' && u.searchParams.get('next') === '/zh/admin/' && !/expired/.test(u.search), { timeout: 10000 });
+    expect(new URL(page.url()).search).toBe('?next=%2Fzh%2Fadmin%2F');
     expect(calls.filter((c) => c.action === 'identity/lock')).toHaveLength(1);
-    expect(new URL(page.url()).pathname).toBe('/zh/admin/');
+    expect(flagged).toEqual([]);
+    expect(await page.evaluate(() => sessionStorage.getItem('sgx-login-expired'))).toBeNull();
   });
 
   test('旧的 lock passwd / lock passkey / lock --all 删了：落到用法行，不发请求', async ({ page }) => {
